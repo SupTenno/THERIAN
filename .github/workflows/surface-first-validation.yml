@@ -54,6 +54,20 @@ jobs:
         run: python tools/worldgen/validate_surface_first_heightmap.py build/surface-first/therian-surface-first-heightmap-16bit.png
       - name: Build drainage, lakes and regional biomes
         run: python tools/worldgen/build_natural_layers.py
+      - name: Validate drainage and regional layer invariants
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("build/natural-layers/natural-layers-qa.json").read_text())
+          assert report["land_cells"] == report["drained_cells"]
+          assert report["uphill_flow_violations"] == 0
+          assert report["river_cells"] > 0 and report["river_segments"] > 0
+          assert report["accepted_lakes"] > 0
+          assert len(report["regions"]) == 5
+          assert abs(sum(region["land_share"] for region in report["regions"]) - 1.0) < 1e-6
+          print("Drainage, lakes and five-region coverage invariants: OK")
+          PY
       - name: Upload review assets
         uses: actions/upload-artifact@v4
         with:
