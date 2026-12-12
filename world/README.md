@@ -16,6 +16,7 @@
 - [31 — Спецификация тестовой сборки города v0.2](31-adventurers-city-test-build-spec-v0.2.md)
 - [32 — Эталонный квартал: блочная спецификация v0.1](32-adventurers-quarter-block-spec-v0.1.md)
 - [33 — Генерация и контроль качества эталонного квартала v0.1](33-adventurers-quarter-generation-and-qa-v0.1.md)\n- [34 — Северный квартал подготовки экспедиций v0.2](34-northern-expedition-quarter-v0.2.md)
+- [35 — Связь северного квартала с городом v0.1](35-northern-quarter-city-connection-v0.1.md)
 - [Планировка города JSON](maps/adventurers-city-layout-v0.1.json)
 - [Геометрия и точки взаимодействия эталонного квартала v0.2](maps/adventurers-quarter-v0.1.json)
 - [Схема квартала по блочной сетке v0.2](maps/adventurers-quarter-v0.2.svg)
