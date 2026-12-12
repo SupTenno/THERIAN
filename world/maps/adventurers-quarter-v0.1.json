@@ -33,8 +33,8 @@
     }
   ],
   "public_routes": [
-    {"id": "guild_to_registry", "from": [39, 50], "to": [54, 42], "clear_width": 3},
-    {"id": "registry_to_supply", "from": [54, 42], "to": [54, 53], "clear_width": 3}
+    {"id": "guild_to_registry", "waypoints": [[39, 50], [39, 55], [48, 55], [48, 43], [54, 43], [54, 42]], "clear_width": 3},
+    {"id": "registry_to_supply", "waypoints": [[54, 42], [54, 43], [48, 43], [48, 55], [54, 55], [54, 53]], "clear_width": 3}
   ],
   "interaction_points": [
     {"id": "contract_board", "building": "guild_hall", "purpose": "select_contract"},
