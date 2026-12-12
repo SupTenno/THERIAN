@@ -165,6 +165,13 @@ def main():
     filled,parent,order=priority_flood(height,land)
     accumulation=drainage_accumulation(parent,order,land)
     stream,river_features=trace_rivers(accumulation,parent,land,args.river_threshold,args.major_threshold)
+    # Convert centre lines to navigable-looking 1/3/5-block channels. Width is
+    # controlled by upstream catchment area, not by arbitrary named polylines.
+    stream_distance,nearest_stream=distance_transform_edt(~stream,return_indices=True)
+    nearest_acc=accumulation[nearest_stream[0],nearest_stream[1]]
+    river_radius=np.where(nearest_acc>=args.major_threshold,2.0,
+                          np.where(nearest_acc>=8000,1.0,0.0))
+    river_mask=land & (stream_distance<=river_radius)
     depression=np.maximum(filled-height,0)
     lake_candidates=land & (depression>=2.5)
     lake_labels,count=label(lake_candidates,structure=np.ones((3,3),dtype=np.uint8))
@@ -179,6 +186,7 @@ def main():
         lake_features.append({"id":f"LAKE-{len(lake_features)+1:02d}","area_blocks":area,
                               "centroid_xz":[float(xx.mean()),float(zz.mean())],
                               "max_fill_depth":float(depression[cells].max())})
+    river_mask &= ~lakes
     region_ids,weights,covered=region_map(atlas,land)
     # Elevation/shore modifiers preserve regional identity while introducing
     # natural alpine and coastal sub-biomes rather than abrupt polygon bands.
@@ -190,11 +198,11 @@ def main():
     biome_codes[high]=6  # windswept gravelly/high mountain transition
     near_coast=land & (distance_transform_edt(land)<=7)
     biome_codes[near_coast & (height<12)]=7  # beach/coastal fringe
-    wet=(land & (accumulation>=args.river_threshold)) | lakes
+    wet=river_mask | lakes
     biome_codes[wet & (height<38)]=8  # river/lake corridor
     # Deterministic natural tree cover, limited by region, slope and water buffers.
     rng=np.random.default_rng(20261212)
-    tree_probability=np.array([0.0,0.0065,0.0030,0.0060,0.0018,0.0070],dtype=np.float32)
+    tree_probability=np.array([0.0,0.022,0.010,0.020,0.005,0.024],dtype=np.float32)
     probabilities=tree_probability[region_ids+1]
     slope_x,slope_z=np.gradient(height)
     slope=np.hypot(slope_x,slope_z)*0.55
@@ -202,7 +210,7 @@ def main():
     chunk_safe=((np.indices((SIZE,SIZE))[1]%16>=3)&(np.indices((SIZE,SIZE))[1]%16<=12)
                 &(np.indices((SIZE,SIZE))[0]%16>=3)&(np.indices((SIZE,SIZE))[0]%16<=12))
     tree_mask=land.copy()
-    tree_mask &= ~stream & ~lakes & (height>8) & (height<58) & (slope<0.14)
+    tree_mask &= ~river_mask & ~lakes & (height>8) & (height<58) & (slope<0.14)
     tree_mask &= water_buffer>4
     tree_mask &= chunk_safe & (rng.random((SIZE,SIZE))<probabilities)
     tree_species=np.zeros((SIZE,SIZE),dtype=np.uint8)
@@ -213,7 +221,7 @@ def main():
     args.output.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(args.output/"therian-natural-layers.npz",
         height=height,land=land,filled_height=filled,parent=parent,
-        flow_accumulation=accumulation,river_mask=stream,lake_mask=lakes,
+        flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
         biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species)
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
@@ -221,7 +229,7 @@ def main():
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
     Image.fromarray(flow).save(args.output/"flow-accumulation.png")
     hyd=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
-    hyd[land]=(108,139,91); hyd[stream]=(35,105,180); hyd[lakes]=(45,135,205)
+    hyd[land]=(108,139,91); hyd[river_mask]=(35,105,180); hyd[lakes]=(45,135,205)
     Image.fromarray(hyd,"RGB").save(args.output/"hydrology-preview.png")
     palette=np.array([[0,0,0],[67,112,69],[142,127,91],[82,125,82],[166,169,111],[61,105,86],[130,130,130],[190,174,125],[52,115,178]],dtype=np.uint8)
     Image.fromarray(palette[biome_codes],"RGB").save(args.output/"biome-regions-preview.png")
@@ -242,7 +250,8 @@ def main():
                 uphill_violations+=1
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
-        "river_cells":int(stream.sum()),"river_segments":len(river_features),
+        "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
+        "river_segments":len(river_features),
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
