@@ -80,7 +80,7 @@ def building(tid, name, category, w, d, wall, roof="gable", service=False):
             ch=v.get((x0,y,z),".")
             if ch==".":
                 for x in range(x0+1,x1+1):
-                    if v.get((x,y,z),".")!="": ch=v[(x,y,z)]; break
+                    if v.get((x,y,z),".")!=".": ch=v[(x,y,z)]; break
             row+=ch
         side.append(row)
     symbols=set("".join(plan+front+side))-{ "." }
