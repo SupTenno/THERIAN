@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import label
+from scipy.ndimage import generate_binary_structure, label
 from PIL import Image as PILImage, ImageDraw
 
 
@@ -45,7 +45,10 @@ def validate(heightmap_path: Path, outline_path: Path) -> list[str]:
     if not np.all(sea_heights < 0.0):
         errors.append("Some ocean pixels are at or above sea level")
 
-    components, count = label(land)
+    # Rasterized polygon cells that meet at a corner are part of the same
+    # continuous geometric landmass. Use 8-neighbour connectivity here;
+    # 4-neighbour connectivity can falsely split a diagonal coastline raster.
+    components, count = label(land, structure=generate_binary_structure(2, 2))
     if count != 1:
         errors.append(f"Expected one connected landmass, found {count}")
 
