@@ -184,15 +184,17 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                 if np.any(inside):
                     ix = np.clip(xs, 0, MAP_SIZE - 1)
                     iz = np.clip(zs, 0, MAP_SIZE - 1)
-                    sampled = heights[np.ix_(ix, iz)]
-                    sampled_land = land[np.ix_(ix, iz)]
+                    # Source rasters are indexed [z, x]; chunk-local arrays
+                    # are [x, z], so transpose after sampling.
+                    sampled = heights[np.ix_(iz, ix)].T
+                    sampled_land = land[np.ix_(iz, ix)].T
                     local_heights[inside] = sampled[inside]
                     local_land[inside] = sampled_land[inside]
                     if natural is not None:
                         for key, target in (("river_mask",local_river),("lake_mask",local_lake),
                                             ("filled_height",local_filled),("biome_code",local_biome),
                                             ("tree_mask",local_trees),("tree_species",local_species)):
-                            sample = natural[key][np.ix_(ix, iz)]
+                            sample = natural[key][np.ix_(iz, ix)].T
                             target[inside] = sample[inside]
 
                 surface_y = SEA_LEVEL_Y + np.rint(local_heights * HEIGHT_SCALE).astype(np.int16)
