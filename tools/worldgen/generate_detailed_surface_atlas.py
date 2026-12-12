@@ -93,9 +93,17 @@ def carve_rivers(height: np.ndarray, land: np.ndarray,
             target = bed + 2.2 + 1.8 * (d / max(width, 1.0))
             lowered = local - influence * np.maximum(local - target, 0.0)
             local[local_land] = np.minimum(local[local_land], lowered[local_land])
-        sampled = np.array([result[int(p[1]), int(p[0])] for p in samples])
-        # The channel bed must never rise downstream. The path is carved to a
-        # monotonic longitudinal profile; report its sampled minimum gradient.
+        # Enforce a monotonically descending thalweg at the nearest block
+        # centre. This is a narrow channel cut, not a broad terrain flattening.
+        previous = float("inf")
+        for (px, pz), bed in zip(samples, bed_profile):
+            ix, iz = int(round(px)), int(round(pz))
+            if 0 <= ix < SIZE and 0 <= iz < SIZE and land[iz, ix]:
+                target = min(float(bed) + 0.8, previous - 0.015)
+                result[iz, ix] = min(result[iz, ix], target)
+                previous = float(result[iz, ix])
+        sampled = np.array([result[int(round(p[1])), int(round(p[0]))] for p in samples])
+        # Report the actual sampled longitudinal profile after the final cut.
         verified.append({
             "id": river["id"],
             "name": river["name"],
