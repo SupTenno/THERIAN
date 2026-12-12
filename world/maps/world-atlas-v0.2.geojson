@@ -930,6 +930,90 @@
           ]
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "BRIDGE-01",
+        "type": "bridge",
+        "name": "Мост Западного тракта",
+        "status": "proposed",
+        "layer": "crossing",
+        "route_id": "ROUTE-01",
+        "river_id": "RIVER-01",
+        "structure": "bridge",
+        "note": "Координата рассчитана как пересечение проектной торговой дороги и русла; тип и конструкция моста требуют проверки по ширине русла и уровню воды."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          536,
+          556
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "BRIDGE-02",
+        "type": "bridge",
+        "name": "Переправа Долин",
+        "status": "proposed",
+        "layer": "crossing",
+        "route_id": "ROUTE-01",
+        "river_id": "RIVER-04",
+        "structure": "bridge",
+        "note": "Координата рассчитана как пересечение проектной торговой дороги и русла; тип и конструкция моста требуют проверки по ширине русла и уровню воды."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          460,
+          596
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "BRIDGE-03",
+        "type": "bridge",
+        "name": "Южная переправа",
+        "status": "proposed",
+        "layer": "crossing",
+        "route_id": "ROUTE-03",
+        "river_id": "RIVER-02",
+        "structure": "bridge",
+        "note": "Координата рассчитана как пересечение проектной торговой дороги и русла; тип и конструкция моста требуют проверки по ширине русла и уровню воды."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          720,
+          790
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "BRIDGE-04",
+        "type": "bridge",
+        "name": "Мост Южной реки",
+        "status": "proposed",
+        "layer": "crossing",
+        "route_id": "ROUTE-03",
+        "river_id": "RIVER-03",
+        "structure": "bridge",
+        "note": "Координата рассчитана как пересечение проектной торговой дороги и русла; тип и конструкция моста требуют проверки по ширине русла и уровню воды."
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          600,
+          800
+        ]
+      }
     }
   ],
   "version": "0.2",
@@ -955,7 +1039,8 @@
       "river",
       "trade_route",
       "landmark",
-      "settlement"
+      "settlement",
+      "crossing"
     ],
     "status_legend": {
       "source": "Перенесено с исходного эскиза",
