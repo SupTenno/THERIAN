@@ -74,15 +74,21 @@ def build_section(
             continue
 
         stone = below_surface & (world_y <= surface_y - 4)
-        dirt = below_surface & (world_y > surface_y - 4) & (world_y < surface_y)
         top = below_surface & (world_y == surface_y)
+        # Expose rock on high terrain instead of incorrectly painting mountain
+        # summits as sand. Beaches are defined by low elevation, not by height.
+        beach = top & is_land & (surface_y <= SEA_LEVEL_Y + 3)
+        rocky = top & is_land & (surface_y >= SEA_LEVEL_Y + 34)
+        grass = top & is_land & ~beach & ~rocky
+        dirt = (
+            below_surface & (world_y > surface_y - 4)
+            & (world_y < surface_y) & is_land & ~rocky
+        )
         layer[stone] = ids["minecraft:stone"]
         layer[dirt] = ids["minecraft:dirt"]
-        grass = top & is_land & (surface_y < 116)
-        sand = top & is_land & (surface_y >= 116)
-        beach = top & is_land & (surface_y <= SEA_LEVEL_Y + 3)
-        layer[grass & ~beach] = ids["minecraft:grass_block"]
-        layer[beach | sand] = ids["minecraft:sand"]
+        layer[grass] = ids["minecraft:grass_block"]
+        layer[beach] = ids["minecraft:sand"]
+        layer[rocky] = ids["minecraft:stone"]
 
         water = (~is_land) & (world_y > surface_y) & (world_y <= SEA_LEVEL_Y)
         layer[water] = ids["minecraft:water"]
@@ -120,6 +126,13 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
             raise RuntimeError(
                 "Installed Amulet translation data does not include Java 26.3"
             )
+
+        # A template world may contain spawn chunks or previously explored
+        # terrain. Remove every existing Overworld chunk so no vanilla terrain
+        # can leak through around or beneath the authored continent.
+        stale_chunks = list(level.all_chunk_coords(DIMENSION))
+        for old_cx, old_cz in stale_chunks:
+            level.delete_chunk(old_cx, old_cz, DIMENSION)
 
         ids = {
             name: universal_block(level, name)
@@ -194,6 +207,7 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
             "world_min_y": WORLD_MIN_Y,
             "height_scale": HEIGHT_SCALE,
             "chunks_written": completed,
+            "stale_overworld_chunks_removed": len(stale_chunks),
             "hydrology_complete": False,
             "regional_biomes_complete": False,
             "first_person_verified": False,
