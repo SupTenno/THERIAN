@@ -8,6 +8,7 @@
 - [07 — Дорожная карта](07-worldbuilding-roadmap.md)
 - [20 — Словарь и реестр решений](20-glossary-and-decision-register.md)
 - [21 — Сводный индекс и критерии завершения](21-world-documentation-master-index.md)
+- [24 — Принципы проектирования с фокусом на игрока](24-player-first-world-design-principles.md)
 - [22 — Геометрическая проверка контура](22-contour-geometry-audit.md)
 - [23 — Прототип карты высот](23-heightmap-prototype.md)
 - [24 — Числовая модель высот](24-elevation-model-prototype.md)
