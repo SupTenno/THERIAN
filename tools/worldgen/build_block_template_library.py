@@ -88,6 +88,9 @@ def building(tid, name, category, w, d, wall, roof="gable", service=False):
         "id":tid,"name":name,"category":category,
         "dimensions_blocks":{"width":x1-x0+1,"depth":z1-z0+1,"footprint_width":w,"footprint_depth":d,"wall_height":wall,"total_height":y1+1},
         "origin":"south_west_ground_corner","front":"south",
+        "voxel_coordinates":"local x/y/z; +X east, +Z south; coordinates are relative to south-west ground corner",
+        "voxels":[{"x":x,"y":y,"z":z,"symbol":ch,"block":P[ch][1]} for (x,y,z),ch in sorted(v.items(),key=lambda item:(item[0][1],item[0][2],item[0][0]))],
+        "block_state_requirements":{"D":"Door must be emitted as lower+upper halves with matching facing, hinge and open state.","R":"Stair facing/half/shape must be computed from roof slope.","C":"Slab type must match ridge design."},
         "entrance":{"side":"south","center_x":cx,"clear_width":1,"clear_height":2,"door_block":"minecraft:spruce_door"},
         "roof":{"type":roof,"eaves_y":wall+1,"ridge_axis":"depth","overhang_blocks":1,"block":"minecraft:spruce_stairs"},
         "palette":{s:P[s][1] for s in sorted(symbols)},
@@ -141,7 +144,7 @@ def main():
         building("C-01","Небольшое общественное здание","public",9,11,4,service=True),
         road("R-02","Обычная городская дорога",5),road("R-03","Главная торговая дорога",7),bridge()
     ]
-    data={"schema_version":"therian.block-template-library.v1","project":"THERIAN","status":"prototype_for_static_validation","coordinate_convention":"x east, z north, front/south z=max; y=0 ground; inclusive dimensions","symbol_rule":"one printable symbol = one block cell in every orthographic view","templates":items}
+    data={"schema_version":"therian.block-template-library.v1","project":"THERIAN","status":"prototype_for_static_validation","coordinate_convention":"Minecraft Java: +X east, +Z south, -Z north; front/south is z=max; y=0 ground; dimensions inclusive","symbol_rule":"one printable symbol = one block cell in every orthographic view","templates":items}
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(f"Wrote {out}: {len(items)} templates")
