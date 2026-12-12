@@ -9,6 +9,8 @@
 - [20 — Словарь и реестр решений](20-glossary-and-decision-register.md)
 - [21 — Сводный индекс и критерии завершения](21-world-documentation-master-index.md)
 - [24 — Принципы проектирования с фокусом на игрока](24-player-first-world-design-principles.md)
+- [27 — Интегрированная композиция мира v0.1](27-integrated-world-layout-v0.1.md)
+- [Концептуальный атлас мира v0.1](maps/world-atlas-v0.1.geojson)
 - [22 — Геометрическая проверка контура](22-contour-geometry-audit.md)
 - [23 — Прототип карты высот](23-heightmap-prototype.md)
 - [24 — Числовая модель высот](24-elevation-model-prototype.md)
