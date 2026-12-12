@@ -190,7 +190,8 @@ def main():
     biome_codes[high]=6  # windswept gravelly/high mountain transition
     near_coast=land & (distance_transform_edt(land)<=7)
     biome_codes[near_coast & (height<12)]=7  # beach/coastal fringe
-undefined
+    wet=(land & (accumulation>=args.river_threshold)) | lakes
+    biome_codes[wet & (height<38)]=8  # river/lake corridor
     # Deterministic natural tree cover, limited by region, slope and water buffers.
     rng=np.random.default_rng(20261212)
     tree_probability=np.array([0.0,0.0065,0.0030,0.0060,0.0018,0.0070],dtype=np.float32)
@@ -200,7 +201,7 @@ undefined
     water_buffer=distance_transform_edt(~(stream|lakes))
     chunk_safe=((np.indices((SIZE,SIZE))[1]%16>=3)&(np.indices((SIZE,SIZE))[1]%16<=12)
                 &(np.indices((SIZE,SIZE))[0]%16>=3)&(np.indices((SIZE,SIZE))[0]%16<=12))
-    tree_mask=(land & ~freshwater if False else land.copy())
+    tree_mask=land.copy()
     tree_mask &= ~stream & ~lakes & (height>8) & (height<58) & (slope<0.14)
     tree_mask &= water_buffer>4
     tree_mask &= chunk_safe & (rng.random((SIZE,SIZE))<probabilities)
