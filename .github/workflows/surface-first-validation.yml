@@ -1,0 +1,46 @@
+name: THERIAN surface-first terrain QA
+
+on:
+  push:
+    branches:
+      - world/surface-first-rebuild
+    paths:
+      - "tools/worldgen/generate_surface_first_heightmap.py"
+      - "tools/worldgen/validate_surface_first_heightmap.py"
+      - "tools/worldgen/requirements.txt"
+      - "world/maps/continent-outline-v0.3.geojson"
+      - ".github/workflows/surface-first-validation.yml"
+  pull_request:
+    branches:
+      - world/surface-first-rebuild
+    paths:
+      - "tools/worldgen/generate_surface_first_heightmap.py"
+      - "tools/worldgen/validate_surface_first_heightmap.py"
+      - "tools/worldgen/requirements.txt"
+      - "world/maps/continent-outline-v0.3.geojson"
+      - ".github/workflows/surface-first-validation.yml"
+
+jobs:
+  terrain-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: tools/worldgen/requirements.txt
+      - name: Install terrain dependencies
+        run: python -m pip install -r tools/worldgen/requirements.txt
+      - name: Compile generator and validator
+        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py
+      - name: Generate deterministic surface prototype
+        run: python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
+      - name: Validate generated heightmap
+        run: python tools/worldgen/validate_surface_first_heightmap.py build/surface-first/therian-surface-first-heightmap-16bit.png
+      - name: Upload review assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: therian-surface-first-prototype
+          path: build/surface-first/
+          if-no-files-found: error
