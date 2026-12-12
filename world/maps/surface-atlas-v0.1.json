@@ -164,37 +164,37 @@
         "type": "major_river",
         "path": [
           [
-            420,
-            390
+            440,
+            380
           ],
           [
-            385,
-            445
+            390,
+            430
           ],
           [
-            340,
-            495
+            330,
+            500
           ],
           [
-            300,
-            555
+            260,
+            570
           ],
           [
-            255,
-            610
+            190,
+            640
           ],
           [
-            210,
-            660
+            90,
+            690
           ],
           [
-            165,
-            705
+            40,
+            690
           ]
         ],
         "outlet": "west-southwest coast",
         "role": "valley route, two bridge candidates, western estuary",
-        "status": "proposed_corridor_not_height_verified"
+        "status": "proposed_corridor_requires_height_and_outlet_validation"
       },
       {
         "id": "RIV-02",
@@ -202,41 +202,37 @@
         "type": "major_river",
         "path": [
           [
-            690,
-            430
+            850,
+            500
           ],
           [
-            665,
-            485
+            890,
+            560
           ],
           [
-            650,
-            540
+            930,
+            620
           ],
           [
-            625,
-            595
+            970,
+            690
           ],
           [
-            600,
-            650
+            1030,
+            760
           ],
           [
-            585,
-            705
-          ],
-          [
-            610,
-            770
-          ],
-          [
-            665,
+            1070,
             820
+          ],
+          [
+            1120,
+            840
           ]
         ],
         "outlet": "southern coast",
         "role": "main trade corridor, broad floodplain, one major crossing near lower plain",
-        "status": "proposed_corridor_not_height_verified"
+        "status": "proposed_corridor_requires_height_and_outlet_validation"
       },
       {
         "id": "RIV-03",
@@ -244,33 +240,41 @@
         "type": "secondary_river",
         "path": [
           [
-            900,
-            500
+            550,
+            390
           ],
           [
-            930,
-            545
+            580,
+            450
           ],
           [
-            955,
-            590
+            590,
+            520
           ],
           [
-            980,
-            635
+            580,
+            600
           ],
           [
-            1005,
+            570,
             680
           ],
           [
-            1030,
-            725
+            600,
+            760
+          ],
+          [
+            680,
+            830
+          ],
+          [
+            700,
+            910
           ]
         ],
         "outlet": "southeast coast",
         "role": "eastern valley and coastal wetlands",
-        "status": "proposed_corridor_not_height_verified"
+        "status": "proposed_corridor_requires_height_and_outlet_validation"
       },
       {
         "id": "LAKE-01",
