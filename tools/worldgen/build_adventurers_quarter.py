@@ -39,7 +39,11 @@ def guild(c):
     for x in (x1,x2):
         for z in (z1,z2):
             c.append(fill(x,1,z,x,5,z,"minecraft:stripped_spruce_log"))
-    c.append(fill(85,1,44,87,2,44,"minecraft:air"))
+    c.append(fill(86,1,44,87,2,44,"minecraft:air"))
+    c.append(setblock(86,1,44,"minecraft:spruce_door[facing=south,half=lower,hinge=left,open=false,powered=false]"))
+    c.append(setblock(86,2,44,"minecraft:spruce_door[facing=south,half=upper,hinge=left,open=false,powered=false]"))
+    c.append(setblock(87,1,44,"minecraft:spruce_door[facing=south,half=lower,hinge=right,open=false,powered=false]"))
+    c.append(setblock(87,2,44,"minecraft:spruce_door[facing=south,half=upper,hinge=right,open=false,powered=false]"))
     # Two front windows; no block-state-dependent pane placement.
     c.append(fill(82,2,44,82,3,44,"minecraft:glass_pane"))
     c.append(fill(90,2,44,90,3,44,"minecraft:glass_pane"))
