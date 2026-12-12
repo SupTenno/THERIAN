@@ -41,12 +41,19 @@ jobs:
           python - <<'PY'
           import amulet
           from amulet.api.chunk.status import Status
+          from amulet.api.chunk import Chunk
+          from amulet.api.registry.biome_manager import BiomeManager
           status = Status()
           status.value = "full"
           assert status.value == 2.0
+          chunk = Chunk(0, 0)
+          chunk.biomes.convert_to_3d()
+          assert chunk.biomes.get_section(-4).shape == (4, 4, 4)
+          palette = BiomeManager()
+          assert palette.get_add_biome("universal_minecraft:plains") == 0
           assert callable(amulet.load_level)
           assert callable(amulet.load_format)
-          print("Amulet Core load APIs and full-chunk status API: OK")
+          print("Amulet load, full-chunk, 3D biome and palette APIs: OK")
           PY
       - name: Generate deterministic surface prototype
         run: python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
