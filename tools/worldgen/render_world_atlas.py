@@ -92,7 +92,8 @@ def render(atlas, outline, output):
     offsets={
       "SET-ADV":(16,28),"SET-CITY-WEST":(-12,-18),"SET-CITY-CENTRAL":(16,-18),
       "SET-PORT-EAST":(16,-18),"SET-VILLAGE-01":(-12,28),
-      "LAND-TOWER-01":(16,-14),"LAND-TEMPLE-01":(16,27)
+      "LAND-TOWER-01":(16,-14),"LAND-TEMPLE-01":(16,27),
+      "BRIDGE-01":(14,-10),"BRIDGE-02":(14,18),"BRIDGE-03":(14,-10),"BRIDGE-04":(14,18)
     }
     for f in features:
         p,g=f["properties"],f["geometry"]
@@ -105,6 +106,8 @@ def render(atlas, outline, output):
             parts.append(f'<circle cx="{x}" cy="{y}" r="{radius}" fill="#9c563e" stroke="#fff7e8" stroke-width="2"/>')
         elif typ in ("tower","temple"):
             parts.append(f'<path d="M{x} {y-12} l12 12 -12 12 -12 -12 Z" fill="#d9c18c" stroke="{INK}" stroke-width="3"/>')
+        elif typ == "bridge":
+            parts.append(f'<path d="M{x-12} {y-5} L{x+12} {y+5} M{x-12} {y+5} L{x+12} {y-5}" stroke="#6f4c32" stroke-width="5" stroke-linecap="round"/>')
         else: continue
         dx,dy=offsets.get(p["id"],(14,-12))
         parts.append(f'<text x="{x+dx}" y="{y+dy}" class="place">{escape(p["name"])}</text>')
