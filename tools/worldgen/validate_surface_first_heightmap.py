@@ -54,6 +54,15 @@ def validate(heightmap_path: Path, outline_path: Path) -> list[str]:
 
     lowland_share = float(np.mean(land_heights < 38.0))
     highland_share = float(np.mean(land_heights >= 92.0))
+    elevation_bands = {
+        "coastal_flats_below_18": float(np.mean(land_heights < 18.0)),
+        "plains_18_to_38": float(np.mean((land_heights >= 18.0) & (land_heights < 38.0))),
+        "rolling_38_to_62": float(np.mean((land_heights >= 38.0) & (land_heights < 62.0))),
+        "foothills_62_to_92": float(np.mean((land_heights >= 62.0) & (land_heights < 92.0))),
+        "mountain_core_92_plus": highland_share,
+    }
+    dz_dz, dz_dx = np.gradient(heights)
+    slope = np.hypot(dz_dx, dz_dz)[land]
     if lowland_share < 0.30:
         errors.append(f"Lowland share too small: {lowland_share:.1%} (minimum 30%)")
     if highland_share > 0.20:
@@ -69,6 +78,10 @@ def validate(heightmap_path: Path, outline_path: Path) -> list[str]:
     print(f"Land elevation min/median/max: "
           f"{land_heights.min():.1f}/{np.median(land_heights):.1f}/{land_heights.max():.1f}")
     print(f"Ocean elevation min/max: {sea_heights.min():.1f}/{sea_heights.max():.1f}")
+    print("Land elevation bands: " + json.dumps(elevation_bands, ensure_ascii=False))
+    print(f"Land slope median/p95/p99/max: "
+          f"{np.median(slope):.2f}/{np.percentile(slope, 95):.2f}/"
+          f"{np.percentile(slope, 99):.2f}/{slope.max():.2f} height-units per block")
     return errors
 
 
