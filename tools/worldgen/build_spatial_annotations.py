@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create non-structural kingdom, settlement, route and exploration annotations."""
 from __future__ import annotations
-import argparse, json
+import argparse, json, heapq
 from pathlib import Path
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -29,6 +29,45 @@ def sample_line(coords, step=8.0):
             t=i/n; out.append((int(round(a[0]+dx*t)),int(round(a[1]+dz*t))))
     out.append((int(round(coords[-1][0])),int(round(coords[-1][1]))))
     return out
+
+def astar_land(start, goal, land, slope):
+    """Slope-aware A* path over land only; returns X/Z coordinates."""
+    h,w=land.shape
+    sx,sz=start; gx,gz=goal
+    if not (0<=sx<w and 0<=sz<h and 0<=gx<w and 0<=gz<h):
+        return []
+    if not land[sz,sx] or not land[gz,gx]:
+        return []
+    gscore=np.full((h,w),np.inf,dtype=np.float32)
+    parent=np.full((h,w),-1,dtype=np.int32)
+    gscore[sz,sx]=0.0
+    heap=[(float(np.hypot(gx-sx,gz-sz)),0.0,sz*w+sx)]
+    moves=((-1,-1,1.4142),(-1,0,1.0),(-1,1,1.4142),(0,-1,1.0),
+           (0,1,1.0),(1,-1,1.4142),(1,0,1.0),(1,1,1.4142))
+    while heap:
+        _,cost,idx=heapq.heappop(heap)
+        z,x=divmod(idx,w)
+        if cost>float(gscore[z,x])+1e-5: continue
+        if (x,z)==(gx,gz): break
+        for dz,dx,step in moves:
+            nz,nx=z+dz,x+dx
+            if nz<0 or nx<0 or nz>=h or nx>=w or not land[nz,nx]: continue
+            grade=max(float(slope[z,x]),float(slope[nz,nx]))
+            next_cost=cost+step*(1.0+grade*28.0)
+            if next_cost+1e-5<float(gscore[nz,nx]):
+                gscore[nz,nx]=next_cost
+                parent[nz,nx]=idx
+                heuristic=float(np.hypot(gx-nx,gz-nz))
+                heapq.heappush(heap,(next_cost+heuristic,next_cost,nz*w+nx))
+    if not np.isfinite(gscore[gz,gx]): return []
+    path=[]; idx=gz*w+gx
+    while idx>=0:
+        z,x=divmod(int(idx),w); path.append([x,z])
+        if (x,z)==(sx,sz): break
+        idx=int(parent[z,x])
+    if not path or path[-1]!=[sx,sz]: return []
+    path.reverse()
+    return path
 
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
@@ -97,6 +136,25 @@ def main():
         rid=route["properties"]["id"]
         features.append({"type":"Feature","properties":{"id":rid,"annotation":"conceptual_trade_route","status":"proposed_ungraded","land_sample_share":round(on_land/max(1,len(valid)),3),"max_sampled_slope":round(max_slope,4),"construction":False},"geometry":route["geometry"]})
         route_report.append({"id":rid,"sample_count":len(valid),"land_sample_share":on_land/max(1,len(valid)),"max_sampled_slope":max_slope})
+        start=(int(round(coords[0][0])),int(round(coords[0][1])))
+        goal=(int(round(coords[-1][0])),int(round(coords[-1][1])))
+        revised=astar_land(start,goal,land,slope)
+        if revised:
+            revised_samples=sample_line(revised)
+            revised_max=max(float(slope[z,x]) for x,z in revised_samples)
+            features.append({"type":"Feature","properties":{
+                "id":rid+"-REVISED-CANDIDATE","annotation":"slope_aware_trade_route_option",
+                "status":"derived_land_path_candidate","max_sampled_slope":round(revised_max,4),
+                "length_blocks":len(revised),"construction":False
+            },"geometry":{"type":"LineString","coordinates":revised}})
+            crossings=[(x,z) for x,z in revised if river[z,x]]
+            for n,(x,z) in enumerate(crossings[::max(1,len(crossings)//8 or 1)],1):
+                features.append({"type":"Feature","properties":{
+                    "id":rid+f"-RIVER-CROSSING-{n}","annotation":"bridge_or_ford_site_candidate",
+                    "status":"crossing_annotation_only","construction":False
+                },"geometry":{"type":"Point","coordinates":[int(x),int(z)]}})
+            route_report[-1]["revised_length_blocks"]=len(revised)
+            route_report[-1]["revised_max_sampled_slope"]=revised_max
     # One high-relief exploration zone and one dungeon candidate per region.
     for reg in regions:
         rid=reg["properties"]["id"]; idx=[r["properties"]["id"] for r in regions].index(rid)
