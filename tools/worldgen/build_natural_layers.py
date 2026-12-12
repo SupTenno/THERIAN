@@ -190,14 +190,31 @@ def main():
     biome_codes[high]=6  # windswept gravelly/high mountain transition
     near_coast=land & (distance_transform_edt(land)<=7)
     biome_codes[near_coast & (height<12)]=7  # beach/coastal fringe
-    wet=(land & (accumulation>=args.river_threshold)) | lakes
-    biome_codes[wet & (height<38)]=8  # river/lake corridors; water painted separately
+undefined
+    # Deterministic natural tree cover, limited by region, slope and water buffers.
+    rng=np.random.default_rng(20261212)
+    tree_probability=np.array([0.0,0.0065,0.0030,0.0060,0.0018,0.0070],dtype=np.float32)
+    probabilities=tree_probability[region_ids+1]
+    slope_x,slope_z=np.gradient(height)
+    slope=np.hypot(slope_x,slope_z)*0.55
+    water_buffer=distance_transform_edt(~(stream|lakes))
+    chunk_safe=((np.indices((SIZE,SIZE))[1]%16>=3)&(np.indices((SIZE,SIZE))[1]%16<=12)
+                &(np.indices((SIZE,SIZE))[0]%16>=3)&(np.indices((SIZE,SIZE))[0]%16<=12))
+    tree_mask=(land & ~freshwater if False else land.copy())
+    tree_mask &= ~stream & ~lakes & (height>8) & (height<58) & (slope<0.14)
+    tree_mask &= water_buffer>4
+    tree_mask &= chunk_safe & (rng.random((SIZE,SIZE))<probabilities)
+    tree_species=np.zeros((SIZE,SIZE),dtype=np.uint8)
+    tree_species[tree_mask & np.isin(region_ids,[0,1])]=1
+    tree_species[tree_mask & np.isin(region_ids,[2,3])]=2
+    tree_species[tree_mask & (region_ids==4)]=3
+
     args.output.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(args.output/"therian-natural-layers.npz",
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
-        biome_code=biome_codes)
+        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species)
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
@@ -225,6 +242,7 @@ def main():
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(stream.sum()),"river_segments":len(river_features),
+        "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
