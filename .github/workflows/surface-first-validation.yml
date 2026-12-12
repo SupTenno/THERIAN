@@ -1,5 +1,9 @@
 name: THERIAN surface-first terrain QA
 
+concurrency:
+  group: therian-surface-first-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
@@ -24,6 +28,7 @@ on:
       - "tools/worldgen/export_surface_to_java_world.py"
       - "tools/worldgen/build_natural_layers.py"
       - "tools/worldgen/build_spatial_annotations.py"
+      - "tools/worldgen/validate_java_world.py"
       - "tools/worldgen/requirements.txt"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
