@@ -140,6 +140,19 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
             )
         }
 
+        biome_names = {
+            0: "minecraft:ocean", 1: "minecraft:taiga",
+            2: "minecraft:windswept_hills", 3: "minecraft:forest",
+            4: "minecraft:plains", 5: "minecraft:birch_forest",
+            6: "minecraft:stony_peaks", 7: "minecraft:beach",
+            8: "minecraft:river",
+        }
+        java_biome = level.translation_manager.get_version(*JAVA_VERSION).biome
+        biome_ids = {
+            code: level.biome_palette.get_add_biome(java_biome.to_universal(name))
+            for code, name in biome_names.items()
+        } if natural is not None else None
+
         # Create a full ocean buffer outside the 1200x1200 source map so the
         # player cannot see default terrain at the map edge.
         min_block = -OCEAN_MARGIN
@@ -207,18 +220,6 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                     chunk.blocks[:, y0:y0 + 16, :] = section
 
                 if natural is not None:
-                    biome_names = {
-                        0: "minecraft:ocean", 1: "minecraft:taiga",
-                        2: "minecraft:windswept_hills", 3: "minecraft:forest",
-                        4: "minecraft:plains", 5: "minecraft:birch_forest",
-                        6: "minecraft:stony_peaks", 7: "minecraft:beach",
-                        8: "minecraft:river",
-                    }
-                    java_biome = level.translation_manager.get_version(*JAVA_VERSION).biome
-                    biome_ids = {
-                        code: level.biome_palette.get_add_biome(java_biome.to_universal(name))
-                        for code, name in biome_names.items()
-                    }
                     chunk.biomes.convert_to_3d()
                     # Modern Java stores biome samples on a 4x4x4 quart grid.
                     for biome_sy in range(WORLD_MIN_Y // 16, max_section + 1):
