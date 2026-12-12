@@ -27,6 +27,25 @@ def validate(data):
         missing=symbols-set(t.get("symbol_legend",{}))
         if missing: errors.append(f"{tid}: missing legend {sorted(missing)}")
         if any(len(ch)!=1 for ch in symbols): errors.append(f"{tid}: symbol is not one character")
+        voxels=t.get("voxels")
+        if t.get("category") not in ("road","bridge"):
+            if not isinstance(voxels,list) or not voxels:
+                errors.append(f"{tid}: missing voxel coordinate export")
+            else:
+                coords=set()
+                for v in voxels:
+                    try:
+                        key=(int(v["x"]),int(v["y"]),int(v["z"]))
+                        if key in coords: errors.append(f"{tid}: duplicate voxel coordinate {key}")
+                        coords.add(key)
+                        if v.get("symbol") not in t.get("symbol_legend",{}): errors.append(f"{tid}: unknown voxel symbol")
+                        expected=t.get("symbol_legend",{}).get(v.get("symbol"),{}).get("block")
+                        if v.get("block")!=expected: errors.append(f"{tid}: voxel block differs from legend at {key}")
+                    except (KeyError,TypeError,ValueError):
+                        errors.append(f"{tid}: malformed voxel record"); break
+                if len(coords)!=t.get("voxel_count"): errors.append(f"{tid}: voxel_count differs from coordinate list")
+                if any(y<0 for x,y,z in coords): errors.append(f"{tid}: voxel below ground origin")
+                if not any(v.get("symbol")=="D" for v in voxels): errors.append(f"{tid}: door voxel missing")
     return errors
 
 def main():
