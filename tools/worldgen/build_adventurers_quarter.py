@@ -50,14 +50,15 @@ def solid_building(c, x1, z1, x2, z2, wall, foundation, roof, height=5):
     # Symmetric front windows; clear openings get glass panes.
     for wx in (x1+3, x2-3):
         c.append(fill(wx, 2, z2, wx, 3, z2, "minecraft:glass_pane"))
-    # Simple stepped roof. Each course is inset by one block.
-    width = min((x2-x1)//2, (z2-z1)//2)
+    # Gable-like stepped roof: courses narrow across X, with a one-block
+    # eave along Z. This keeps the roof inside its own plot and off neighbours.
+    width = (x2-x1)//2
     for layer in range(width + 1):
-        rx1, rz1 = x1-layer, z1-layer
-        rx2, rz2 = x2+layer, z2+layer
+        rx1, rx2 = x1-1+layer, x2+1-layer
+        rz1, rz2 = z1-1, z2+1
         c.append(fill(rx1, height+layer, rz1, rx2, height+layer, rz2, roof))
-    c.append(fill(x1-1, height+width+1, z1-1, x2+1, height+width+1, z2+1,
-                  "minecraft:spruce_slab"))
+    c.append(fill((x1+x2)//2, height+width+1, z1-1,
+                  (x1+x2)//2, height+width+1, z2+1, "minecraft:spruce_slab"))
 
 def build():
     validate_layout()
