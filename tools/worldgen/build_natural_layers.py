@@ -124,13 +124,13 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                 incoming[pz,px]=True
     heads=np.argwhere(stream & ~incoming)
     features=[]
-    visited=set()
     for z0,x0 in heads:
         coords=[]
         z,x=int(z0),int(x0)
-        while z>=0 and (z,x) not in visited:
-            visited.add((z,x))
+        steps=0
+        while z>=0 and steps < h*w:
             coords.append([x,z])
+            steps+=1
             p=int(parent[z,x])
             if p<0: break
             z,x=divmod(p,w)
