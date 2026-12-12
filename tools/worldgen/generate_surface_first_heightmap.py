@@ -27,8 +27,8 @@ SEA_LEVEL = 0.0
 # They are intentionally few and narrow; most of the continent remains lowland
 # or rolling terrain. Coordinates can be revised after reviewing the preview.
 MOUNTAIN_AXES = (
-    ((350.0, 350.0), (535.0, 425.0), 34.0, 76.0),
-    ((790.0, 445.0), (905.0, 555.0), 29.0, 66.0),
+    ((350.0, 350.0), (535.0, 425.0), 42.0, 88.0),
+    ((790.0, 445.0), (905.0, 555.0), 37.0, 80.0),
 )
 
 
@@ -92,28 +92,29 @@ def generate(outline_path: Path, output_dir: Path, seed: int) -> dict:
     regional = smooth_noise(rng, 48.0)
     local = smooth_noise(rng, 13.0)
 
-    # Coast-to-interior rise is deliberately shallow. The base is a broad
-    # lowland surface, not a mountain field.
+    # Coast-to-interior rise is deliberately shallow. Broad and regional
+    # noise adds connected rolling relief to the plains instead of leaving
+    # almost the entire continent as one flat coastal-colour band.
     coast_rise = 5.0 + 17.0 * (1.0 - np.exp(-inside_distance / 95.0))
-    lowland_surface = coast_rise + macro * 5.0 + regional * 2.4 + local * 0.8
+    lowland_surface = coast_rise + macro * 8.0 + regional * 5.0 + local * 1.35
 
     # Two geographically limited systems. Their influence is clipped and
     # faded before reaching the coast so settlement plains remain connected.
     mountains = np.zeros((SIZE, SIZE), dtype=np.float32)
     for axis in MOUNTAIN_AXES:
         mountains += ridge_field(x, z, axis)
-    mountains = np.minimum(mountains, 112.0)
+    mountains = np.minimum(mountains, 128.0)
 
     # Break up the ridge crest with deterministic ridged noise, while keeping
     # the underlying mountain mass coherent and traversable at its margins.
-    crest_variation = np.clip(1.0 + regional * 0.10 + local * 0.035, 0.78, 1.18)
+    crest_variation = np.clip(1.0 + regional * 0.13 + local * 0.045, 0.74, 1.22)
     mountain_height = mountains * crest_variation
 
     # A gentle valley corridor through the central/eastern lowlands prevents
     # the two systems from merging into one continuous wall.
     valley_axis = ((570.0, 430.0), (755.0, 610.0))
     valley_distance = distance_to_segment(x, z, *valley_axis)
-    valley_cut = 11.0 * np.exp(-0.5 * (valley_distance / 48.0) ** 2)
+    valley_cut = 13.0 * np.exp(-0.5 * (valley_distance / 52.0) ** 2)
 
     land_height = lowland_surface + mountain_height - valley_cut
     land_height = gaussian_filter(land_height, sigma=2.0, mode="reflect")
@@ -163,7 +164,7 @@ def generate(outline_path: Path, output_dir: Path, seed: int) -> dict:
     land_heights = heights[land]
     metadata = {
         "map_id": "THERIAN-SURFACE-FIRST",
-        "version": "0.1",
+        "version": "0.2",
         "status": "prototype_not_approved",
         "seed": seed,
         "resolution": [SIZE, SIZE],
@@ -194,6 +195,7 @@ def generate(outline_path: Path, output_dir: Path, seed: int) -> dict:
         "design_constraints": {
             "lowlands_first": True,
             "limited_mountain_systems": 2,
+            "rolling_relief_strengthened": True,
             "ambiguous_sketch_hachures_used_as_mountain_centres": False,
             "continuous_solid_land_and_seabed": True,
             "underground_voids_or_structures_generated": False,
@@ -208,6 +210,7 @@ def generate(outline_path: Path, output_dir: Path, seed: int) -> dict:
         },
         "limitations": [
             "The ridge axes are provisional design choices, not approved map landmarks.",
+            "Rolling-relief amplitudes were increased after preview inspection; verify against the source geography.",
             "This is a heightmap prototype, not a Minecraft save.",
             "Rivers, biome painting, vegetation and settlement grading are not included.",
             "Inspect the preview and settlement buildability before treating this terrain as accepted."
