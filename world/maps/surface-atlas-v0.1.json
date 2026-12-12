@@ -1,8 +1,8 @@
 {
   "schema": "therian.map.atlas.v1",
   "map_id": "THERIAN-SURFACE-ATLAS",
-  "version": "0.1",
-  "status": "design_draft",
+  "version": "0.2",
+  "status": "political-geography-draft",
   "coordinate_system": {
     "type": "local_xz",
     "x_min": 0,
@@ -26,7 +26,8 @@
     "grid_major": 600,
     "unreadable_plus_minus_350_marks_used": false,
     "ambiguous_hachures_used_as_fixed_mountain_centres": false,
-    "internal_sketch_lines_assumed_to_be_rivers": false
+    "internal_sketch_lines_assumed_to_be_rivers": false,
+    "ocean_beyond_continent": "must_be_generated_as_continuous_ocean_chunks; the 1200x1200 atlas is not a world boundary"
   },
   "layers": {
     "landforms": [
@@ -1031,6 +1032,292 @@
         "purpose": "connect northern forest and central plain through low saddle",
         "status": "provisional"
       }
+    ],
+    "political_regions": [
+      {
+        "id": "REALM-WEST",
+        "name": "Западная Марка",
+        "type": "kingdom",
+        "polygon": [
+          [
+            40,
+            455
+          ],
+          [
+            125,
+            405
+          ],
+          [
+            235,
+            385
+          ],
+          [
+            330,
+            400
+          ],
+          [
+            395,
+            455
+          ],
+          [
+            410,
+            545
+          ],
+          [
+            380,
+            650
+          ],
+          [
+            330,
+            735
+          ],
+          [
+            260,
+            820
+          ],
+          [
+            160,
+            860
+          ],
+          [
+            90,
+            790
+          ],
+          [
+            45,
+            680
+          ]
+        ],
+        "identity": "смешанные леса, речной бассейн, пойменные луга и западные переправы",
+        "border_basis": "западные водоразделы и речные долины",
+        "status": "draft"
+      },
+      {
+        "id": "REALM-NORTH",
+        "name": "Северное Королевство",
+        "type": "kingdom",
+        "polygon": [
+          [
+            270,
+            290
+          ],
+          [
+            390,
+            270
+          ],
+          [
+            510,
+            300
+          ],
+          [
+            630,
+            340
+          ],
+          [
+            760,
+            380
+          ],
+          [
+            790,
+            455
+          ],
+          [
+            750,
+            535
+          ],
+          [
+            680,
+            575
+          ],
+          [
+            585,
+            565
+          ],
+          [
+            500,
+            510
+          ],
+          [
+            415,
+            485
+          ],
+          [
+            350,
+            440
+          ],
+          [
+            300,
+            385
+          ]
+        ],
+        "identity": "хвойные леса, низкое плато, каменный кряж и два перевала",
+        "border_basis": "водоразделы и седловины центрально-северной возвышенности",
+        "status": "draft"
+      },
+      {
+        "id": "REALM-EAST",
+        "name": "Восточная Корона",
+        "type": "kingdom",
+        "polygon": [
+          [
+            735,
+            390
+          ],
+          [
+            850,
+            370
+          ],
+          [
+            970,
+            350
+          ],
+          [
+            1080,
+            315
+          ],
+          [
+            1140,
+            285
+          ],
+          [
+            1110,
+            390
+          ],
+          [
+            1050,
+            485
+          ],
+          [
+            1030,
+            600
+          ],
+          [
+            1080,
+            710
+          ],
+          [
+            1120,
+            790
+          ],
+          [
+            1070,
+            860
+          ],
+          [
+            970,
+            895
+          ],
+          [
+            850,
+            875
+          ],
+          [
+            760,
+            835
+          ],
+          [
+            690,
+            760
+          ],
+          [
+            660,
+            650
+          ],
+          [
+            710,
+            560
+          ],
+          [
+            760,
+            500
+          ]
+        ],
+        "identity": "каменистые предгорья, редколесья, бухты и восточный береговой тракт",
+        "border_basis": "восточные водоразделы и прибрежные рубежи",
+        "status": "draft"
+      },
+      {
+        "id": "FREE-CITY",
+        "name": "Город авантюристов — вольная территория",
+        "type": "independent_city_territory",
+        "polygon": [
+          [
+            715,
+            755
+          ],
+          [
+            770,
+            720
+          ],
+          [
+            865,
+            725
+          ],
+          [
+            950,
+            765
+          ],
+          [
+            1000,
+            825
+          ],
+          [
+            960,
+            875
+          ],
+          [
+            865,
+            885
+          ],
+          [
+            775,
+            850
+          ]
+        ],
+        "identity": "самостоятельная область с сельскими подходами, дорогами и пригородной территорией; не столица королевства",
+        "status": "draft"
+      },
+      {
+        "id": "MARCH-FRONTIER",
+        "name": "Пограничье",
+        "type": "frontier_march",
+        "polygon": [
+          [
+            430,
+            660
+          ],
+          [
+            500,
+            625
+          ],
+          [
+            565,
+            650
+          ],
+          [
+            620,
+            715
+          ],
+          [
+            600,
+            790
+          ],
+          [
+            535,
+            835
+          ],
+          [
+            455,
+            810
+          ],
+          [
+            410,
+            740
+          ]
+        ],
+        "identity": "малонаселённая буферная территория, экспедиционные пути и спорные рубежи",
+        "status": "draft"
+      }
     ]
   },
   "acceptance": {
@@ -1038,6 +1325,7 @@
     "river_downhill_validation_required": true,
     "settlement_slope_and_buildable_area_validation_required": true,
     "biome_transition_validation_required": true,
-    "all_locations_provisional_until_terrain_review": true
+    "all_locations_provisional_until_terrain_review": true,
+    "infinite_ocean_generator_required": true
   }
 }
