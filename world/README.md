@@ -8,6 +8,7 @@
 - [07 — Дорожная карта](07-worldbuilding-roadmap.md)
 - [20 — Словарь и реестр решений](20-glossary-and-decision-register.md)
 - [21 — Сводный индекс и критерии завершения](21-world-documentation-master-index.md)
+- [22 — Перенос условных знаков](22-source-symbols-transcription.md)
 
 ## Документы по разделам
 
@@ -38,6 +39,8 @@
 ### Карты
 - [Координатная подложка 1200 × 1200](maps/coordinate-grid-1200.svg)
 - [Контур континента v0.2](maps/continent-outline-v0.2.svg)
+- [Контур континента v0.3 — трассировка по верхнему эскизу](maps/continent-outline-v0.3.svg)
+- [Условные знаки исходного эскиза](maps/source-symbols-v0.1.svg)
 - [Каркас высот суши v0.1](maps/elevation-skeleton-v0.1.svg)
 - [Подводный рельеф v0.1](maps/underwater-relief-v0.1.svg)
 
