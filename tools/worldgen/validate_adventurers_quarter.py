@@ -32,11 +32,14 @@ def validate(data):
     for route in data.get("public_routes", []):
         if route.get("clear_width", 0) < 2:
             errors.append(f'{route["id"]}: route narrower than 2 blocks')
-        for point in (route["from"], route["to"]):
+        waypoints = route.get("waypoints", [])
+        if len(waypoints) < 2:
+            errors.append(f'{route["id"]}: route needs at least two waypoints')
+        for point in waypoints:
             x, z = point
             if not (bounds["x_min"] <= x <= bounds["x_max"]
                     and bounds["z_min"] <= z <= bounds["z_max"]):
-                errors.append(f'{route["id"]}: endpoint outside quarter')
+                errors.append(f'{route["id"]}: waypoint outside quarter')
     for poi in data.get("interaction_points", []):
         if poi.get("building") not in ids:
             errors.append(f'{poi["id"]}: unknown building {poi.get("building")}')
