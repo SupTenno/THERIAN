@@ -1,0 +1,1331 @@
+{
+  "schema": "therian.map.atlas.v1",
+  "map_id": "THERIAN-SURFACE-ATLAS",
+  "version": "0.2",
+  "status": "political-geography-draft",
+  "coordinate_system": {
+    "type": "local_xz",
+    "x_min": 0,
+    "x_max": 1200,
+    "z_min": 0,
+    "z_max": 1200,
+    "unit": "Minecraft block",
+    "origin_game_coordinates": "not_set",
+    "compass_orientation": "not_confirmed"
+  },
+  "source_basis": [
+    "world/09-source-sketch-analysis.md",
+    "world/08-terrain-skeleton-draft.md",
+    "world/10-elevation-map-method.md",
+    "world/24-player-first-world-design-principles.md"
+  ],
+  "rules": {
+    "one_irregular_continent": true,
+    "ocean_around_all_sides": true,
+    "grid_minor": 100,
+    "grid_major": 600,
+    "unreadable_plus_minus_350_marks_used": false,
+    "ambiguous_hachures_used_as_fixed_mountain_centres": false,
+    "internal_sketch_lines_assumed_to_be_rivers": false,
+    "ocean_beyond_continent": "must_be_generated_as_continuous_ocean_chunks; the 1200x1200 atlas is not a world boundary"
+  },
+  "layers": {
+    "landforms": [
+      {
+        "id": "LF-01",
+        "type": "broad_lowland",
+        "name": "Западная низменность",
+        "bbox": [
+          80,
+          360,
+          440,
+          900
+        ],
+        "elevation_relative": [
+          4,
+          28
+        ],
+        "shape": "wide open rolling basin",
+        "role": "large buildable travel and settlement region",
+        "status": "proposed"
+      },
+      {
+        "id": "LF-02",
+        "type": "lowland_plain",
+        "name": "Центральная равнина",
+        "bbox": [
+          390,
+          390,
+          790,
+          790
+        ],
+        "elevation_relative": [
+          8,
+          32
+        ],
+        "shape": "broad connected plain with shallow undulations",
+        "role": "main overland corridor; preserve large buildable patches",
+        "status": "proposed"
+      },
+      {
+        "id": "LF-03",
+        "type": "mountain_system",
+        "name": "Западный каменный кряж",
+        "bbox": [
+          300,
+          285,
+          565,
+          470
+        ],
+        "elevation_relative": [
+          28,
+          105
+        ],
+        "shape": "one broken ridge with foothills and two passes; not a row of cones",
+        "role": "western skyline and watershed divide",
+        "status": "proposed"
+      },
+      {
+        "id": "LF-04",
+        "type": "foothills",
+        "name": "Восточные предгорья",
+        "bbox": [
+          735,
+          390,
+          975,
+          650
+        ],
+        "elevation_relative": [
+          20,
+          62
+        ],
+        "shape": "rolling uplands with isolated rocky shoulders",
+        "role": "transition between plain and eastern ridge",
+        "status": "proposed"
+      },
+      {
+        "id": "LF-05",
+        "type": "mountain_group",
+        "name": "Восточная горная группа",
+        "bbox": [
+          790,
+          420,
+          930,
+          575
+        ],
+        "elevation_relative": [
+          35,
+          98
+        ],
+        "shape": "compact asymmetric massif with a traversable southern saddle",
+        "role": "regional landmark, not a continent-wide wall",
+        "status": "proposed"
+      },
+      {
+        "id": "LF-06",
+        "type": "southern_coastal_lowland",
+        "name": "Южная береговая низина",
+        "bbox": [
+          500,
+          740,
+          1040,
+          900
+        ],
+        "elevation_relative": [
+          3,
+          24
+        ],
+        "shape": "low coastal plain, estuary mouths and sheltered bays",
+        "role": "port and settlement search region",
+        "status": "proposed"
+      },
+      {
+        "id": "LF-07",
+        "type": "northern_upland",
+        "name": "Северное плато",
+        "bbox": [
+          180,
+          290,
+          810,
+          430
+        ],
+        "elevation_relative": [
+          18,
+          48
+        ],
+        "shape": "low broken plateau, not continuous high mountains",
+        "role": "forest headwaters and distant horizon",
+        "status": "proposed"
+      }
+    ],
+    "hydrology": [
+      {
+        "id": "RIV-01",
+        "name": "Западная река",
+        "type": "major_river",
+        "path": [
+          [
+            440,
+            380
+          ],
+          [
+            390,
+            430
+          ],
+          [
+            330,
+            500
+          ],
+          [
+            260,
+            570
+          ],
+          [
+            190,
+            640
+          ],
+          [
+            90,
+            690
+          ],
+          [
+            40,
+            690
+          ]
+        ],
+        "outlet": "west-southwest coast",
+        "role": "valley route, two bridge candidates, western estuary",
+        "status": "proposed_corridor_requires_height_and_outlet_validation"
+      },
+      {
+        "id": "RIV-02",
+        "name": "Центральная река",
+        "type": "major_river",
+        "path": [
+          [
+            850,
+            500
+          ],
+          [
+            890,
+            560
+          ],
+          [
+            930,
+            620
+          ],
+          [
+            970,
+            690
+          ],
+          [
+            1030,
+            760
+          ],
+          [
+            1070,
+            820
+          ],
+          [
+            1120,
+            840
+          ]
+        ],
+        "outlet": "southern coast",
+        "role": "main trade corridor, broad floodplain, one major crossing near lower plain",
+        "status": "proposed_corridor_requires_height_and_outlet_validation"
+      },
+      {
+        "id": "RIV-03",
+        "name": "Восточная река",
+        "type": "secondary_river",
+        "path": [
+          [
+            550,
+            390
+          ],
+          [
+            580,
+            450
+          ],
+          [
+            590,
+            520
+          ],
+          [
+            580,
+            600
+          ],
+          [
+            570,
+            680
+          ],
+          [
+            600,
+            760
+          ],
+          [
+            680,
+            830
+          ],
+          [
+            700,
+            910
+          ]
+        ],
+        "outlet": "southeast coast",
+        "role": "eastern valley and coastal wetlands",
+        "status": "proposed_corridor_requires_height_and_outlet_validation"
+      },
+      {
+        "id": "LAKE-01",
+        "name": "Верхнее озеро",
+        "type": "lake_candidate",
+        "bbox": [
+          480,
+          420,
+          555,
+          475
+        ],
+        "role": "headwater basin; only retain if height model supports a closed basin",
+        "status": "conditional"
+      }
+    ],
+    "natural_regions": [
+      {
+        "id": "BIO-01",
+        "name": "Западные смешанные леса",
+        "bbox": [
+          90,
+          430,
+          380,
+          850
+        ],
+        "biome_family": "temperate_mixed_forest",
+        "density": "medium_to_dense",
+        "composition": [
+          "oak",
+          "spruce",
+          "birch"
+        ],
+        "terrain": "low rolling ground and river margins",
+        "status": "proposed",
+        "polygon": [
+          [
+            90,
+            450
+          ],
+          [
+            145,
+            410
+          ],
+          [
+            250,
+            390
+          ],
+          [
+            340,
+            420
+          ],
+          [
+            375,
+            505
+          ],
+          [
+            350,
+            600
+          ],
+          [
+            315,
+            710
+          ],
+          [
+            250,
+            830
+          ],
+          [
+            160,
+            865
+          ],
+          [
+            95,
+            780
+          ],
+          [
+            60,
+            650
+          ]
+        ]
+      },
+      {
+        "id": "BIO-02",
+        "name": "Северные хвойные леса",
+        "bbox": [
+          250,
+          290,
+          790,
+          420
+        ],
+        "biome_family": "cool_conifer_forest",
+        "density": "dense patches with clearings",
+        "composition": [
+          "spruce",
+          "pine"
+        ],
+        "terrain": "low plateau and headwaters",
+        "status": "proposed",
+        "polygon": [
+          [
+            250,
+            300
+          ],
+          [
+            360,
+            285
+          ],
+          [
+            470,
+            305
+          ],
+          [
+            565,
+            340
+          ],
+          [
+            690,
+            365
+          ],
+          [
+            790,
+            405
+          ],
+          [
+            750,
+            445
+          ],
+          [
+            620,
+            430
+          ],
+          [
+            520,
+            415
+          ],
+          [
+            405,
+            400
+          ],
+          [
+            300,
+            420
+          ]
+        ]
+      },
+      {
+        "id": "BIO-03",
+        "name": "Центральные перелески",
+        "bbox": [
+          390,
+          450,
+          790,
+          760
+        ],
+        "biome_family": "forest_meadow_mosaic",
+        "density": "open woodland with meadow corridors",
+        "composition": [
+          "oak",
+          "birch"
+        ],
+        "terrain": "plains and shallow valleys",
+        "status": "proposed",
+        "polygon": [
+          [
+            390,
+            455
+          ],
+          [
+            485,
+            435
+          ],
+          [
+            580,
+            460
+          ],
+          [
+            680,
+            455
+          ],
+          [
+            780,
+            500
+          ],
+          [
+            795,
+            600
+          ],
+          [
+            735,
+            690
+          ],
+          [
+            640,
+            740
+          ],
+          [
+            530,
+            735
+          ],
+          [
+            430,
+            680
+          ],
+          [
+            370,
+            585
+          ]
+        ]
+      },
+      {
+        "id": "BIO-04",
+        "name": "Восточные каменистые редколесья",
+        "bbox": [
+          790,
+          420,
+          1000,
+          690
+        ],
+        "biome_family": "rocky_upland_woodland",
+        "density": "sparse",
+        "composition": [
+          "spruce",
+          "birch"
+        ],
+        "terrain": "foothills and mountain shoulders",
+        "status": "proposed",
+        "polygon": [
+          [
+            790,
+            420
+          ],
+          [
+            875,
+            395
+          ],
+          [
+            960,
+            405
+          ],
+          [
+            1010,
+            465
+          ],
+          [
+            980,
+            555
+          ],
+          [
+            1000,
+            650
+          ],
+          [
+            935,
+            700
+          ],
+          [
+            850,
+            660
+          ],
+          [
+            790,
+            570
+          ]
+        ]
+      },
+      {
+        "id": "BIO-05",
+        "name": "Южные прибрежные леса",
+        "bbox": [
+          520,
+          735,
+          1050,
+          890
+        ],
+        "biome_family": "temperate_coastal_forest",
+        "density": "medium",
+        "composition": [
+          "oak",
+          "birch"
+        ],
+        "terrain": "coastal plain, wet ground and estuaries",
+        "status": "proposed",
+        "polygon": [
+          [
+            500,
+            745
+          ],
+          [
+            590,
+            720
+          ],
+          [
+            700,
+            755
+          ],
+          [
+            810,
+            780
+          ],
+          [
+            930,
+            800
+          ],
+          [
+            1040,
+            835
+          ],
+          [
+            990,
+            880
+          ],
+          [
+            880,
+            900
+          ],
+          [
+            740,
+            875
+          ],
+          [
+            620,
+            850
+          ],
+          [
+            535,
+            815
+          ]
+        ]
+      },
+      {
+        "id": "BIO-06",
+        "name": "Высокогорные каменные участки",
+        "bbox": [
+          320,
+          300,
+          940,
+          590
+        ],
+        "biome_family": "alpine_rock",
+        "density": "minimal",
+        "composition": [
+          "stone",
+          "exposed_rock",
+          "sparse_spruce"
+        ],
+        "terrain": "only ridge crests and steep shoulders",
+        "status": "proposed",
+        "polygon": [
+          [
+            300,
+            345
+          ],
+          [
+            370,
+            325
+          ],
+          [
+            445,
+            350
+          ],
+          [
+            520,
+            385
+          ],
+          [
+            535,
+            420
+          ],
+          [
+            475,
+            440
+          ],
+          [
+            405,
+            425
+          ],
+          [
+            345,
+            400
+          ]
+        ]
+      }
+    ],
+    "settlement_search_areas": [
+      {
+        "id": "SET-ADV",
+        "name": "Город авантюристов",
+        "source_note": "One city is legible in the source list; southern/southeastern building group is visible but its exact identity and position are uncertain.",
+        "search_bbox": [
+          700,
+          760,
+          1010,
+          890
+        ],
+        "criteria": [
+          "broad stable ground",
+          "river or sheltered coast access",
+          "several approach routes",
+          "room for expansion"
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            715,
+            785
+          ],
+          [
+            760,
+            755
+          ],
+          [
+            850,
+            750
+          ],
+          [
+            930,
+            780
+          ],
+          [
+            990,
+            830
+          ],
+          [
+            955,
+            870
+          ],
+          [
+            850,
+            875
+          ],
+          [
+            770,
+            850
+          ]
+        ]
+      },
+      {
+        "id": "SET-KINGDOM-01",
+        "name": "Королевство I",
+        "search_bbox": [
+          120,
+          440,
+          350,
+          680
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            135,
+            470
+          ],
+          [
+            185,
+            440
+          ],
+          [
+            265,
+            445
+          ],
+          [
+            325,
+            490
+          ],
+          [
+            315,
+            610
+          ],
+          [
+            255,
+            660
+          ],
+          [
+            165,
+            640
+          ],
+          [
+            125,
+            560
+          ]
+        ]
+      },
+      {
+        "id": "SET-KINGDOM-02",
+        "name": "Королевство II",
+        "search_bbox": [
+          450,
+          300,
+          700,
+          420
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            465,
+            320
+          ],
+          [
+            520,
+            305
+          ],
+          [
+            625,
+            320
+          ],
+          [
+            680,
+            365
+          ],
+          [
+            655,
+            405
+          ],
+          [
+            545,
+            410
+          ],
+          [
+            475,
+            385
+          ]
+        ]
+      },
+      {
+        "id": "SET-KINGDOM-03",
+        "name": "Королевство III",
+        "search_bbox": [
+          850,
+          520,
+          1040,
+          740
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            860,
+            535
+          ],
+          [
+            915,
+            515
+          ],
+          [
+            990,
+            550
+          ],
+          [
+            1015,
+            620
+          ],
+          [
+            975,
+            690
+          ],
+          [
+            900,
+            680
+          ],
+          [
+            855,
+            615
+          ]
+        ]
+      },
+      {
+        "id": "SET-VILLAGE",
+        "name": "Деревня",
+        "search_bbox": [
+          360,
+          700,
+          520,
+          830
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            370,
+            720
+          ],
+          [
+            420,
+            700
+          ],
+          [
+            485,
+            715
+          ],
+          [
+            515,
+            770
+          ],
+          [
+            480,
+            820
+          ],
+          [
+            410,
+            825
+          ],
+          [
+            365,
+            780
+          ]
+        ]
+      },
+      {
+        "id": "SET-TOWER",
+        "name": "Торговая башня",
+        "search_bbox": [
+          600,
+          650,
+          760,
+          790
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            610,
+            655
+          ],
+          [
+            660,
+            640
+          ],
+          [
+            715,
+            665
+          ],
+          [
+            725,
+            720
+          ],
+          [
+            675,
+            745
+          ],
+          [
+            625,
+            710
+          ]
+        ]
+      },
+      {
+        "id": "SET-TEMPLE",
+        "name": "Храм",
+        "search_bbox": [
+          250,
+          330,
+          430,
+          470
+        ],
+        "status": "search_area_only",
+        "search_polygon": [
+          [
+            260,
+            350
+          ],
+          [
+            310,
+            330
+          ],
+          [
+            385,
+            350
+          ],
+          [
+            410,
+            400
+          ],
+          [
+            365,
+            440
+          ],
+          [
+            295,
+            420
+          ]
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "id": "ROUTE-WEST",
+        "type": "regional_trail",
+        "corridor": [
+          [
+            300,
+            560
+          ],
+          [
+            380,
+            600
+          ],
+          [
+            470,
+            625
+          ],
+          [
+            570,
+            650
+          ]
+        ],
+        "purpose": "west lowland to central crossing",
+        "status": "provisional"
+      },
+      {
+        "id": "ROUTE-CENTRAL",
+        "type": "trade_road",
+        "corridor": [
+          [
+            520,
+            780
+          ],
+          [
+            600,
+            740
+          ],
+          [
+            690,
+            700
+          ],
+          [
+            790,
+            665
+          ],
+          [
+            890,
+            640
+          ]
+        ],
+        "purpose": "southern settlements to eastern uplands",
+        "status": "provisional"
+      },
+      {
+        "id": "ROUTE-NORTH",
+        "type": "mountain_pass_trail",
+        "corridor": [
+          [
+            470,
+            410
+          ],
+          [
+            560,
+            445
+          ],
+          [
+            650,
+            470
+          ],
+          [
+            750,
+            500
+          ]
+        ],
+        "purpose": "connect northern forest and central plain through low saddle",
+        "status": "provisional"
+      }
+    ],
+    "political_regions": [
+      {
+        "id": "REALM-WEST",
+        "name": "Западная Марка",
+        "type": "kingdom",
+        "polygon": [
+          [
+            40,
+            455
+          ],
+          [
+            125,
+            405
+          ],
+          [
+            235,
+            385
+          ],
+          [
+            330,
+            400
+          ],
+          [
+            395,
+            455
+          ],
+          [
+            410,
+            545
+          ],
+          [
+            380,
+            650
+          ],
+          [
+            330,
+            735
+          ],
+          [
+            260,
+            820
+          ],
+          [
+            160,
+            860
+          ],
+          [
+            90,
+            790
+          ],
+          [
+            45,
+            680
+          ]
+        ],
+        "identity": "смешанные леса, речной бассейн, пойменные луга и западные переправы",
+        "border_basis": "западные водоразделы и речные долины",
+        "status": "draft"
+      },
+      {
+        "id": "REALM-NORTH",
+        "name": "Северное Королевство",
+        "type": "kingdom",
+        "polygon": [
+          [
+            270,
+            290
+          ],
+          [
+            390,
+            270
+          ],
+          [
+            510,
+            300
+          ],
+          [
+            630,
+            340
+          ],
+          [
+            760,
+            380
+          ],
+          [
+            790,
+            455
+          ],
+          [
+            750,
+            535
+          ],
+          [
+            680,
+            575
+          ],
+          [
+            585,
+            565
+          ],
+          [
+            500,
+            510
+          ],
+          [
+            415,
+            485
+          ],
+          [
+            350,
+            440
+          ],
+          [
+            300,
+            385
+          ]
+        ],
+        "identity": "хвойные леса, низкое плато, каменный кряж и два перевала",
+        "border_basis": "водоразделы и седловины центрально-северной возвышенности",
+        "status": "draft"
+      },
+      {
+        "id": "REALM-EAST",
+        "name": "Восточная Корона",
+        "type": "kingdom",
+        "polygon": [
+          [
+            735,
+            390
+          ],
+          [
+            850,
+            370
+          ],
+          [
+            970,
+            350
+          ],
+          [
+            1080,
+            315
+          ],
+          [
+            1140,
+            285
+          ],
+          [
+            1110,
+            390
+          ],
+          [
+            1050,
+            485
+          ],
+          [
+            1030,
+            600
+          ],
+          [
+            1080,
+            710
+          ],
+          [
+            1120,
+            790
+          ],
+          [
+            1070,
+            860
+          ],
+          [
+            970,
+            895
+          ],
+          [
+            850,
+            875
+          ],
+          [
+            760,
+            835
+          ],
+          [
+            690,
+            760
+          ],
+          [
+            660,
+            650
+          ],
+          [
+            710,
+            560
+          ],
+          [
+            760,
+            500
+          ]
+        ],
+        "identity": "каменистые предгорья, редколесья, бухты и восточный береговой тракт",
+        "border_basis": "восточные водоразделы и прибрежные рубежи",
+        "status": "draft"
+      },
+      {
+        "id": "FREE-CITY",
+        "name": "Город авантюристов — вольная территория",
+        "type": "independent_city_territory",
+        "polygon": [
+          [
+            715,
+            755
+          ],
+          [
+            770,
+            720
+          ],
+          [
+            865,
+            725
+          ],
+          [
+            950,
+            765
+          ],
+          [
+            1000,
+            825
+          ],
+          [
+            960,
+            875
+          ],
+          [
+            865,
+            885
+          ],
+          [
+            775,
+            850
+          ]
+        ],
+        "identity": "самостоятельная область с сельскими подходами, дорогами и пригородной территорией; не столица королевства",
+        "status": "draft"
+      },
+      {
+        "id": "MARCH-FRONTIER",
+        "name": "Пограничье",
+        "type": "frontier_march",
+        "polygon": [
+          [
+            430,
+            660
+          ],
+          [
+            500,
+            625
+          ],
+          [
+            565,
+            650
+          ],
+          [
+            620,
+            715
+          ],
+          [
+            600,
+            790
+          ],
+          [
+            535,
+            835
+          ],
+          [
+            455,
+            810
+          ],
+          [
+            410,
+            740
+          ]
+        ],
+        "identity": "малонаселённая буферная территория, экспедиционные пути и спорные рубежи",
+        "status": "draft"
+      }
+    ]
+  },
+  "acceptance": {
+    "terrain_height_validation_required": true,
+    "river_downhill_validation_required": true,
+    "settlement_slope_and_buildable_area_validation_required": true,
+    "biome_transition_validation_required": true,
+    "all_locations_provisional_until_terrain_review": true,
+    "infinite_ocean_generator_required": true
+  }
+}

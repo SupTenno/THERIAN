@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+<defs>
+<pattern id="grid" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M6 0H0V6" fill="none" stroke="#9aa3a8" stroke-width=".45" opacity=".65"/></pattern>
+<style>
+.bg{fill:#f3f1eb}.card{fill:#faf9f5;stroke:#454b4e;stroke-width:2}.title{font:700 22px sans-serif;fill:#202629}.sub{font:13px sans-serif;fill:#41494c}.dim{font:12px monospace;fill:#202629}.wall{fill:#858d8d;stroke:#30383b;stroke-width:2}.roof{fill:#58646a;stroke:#273238;stroke-width:2}.wood{fill:#9b7655;stroke:#3c332c;stroke-width:2}.stone{fill:#a5aaa6;stroke:#394246;stroke-width:2}.void{fill:#faf9f5;stroke:#394246;stroke-width:1.5}.label{font:12px sans-serif;fill:#30383b}.small{font:11px sans-serif;fill:#596165}
+</style></defs>
+<rect class="bg" width="1600" height="1000"/>
+<text x="36" y="42" class="title" font-size="30">THERIAN — BLOCK-GRID ARCHITECTURAL SKETCHES v0.1</text>
+<text x="36" y="68" class="sub">Orthographic study • all dimensions in Minecraft blocks • grid pitch = 6 px • front elevations use the same scale as plans</text>
+
+<g transform="translate(30,95)">
+<rect class="card" width="296" height="850" rx="5"/><text x="16" y="32" class="title">A. Rural house</text><text x="16" y="54" class="sub">Envelope 11 × 13 • 1 floor + loft</text>
+<text x="16" y="88" class="label">PLAN — roof/eaves envelope</text>
+<rect x="90" y="105" width="66" height="78" fill="url(#grid)" stroke="#30383b" stroke-width="2"/>
+<rect x="96" y="111" width="54" height="66" class="wood"/><rect x="120" y="111" width="6" height="66" class="void"/>
+<text x="16" y="207" class="dim">11 × 13 max • 9 × 11 wall footprint</text>
+<text x="16" y="245" class="label">FRONT ELEVATION — same 6 px/block</text>
+<path d="M90 410V374L123 356L156 374V410Z" class="wood"/>
+<path d="M90 374L123 356L156 374L150 380L123 365L96 380Z" class="roof"/>
+<rect x="117" y="386" width="12" height="24" class="void"/><rect x="99" y="380" width="9" height="12" class="void"/><rect x="138" y="380" width="9" height="12" class="void"/>
+<text x="16" y="438" class="dim">11 blocks wide • eaves 6 • ridge 9</text>
+<text x="16" y="480" class="label">FORM NOTES</text><text x="16" y="505" class="small">Stone plinth / spruce frame</text><text x="16" y="525" class="small">Two slopes, 1-block eaves</text><text x="16" y="545" class="small">Porch and chimney vary by plot</text>
+</g>
+
+<g transform="translate(342,95)">
+<rect class="card" width="296" height="850" rx="5"/><text x="16" y="32" class="title">B. Kingdom civic hall</text><text x="16" y="54" class="sub">Envelope 19 × 25 • public building</text>
+<text x="16" y="88" class="label">PLAN — envelope</text>
+<rect x="91" y="105" width="114" height="150" fill="url(#grid)" stroke="#30383b" stroke-width="2"/>
+<rect x="103" y="117" width="90" height="126" class="stone"/><rect x="145" y="117" width="12" height="126" class="void"/>
+<rect x="91" y="105" width="12" height="12" class="wall"/><rect x="193" y="105" width="12" height="12" class="wall"/>
+<text x="16" y="278" class="dim">19 × 25 max • 15 × 21 main footprint</text>
+<text x="16" y="315" class="label">FRONT ELEVATION — same 6 px/block</text>
+<rect x="91" y="413" width="114" height="42" class="stone"/>
+<path d="M91 413L148 383L205 413Z" class="roof"/>
+<rect x="142" y="431" width="12" height="24" class="void"/><rect x="109" y="425" width="12" height="12" class="void"/><rect x="175" y="425" width="12" height="12" class="void"/>
+<text x="16" y="485" class="dim">19 blocks wide • eaves 7 • ridge 12</text>
+<text x="16" y="525" class="label">FORM NOTES</text><text x="16" y="550" class="small">Central entrance bay + side bays</text><text x="16" y="570" class="small">Main roof and lower side wings</text><text x="16" y="590" class="small">Stone piers; avoid plain box mass</text>
+</g>
+
+<g transform="translate(654,95)">
+<rect class="card" width="296" height="850" rx="5"/><text x="16" y="32" class="title">C. Adventurers' guild</text><text x="16" y="54" class="sub">Envelope 23 × 29 • hall + service wing</text>
+<text x="16" y="88" class="label">PLAN — envelope</text>
+<rect x="77" y="105" width="138" height="174" fill="url(#grid)" stroke="#30383b" stroke-width="2"/>
+<rect x="89" y="117" width="114" height="150" class="wood"/><rect x="125" y="117" width="42" height="150" class="void"/>
+<rect x="77" y="105" width="30" height="30" class="wall"/>
+<text x="16" y="302" class="dim">23 × 29 max • 19 × 25 main footprint</text>
+<text x="16" y="337" class="label">FRONT ELEVATION — same 6 px/block</text>
+<rect x="77" y="444" width="138" height="48" class="wood"/>
+<path d="M77 444L146 408L215 444Z" class="roof"/>
+<path d="M77 456L98 438L119 456Z" class="roof"/>
+<rect x="137" y="456" width="18" height="36" class="void"/>
+<text x="16" y="520" class="dim">23 blocks wide • eaves 8 • ridge 14</text>
+<text x="16" y="555" class="label">FORM NOTES</text><text x="16" y="580" class="small">High central gable + lower cross-wing</text><text x="16" y="600" class="small">Roof intersection needs section detail</text><text x="16" y="620" class="small">Wide porch; visible guild entrance</text>
+</g>
+
+<g transform="translate(966,95)">
+<rect class="card" width="296" height="850" rx="5"/><text x="16" y="32" class="title">D. Trading tower</text><text x="16" y="54" class="sub">Envelope 13 × 13 • landmark</text>
+<text x="16" y="88" class="label">PLAN — envelope</text>
+<rect x="105" y="105" width="78" height="78" fill="url(#grid)" stroke="#30383b" stroke-width="2"/>
+<rect x="117" y="117" width="54" height="54" class="stone"/><rect x="105" y="105" width="12" height="12" class="wall"/><rect x="171" y="105" width="12" height="12" class="wall"/>
+<text x="16" y="207" class="dim">13 × 13 max • 9 × 9 shaft</text>
+<text x="16" y="245" class="label">FRONT ELEVATION — same 6 px/block</text>
+<rect x="105" y="306" width="78" height="186" class="stone"/>
+<rect x="123" y="330" width="12" height="24" class="void"/><rect x="153" y="330" width="12" height="24" class="void"/>
+<rect x="123" y="390" width="12" height="24" class="void"/><rect x="153" y="390" width="12" height="24" class="void"/>
+<path d="M105 306L144 264L183 306Z" class="roof"/>
+<text x="16" y="520" class="dim">13 blocks wide • parapet 31 • top 38</text>
+<text x="16" y="555" class="label">FORM NOTES</text><text x="16" y="580" class="small">Stepped shaft and vertical windows</text><text x="16" y="600" class="small">Choose roof OR parapet language</text><text x="16" y="620" class="small">Stone mass with timber accents</text>
+</g>
+
+<g transform="translate(1278,95)">
+<rect class="card" width="292" height="850" rx="5"/><text x="16" y="32" class="title">E. Temple</text><text x="16" y="54" class="sub">Envelope 25 × 31 • civic landmark</text>
+<text x="16" y="88" class="label">PLAN — envelope</text>
+<rect x="67" y="105" width="150" height="186" fill="url(#grid)" stroke="#30383b" stroke-width="2"/>
+<rect x="85" y="123" width="114" height="150" class="stone"/><rect x="121" y="123" width="42" height="150" class="void"/>
+<text x="16" y="314" class="dim">25 × 31 max • 19 × 25 main footprint</text>
+<text x="16" y="346" class="label">FRONT ELEVATION — same 6 px/block</text>
+<rect x="67" y="444" width="150" height="48" class="stone"/>
+<path d="M67 444L142 408L217 444Z" class="roof"/>
+<rect x="130" y="456" width="24" height="36" class="void"/>
+<text x="16" y="520" class="dim">25 blocks wide • eaves 8 • ridge 14</text>
+<text x="16" y="555" class="label">FORM NOTES</text><text x="16" y="580" class="small">Portico and broad stair approach</text><text x="16" y="600" class="small">Nave + lower side roof masses</text><text x="16" y="620" class="small">Rear apse resolved in plan stage</text>
+</g>
+<text x="36" y="975" class="small">All front elevation widths now match the stated maximum envelope at 6 px/block. Silhouettes remain concept studies; roof states and junctions are detailed before construction.</text>
+</svg>
