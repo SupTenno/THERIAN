@@ -59,7 +59,8 @@ def main():
         rid=reg["properties"]["id"]
         # Reuse existing atlas polygons as natural-region boundaries.
         features.append({"type":"Feature","properties":{"id":rid,"annotation":"natural_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":reg["geometry"]})
-        mask=data["region_id"]==[r["properties"]["id"] for r in regions].index(reg)
+        region_ids=[r["properties"]["id"] for r in regions]
+        mask=data["region_id"]==region_ids.index(rid)
         # Greedy separated candidates, ranked by gentle relief and freshwater access.
         score=np.where(land & mask,settle_score,-1)
         chosen=[]
