@@ -137,7 +137,7 @@ def generate(outline_path: Path, output_dir: Path, seed: int) -> dict:
     heightmap_path = output_dir / "therian-surface-first-heightmap-16bit.png"
     preview_path = output_dir / "therian-surface-first-preview.png"
     metadata_path = output_dir / "therian-surface-first-metadata.json"
-    Image.fromarray(encoded, mode="I;16").save(heightmap_path)
+    Image.fromarray(encoded).save(heightmap_path)
 
     # Neutral, readable hypsometric preview. Water and terrain are separated
     # by elevation bands; the image is a review aid, not a texture export.
