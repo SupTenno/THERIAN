@@ -161,7 +161,7 @@ def render_preview(height: np.ndarray, land: np.ndarray, outline: list[tuple[int
             draw.polygon(pts, fill=(77, 115, 82, 32), outline=(188, 194, 160, 105))
             cx = int(sum(p[0] for p in polygon) / len(polygon))
             cz = int(sum(p[1] for p in polygon) / len(polygon))
-            draw.text((cx, cz), region["name"], fill=(245, 242, 220, 225))
+            draw.text((cx, cz), region["id"], fill=(245, 242, 220, 225))
     for area in atlas["layers"]["settlement_search_areas"]:
         polygon = area.get("search_polygon")
         if polygon:
@@ -169,7 +169,7 @@ def render_preview(height: np.ndarray, land: np.ndarray, outline: list[tuple[int
             draw.line(pts + [pts[0]], fill=(239, 210, 143, 230), width=2)
             cx = int(sum(p[0] for p in polygon) / len(polygon))
             cz = int(sum(p[1] for p in polygon) / len(polygon))
-            draw.text((cx, cz), area["name"], fill=(255, 242, 211, 255))
+            draw.text((cx, cz), area["id"], fill=(255, 242, 211, 255))
         else:
             x0,z0,x1,z1 = area["search_bbox"]
             draw.rectangle((x0,z0,x1,z1), outline=(239,210,143,230), width=2)
