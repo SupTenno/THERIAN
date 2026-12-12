@@ -10,6 +10,7 @@ on:
       - "tools/worldgen/export_surface_to_java_world.py"
       - "tools/worldgen/build_natural_layers.py"
       - "tools/worldgen/build_spatial_annotations.py"
+      - "tools/worldgen/validate_java_world.py"
       - "tools/worldgen/requirements.txt"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
@@ -41,7 +42,7 @@ jobs:
       - name: Install terrain dependencies
         run: python -m pip install -r tools/worldgen/requirements.txt
       - name: Compile terrain pipeline
-        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py tools/worldgen/build_natural_layers.py tools/worldgen/build_spatial_annotations.py
+        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py tools/worldgen/build_natural_layers.py tools/worldgen/build_spatial_annotations.py tools/worldgen/validate_java_world.py
       - name: Verify Amulet Core export API
         run: |
           python - <<'PY'
@@ -166,7 +167,16 @@ jobs:
           from PIL import Image
           ann=json.load(open("build/natural-layers/spatial-annotations.geojson",encoding="utf-8"))
           candidates=[f for f in ann["features"] if f["properties"].get("annotation")=="settlement_opportunity"]
-          x,z=map(int,candidates[0]["geometry"]["coordinates"])
+          layers=np.load("build/natural-layers/therian-natural-layers.npz")
+          trees=layers["tree_mask"]
+          x=z=None
+          for feature in candidates:
+              tx,tz=map(int,feature["geometry"]["coordinates"])
+              if not trees[max(0,tz-3):tz+4,max(0,tx-3):tx+4].any():
+                  x,z=tx,tz
+                  break
+          if x is None:
+              raise SystemExit("No clear settlement spawn candidate without nearby trees")
           image=np.asarray(Image.open("build/surface-first/therian-surface-first-heightmap-16bit.png"))
           h=-100.0+float(image[z,x])/65535.0*250.0
           y=63+round(h*0.55)+2
