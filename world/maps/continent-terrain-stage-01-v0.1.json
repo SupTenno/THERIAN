@@ -1,0 +1,35 @@
+{
+  "project": "THERIAN",
+  "stage": "minecraft_continent_terrain_01",
+  "version": "0.1",
+  "status": "draft_for_worldpainter_import",
+  "map_size_blocks": [1200, 1200],
+  "landmass_count": 1,
+  "ocean_surrounds_land": true,
+  "source_outline": "world/maps/continent-outline-v0.3.geojson",
+  "seed": 20261212,
+  "heightmap_file": "THERIAN_continent_1200x1200_heightmap_16bit.png",
+  "preview_file": "THERIAN_continent_terrain_preview.png",
+  "height_encoding": {
+    "bit_depth": 16,
+    "relative_min": -145.0,
+    "relative_max": 150.0,
+    "sea_level_relative": 0.0,
+    "sea_level_encoded": 32206,
+    "minecraft_y": false
+  },
+  "terrain_design": {
+    "mountain_ridge_systems": 4,
+    "major_peak_centres": 9,
+    "carved_valley_axes": 4,
+    "ocean_shelf": true,
+    "submarine_relief": true
+  },
+  "not_yet_done": [
+    "watershed-derived rivers",
+    "lakes and waterfalls",
+    "biome assignment",
+    "settlement and road placement",
+    "Minecraft save export and in-game QA"
+  ]
+}
