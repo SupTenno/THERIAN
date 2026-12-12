@@ -19,7 +19,8 @@ GENERATOR = ROOT / "tools" / "worldgen" / "build_adventurers_city.py"
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, default=Path("build/therian_city_datapack"))\n    parser.add_argument("--pack-format", type=int, required=True, help="Datapack format for the exact target Minecraft release")
+    parser.add_argument("--out", type=Path, default=Path("build/therian_city_datapack"))
+    parser.add_argument("--pack-format", type=int, required=True, help="Datapack format for the exact target Minecraft release")
     args = parser.parse_args()
     namespace = runpy.run_path(str(GENERATOR))
     function_text = namespace["build"]()
