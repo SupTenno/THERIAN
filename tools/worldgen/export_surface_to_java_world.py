@@ -98,7 +98,7 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
     heights, _ = load_source(heightmap, outline)
     natural = np.load(natural_layers) if natural_layers else None
     if natural is not None:
-        for key in ("river_mask", "lake_mask", "filled_height", "biome_code"):
+        for key in ("river_mask", "lake_mask", "filled_height", "biome_code", "tree_mask", "tree_species"):
             if key not in natural or natural[key].shape != (MAP_SIZE, MAP_SIZE):
                 raise ValueError(f"Natural layer missing or invalid: {key}")
     outline_data = json.loads(outline.read_text(encoding="utf-8"))
@@ -136,7 +136,9 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
             for name in (
                 "minecraft:air", "minecraft:bedrock", "minecraft:stone",
                 "minecraft:dirt", "minecraft:grass_block", "minecraft:sand",
-                "minecraft:water",
+                "minecraft:water", "minecraft:oak_log", "minecraft:oak_leaves",
+                "minecraft:spruce_log", "minecraft:spruce_leaves",
+                "minecraft:birch_log", "minecraft:birch_leaves",
             )
         }
 
@@ -177,6 +179,8 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                 local_lake = np.zeros((16, 16), dtype=bool)
                 local_filled = np.zeros((16, 16), dtype=np.float32)
                 local_biome = np.zeros((16, 16), dtype=np.uint8)
+                local_trees = np.zeros((16, 16), dtype=bool)
+                local_species = np.zeros((16, 16), dtype=np.uint8)
                 if np.any(inside):
                     ix = np.clip(xs, 0, MAP_SIZE - 1)
                     iz = np.clip(zs, 0, MAP_SIZE - 1)
@@ -186,7 +190,8 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                     local_land[inside] = sampled_land[inside]
                     if natural is not None:
                         for key, target in (("river_mask",local_river),("lake_mask",local_lake),
-                                            ("filled_height",local_filled),("biome_code",local_biome)):
+                                            ("filled_height",local_filled),("biome_code",local_biome),
+                                            ("tree_mask",local_trees),("tree_species",local_species)):
                             sample = natural[key][np.ix_(ix, iz)]
                             target[inside] = sample[inside]
 
@@ -209,7 +214,7 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                 chunk = level.get_chunk(cx, cz, DIMENSION)
 
                 min_section = WORLD_MIN_Y // 16
-                max_surface = int(max(surface_y.max(), SEA_LEVEL_Y))
+                max_surface = int(max(surface_y.max(), SEA_LEVEL_Y)) + 8
                 max_section = max_surface // 16
                 for sy in range(min_section, max_section + 1):
                     section = build_section(
@@ -220,6 +225,36 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                     chunk.blocks[:, y0:y0 + 16, :] = section
 
                 if natural is not None:
+                    tree_blocks = {
+                        1: (ids["minecraft:spruce_log"], ids["minecraft:spruce_leaves"]),
+                        2: (ids["minecraft:oak_log"], ids["minecraft:oak_leaves"]),
+                        3: (ids["minecraft:birch_log"], ids["minecraft:birch_leaves"]),
+                    }
+                    for lx, lz in zip(*np.nonzero(local_trees)):
+                        species = int(local_species[lx,lz])
+                        if species not in tree_blocks:
+                            continue
+                        log_id, leaves_id = tree_blocks[species]
+                        wx, wz = x0 + int(lx), z0 + int(lz)
+                        base_y = int(terrain_surface_y[lx,lz]) + 1
+                        tree_height = 4 + ((wx * 73856093 ^ wz * 19349663 ^ 20261212) % 3)
+                        for dy in range(tree_height):
+                            ty = base_y + dy
+                            if WORLD_MIN_Y <= ty < 320:
+                                chunk.blocks[int(lx),ty,int(lz)] = log_id
+                        for dy in range(tree_height-2, tree_height+2):
+                            radius = 1 if dy >= tree_height else 2
+                            ty = base_y + dy
+                            if not WORLD_MIN_Y <= ty < 320:
+                                continue
+                            for dx in range(-radius,radius+1):
+                                for dz in range(-radius,radius+1):
+                                    if abs(dx)+abs(dz) > radius*2:
+                                        continue
+                                    tx,tz=int(lx)+dx,int(lz)+dz
+                                    if 0 <= tx < 16 and 0 <= tz < 16:
+                                        if chunk.blocks[tx,ty,tz] == ids["minecraft:air"]:
+                                            chunk.blocks[tx,ty,tz] = leaves_id
                     chunk.biomes.convert_to_3d()
                     # Modern Java stores biome samples on a 4x4x4 quart grid.
                     for biome_sy in range(WORLD_MIN_Y // 16, max_section + 1):
@@ -255,6 +290,7 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
             "world_min_y": WORLD_MIN_Y,
             "height_scale": HEIGHT_SCALE,
             "chunks_written": completed,
+            "tree_candidates_written": int(natural["tree_mask"].sum()) if natural is not None else 0,
             "stale_overworld_chunks_removed": len(stale_chunks),
             "hydrology_complete": natural is not None,
             "regional_biomes_complete": natural is not None,
