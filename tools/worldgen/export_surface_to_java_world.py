@@ -171,6 +171,9 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
                     section = build_section(x0, z0, sy, surface_y, local_land, ids)
                     y0 = sy * 16
                     chunk.blocks[:, y0:y0 + 16, :] = section
+                # Mark the handcrafted terrain as fully generated so the
+                # vanilla generator does not replace the authored columns.
+                chunk.status.value = "full"
                 chunk.changed = True
                 completed += 1
 
