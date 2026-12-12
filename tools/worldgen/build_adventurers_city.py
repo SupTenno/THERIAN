@@ -78,6 +78,9 @@ def build():
         c.append(fill(x1,1,z2,x2,2,z2,"minecraft:stone_bricks"))
         c.append(fill(x1,1,z1,x1,2,z2,"minecraft:stone_bricks"))
         c.append(fill(x2,1,z1,x2,2,z2,"minecraft:stone_bricks"))
+    # Connect the northern expedition quarter to the north-south main street.
+    c.append(fill(108,1,38,108,2,42,"minecraft:air"))
+    c.append(fill(108,0,38,116,0,42,"minecraft:gravel"))
     return "\n".join(c) + "\n"
 
 def main():
