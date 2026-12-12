@@ -52,7 +52,7 @@ def load_source(heightmap_path: Path, outline_path: Path) -> tuple[np.ndarray, n
 def build_section(
     x0: int, z0: int, section_y: int,
     surface_y: np.ndarray, is_land: np.ndarray,
-    ids: dict[str, int],
+    inland_water: np.ndarray, ids: dict[str, int],
 ) -> np.ndarray:
     """Create one 16x16x16 universal block-ID section (x, y, z)."""
     y0 = section_y * 16
@@ -77,9 +77,9 @@ def build_section(
         top = below_surface & (world_y == surface_y)
         # Expose rock on high terrain instead of incorrectly painting mountain
         # summits as sand. Beaches are defined by low elevation, not by height.
-        beach = top & is_land & (surface_y <= SEA_LEVEL_Y + 3)
-        rocky = top & is_land & (surface_y >= SEA_LEVEL_Y + 34)
-        grass = top & is_land & ~beach & ~rocky
+        beach = top & is_land & (surface_y <= SEA_LEVEL_Y + 3) & ~inland_water
+        rocky = top & is_land & (surface_y >= SEA_LEVEL_Y + 34) & ~inland_water
+        grass = top & is_land & ~beach & ~rocky & ~inland_water
         dirt = (
             below_surface & (world_y > surface_y - 4)
             & (world_y < surface_y) & is_land & ~rocky
@@ -89,13 +89,16 @@ def build_section(
         layer[grass] = ids["minecraft:grass_block"]
         layer[beach] = ids["minecraft:sand"]
         layer[rocky] = ids["minecraft:stone"]
+        layer[top & inland_water] = ids["minecraft:water"]
 
-        water = (~is_land) & (world_y > surface_y) & (world_y <= SEA_LEVEL_Y)
+        water = ((~is_land) & (world_y > surface_y) & (world_y <= SEA_LEVEL_Y))
+        water |= inland_water & (world_y > surface_y) & (world_y <= surface_y)
         layer[water] = ids["minecraft:water"]
     return blocks
 
 
-def export(template: Path, destination: Path, heightmap: Path, outline: Path) -> dict:
+def export(template: Path, destination: Path, heightmap: Path, outline: Path,
+           natural_layers: Path | None = None) -> dict:
     if not template.is_dir():
         raise FileNotFoundError(f"Template world folder not found: {template}")
     if not (template / "level.dat").is_file():
@@ -104,6 +107,11 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
         raise FileExistsError(f"Refusing to overwrite existing world: {destination}")
 
     heights, _ = load_source(heightmap, outline)
+    natural = np.load(natural_layers) if natural_layers else None
+    if natural is not None:
+        for key in ("river_mask", "lake_mask", "filled_height", "biome_code"):
+            if key not in natural or natural[key].shape != (MAP_SIZE, MAP_SIZE):
+                raise ValueError(f"Natural layer missing or invalid: {key}")
     outline_data = json.loads(outline.read_text(encoding="utf-8"))
     ring = outline_data["geometry"]["coordinates"][0]
 
@@ -163,6 +171,10 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
                 )
                 local_heights = np.full((16, 16), -98.0, dtype=np.float32)
                 local_land = np.zeros((16, 16), dtype=bool)
+                local_river = np.zeros((16, 16), dtype=bool)
+                local_lake = np.zeros((16, 16), dtype=bool)
+                local_filled = np.zeros((16, 16), dtype=np.float32)
+                local_biome = np.zeros((16, 16), dtype=np.uint8)
                 if np.any(inside):
                     ix = np.clip(xs, 0, MAP_SIZE - 1)
                     iz = np.clip(zs, 0, MAP_SIZE - 1)
@@ -170,10 +182,25 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
                     sampled_land = land[np.ix_(ix, iz)]
                     local_heights[inside] = sampled[inside]
                     local_land[inside] = sampled_land[inside]
+                    if natural is not None:
+                        for key, target in (("river_mask",local_river),("lake_mask",local_lake),
+                                            ("filled_height",local_filled),("biome_code",local_biome)):
+                            sample = natural[key][np.ix_(ix, iz)]
+                            target[inside] = sample[inside]
 
                 surface_y = SEA_LEVEL_Y + np.rint(local_heights * HEIGHT_SCALE).astype(np.int16)
                 surface_y = np.maximum(surface_y, SEA_LEVEL_Y + 1, where=local_land,
                                        out=surface_y)
+                inland_water = local_land & (local_river | local_lake)
+                natural_surface = surface_y.copy()
+                if np.any(local_river):
+                    river_surface = natural_surface - 1
+                    surface_y[local_river] = river_surface[local_river]
+                if np.any(local_lake):
+                    lake_surface = SEA_LEVEL_Y + np.rint(local_filled * HEIGHT_SCALE).astype(np.int16)
+                    surface_y[local_lake] = np.maximum(
+                        lake_surface[local_lake], natural_surface[local_lake] + 1
+                    )
                 level.create_chunk(cx, cz, DIMENSION)
                 chunk = level.get_chunk(cx, cz, DIMENSION)
 
@@ -181,9 +208,31 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
                 max_surface = int(max(surface_y.max(), SEA_LEVEL_Y))
                 max_section = max_surface // 16
                 for sy in range(min_section, max_section + 1):
-                    section = build_section(x0, z0, sy, surface_y, local_land, ids)
+                    section = build_section(x0, z0, sy, surface_y, local_land, inland_water, ids)
                     y0 = sy * 16
                     chunk.blocks[:, y0:y0 + 16, :] = section
+
+                if natural is not None:
+                    biome_names = {
+                        0: "minecraft:ocean", 1: "minecraft:taiga",
+                        2: "minecraft:windswept_hills", 3: "minecraft:forest",
+                        4: "minecraft:plains", 5: "minecraft:birch_forest",
+                        6: "minecraft:stony_peaks", 7: "minecraft:beach",
+                        8: "minecraft:river",
+                    }
+                    biome_ids = {code: level.biome_palette.get_add_biome(name)
+                                 for code, name in biome_names.items()}
+                    chunk.biomes.convert_to_3d()
+                    # Modern Java stores biome samples on a 4x4x4 quart grid.
+                    for biome_sy in range(WORLD_MIN_Y // 16, max_section + 1):
+                        quart = chunk.biomes.get_section(biome_sy)
+                        for qx in range(4):
+                            for qz in range(4):
+                                patch = local_biome[qx*4:qx*4+4, qz*4:qz*4+4]
+                                code = int(np.bincount(patch.ravel(), minlength=9).argmax())
+                                if not np.any(local_land[qx*4:qx*4+4, qz*4:qz*4+4]):
+                                    code = 0
+                                quart[qx, :, qz] = biome_ids[code]
                 # Mark the handcrafted terrain as fully generated so the
                 # vanilla generator does not replace the authored columns.
                 chunk.status.value = "full"
@@ -200,6 +249,7 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
             "minecraft_target": "Java Edition 26.3",
             "source_outline": "v0.3",
             "source_heightmap": str(heightmap),
+            "natural_layers": str(natural_layers) if natural_layers else None,
             "seed": 20261212,
             "map_extent_blocks": [MAP_SIZE, MAP_SIZE],
             "ocean_buffer_blocks": OCEAN_MARGIN,
@@ -208,8 +258,8 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path) ->
             "height_scale": HEIGHT_SCALE,
             "chunks_written": completed,
             "stale_overworld_chunks_removed": len(stale_chunks),
-            "hydrology_complete": False,
-            "regional_biomes_complete": False,
+            "hydrology_complete": natural is not None,
+            "regional_biomes_complete": natural is not None,
             "first_person_verified": False,
         }
         (destination / "therian-world-export-report.json").write_text(
@@ -231,10 +281,12 @@ def main() -> None:
         "--outline", type=Path,
         default=Path("world/maps/continent-outline-v0.3.geojson"),
     )
+    parser.add_argument("--natural-layers", type=Path)
     args = parser.parse_args()
     result = export(
         args.template_world.resolve(), args.output_world.resolve(),
         args.heightmap.resolve(), args.outline.resolve(),
+        args.natural_layers.resolve() if args.natural_layers else None,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
