@@ -206,7 +206,7 @@ def main():
     probabilities=tree_probability[region_ids+1]
     slope_x,slope_z=np.gradient(height)
     slope=np.hypot(slope_x,slope_z)*0.55
-    water_buffer=distance_transform_edt(~(stream|lakes))
+    water_buffer=distance_transform_edt(~(river_mask|lakes))
     chunk_safe=((np.indices((SIZE,SIZE))[1]%16>=3)&(np.indices((SIZE,SIZE))[1]%16<=12)
                 &(np.indices((SIZE,SIZE))[0]%16>=3)&(np.indices((SIZE,SIZE))[0]%16<=12))
     tree_mask=land.copy()
