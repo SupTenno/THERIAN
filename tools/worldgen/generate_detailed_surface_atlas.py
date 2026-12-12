@@ -154,10 +154,26 @@ def render_preview(height: np.ndarray, land: np.ndarray, outline: list[tuple[int
         for px, pz in pts[::2]:
             draw.ellipse((px-3,pz-3,px+3,pz+3), fill=(205,239,244,230))
 
+    for region in atlas["layers"]["natural_regions"]:
+        polygon = region.get("polygon")
+        if polygon:
+            pts = [tuple(p) for p in polygon]
+            draw.polygon(pts, fill=(77, 115, 82, 32), outline=(188, 194, 160, 105))
+            cx = int(sum(p[0] for p in polygon) / len(polygon))
+            cz = int(sum(p[1] for p in polygon) / len(polygon))
+            draw.text((cx, cz), region["name"], fill=(245, 242, 220, 225))
     for area in atlas["layers"]["settlement_search_areas"]:
-        x0,z0,x1,z1 = area["search_bbox"]
-        draw.rectangle((x0,z0,x1,z1), outline=(239,210,143,230), width=2)
-        draw.text((x0+4,z0+4), area["name"], fill=(255,242,211,255))
+        polygon = area.get("search_polygon")
+        if polygon:
+            pts = [tuple(p) for p in polygon]
+            draw.line(pts + [pts[0]], fill=(239, 210, 143, 230), width=2)
+            cx = int(sum(p[0] for p in polygon) / len(polygon))
+            cz = int(sum(p[1] for p in polygon) / len(polygon))
+            draw.text((cx, cz), area["name"], fill=(255, 242, 211, 255))
+        else:
+            x0,z0,x1,z1 = area["search_bbox"]
+            draw.rectangle((x0,z0,x1,z1), outline=(239,210,143,230), width=2)
+            draw.text((x0+4,z0+4), area["name"], fill=(255,242,211,255))
 
     for v in range(0, SIZE, 100):
         draw.text((v+3, 3), str(v), fill=(245,245,236,190))
