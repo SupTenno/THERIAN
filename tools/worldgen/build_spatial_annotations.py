@@ -110,7 +110,7 @@ def main():
         features.append({"type":"Feature","properties":{"id":rid+"-EXPLORATION-ZONE","annotation":"exploration_zone_anchor","suggested_radius_blocks":90,"status":"candidate_only_no_structures","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
     output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
-    args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n",encoding="utf-8")
     print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value)))
 
 if __name__=="__main__": main()
