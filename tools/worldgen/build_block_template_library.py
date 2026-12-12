@@ -139,7 +139,7 @@ def main():
         building("B-02","Склад","logistics",11,9,4,service=True),
         building("B-03","Мастерская","craft",11,13,4,service=True),
         building("C-01","Небольшое общественное здание","public",9,11,4,service=True),
-        road("R-01","Обычная дорога",3),road("R-02","Главная дорога",7),bridge()
+        road("R-02","Обычная городская дорога",5),road("R-03","Главная торговая дорога",7),bridge()
     ]
     data={"schema_version":"therian.block-template-library.v1","project":"THERIAN","status":"prototype_for_static_validation","coordinate_convention":"x east, z north, front/south z=max; y=0 ground; inclusive dimensions","symbol_rule":"one printable symbol = one block cell in every orthographic view","templates":items}
     out=Path(a.output); out.parent.mkdir(parents=True,exist_ok=True)
