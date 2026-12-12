@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Create non-structural kingdom, settlement, route and exploration annotations."""
+from __future__ import annotations
+import argparse, json
+from pathlib import Path
+import numpy as np
+from scipy.ndimage import distance_transform_edt, gaussian_filter
+
+SIZE=1200
+
+def polygon_centroid(ring):
+    pts=ring[:-1] if ring[0]==ring[-1] else ring
+    a=cx=cz=0.0
+    for i,(x1,z1) in enumerate(pts):
+        x2,z2=pts[(i+1)%len(pts)]
+        cross=x1*z2-x2*z1
+        a+=cross; cx+=(x1+x2)*cross; cz+=(z1+z2)*cross
+    if abs(a)<1e-8:
+        return [float(np.mean([p[0] for p in pts])),float(np.mean([p[1] for p in pts]))]
+    return [cx/(3*a),cz/(3*a)]
+
+def sample_line(coords, step=8.0):
+    out=[]
+    for a,b in zip(coords[:-1],coords[1:]):
+        dx=b[0]-a[0]; dz=b[1]-a[1]
+        n=max(1,int(np.hypot(dx,dz)/step))
+        for i in range(n):
+            t=i/n; out.append((int(round(a[0]+dx*t)),int(round(a[1]+dz*t))))
+    out.append((int(round(coords[-1][0])),int(round(coords[-1][1]))))
+    return out
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
+    ap.add_argument("--layers",type=Path,default=Path("build/natural-layers/therian-natural-layers.npz"))
+    ap.add_argument("--atlas",type=Path,default=Path("world/maps/world-atlas-v0.2.geojson"))
+    ap.add_argument("--output",type=Path,default=Path("build/natural-layers/spatial-annotations.geojson"))
+    args=ap.parse_args()
+    from PIL import Image
+    encoded=np.asarray(Image.open(args.heightmap))
+    height=-100.0+encoded.astype(np.float32)/65535.0*250.0
+    data=np.load(args.layers)
+    land=data["land"].astype(bool); river=data["river_mask"].astype(bool); lake=data["lake_mask"].astype(bool)
+    atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
+    freshwater=river|lake
+    water_dist=distance_transform_edt(~freshwater)
+    coast_dist=distance_transform_edt(land)
+    gx,gz=np.gradient(height)
+    slope=np.hypot(gx,gz)*0.55
+    rough=np.sqrt(np.maximum(gaussian_filter(height*height, sigma=9)-gaussian_filter(height,sigma=9)**2,0))
+    habitable=land & ~freshwater & (height>7) & (height<58) & (slope<0.16)
+    water_score=np.exp(-((water_dist-38)/34)**2)
+    elevation_score=np.exp(-((height-28)/22)**2)
+    settle_score=(1/(1+np.exp((slope-0.07)*65)))*water_score*elevation_score
+    settle_score[~habitable]=0
+    features=[]
+    regions=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="natural_region"]
+    for reg in regions:
+        rid=reg["properties"]["id"]
+        # Reuse existing atlas polygons as natural-region boundaries.
+        features.append({"type":"Feature","properties":{"id":rid,"annotation":"natural_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":reg["geometry"]})
+        mask=data["region_id"]==[r["properties"]["id"] for r in regions].index(reg)
+        # Greedy separated candidates, ranked by gentle relief and freshwater access.
+        score=np.where(land & mask,settle_score,-1)
+        chosen=[]
+        for _ in range(2):
+            flat=int(np.argmax(score)); z,x=divmod(flat,SIZE)
+            if score[z,x] <= 0: break
+            chosen.append((x,z,float(score[z,x])))
+            yy,xx=np.ogrid[:SIZE,:SIZE]
+            score[(xx-x)**2+(yy-z)**2<120**2]=-1
+        for n,(x,z,sc) in enumerate(chosen,1):
+            features.append({"type":"Feature","properties":{"id":f"{rid}-SETTLEMENT-OPTION-{n}","annotation":"settlement_opportunity","region_id":rid,"score":round(sc,4),"near_freshwater_blocks":round(float(water_dist[z,x]),1),"elevation_relative":round(float(height[z,x]),1),"slope":round(float(slope[z,x]),4),"status":"candidate_only","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+    # Kingdom boundaries and centroid-based future centre candidates.
+    kingdoms=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="political_region"]
+    for kingdom in kingdoms:
+        features.append({"type":"Feature","properties":{"id":kingdom["properties"]["id"],"annotation":"future_kingdom_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":kingdom["geometry"]})
+        centre=polygon_centroid(kingdom["geometry"]["coordinates"][0])
+        x0,z0=int(round(centre[0])),int(round(centre[1]))
+        if 0<=x0<SIZE and 0<=z0<SIZE and land[z0,x0]:
+            # Snap the conceptual centre to a nearby buildable pixel.
+            z1=max(0,z0-100); z2=min(SIZE,z0+101); x1=max(0,x0-100); x2=min(SIZE,x0+101)
+            local=settle_score[z1:z2,x1:x2].copy()
+            if local.size and local.max()>0:
+                iz,ix=np.unravel_index(int(local.argmax()),local.shape); x=x1+ix; z=z1+iz
+                features.append({"type":"Feature","properties":{"id":kingdom["properties"]["id"]+"-CENTRE-OPTION","annotation":"future_kingdom_centre","score":round(float(settle_score[z,x]),4),"status":"candidate_only","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+    # Preserve atlas trade routes as planning lines; measure land coverage and steep sections.
+    routes=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="trade_route"]
+    route_report=[]
+    for route in routes:
+        coords=route["geometry"]["coordinates"]; samples=sample_line(coords)
+        valid=[(x,z) for x,z in samples if 0<=x<SIZE and 0<=z<SIZE]
+        on_land=sum(bool(land[z,x]) for x,z in valid)
+        max_slope=max((float(slope[z,x]) for x,z in valid),default=0)
+        rid=route["properties"]["id"]
+        features.append({"type":"Feature","properties":{"id":rid,"annotation":"conceptual_trade_route","status":"proposed_ungraded","land_sample_share":round(on_land/max(1,len(valid)),3),"max_sampled_slope":round(max_slope,4),"construction":False},"geometry":route["geometry"]})
+        route_report.append({"id":rid,"sample_count":len(valid),"land_sample_share":on_land/max(1,len(valid)),"max_sampled_slope":max_slope})
+    # One high-relief exploration zone and one dungeon candidate per region.
+    for reg in regions:
+        rid=reg["properties"]["id"]; idx=[r["properties"]["id"] for r in regions].index(rid)
+        mask=land & (data["region_id"]==idx) & ~freshwater
+        dungeon_score=np.where(mask,(height/145)*0.55+(rough/18)*0.25+(slope/0.25)*0.20,0)
+        flat=int(np.argmax(dungeon_score)); z,x=divmod(flat,SIZE)
+        if dungeon_score[z,x]>0:
+            features.append({"type":"Feature","properties":{"id":rid+"-DUNGEON-CANDIDATE","annotation":"underground_dungeon_site_candidate","score":round(float(dungeon_score[z,x]),4),"elevation_relative":round(float(height[z,x]),1),"surface_slope":round(float(slope[z,x]),4),"status":"exploration_only_no_entrance_or_structure","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+        zone_score=np.where(mask,(rough/20)*0.55+(height/145)*0.45,0)
+        flat=int(np.argmax(zone_score)); z,x=divmod(flat,SIZE)
+        features.append({"type":"Feature","properties":{"id":rid+"-EXPLORATION-ZONE","annotation":"exploration_zone_anchor","suggested_radius_blocks":90,"status":"candidate_only_no_structures","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report},"features":features}
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2))
+
+if __name__=="__main__": main()
