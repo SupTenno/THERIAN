@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Build deterministic drainage, lakes, five-region biomes and QA layers.
+
+Inputs are the approved-working 1200x1200 surface prototype and the existing
+atlas v0.2. Region polygons are retained as draft geography; this script does
+not silently alter their boundaries or the continent outline.
+"""
+from __future__ import annotations
+
+import argparse
+import heapq
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+
+SIZE = 1200
+REGIONS = (
+    ("REG-NORTH-FORESTS", "Северные леса", "minecraft:taiga"),
+    ("REG-EAST-HIGHLANDS", "Восточные нагорья", "minecraft:windswept_hills"),
+    ("REG-WEST-VALLEYS", "Западные долины", "minecraft:forest"),
+    ("REG-CENTRAL-PLAINS", "Центральные равнины", "minecraft:plains"),
+    ("REG-SOUTH-COAST", "Южные прибрежные леса", "minecraft:birch_forest"),
+)
+NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
+
+
+def read_heightmap(path: Path) -> np.ndarray:
+    encoded = np.asarray(Image.open(path))
+    if encoded.shape != (SIZE, SIZE) or encoded.dtype != np.uint16:
+        raise ValueError("Heightmap must be 1200x1200 uint16 PNG")
+    return -100.0 + encoded.astype(np.float32) / 65535.0 * 250.0
+
+
+def raster_polygon(coords: list, size: int = SIZE) -> np.ndarray:
+    im = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(im).polygon([(int(round(x)), int(round(z))) for x,z in coords], fill=1)
+    return np.asarray(im, dtype=np.uint8).astype(bool)
+
+
+def priority_flood(elevation: np.ndarray, land: np.ndarray):
+    """Priority-Flood with parent pointers; every land cell drains to ocean."""
+    h, w = elevation.shape
+    seen = np.zeros((h,w), dtype=bool)
+    filled = elevation.copy()
+    parent = np.full((h,w), -1, dtype=np.int32)
+    order = np.empty(int(land.sum()), dtype=np.int32)
+    heap = []
+    # Coast-adjacent land pixels are valid drainage outlets.
+    coast = land & (np.roll(~land,1,0) | np.roll(~land,-1,0)
+                    | np.roll(~land,1,1) | np.roll(~land,-1,1))
+    seeds = np.flatnonzero(coast)
+    if not len(seeds):
+        raise ValueError("No coast-adjacent land cells found")
+    for idx in seeds:
+        z, x = divmod(int(idx), w)
+        seen[z,x] = True
+        heapq.heappush(heap, (float(elevation[z,x]), int(idx)))
+    n = 0
+    while heap:
+        level, idx = heapq.heappop(heap)
+        z, x = divmod(idx, w)
+        order[n] = idx
+        n += 1
+        for dz, dx in NEIGHBOURS:
+            nz, nx = z+dz, x+dx
+            if nz < 0 or nx < 0 or nz >= h or nx >= w or not land[nz,nx] or seen[nz,nx]:
+                continue
+            seen[nz,nx] = True
+            ni = nz*w+nx
+            parent[nz,nx] = idx
+            filled[nz,nx] = max(float(elevation[nz,nx]), level + 1e-4)
+            heapq.heappush(heap, (float(filled[nz,nx]), ni))
+    if n != int(land.sum()):
+        raise ValueError(f"Land drainage disconnected: visited {n}/{int(land.sum())}")
+    return filled, parent, order
+
+
+def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarray):
+    h,w = parent.shape
+    acc = np.zeros((h,w), dtype=np.uint32)
+    acc[land] = 1
+    for idx in order[::-1]:
+        z,x = divmod(int(idx),w)
+        p = int(parent[z,x])
+        if p >= 0:
+            pz,px = divmod(p,w)
+            acc[pz,px] += acc[z,x]
+    return acc
+
+
+def region_map(atlas: dict, land: np.ndarray):
+    masks=[]
+    for rid, name, biome in REGIONS:
+        feature=next((f for f in atlas["features"] if f.get("properties",{}).get("id")==rid),None)
+        if feature is None:
+            raise ValueError(f"Missing atlas region {rid}")
+        masks.append(raster_polygon(feature["geometry"]["coordinates"][0]))
+    # Region interiors win; uncovered land is assigned to the nearest polygon.
+    distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
+    ids=np.argmin(distances,axis=0).astype(np.uint8)
+    covered=np.any(np.stack(masks,axis=0),axis=0)
+    # Feather region borders over 28 blocks to avoid hard biome seams.
+    weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
+    weights[:,~land]=0
+    weights_sum=weights.sum(axis=0)
+    weights[:,land] /= np.maximum(weights_sum[land],1e-6)
+    return ids, weights, covered
+
+
+def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
+                 threshold: int, major_threshold: int):
+    h,w=acc.shape
+    stream=land & (acc>=threshold)
+    # Heads are stream cells without a stream neighbour flowing into them.
+    incoming=np.zeros((h,w),dtype=bool)
+    for z,x in zip(*np.nonzero(stream)):
+        p=int(parent[z,x])
+        if p>=0:
+            pz,px=divmod(p,w)
+            if stream[pz,px]:
+                incoming[pz,px]=True
+    heads=np.argwhere(stream & ~incoming)
+    features=[]
+    visited=set()
+    for z0,x0 in heads:
+        coords=[]
+        z,x=int(z0),int(x0)
+        while z>=0 and (z,x) not in visited:
+            visited.add((z,x))
+            coords.append([x,z])
+            p=int(parent[z,x])
+            if p<0: break
+            z,x=divmod(p,w)
+            if not land[z,x]:
+                coords.append([x,z])
+                break
+        if len(coords)>=8:
+            peak=int(max(acc[cz,cx] for cx,cz in coords if 0<=cz<h and 0<=cx<w))
+            features.append({"type":"Feature","properties":{
+                "id":f"FLOW-{len(features)+1:03d}",
+                "class":"major" if peak>=major_threshold else "tributary",
+                "peak_accumulation_cells":peak,
+                "confidence":"derived_from_surface"
+            },"geometry":{"type":"LineString","coordinates":coords}})
+    return stream, features
+
+
+def main():
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
+    ap.add_argument("--outline",type=Path,default=Path("world/maps/continent-outline-v0.3.geojson"))
+    ap.add_argument("--atlas",type=Path,default=Path("world/maps/world-atlas-v0.2.geojson"))
+    ap.add_argument("--output",type=Path,default=Path("build/natural-layers"))
+    ap.add_argument("--river-threshold",type=int,default=2600)
+    ap.add_argument("--major-threshold",type=int,default=18000)
+    args=ap.parse_args()
+    height=read_heightmap(args.heightmap)
+    outline=json.loads(args.outline.read_text(encoding="utf-8"))
+    atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
+    land=raster_polygon(outline["geometry"]["coordinates"][0])
+    if not np.any(land): raise ValueError("Empty continent mask")
+    filled,parent,order=priority_flood(height,land)
+    accumulation=drainage_accumulation(parent,order,land)
+    stream,river_features=trace_rivers(accumulation,parent,land,args.river_threshold,args.major_threshold)
+    depression=np.maximum(filled-height,0)
+    lake_candidates=land & (depression>=2.5)
+    lake_labels,count=label(lake_candidates,structure=np.ones((3,3),dtype=np.uint8))
+    lakes=np.zeros_like(land)
+    lake_features=[]
+    for k in range(1,count+1):
+        cells=lake_labels==k
+        area=int(cells.sum())
+        if area<24: continue
+        lakes|=cells
+        zz,xx=np.nonzero(cells)
+        lake_features.append({"id":f"LAKE-{len(lake_features)+1:02d}","area_blocks":area,
+                              "centroid_xz":[float(xx.mean()),float(zz.mean())],
+                              "max_fill_depth":float(depression[cells].max())})
+    region_ids,weights,covered=region_map(atlas,land)
+    # Elevation/shore modifiers preserve regional identity while introducing
+    # natural alpine and coastal sub-biomes rather than abrupt polygon bands.
+    biome_codes=np.zeros((SIZE,SIZE),dtype=np.uint8)
+    for rid,(_,_,base) in enumerate(REGIONS):
+        m=land & (region_ids==rid)
+        biome_codes[m]=rid+1
+    high=land & (height>=75)
+    biome_codes[high]=6  # windswept gravelly/high mountain transition
+    near_coast=land & (distance_transform_edt(land)<=7)
+    biome_codes[near_coast & (height<12)]=7  # beach/coastal fringe
+    wet=land & (accumulation>=args.river_threshold) & ~lakes
+    biome_codes[wet & (height<38)]=8  # river corridor; painted separately as water
+    args.output.mkdir(parents=True,exist_ok=True)
+    np.savez_compressed(args.output/"therian-natural-layers.npz",
+        height=height,land=land,filled_height=filled,parent=parent,
+        flow_accumulation=accumulation,river_mask=stream,lake_mask=lakes,
+        depression_depth=depression,region_id=region_ids,region_weights=weights,
+        biome_code=biome_codes)
+    # Review rasters: flow accumulation, rivers/lakes, and five regions.
+    flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
+    flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
+    Image.fromarray(flow).save(args.output/"flow-accumulation.png")
+    hyd=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
+    hyd[land]=(108,139,91); hyd[stream]=(35,105,180); hyd[lakes]=(45,135,205)
+    Image.fromarray(hyd,"RGB").save(args.output/"hydrology-preview.png")
+    palette=np.array([[0,0,0],[67,112,69],[142,127,91],[82,125,82],[166,169,111],[61,105,86],[130,130,130],[190,174,125],[52,115,178]],dtype=np.uint8)
+    Image.fromarray(palette[biome_codes],"RGB").save(args.output/"biome-regions-preview.png")
+    geo={"type":"FeatureCollection","name":"THERIAN derived drainage v0.1",
+         "metadata":{"source_heightmap":str(args.heightmap),"river_threshold_cells":args.river_threshold,
+                     "major_threshold_cells":args.major_threshold,"method":"priority_flood_D8",
+                     "status":"derived_prototype_requires_visual_review"},
+         "features":river_features}
+    (args.output/"derived-rivers.geojson").write_text(json.dumps(geo,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+np.count_nonzero(land & (parent<0))),
+        "river_cells":int(stream.sum()),"river_segments":len(river_features),
+        "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
+        "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
+        "region_coverage_share":float(covered[land].mean()),
+        "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
+                    "land_share":float(np.mean(region_ids[land]==i))} for i,r in enumerate(REGIONS)],
+        "lake_candidates_detail":lake_features,
+        "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
+                 "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
+                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending."]}
+    (args.output/"natural-layers-qa.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(json.dumps(report,ensure_ascii=False,indent=2))
+
+
+if __name__=="__main__":
+    main()
