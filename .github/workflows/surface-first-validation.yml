@@ -11,9 +11,6 @@ on:
       - "tools/worldgen/build_natural_layers.py"
       - "tools/worldgen/build_spatial_annotations.py"
       - "tools/worldgen/requirements.txt"
-      - "tools/worldgen/build_natural_layers.py"
-      - "tools/worldgen/build_spatial_annotations.py"
-      - "tools/worldgen/export_surface_to_java_world.py"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -158,6 +155,23 @@ jobs:
             --output-world build/THERIAN \
             --heightmap build/surface-first/therian-surface-first-heightmap-16bit.png \
             --natural-layers build/natural-layers/therian-natural-layers.npz
+      - name: Set world spawn at a terrain-validated settlement opportunity
+        run: |
+          sed -i 's/level-name=template/level-name=THERIAN/' server.properties
+          read -r sx sy sz <<< "$(python - <<'PY'
+          import json
+          import numpy as np
+          from PIL import Image
+          ann=json.load(open("build/natural-layers/spatial-annotations.geojson",encoding="utf-8"))
+          candidates=[f for f in ann["features"] if f["properties"].get("annotation")=="settlement_opportunity"]
+          x,z=map(int,candidates[0]["geometry"]["coordinates"])
+          image=np.asarray(Image.open("build/surface-first/therian-surface-first-heightmap-16bit.png"))
+          h=-100.0+float(image[z,x])/65535.0*250.0
+          y=63+round(h*0.55)+2
+          print(x,y,z)
+          PY
+          )"
+          ( sleep 40; echo "setworldspawn $sx $sy $sz"; sleep 5; echo stop ) | timeout 120s java -Xms1G -Xmx2G -jar server.jar nogui
       - name: Reopen and validate exported Java world
         run: |
           python tools/worldgen/validate_java_world.py \
