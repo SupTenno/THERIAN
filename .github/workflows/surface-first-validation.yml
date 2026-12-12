@@ -9,6 +9,7 @@ on:
       - "tools/worldgen/validate_surface_first_heightmap.py"
       - "tools/worldgen/export_surface_to_java_world.py"
       - "tools/worldgen/build_natural_layers.py"
+      - "tools/worldgen/build_spatial_annotations.py"
       - "tools/worldgen/requirements.txt"
       - "world/maps/continent-outline-v0.3.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -35,7 +36,7 @@ jobs:
       - name: Install terrain dependencies
         run: python -m pip install -r tools/worldgen/requirements.txt
       - name: Compile terrain pipeline
-        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py tools/worldgen/build_natural_layers.py
+        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py tools/worldgen/build_natural_layers.py tools/worldgen/build_spatial_annotations.py
       - name: Verify Amulet Core export API
         run: |
           python - <<'PY'
@@ -61,6 +62,8 @@ jobs:
         run: python tools/worldgen/validate_surface_first_heightmap.py build/surface-first/therian-surface-first-heightmap-16bit.png
       - name: Build drainage, lakes and regional biomes
         run: python tools/worldgen/build_natural_layers.py
+      - name: Build kingdom and exploration annotations
+        run: python tools/worldgen/build_spatial_annotations.py
       - name: Validate drainage and regional layer invariants
         run: |
           python - <<'PY'
