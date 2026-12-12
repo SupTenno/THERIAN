@@ -1,0 +1,966 @@
+{
+  "type": "FeatureCollection",
+  "name": "THERIAN world atlas v0.2",
+  "coordinate_system": "LOCAL_XZ_1200",
+  "status": "integrated_design_draft",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "REG-NORTH-FORESTS",
+        "type": "natural_region",
+        "name": "Северные леса",
+        "status": "proposed",
+        "layer": "natural_region",
+        "render": {
+          "fill_opacity": 0.22,
+          "border": "soft"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              250,
+              330
+            ],
+            [
+              520,
+              300
+            ],
+            [
+              640,
+              420
+            ],
+            [
+              580,
+              590
+            ],
+            [
+              360,
+              600
+            ],
+            [
+              230,
+              500
+            ],
+            [
+              250,
+              330
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "REG-EAST-HIGHLANDS",
+        "type": "natural_region",
+        "name": "Восточные нагорья",
+        "status": "proposed",
+        "layer": "natural_region",
+        "render": {
+          "fill_opacity": 0.22,
+          "border": "soft"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              600,
+              280
+            ],
+            [
+              920,
+              280
+            ],
+            [
+              1060,
+              390
+            ],
+            [
+              950,
+              560
+            ],
+            [
+              760,
+              540
+            ],
+            [
+              650,
+              430
+            ],
+            [
+              600,
+              280
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "REG-WEST-VALLEYS",
+        "type": "natural_region",
+        "name": "Западные долины",
+        "status": "proposed",
+        "layer": "natural_region",
+        "render": {
+          "fill_opacity": 0.22,
+          "border": "soft"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              220,
+              520
+            ],
+            [
+              420,
+              540
+            ],
+            [
+              520,
+              760
+            ],
+            [
+              390,
+              830
+            ],
+            [
+              230,
+              700
+            ],
+            [
+              220,
+              520
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "REG-CENTRAL-PLAINS",
+        "type": "natural_region",
+        "name": "Центральные равнины",
+        "status": "proposed",
+        "layer": "natural_region",
+        "render": {
+          "fill_opacity": 0.22,
+          "border": "soft"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              470,
+              580
+            ],
+            [
+              760,
+              520
+            ],
+            [
+              910,
+              700
+            ],
+            [
+              790,
+              850
+            ],
+            [
+              520,
+              820
+            ],
+            [
+              400,
+              700
+            ],
+            [
+              470,
+              580
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "REG-SOUTH-COAST",
+        "type": "natural_region",
+        "name": "Южные прибрежные леса",
+        "status": "proposed",
+        "layer": "natural_region",
+        "render": {
+          "fill_opacity": 0.22,
+          "border": "soft"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              800,
+              570
+            ],
+            [
+              980,
+              540
+            ],
+            [
+              1000,
+              800
+            ],
+            [
+              850,
+              860
+            ],
+            [
+              760,
+              760
+            ],
+            [
+              800,
+              570
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "KINGDOM-01",
+        "type": "political_region",
+        "name": "Западное королевство (рабочее имя)",
+        "status": "proposed",
+        "layer": "political_region",
+        "render": {
+          "fill_opacity": 0.08,
+          "border": "dashed"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              210,
+              330
+            ],
+            [
+              430,
+              315
+            ],
+            [
+              470,
+              390
+            ],
+            [
+              520,
+              470
+            ],
+            [
+              540,
+              560
+            ],
+            [
+              530,
+              650
+            ],
+            [
+              520,
+              760
+            ],
+            [
+              500,
+              830
+            ],
+            [
+              380,
+              830
+            ],
+            [
+              220,
+              700
+            ],
+            [
+              210,
+              330
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "KINGDOM-02",
+        "type": "political_region",
+        "name": "Центральное королевство (рабочее имя)",
+        "status": "proposed",
+        "layer": "political_region",
+        "render": {
+          "fill_opacity": 0.08,
+          "border": "dashed"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              430,
+              315
+            ],
+            [
+              700,
+              300
+            ],
+            [
+              680,
+              390
+            ],
+            [
+              690,
+              480
+            ],
+            [
+              730,
+              560
+            ],
+            [
+              760,
+              650
+            ],
+            [
+              790,
+              750
+            ],
+            [
+              820,
+              850
+            ],
+            [
+              500,
+              830
+            ],
+            [
+              520,
+              760
+            ],
+            [
+              530,
+              650
+            ],
+            [
+              540,
+              560
+            ],
+            [
+              520,
+              470
+            ],
+            [
+              470,
+              390
+            ],
+            [
+              430,
+              315
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "KINGDOM-03",
+        "type": "political_region",
+        "name": "Восточное королевство (рабочее имя)",
+        "status": "proposed",
+        "layer": "political_region",
+        "render": {
+          "fill_opacity": 0.08,
+          "border": "dashed"
+        }
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              700,
+              300
+            ],
+            [
+              1030,
+              300
+            ],
+            [
+              1060,
+              390
+            ],
+            [
+              1000,
+              800
+            ],
+            [
+              850,
+              860
+            ],
+            [
+              820,
+              850
+            ],
+            [
+              790,
+              750
+            ],
+            [
+              760,
+              650
+            ],
+            [
+              730,
+              560
+            ],
+            [
+              690,
+              480
+            ],
+            [
+              680,
+              390
+            ],
+            [
+              700,
+              300
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "RIVER-01",
+        "type": "river",
+        "name": "Западная река",
+        "status": "proposed",
+        "layer": "river",
+        "render": {
+          "class": "major_river",
+          "width_blocks": 4
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            535,
+            495
+          ],
+          [
+            520,
+            535
+          ],
+          [
+            500,
+            570
+          ],
+          [
+            475,
+            605
+          ],
+          [
+            440,
+            640
+          ],
+          [
+            410,
+            680
+          ],
+          [
+            370,
+            720
+          ],
+          [
+            330,
+            750
+          ],
+          [
+            280,
+            770
+          ],
+          [
+            230,
+            790
+          ],
+          [
+            190,
+            800
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "RIVER-02",
+        "type": "river",
+        "name": "Восточная река",
+        "status": "proposed",
+        "layer": "river",
+        "render": {
+          "class": "major_river",
+          "width_blocks": 4
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            765,
+            455
+          ],
+          [
+            780,
+            500
+          ],
+          [
+            790,
+            545
+          ],
+          [
+            820,
+            585
+          ],
+          [
+            850,
+            620
+          ],
+          [
+            890,
+            650
+          ],
+          [
+            930,
+            680
+          ],
+          [
+            970,
+            710
+          ],
+          [
+            1010,
+            735
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "RIVER-03",
+        "type": "river",
+        "name": "Южная река",
+        "status": "proposed",
+        "layer": "river",
+        "render": {
+          "class": "major_river",
+          "width_blocks": 4
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            660,
+            665
+          ],
+          [
+            650,
+            700
+          ],
+          [
+            640,
+            735
+          ],
+          [
+            625,
+            770
+          ],
+          [
+            600,
+            800
+          ],
+          [
+            570,
+            825
+          ],
+          [
+            540,
+            845
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "RIVER-04",
+        "type": "river",
+        "name": "Река долин",
+        "status": "proposed",
+        "layer": "river",
+        "render": {
+          "class": "major_river",
+          "width_blocks": 4
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            370,
+            635
+          ],
+          [
+            400,
+            660
+          ],
+          [
+            430,
+            690
+          ],
+          [
+            455,
+            720
+          ],
+          [
+            470,
+            760
+          ],
+          [
+            475,
+            800
+          ],
+          [
+            490,
+            835
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SET-ADV",
+        "type": "independent_city",
+        "name": "Город авантюристов",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "independent_city",
+        "render": {
+          "symbol": "settlement",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          825,
+          735
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SET-CITY-WEST",
+        "type": "city",
+        "name": "Верхний Брод",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "city",
+        "render": {
+          "symbol": "settlement",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          310,
+          650
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SET-CITY-CENTRAL",
+        "type": "city",
+        "name": "Каменный Предел",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "city",
+        "render": {
+          "symbol": "settlement",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          700,
+          520
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SET-PORT-EAST",
+        "type": "port",
+        "name": "Соляная Гавань",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "port",
+        "render": {
+          "symbol": "settlement",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          950,
+          620
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SET-VILLAGE-01",
+        "type": "village",
+        "name": "Лесная Долина",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "village",
+        "render": {
+          "symbol": "settlement",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          475,
+          835
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LAND-TOWER-01",
+        "type": "tower",
+        "name": "Сторожевая башня",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "tower",
+        "render": {
+          "symbol": "landmark",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          885,
+          390
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LAND-TEMPLE-01",
+        "type": "temple",
+        "name": "Храм Тихих Вод",
+        "status": "proposed",
+        "note": "Рабочая точка на концептуальном атласе; координаты не утверждены.",
+        "layer": "temple",
+        "render": {
+          "symbol": "landmark",
+          "label": true
+        }
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          580,
+          560
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ROUTE-01",
+        "type": "trade_route",
+        "name": "Западно-центральный тракт",
+        "status": "proposed",
+        "layer": "trade_route",
+        "render": {
+          "class": "main_trade_road",
+          "width_blocks": 3
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            310,
+            650
+          ],
+          [
+            420,
+            620
+          ],
+          [
+            520,
+            560
+          ],
+          [
+            700,
+            520
+          ],
+          [
+            825,
+            735
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ROUTE-02",
+        "type": "trade_route",
+        "name": "Прибрежный торговый путь",
+        "status": "proposed",
+        "layer": "trade_route",
+        "render": {
+          "class": "main_trade_road",
+          "width_blocks": 3
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            700,
+            520
+          ],
+          [
+            790,
+            560
+          ],
+          [
+            880,
+            590
+          ],
+          [
+            950,
+            620
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "ROUTE-03",
+        "type": "trade_route",
+        "name": "Южный лесной путь",
+        "status": "proposed",
+        "layer": "trade_route",
+        "render": {
+          "class": "main_trade_road",
+          "width_blocks": 3
+        }
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            825,
+            735
+          ],
+          [
+            720,
+            790
+          ],
+          [
+            600,
+            800
+          ],
+          [
+            475,
+            835
+          ]
+        ]
+      }
+    }
+  ],
+  "version": "0.2",
+  "metadata": {
+    "coordinate_system": "LOCAL_XZ_1200",
+    "extent": {
+      "x_min": 0,
+      "x_max": 1200,
+      "z_min": 0,
+      "z_max": 1200
+    },
+    "continent_outline": "world/maps/continent-outline-v0.3.geojson",
+    "elevation_model": "world/maps/heightmap-prototype-v0.1.json",
+    "bathymetry": "world/maps/underwater-relief-v0.1.svg",
+    "grid": {
+      "minor_step": 100,
+      "major_sector": 600
+    },
+    "design_note": "Слои объединены для единой карты. Геометрия поселений, границ и маршрутов является проектной; исходный контур — приблизительная ручная трассировка.",
+    "layer_order": [
+      "natural_region",
+      "political_region",
+      "river",
+      "trade_route",
+      "landmark",
+      "settlement"
+    ],
+    "status_legend": {
+      "source": "Перенесено с исходного эскиза",
+      "draft": "Рабочая проектная геометрия",
+      "unapproved": "Требует игрового и пользовательского утверждения"
+    }
+  }
+}
