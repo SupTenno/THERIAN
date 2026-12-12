@@ -2,4 +2,4 @@ numpy>=1.26
 Pillow>=10.0
 scipy>=1.11
 # Java Edition 26.3 Anvil world creation and block/biome translation
-amulet-core==0.10.64
+amulet-core==1.9.54
