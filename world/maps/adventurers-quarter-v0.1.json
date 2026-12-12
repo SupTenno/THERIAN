@@ -24,7 +24,7 @@
       "entrance": {
         "x": 86,
         "z": 44,
-        "width": 3,
+        "width": 2,
         "facing": "south"
       },
       "height_to_ridge": 12,
