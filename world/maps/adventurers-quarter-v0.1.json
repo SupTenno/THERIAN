@@ -122,6 +122,32 @@
         ]
       ],
       "clear_width": 3
+    },
+    {
+      "id": "quarter_to_main_street",
+      "waypoints": [
+        [
+          99,
+          36
+        ],
+        [
+          105,
+          36
+        ],
+        [
+          105,
+          40
+        ],
+        [
+          108,
+          40
+        ],
+        [
+          116,
+          40
+        ]
+      ],
+      "clear_width": 3
     }
   ],
   "interaction_points": [
