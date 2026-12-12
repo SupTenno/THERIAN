@@ -8,6 +8,11 @@
 - [07 — Дорожная карта](07-worldbuilding-roadmap.md)
 - [20 — Словарь и реестр решений](20-glossary-and-decision-register.md)
 - [21 — Сводный индекс и критерии завершения](21-world-documentation-master-index.md)
+- [22 — Геометрическая проверка контура](22-contour-geometry-audit.md)
+- [23 — Прототип карты высот](23-heightmap-prototype.md)
+- [24 — Числовая модель высот](24-elevation-model-prototype.md)
+- [25 — Батиметрическая карта](25-bathymetry-prototype.md)
+- [26 — Кандидаты речной сети](26-hydrology-candidates.md)
 - [22 — Перенос условных знаков](22-source-symbols-transcription.md)
 - [23 — Прототип карты высот](23-heightmap-prototype.md)
 
