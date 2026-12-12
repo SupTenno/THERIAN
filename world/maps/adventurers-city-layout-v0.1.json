@@ -1,0 +1,160 @@
+{
+  "schema": "therian.city.layout.v1",
+  "id": "CITY-ADVENTURERS",
+  "name": "Город авантюристов",
+  "status": "prototype",
+  "coordinate_system": {
+    "type": "local_city_grid",
+    "origin": "south_west_corner",
+    "width": 240,
+    "depth": 240,
+    "unit": "minecraft_blocks",
+    "world_origin": null
+  },
+  "design": {
+    "perimeter": "proposed_rectangular_test_boundary_adaptable_to_terrain",
+    "main_gates": 4,
+    "central_plaza": {
+      "center": [
+        120,
+        120
+      ],
+      "diameter": 44
+    },
+    "main_street_width": 9,
+    "secondary_street_width": 5,
+    "alley_width": [
+      2,
+      3
+    ]
+  },
+  "zones": [
+    {
+      "id": "ZONE-NORTH-EXPEDITION",
+      "name": "Подготовка экспедиций",
+      "bounds": [
+        78,
+        28,
+        108,
+        55
+      ],
+      "features": [
+        "гильдейский дом",
+        "контракты",
+        "сбор групп",
+        "тренировочный двор"
+      ]
+    },
+    {
+      "id": "ZONE-EAST-CRAFT",
+      "name": "Ремесло и снабжение",
+      "bounds": [
+        132,
+        28,
+        164,
+        56
+      ],
+      "features": [
+        "мастерские",
+        "ремонт",
+        "лавки",
+        "склады"
+      ]
+    },
+    {
+      "id": "ZONE-SOUTH-HOSPITALITY",
+      "name": "Гостеприимство",
+      "bounds": [
+        78,
+        185,
+        108,
+        212
+      ],
+      "features": [
+        "трактир",
+        "общественный зал",
+        "постоялый двор"
+      ]
+    },
+    {
+      "id": "ZONE-WEST-RESIDENTIAL",
+      "name": "Жилой сектор",
+      "bounds": [
+        28,
+        30,
+        66,
+        58
+      ],
+      "features": [
+        "жилые дома",
+        "дворы",
+        "бытовые службы"
+      ]
+    },
+    {
+      "id": "ZONE-CENTRAL-PLAZA",
+      "name": "Центральная площадь",
+      "center": [
+        120,
+        120
+      ],
+      "diameter": 44,
+      "features": [
+        "место встречи",
+        "доска объявлений",
+        "события"
+      ]
+    },
+    {
+      "id": "ZONE-LOGISTICS",
+      "name": "Экспедиционное снабжение",
+      "bounds": [
+        178,
+        178,
+        210,
+        210
+      ],
+      "features": [
+        "склад снабжения",
+        "погрузка",
+        "выход к воротам"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "GATE-N",
+      "at": [
+        120,
+        8
+      ]
+    },
+    {
+      "id": "GATE-E",
+      "at": [
+        232,
+        120
+      ]
+    },
+    {
+      "id": "GATE-S",
+      "at": [
+        120,
+        232
+      ]
+    },
+    {
+      "id": "GATE-W",
+      "at": [
+        8,
+        120
+      ]
+    }
+  ],
+  "constraints": [
+    "all dimensions are proposals",
+    "local coordinates only; no world origin assigned",
+    "not a Minecraft schematic or save",
+    "test circulation before detailed building"
+  ]
+}
