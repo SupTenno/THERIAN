@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/worldgen/generate_surface_first_heightmap.py"
       - "tools/worldgen/validate_surface_first_heightmap.py"
+      - "tools/worldgen/export_surface_to_java_world.py"
       - "tools/worldgen/requirements.txt"
       - "world/maps/continent-outline-v0.3.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -32,18 +33,19 @@ jobs:
           cache-dependency-path: tools/worldgen/requirements.txt
       - name: Install terrain dependencies
         run: python -m pip install -r tools/worldgen/requirements.txt
-      - name: Compile generator and validator
+      - name: Compile terrain pipeline
         run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py
-      - name: Verify Java 26.3 world-format translation
+      - name: Verify Amulet Core export API
         run: |
           python - <<'PY'
           import amulet
-          versions = amulet.load_format
           from amulet.api.chunk.status import Status
           status = Status()
           status.value = "full"
           assert status.value == 2.0
-          print("Amulet Core import and full-chunk status API: OK")
+          assert callable(amulet.load_level)
+          assert callable(amulet.load_format)
+          print("Amulet Core load APIs and full-chunk status API: OK")
           PY
       - name: Generate deterministic surface prototype
         run: python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
