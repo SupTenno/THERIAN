@@ -183,25 +183,25 @@ def main() -> None:
 
     # Broad lowland foundation; most of the continent stays buildable.
     coast = 5.0 + 17.0 * (1.0 - np.exp(-inside / 95.0))
-    terrain = coast + macro * 5.0 + regional * 2.4 + local * 0.8
+    terrain = coast + macro * 7.0 + regional * 4.0 + local * 1.0
 
     # Limited mountain systems, spatially restrained and separated by passes.
     mountain = np.zeros((SIZE, SIZE), dtype=np.float32)
     for a, b, width, amplitude in (
-        ((350, 350), (535, 425), 34, 76),
-        ((790, 445), (905, 555), 29, 66),
+        ((350, 350), (535, 425), 42, 108),
+        ((790, 445), (905, 555), 37, 96),
     ):
         d = distance_to_segment(x, z, a, b)
         mountain += amplitude * (
             0.42 * np.exp(-0.5 * (d / (width * 2.15)) ** 2) +
             0.58 * np.exp(-0.5 * (d / width) ** 2)
         )
-    mountain *= np.clip(1.0 + regional * 0.10 + local * 0.035, 0.78, 1.18)
+    mountain *= np.clip(1.0 + regional * 0.13 + local * 0.04, 0.75, 1.22)
     terrain += np.minimum(mountain, 112.0)
 
     # A low corridor keeps the two highland groups from merging into a wall.
     valley = distance_to_segment(x, z, (570, 430), (755, 610))
-    terrain -= 11.0 * np.exp(-0.5 * (valley / 48.0) ** 2)
+    terrain -= 16.0 * np.exp(-0.5 * (valley / 55.0) ** 2)
     terrain = gaussian_filter(terrain, 2.0, mode="reflect")
     terrain = np.clip(terrain, 2.0, 145.0)
 
