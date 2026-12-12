@@ -14,6 +14,7 @@
 - [29 — Путь игрока и темп контента v0.1](29-player-journey-and-content-pacing-v0.1.md)
 - [30 — Мастер-план Города авантюристов v0.1](30-adventurers-city-masterplan-v0.1.md)
 - [31 — Спецификация тестовой сборки города v0.2](31-adventurers-city-test-build-spec-v0.2.md)
+- [32 — Эталонный квартал: блочная спецификация v0.1](32-adventurers-quarter-block-spec-v0.1.md)
 - [Планировка города JSON](maps/adventurers-city-layout-v0.1.json)
 - [Генератор тестового каркаса Minecraft](../tools/worldgen/build_adventurers_city.py)
 - [Упаковщик каркаса в datapack](../tools/worldgen/package_adventurers_city_datapack.py)
