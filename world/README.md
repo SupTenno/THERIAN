@@ -15,7 +15,7 @@
 - [30 — Мастер-план Города авантюристов v0.1](30-adventurers-city-masterplan-v0.1.md)
 - [31 — Спецификация тестовой сборки города v0.2](31-adventurers-city-test-build-spec-v0.2.md)
 - [32 — Эталонный квартал: блочная спецификация v0.1](32-adventurers-quarter-block-spec-v0.1.md)
-- [33 — Генерация и контроль качества эталонного квартала v0.1](33-adventurers-quarter-generation-and-qa-v0.1.md)
+- [33 — Генерация и контроль качества эталонного квартала v0.1](33-adventurers-quarter-generation-and-qa-v0.1.md)\n- [34 — Северный квартал подготовки экспедиций v0.2](34-northern-expedition-quarter-v0.2.md)
 - [Планировка города JSON](maps/adventurers-city-layout-v0.1.json)
 - [Геометрия и точки взаимодействия эталонного квартала](maps/adventurers-quarter-v0.1.json)
 - [Генератор тестового каркаса Minecraft](../tools/worldgen/build_adventurers_city.py)
