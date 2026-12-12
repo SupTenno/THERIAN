@@ -1,0 +1,44 @@
+{
+  "schema_version": "0.1",
+  "project": "THERIAN",
+  "name": "adventurers_quarter",
+  "status": "prototype",
+  "coordinate_space": "city_local",
+  "origin": "south_west_city_corner",
+  "quarter_bounds": {"x_min": 28, "z_min": 30, "x_max": 66, "z_max": 58},
+  "buildings": [
+    {
+      "id": "guild_hall",
+      "type": "public_hall",
+      "footprint": {"x_min": 32, "z_min": 34, "x_max": 46, "z_max": 50},
+      "entrance": {"x": 39, "z": 50, "width": 3, "facing": "south"},
+      "height_to_roof_ridge": 13,
+      "primary_function": "contracts_and_group_gathering"
+    },
+    {
+      "id": "registry_pavilion",
+      "type": "open_pavilion",
+      "footprint": {"x_min": 50, "z_min": 34, "x_max": 58, "z_max": 42},
+      "service_point": {"x": 54, "z": 42, "facing": "south"},
+      "height": 6,
+      "primary_function": "quick_registration_and_notices"
+    },
+    {
+      "id": "supply_store",
+      "type": "warehouse",
+      "footprint": {"x_min": 50, "z_min": 46, "x_max": 58, "z_max": 53},
+      "entrance": {"x": 54, "z": 53, "width": 3, "facing": "south"},
+      "height": 8,
+      "primary_function": "expedition_supplies"
+    }
+  ],
+  "public_routes": [
+    {"id": "guild_to_registry", "from": [39, 50], "to": [54, 42], "clear_width": 3},
+    {"id": "registry_to_supply", "from": [54, 42], "to": [54, 53], "clear_width": 3}
+  ],
+  "interaction_points": [
+    {"id": "contract_board", "building": "guild_hall", "purpose": "select_contract"},
+    {"id": "group_desk", "building": "registry_pavilion", "purpose": "register_party"},
+    {"id": "supply_counter", "building": "supply_store", "purpose": "prepare_expedition"}
+  ]
+}
