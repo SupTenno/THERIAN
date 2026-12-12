@@ -21,6 +21,7 @@
 <!-- routes -->
 <polyline points="128,256 128,336 256,336 256,160 336,160 336,128" fill="none" stroke="#5d6f9b" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>
 <polyline points="336,128 432,128 432,336 336,336 336,288" fill="none" stroke="#5d6f9b" stroke-width="8" stroke-linecap="square" stroke-linejoin="miter"/>
+<polyline points="336,128 432,128 432,192 480,192" fill="none" stroke="#8a6b45" stroke-width="6" stroke-linecap="square" stroke-linejoin="miter"/>
 <!-- entrance markers -->
 <rect x="104" y="248" width="48" height="8" fill="#e7d9bd" stroke="#30251d"/>
 <rect x="328" y="120" width="16" height="8" fill="#fff" stroke="#5c4822"/>
