@@ -195,6 +195,7 @@ jobs:
             --world build/THERIAN \
             --heightmap build/surface-first/therian-surface-first-heightmap-16bit.png \
             --annotations build/natural-layers/spatial-annotations.geojson \
+            --natural-layers build/natural-layers/therian-natural-layers.npz \
             --output build/java-world-qa.json
       - name: Package playable Java world
         run: |
