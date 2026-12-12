@@ -114,7 +114,7 @@ def pavilion(c):
 
 
 def warehouse(c):
-    # 7 x 7 store with a 3-wide, 3-high loading opening on the south side.
+    # 7 x 7 store with a 3-wide, 3-high loading opening on the north side (toward the pavilion).
     c.append(fill(96, 0, 40, 102, 0, 46, "minecraft:stone_bricks"))
     c.extend([
         fill(96, 1, 40, 102, 4, 40, "minecraft:spruce_planks"),
@@ -122,7 +122,7 @@ def warehouse(c):
         fill(102, 1, 41, 102, 4, 45, "minecraft:spruce_planks"),
         fill(96, 1, 46, 102, 4, 46, "minecraft:spruce_planks"),
     ])
-    # Corner posts and loading bay; 3-block clear width and 3-block height.
+    # Corner posts and loading bay on the north face; 3-block clear width and 3-block height.
     for x, z in ((96,40), (102,40), (96,46), (102,46)):
         c.append(fill(x, 1, z, x, 5, z, "minecraft:stripped_spruce_log"))
     c.append(fill(98, 1, 40, 100, 3, 40, "minecraft:air"))
