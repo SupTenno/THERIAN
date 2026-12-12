@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.2",
+  "schema_version": "0.3",
   "project": "THERIAN",
   "name": "northern_expedition_quarter",
   "status": "prototype",
@@ -24,11 +24,26 @@
       "entrance": {
         "x": 86,
         "z": 44,
-        "width": 2,
-        "facing": "south"
+        "width": 3,
+        "facing": "south",
+        "clear_height": 3
       },
       "height_to_ridge": 12,
-      "primary_function": "contracts_and_group_gathering"
+      "primary_function": "contracts_and_group_gathering",
+      "roof": {
+        "type": "gable",
+        "material": "dark_oak_stairs",
+        "ridge_axis": "z",
+        "eave_y": 5,
+        "ridge_y": 12,
+        "overhang": 1,
+        "profile": "1:1 stair steps"
+      },
+      "clear_interior_y": [
+        1,
+        4
+      ],
+      "floor_y": 0
     },
     {
       "id": "registry_pavilion",
@@ -45,7 +60,12 @@
         "facing": "south"
       },
       "height": 6,
-      "primary_function": "quick_registration_and_notices"
+      "primary_function": "quick_registration_and_notices",
+      "roof": {
+        "type": "low_shelter",
+        "material": "spruce_slab",
+        "open_sides": true
+      }
     },
     {
       "id": "supply_store",
@@ -60,10 +80,19 @@
         "x": 99,
         "z": 46,
         "width": 3,
-        "facing": "south"
+        "facing": "south",
+        "clear_height": 3
       },
       "height": 8,
-      "primary_function": "expedition_supplies"
+      "primary_function": "expedition_supplies",
+      "roof": {
+        "type": "gable",
+        "material": "spruce_stairs",
+        "ridge_axis": "z",
+        "eave_y": 5,
+        "ridge_y": 8,
+        "overhang": 1
+      }
     }
   ],
   "public_routes": [
