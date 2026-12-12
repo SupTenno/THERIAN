@@ -95,8 +95,6 @@ def guild(c):
     c.extend([
         fill(82, 1, 33, 84, 1, 33, "minecraft:barrel"),
         fill(89, 2, 31, 90, 3, 31, "minecraft:oak_planks"),
-        setblock(86, 1, 35, "minecraft:lantern[hanging=false]"),
-        setblock(86, 1, 39, "minecraft:lantern[hanging=false]"),
     ])
 
 
