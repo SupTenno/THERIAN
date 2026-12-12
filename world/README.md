@@ -9,6 +9,7 @@
 - [20 — Словарь и реестр решений](20-glossary-and-decision-register.md)
 - [21 — Сводный индекс и критерии завершения](21-world-documentation-master-index.md)
 - [22 — Перенос условных знаков](22-source-symbols-transcription.md)
+- [23 — Прототип карты высот](23-heightmap-prototype.md)
 
 ## Документы по разделам
 
@@ -41,6 +42,10 @@
 - [Контур континента v0.2](maps/continent-outline-v0.2.svg)
 - [Контур континента v0.3 — трассировка по верхнему эскизу](maps/continent-outline-v0.3.svg)
 - [Условные знаки исходного эскиза](maps/source-symbols-v0.1.svg)
+- [GeoJSON условных знаков](maps/source-symbols-v0.1.geojson)
+- [GeoJSON контура v0.3](maps/continent-outline-v0.3.geojson)
+- [Параметры карты высот](maps/heightmap-prototype-v0.1.json)
+- [Генератор карты высот](../tools/worldgen/generate_heightmap.py)
 - [Каркас высот суши v0.1](maps/elevation-skeleton-v0.1.svg)
 - [Подводный рельеф v0.1](maps/underwater-relief-v0.1.svg)
 
