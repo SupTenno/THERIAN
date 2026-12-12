@@ -190,8 +190,8 @@ def main():
     biome_codes[high]=6  # windswept gravelly/high mountain transition
     near_coast=land & (distance_transform_edt(land)<=7)
     biome_codes[near_coast & (height<12)]=7  # beach/coastal fringe
-    wet=land & (accumulation>=args.river_threshold) & ~lakes
-    biome_codes[wet & (height<38)]=8  # river corridor; painted separately as water
+    wet=(land & (accumulation>=args.river_threshold)) | lakes
+    biome_codes[wet & (height<38)]=8  # river/lake corridors; water painted separately
     args.output.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(args.output/"therian-natural-layers.npz",
         height=height,land=land,filled_height=filled,parent=parent,
@@ -213,11 +213,23 @@ def main():
                      "status":"derived_prototype_requires_visual_review"},
          "features":river_features}
     (args.output/"derived-rivers.geojson").write_text(json.dumps(geo,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+np.count_nonzero(land & (parent<0))),
+    outlet_cells=int(np.count_nonzero(land & (parent<0)))
+    uphill_violations=0
+    for idx in order:
+        z,x=divmod(int(idx),SIZE)
+        pidx=int(parent[z,x])
+        if pidx>=0:
+            pz,px=divmod(pidx,SIZE)
+            if filled[pz,px] > filled[z,x] + 1e-5:
+                uphill_violations+=1
+    report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
+        "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(stream.sum()),"river_segments":len(river_features),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
+        "river_mouths_reach_coast":bool(len(river_features)>0 and outlet_cells>0),
+        "all_land_cells_have_drainage":bool((parent[land]>=-1).all()),
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
                     "land_share":float(np.mean(region_ids[land]==i))} for i,r in enumerate(REGIONS)],
         "lake_candidates_detail":lake_features,
