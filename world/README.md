@@ -10,6 +10,8 @@
 - [21 — Сводный индекс и критерии завершения](21-world-documentation-master-index.md)
 - [24 — Принципы проектирования с фокусом на игрока](24-player-first-world-design-principles.md)
 - [27 — Интегрированная композиция мира v0.1](27-integrated-world-layout-v0.1.md)
+- [28 — Игровой каркас регионов, поселений и путешествий v0.2](28-gameplay-world-framework-v0.2.md)
+- [Валидатор атласа и SVG-экспорт](../tools/worldgen/validate_world_atlas.py)
 - [Концептуальный атлас мира v0.1](maps/world-atlas-v0.1.geojson)
 - [22 — Геометрическая проверка контура](22-contour-geometry-audit.md)
 - [23 — Прототип карты высот](23-heightmap-prototype.md)
