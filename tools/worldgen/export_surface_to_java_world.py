@@ -51,8 +51,9 @@ def load_source(heightmap_path: Path, outline_path: Path) -> tuple[np.ndarray, n
 
 def build_section(
     x0: int, z0: int, section_y: int,
-    surface_y: np.ndarray, is_land: np.ndarray,
-    inland_water: np.ndarray, ids: dict[str, int],
+    water_surface_y: np.ndarray, terrain_surface_y: np.ndarray,
+    is_land: np.ndarray, inland_water: np.ndarray,
+    ids: dict[str, int],
 ) -> np.ndarray:
     """Create one 16x16x16 universal block-ID section (x, y, z)."""
     y0 = section_y * 16
@@ -64,38 +65,26 @@ def build_section(
             layer[:] = ids["minecraft:bedrock"]
             continue
 
-        below_surface = world_y <= surface_y
-        if not np.any(below_surface):
-            if world_y <= SEA_LEVEL_Y:
-                ocean_floor = ~is_land & (world_y <= surface_y)
-                layer[ocean_floor] = ids["minecraft:stone"]
-                water = ~is_land & ~ocean_floor & (world_y <= SEA_LEVEL_Y)
-                layer[water] = ids["minecraft:water"]
-            continue
-
-        stone = below_surface & (world_y <= surface_y - 4)
-        top = below_surface & (world_y == surface_y)
-        # Expose rock on high terrain instead of incorrectly painting mountain
-        # summits as sand. Beaches are defined by low elevation, not by height.
-        beach = top & is_land & (surface_y <= SEA_LEVEL_Y + 3) & ~inland_water
-        rocky = top & is_land & (surface_y >= SEA_LEVEL_Y + 34) & ~inland_water
-        grass = top & is_land & ~beach & ~rocky & ~inland_water
-        dirt = (
-            below_surface & (world_y > surface_y - 4)
-            & (world_y < surface_y) & is_land & ~rocky
-        )
+        below_floor = world_y <= terrain_surface_y
+        stone = below_floor & (world_y <= terrain_surface_y - 4)
+        dirt = below_floor & (world_y > terrain_surface_y - 4) & (world_y < terrain_surface_y)
+        top = below_floor & (world_y == terrain_surface_y)
         layer[stone] = ids["minecraft:stone"]
         layer[dirt] = ids["minecraft:dirt"]
+
+        beach = top & is_land & (terrain_surface_y <= SEA_LEVEL_Y + 3) & ~inland_water
+        rocky = top & is_land & (terrain_surface_y >= SEA_LEVEL_Y + 34) & ~inland_water
+        grass = top & is_land & ~beach & ~rocky & ~inland_water
         layer[grass] = ids["minecraft:grass_block"]
         layer[beach] = ids["minecraft:sand"]
         layer[rocky] = ids["minecraft:stone"]
-        layer[top & inland_water] = ids["minecraft:water"]
+        # Inland channels and lake beds are sandy/gravelly rather than grass.
+        layer[top & inland_water] = ids["minecraft:sand"]
 
-        water = ((~is_land) & (world_y > surface_y) & (world_y <= SEA_LEVEL_Y))
-        water |= inland_water & (world_y > surface_y) & (world_y <= surface_y)
-        layer[water] = ids["minecraft:water"]
+        ocean_water = (~is_land) & (world_y > terrain_surface_y) & (world_y <= SEA_LEVEL_Y)
+        inland_fill = inland_water & (world_y > terrain_surface_y) & (world_y <= water_surface_y)
+        layer[ocean_water | inland_fill] = ids["minecraft:water"]
     return blocks
-
 
 def export(template: Path, destination: Path, heightmap: Path, outline: Path,
            natural_layers: Path | None = None) -> dict:
@@ -192,15 +181,17 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                 surface_y = np.maximum(surface_y, SEA_LEVEL_Y + 1, where=local_land,
                                        out=surface_y)
                 inland_water = local_land & (local_river | local_lake)
-                natural_surface = surface_y.copy()
+                terrain_surface_y = surface_y.copy()
+                water_surface_y = surface_y.copy()
                 if np.any(local_river):
-                    river_surface = natural_surface - 1
-                    surface_y[local_river] = river_surface[local_river]
+                    terrain_surface_y[local_river] -= 3
+                    water_surface_y[local_river] -= 1
                 if np.any(local_lake):
                     lake_surface = SEA_LEVEL_Y + np.rint(local_filled * HEIGHT_SCALE).astype(np.int16)
-                    surface_y[local_lake] = np.maximum(
-                        lake_surface[local_lake], natural_surface[local_lake] + 1
+                    water_surface_y[local_lake] = np.maximum(
+                        lake_surface[local_lake], terrain_surface_y[local_lake] + 1
                     )
+                surface_y = np.where(inland_water, water_surface_y, terrain_surface_y)
                 level.create_chunk(cx, cz, DIMENSION)
                 chunk = level.get_chunk(cx, cz, DIMENSION)
 
@@ -208,7 +199,10 @@ def export(template: Path, destination: Path, heightmap: Path, outline: Path,
                 max_surface = int(max(surface_y.max(), SEA_LEVEL_Y))
                 max_section = max_surface // 16
                 for sy in range(min_section, max_section + 1):
-                    section = build_section(x0, z0, sy, surface_y, local_land, inland_water, ids)
+                    section = build_section(
+                        x0, z0, sy, water_surface_y, terrain_surface_y,
+                        local_land, inland_water, ids
+                    )
                     y0 = sy * 16
                     chunk.blocks[:, y0:y0 + 16, :] = section
 
