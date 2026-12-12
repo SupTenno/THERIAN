@@ -1,44 +1,144 @@
 {
-  "schema_version": "0.1",
+  "schema_version": "0.2",
   "project": "THERIAN",
-  "name": "adventurers_quarter",
+  "name": "northern_expedition_quarter",
   "status": "prototype",
   "coordinate_space": "city_local",
   "origin": "south_west_city_corner",
-  "quarter_bounds": {"x_min": 28, "z_min": 30, "x_max": 66, "z_max": 58},
+  "quarter_bounds": {
+    "x_min": 78,
+    "z_min": 28,
+    "x_max": 108,
+    "z_max": 55
+  },
   "buildings": [
     {
       "id": "guild_hall",
       "type": "public_hall",
-      "footprint": {"x_min": 32, "z_min": 34, "x_max": 46, "z_max": 50},
-      "entrance": {"x": 39, "z": 50, "width": 3, "facing": "south"},
-      "height_to_roof_ridge": 13,
+      "footprint": {
+        "x_min": 80,
+        "z_min": 30,
+        "x_max": 92,
+        "z_max": 44
+      },
+      "entrance": {
+        "x": 86,
+        "z": 44,
+        "width": 3,
+        "facing": "south"
+      },
+      "height_to_ridge": 12,
       "primary_function": "contracts_and_group_gathering"
     },
     {
       "id": "registry_pavilion",
       "type": "open_pavilion",
-      "footprint": {"x_min": 50, "z_min": 34, "x_max": 58, "z_max": 42},
-      "service_point": {"x": 54, "z": 42, "facing": "south"},
+      "footprint": {
+        "x_min": 96,
+        "z_min": 30,
+        "x_max": 102,
+        "z_max": 36
+      },
+      "service_point": {
+        "x": 99,
+        "z": 36,
+        "facing": "south"
+      },
       "height": 6,
       "primary_function": "quick_registration_and_notices"
     },
     {
       "id": "supply_store",
       "type": "warehouse",
-      "footprint": {"x_min": 50, "z_min": 46, "x_max": 58, "z_max": 53},
-      "entrance": {"x": 54, "z": 53, "width": 3, "facing": "south"},
+      "footprint": {
+        "x_min": 96,
+        "z_min": 40,
+        "x_max": 102,
+        "z_max": 46
+      },
+      "entrance": {
+        "x": 99,
+        "z": 46,
+        "width": 3,
+        "facing": "south"
+      },
       "height": 8,
       "primary_function": "expedition_supplies"
     }
   ],
   "public_routes": [
-    {"id": "guild_to_registry", "waypoints": [[39, 50], [39, 55], [48, 55], [48, 43], [54, 43], [54, 42]], "clear_width": 3},
-    {"id": "registry_to_supply", "waypoints": [[54, 42], [54, 43], [48, 43], [48, 55], [54, 55], [54, 53]], "clear_width": 3}
+    {
+      "id": "guild_to_registry",
+      "waypoints": [
+        [
+          86,
+          44
+        ],
+        [
+          86,
+          49
+        ],
+        [
+          94,
+          49
+        ],
+        [
+          94,
+          38
+        ],
+        [
+          99,
+          38
+        ],
+        [
+          99,
+          36
+        ]
+      ],
+      "clear_width": 3
+    },
+    {
+      "id": "registry_to_supply",
+      "waypoints": [
+        [
+          99,
+          36
+        ],
+        [
+          105,
+          36
+        ],
+        [
+          105,
+          49
+        ],
+        [
+          99,
+          49
+        ],
+        [
+          99,
+          46
+        ]
+      ],
+      "clear_width": 3
+    }
   ],
   "interaction_points": [
-    {"id": "contract_board", "building": "guild_hall", "purpose": "select_contract"},
-    {"id": "group_desk", "building": "registry_pavilion", "purpose": "register_party"},
-    {"id": "supply_counter", "building": "supply_store", "purpose": "prepare_expedition"}
+    {
+      "id": "contract_board",
+      "building": "guild_hall",
+      "purpose": "select_contract"
+    },
+    {
+      "id": "group_desk",
+      "building": "registry_pavilion",
+      "purpose": "register_party"
+    },
+    {
+      "id": "supply_counter",
+      "building": "supply_store",
+      "purpose": "prepare_expedition"
+    }
   ]
 }
