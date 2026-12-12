@@ -101,6 +101,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: tools/worldgen/requirements.txt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -111,7 +113,7 @@ jobs:
           name: therian-natural-continent-prototype
           path: build/
       - name: Install Amulet exporter dependencies
-        run: python -m pip install -r tools/worldgen/requirements.txt
+        run: python -m pip install --retries 2 --timeout 30 -r tools/worldgen/requirements.txt
       - name: Download official Minecraft Java 26.3 server
         run: |
           python - <<'PY'
