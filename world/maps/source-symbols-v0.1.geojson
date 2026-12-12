@@ -1,0 +1,444 @@
+{
+  "type": "FeatureCollection",
+  "name": "THERIAN-source-symbols-v0.1",
+  "crs": {
+    "type": "name",
+    "properties": {
+      "name": "LOCAL_XZ_1200"
+    }
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-01",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          454,
+          386
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-02",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          681,
+          379
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-03",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          950,
+          422
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-04",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          470,
+          723
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-05",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          568,
+          584
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-06",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          762,
+          783
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-07",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          827,
+          691
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "HATCH-08",
+        "type": "hachure_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Заштрихованный знак; назначение не установлено"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          1054,
+          308
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LINE-01",
+        "type": "ambiguous_linear_feature",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Крупная внутренняя линия; тип не определён"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          389,
+          486
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LINE-02",
+        "type": "ambiguous_linear_feature",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Крупная внутренняя линия; тип не определён"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          584,
+          571
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LINE-03",
+        "type": "ambiguous_linear_feature",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Крупная внутренняя линия; тип не определён"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          811,
+          565
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LINE-04",
+        "type": "ambiguous_linear_feature",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Крупная внутренняя линия; тип не определён"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          973,
+          581
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-01",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          422,
+          480
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-02",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          519,
+          460
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-03",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          633,
+          503
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-04",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          762,
+          455
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-05",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          892,
+          520
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-06",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          324,
+          606
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-07",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          422,
+          650
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-08",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          681,
+          675
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "VEG-09",
+        "type": "vegetation_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Мелкий знак, похожий на растительность"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          892,
+          675
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "STRUCT-01",
+        "type": "structure_group_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Прямоугольный знак; часть группы построек"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          746,
+          824
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "STRUCT-02",
+        "type": "structure_group_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Прямоугольный знак; часть группы построек"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          860,
+          839
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "STRUCT-03",
+        "type": "structure_group_candidate",
+        "status": "draft",
+        "confidence": "low",
+        "source": "upper-sketch image(7).webp",
+        "notes": "Прямоугольный знак; часть группы построек"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          970,
+          824
+        ]
+      }
+    }
+  ]
+}
