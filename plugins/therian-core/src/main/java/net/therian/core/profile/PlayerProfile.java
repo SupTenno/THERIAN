@@ -30,6 +30,12 @@ public record PlayerProfile(
         if (experience < 0) {
             throw new IllegalArgumentException("experience cannot be negative");
         }
+        if (level == MAX_LEVEL && experience != 0) {
+            throw new IllegalArgumentException("experience must be zero at the maximum level");
+        }
+        if (level < MAX_LEVEL && experience >= experienceToNextLevel(level)) {
+            throw new IllegalArgumentException("experience exceeds the current level threshold");
+        }
         if (strength < 0 || vitality < 0 || agility < 0 || intelligence < 0) {
             throw new IllegalArgumentException("stats cannot be negative");
         }
