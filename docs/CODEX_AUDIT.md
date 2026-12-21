@@ -159,3 +159,30 @@
 - Gradle dependency verification: https://docs.gradle.org/current/userguide/dependency_verification.html
 - GitHub Actions secure use: https://docs.github.com/en/actions/reference/security/secure-use
 - GitHub Actions workflow permissions: https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax
+
+
+## 10. Дополнительная проверка геометрических входных данных
+
+Проверены структура и координатные диапазоны `continent-outline-v0.3.geojson` и `world-atlas-v0.2.geojson`:
+- контур содержит 50 точек; его фактический bounding box — X: 32–1135, Z: 279–915;
+- система координат объявлена локальной X/Z, размерность 1200 × 1200;
+- `origin_game_coordinates` не задан, `compass_orientation` не подтверждена;
+- контур имеет статус `draft`;
+- атлас содержит 26 объектов и статус `integrated_design_draft`; объекты помечены как `proposed`;
+- в проверенных координатах атласа не найдено точек за пределами диапазона 0–1200.
+
+Это подтверждает только корректность диапазона координат, но не географическую правильность полигонов, отсутствие самопересечений, топологическую согласованность рек и дорог или утверждение карты владельцем проекта.
+
+## 11. Обновление статуса после внесённых изменений
+
+После первого аудита в ветку добавлены:
+- Paper runtime smoke test в CI;
+- общий workflow проверки локальных Markdown-ссылок и JSON;
+- скрипт `tools/ci/validate_repository.py`;
+- ссылка на аудит и валидатор в корневом README;
+- исправление переноса строки в `world/README.md`;
+- уточнение `CODEX_TASK.md`: runtime smoke test и репозиторная проверка теперь входят в обязательные критерии.
+
+Последний проверенный HEAD при обновлении этого раздела: `4745f0eccc10e5bb997adf0289d78c736ea60d08`.
+
+**Ограничение проверки:** после внесения этих изменений GitHub connector не вернул новые workflow runs для новых commit SHA. Поэтому новые workflow и скрипт пока имеют статус Implemented, но не Verified. Старые успешные runs относятся к исходному HEAD `70914e5` и не подтверждают новые шаги. Попытка клонировать репозиторий в локальную среду проверки не удалась из-за отсутствия сетевого DNS-доступа; локальный запуск новых проверок не подтверждён.
