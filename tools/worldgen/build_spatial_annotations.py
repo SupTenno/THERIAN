@@ -162,8 +162,7 @@ def main():
         goal=(int(round(coords[-1][0])),int(round(coords[-1][1])))
         revised=astar_land(start,goal,land,slope)
         if revised:
-            revised_samples=sample_line(revised)
-            revised_max=max(float(slope[z,x]) for x,z in revised_samples)
+            revised_max=max(float(slope[z,x]) for x,z in revised)
             features.append({"type":"Feature","properties":{
                 "id":rid+"-REVISED-CANDIDATE","annotation":"slope_aware_trade_route_option",
                 "status":"derived_land_path_candidate","max_sampled_slope":round(revised_max,4),
