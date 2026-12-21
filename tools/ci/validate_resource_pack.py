@@ -25,9 +25,18 @@ def main() -> int:
         print(f"Invalid pack.mcmeta JSON: {exc}")
         return 1
 
+    if not isinstance(metadata, dict):
+        print("pack.mcmeta root must be a JSON object")
+        return 1
+
     pack = metadata.get("pack")
     if not isinstance(pack, dict):
         print("pack.mcmeta must contain a pack object")
+        return 1
+
+    description = pack.get("description")
+    if not isinstance(description, str) or not description.strip():
+        print("pack.description must be a non-empty string")
         return 1
 
     if pack.get("min_format") != EXPECTED_FORMAT:
