@@ -53,6 +53,10 @@ class PlayerProfileTest {
         assertThrows(IllegalArgumentException.class, () -> profile.addExperience(-1));
         assertThrows(IllegalArgumentException.class, () ->
                 new PlayerProfile(playerId, "Adventurer", 1, 0, -1, 5, 5, 5));
+        assertThrows(IllegalArgumentException.class, () ->
+                new PlayerProfile(playerId, "Adventurer", 1, 100, 5, 5, 5, 5));
+        assertThrows(IllegalArgumentException.class, () ->
+                new PlayerProfile(playerId, "Adventurer", PlayerProfile.MAX_LEVEL, 1, 5, 5, 5, 5));
     }
 
     @Test
