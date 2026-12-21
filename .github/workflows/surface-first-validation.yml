@@ -90,4 +90,5 @@ jobs:
             build/surface-first/
             build/natural-layers/
           if-no-files-found: error
+          retention-days: 1
 
