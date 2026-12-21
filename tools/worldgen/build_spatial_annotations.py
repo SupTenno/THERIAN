@@ -8,6 +8,13 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.special import expit
 
 SIZE=1200
+REGION_IDS=(
+    "REG-NORTH-FORESTS",
+    "REG-EAST-HIGHLANDS",
+    "REG-WEST-VALLEYS",
+    "REG-CENTRAL-PLAINS",
+    "REG-SOUTH-COAST",
+)
 
 def polygon_centroid(ring):
     pts=ring[:-1] if ring[0]==ring[-1] else ring
@@ -24,7 +31,7 @@ def sample_line(coords, step=8.0):
     out=[]
     for a,b in zip(coords[:-1],coords[1:]):
         dx=b[0]-a[0]; dz=b[1]-a[1]
-        n=max(1,int(np.hypot(dx,dz)/step))
+        n=max(1,int(np.ceil(np.hypot(dx,dz)/step)))
         for i in range(n):
             t=i/n; out.append((int(round(a[0]+dx*t)),int(round(a[1]+dz*t))))
     out.append((int(round(coords[-1][0])),int(round(coords[-1][1]))))
@@ -42,8 +49,8 @@ def astar_land(start, goal, land, slope):
     parent=np.full((h,w),-1,dtype=np.int32)
     gscore[sz,sx]=0.0
     heap=[(float(np.hypot(gx-sx,gz-sz)),0.0,sz*w+sx)]
-    moves=((-1,-1,1.4142),(-1,0,1.0),(-1,1,1.4142),(0,-1,1.0),
-           (0,1,1.0),(1,-1,1.4142),(1,0,1.0),(1,1,1.4142))
+    moves=((-1,-1,1.4142135623730951),(-1,0,1.0),(-1,1,1.4142135623730951),(0,-1,1.0),
+           (0,1,1.0),(1,-1,1.4142135623730951),(1,0,1.0),(1,1,1.4142135623730951))
     while heap:
         _,cost,idx=heapq.heappop(heap)
         z,x=divmod(idx,w)
@@ -52,6 +59,8 @@ def astar_land(start, goal, land, slope):
         for dz,dx,step in moves:
             nz,nx=z+dz,x+dx
             if nz<0 or nx<0 or nz>=h or nx>=w or not land[nz,nx]: continue
+            # Do not allow a diagonal path to squeeze between two blocked cells.
+            if dz != 0 and dx != 0 and (not land[z,nx] or not land[nz,x]): continue
             grade=max(float(slope[z,x]),float(slope[nz,nx]))
             next_cost=cost+step*(1.0+grade*28.0)
             if next_cost+1e-5<float(gscore[nz,nx]):
@@ -95,12 +104,20 @@ def main():
     settle_score[~habitable]=0
     features=[]
     regions=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="natural_region"]
+    region_index_by_id={rid:index for index,rid in enumerate(REGION_IDS)}
+    atlas_region_ids={f.get("properties",{}).get("id") for f in regions}
+    missing_regions=set(REGION_IDS)-atlas_region_ids
+    extra_regions=atlas_region_ids-set(REGION_IDS)
+    if missing_regions or extra_regions:
+        raise ValueError(
+            f"Natural region IDs do not match the generator schema; "
+            f"missing={sorted(missing_regions)}, extra={sorted(extra_regions)}"
+        )
     for reg in regions:
         rid=reg["properties"]["id"]
         # Reuse existing atlas polygons as natural-region boundaries.
         features.append({"type":"Feature","properties":{"id":rid,"annotation":"natural_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":reg["geometry"]})
-        region_ids=[r["properties"]["id"] for r in regions]
-        mask=data["region_id"]==region_ids.index(rid)
+        mask=data["region_id"]==region_index_by_id[rid]
         # Greedy separated candidates, ranked by gentle relief and freshwater access.
         score=np.where(land & mask,settle_score,-1)
         chosen=[]
@@ -118,7 +135,7 @@ def main():
         features.append({"type":"Feature","properties":{"id":kingdom["properties"]["id"],"annotation":"future_kingdom_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":kingdom["geometry"]})
         centre=polygon_centroid(kingdom["geometry"]["coordinates"][0])
         x0,z0=int(round(centre[0])),int(round(centre[1]))
-        if 0<=x0<SIZE and 0<=z0<SIZE and land[z0,x0]:
+        if 0<=x0<SIZE and 0<=z0<SIZE:
             # Snap the conceptual centre to a nearby buildable pixel.
             z1=max(0,z0-100); z2=min(SIZE,z0+101); x1=max(0,x0-100); x2=min(SIZE,x0+101)
             local=settle_score[z1:z2,x1:x2].copy()
@@ -129,23 +146,43 @@ def main():
     routes=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="trade_route"]
     route_report=[]
     for route in routes:
-        coords=route["geometry"]["coordinates"]; samples=sample_line(coords)
+        coords=route["geometry"]["coordinates"]
+        if len(coords)<2:
+            raise ValueError(f"Trade route {route['properties'].get('id')} has fewer than two points")
+        samples=sample_line(coords)
         valid=[(x,z) for x,z in samples if 0<=x<SIZE and 0<=z<SIZE]
         on_land=sum(bool(land[z,x]) for x,z in valid)
+        in_bounds_share=len(valid)/max(1,len(samples))
+        land_share=on_land/max(1,len(valid))
         max_slope=max((float(slope[z,x]) for x,z in valid),default=0)
         rid=route["properties"]["id"]
-        features.append({"type":"Feature","properties":{"id":rid,"annotation":"conceptual_trade_route","status":"proposed_ungraded","land_sample_share":round(on_land/max(1,len(valid)),3),"max_sampled_slope":round(max_slope,4),"construction":False},"geometry":route["geometry"]})
-        route_report.append({"id":rid,"sample_count":len(valid),"land_sample_share":on_land/max(1,len(valid)),"max_sampled_slope":max_slope})
+        features.append({"type":"Feature","properties":{"id":rid,"annotation":"conceptual_trade_route","status":"proposed_ungraded","in_bounds_sample_share":round(in_bounds_share,3),"land_sample_share":round(land_share,3),"max_sampled_slope":round(max_slope,4),"construction":False},"geometry":route["geometry"]})
+        route_report.append({"id":rid,"sample_count":len(samples),"in_bounds_sample_share":in_bounds_share,"land_sample_share":land_share,"max_sampled_slope":max_slope})
         start=(int(round(coords[0][0])),int(round(coords[0][1])))
         goal=(int(round(coords[-1][0])),int(round(coords[-1][1])))
         revised=astar_land(start,goal,land,slope)
-        if revised:
-            revised_samples=sample_line(revised)
-            revised_max=max(float(slope[z,x]) for x,z in revised_samples)
+        if not revised:
+            if not (0 <= start[0] < SIZE and 0 <= start[1] < SIZE
+                    and 0 <= goal[0] < SIZE and 0 <= goal[1] < SIZE):
+                failure_reason="source_endpoint_outside_map"
+            elif not land[start[1],start[0]]:
+                failure_reason="source_start_endpoint_not_on_land"
+            elif not land[goal[1],goal[0]]:
+                failure_reason="source_goal_endpoint_not_on_land"
+            else:
+                failure_reason="no_contiguous_land_path_found"
+            route_report[-1].update(status="failed", failure_reason=failure_reason)
+        else:
+            route_report[-1].update(status="success", failure_reason=None)
+            revised_max=max(float(slope[z,x]) for x,z in revised)
+            revised_length=sum(
+                float(np.hypot(second[0]-first[0],second[1]-first[1]))
+                for first,second in zip(revised,revised[1:])
+            )
             features.append({"type":"Feature","properties":{
                 "id":rid+"-REVISED-CANDIDATE","annotation":"slope_aware_trade_route_option",
                 "status":"derived_land_path_candidate","max_sampled_slope":round(revised_max,4),
-                "length_blocks":len(revised),"construction":False
+                "length_blocks":round(revised_length,1),"construction":False
             },"geometry":{"type":"LineString","coordinates":revised}})
             crossings=[(x,z) for x,z in revised if river[z,x]]
             for n,(x,z) in enumerate(crossings[::max(1,len(crossings)//8 or 1)],1):
@@ -153,19 +190,22 @@ def main():
                     "id":rid+f"-RIVER-CROSSING-{n}","annotation":"bridge_or_ford_site_candidate",
                     "status":"crossing_annotation_only","construction":False
                 },"geometry":{"type":"Point","coordinates":[int(x),int(z)]}})
-            route_report[-1]["revised_length_blocks"]=len(revised)
+            route_report[-1]["revised_length_blocks"]=round(revised_length,1)
             route_report[-1]["revised_max_sampled_slope"]=revised_max
     # One high-relief exploration zone and one dungeon candidate per region.
     for reg in regions:
-        rid=reg["properties"]["id"]; idx=[r["properties"]["id"] for r in regions].index(rid)
+        rid=reg["properties"]["id"]; idx=region_index_by_id[rid]
         mask=land & (data["region_id"]==idx) & ~freshwater
+        if not np.any(mask):
+            continue
         dungeon_score=np.where(mask,(height/145)*0.55+(rough/18)*0.25+(slope/0.25)*0.20,0)
         flat=int(np.argmax(dungeon_score)); z,x=divmod(flat,SIZE)
         if dungeon_score[z,x]>0:
             features.append({"type":"Feature","properties":{"id":rid+"-DUNGEON-CANDIDATE","annotation":"underground_dungeon_site_candidate","score":round(float(dungeon_score[z,x]),4),"elevation_relative":round(float(height[z,x]),1),"surface_slope":round(float(slope[z,x]),4),"status":"exploration_only_no_entrance_or_structure","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
         zone_score=np.where(mask,(rough/20)*0.55+(height/145)*0.45,0)
         flat=int(np.argmax(zone_score)); z,x=divmod(flat,SIZE)
-        features.append({"type":"Feature","properties":{"id":rid+"-EXPLORATION-ZONE","annotation":"exploration_zone_anchor","suggested_radius_blocks":90,"status":"candidate_only_no_structures","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+        if zone_score[z,x]>0:
+            features.append({"type":"Feature","properties":{"id":rid+"-EXPLORATION-ZONE","annotation":"exploration_zone_anchor","suggested_radius_blocks":90,"status":"candidate_only_no_structures","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
     output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n",encoding="utf-8")

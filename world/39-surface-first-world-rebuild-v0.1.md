@@ -1,8 +1,8 @@
 # THERIAN — surface-first world rebuild v0.1
 
-**Status:** active implementation specification. This document supersedes earlier terrain-stage assumptions wherever they conflict with the current surface-first direction.
+**Status:** legacy local-continent prototype specification. It does not supersede the seven-continent world concept and must not be treated as the global production specification.
 **Branch:** `world/surface-first-rebuild`
-**World target:** Minecraft Java, one original continent, approximately 1200 × 1200 blocks.
+**Prototype target:** Minecraft Java, one local continent region, approximately 1200 × 1200 blocks. The full THERIAN world consists of seven continents.
 
 ## 1. Non-negotiable production order
 

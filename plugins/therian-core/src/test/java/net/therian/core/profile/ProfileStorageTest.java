@@ -1,0 +1,55 @@
+package net.therian.core.profile;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ProfileStorageTest {
+    @TempDir
+    Path directory;
+
+    @Test
+    void savesAndLoadsProfile() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "FirstName").addExperience(135);
+
+        storage.save(original);
+        PlayerProfile loaded = storage.load(playerId, "LatestName");
+
+        assertEquals(playerId, loaded.playerId());
+        assertEquals("LatestName", loaded.playerName());
+        assertEquals(original.level(), loaded.level());
+        assertEquals(original.experience(), loaded.experience());
+        assertEquals(original.strength(), loaded.strength());
+        assertEquals(original.vitality(), loaded.vitality());
+        assertEquals(original.agility(), loaded.agility());
+        assertEquals(original.intelligence(), loaded.intelligence());
+    }
+
+    @Test
+    void missingProfileCreatesDefaults() throws IOException {
+        UUID playerId = UUID.randomUUID();
+
+        PlayerProfile profile = new ProfileStorage(directory).load(playerId, "NewPlayer");
+
+        assertEquals(PlayerProfile.create(playerId, "NewPlayer"), profile);
+    }
+
+    @Test
+    void rejectsUnsupportedSchema() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(playerId + ".properties"),
+                "schema=99\nuuid=" + playerId + "\n");
+
+        assertThrows(IOException.class,
+                () -> new ProfileStorage(directory).load(playerId, "Player"));
+    }
+}

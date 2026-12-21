@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Validate THERIAN's Minecraft Java 1.21.11 resource-pack metadata and paths."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PACK_ROOT = ROOT / "resource-pack"
+EXPECTED_FORMAT = [75, 0]
+SAFE_PATH = re.compile(r"^[a-z0-9._/-]+$")
+
+
+def main() -> int:
+    metadata_path = PACK_ROOT / "pack.mcmeta"
+    if not metadata_path.is_file():
+        print("Missing resource-pack/pack.mcmeta")
+        return 1
+
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        print(f"Invalid pack.mcmeta JSON: {exc}")
+        return 1
+
+    if not isinstance(metadata, dict):
+        print("pack.mcmeta root must be a JSON object")
+        return 1
+
+    pack = metadata.get("pack")
+    if not isinstance(pack, dict):
+        print("pack.mcmeta must contain a pack object")
+        return 1
+
+    description = pack.get("description")
+    if not isinstance(description, str) or not description.strip():
+        print("pack.description must be a non-empty string")
+        return 1
+
+    if pack.get("min_format") != EXPECTED_FORMAT:
+        print(f"min_format must be {EXPECTED_FORMAT}, got {pack.get('min_format')!r}")
+        return 1
+    if pack.get("max_format") != EXPECTED_FORMAT:
+        print(f"max_format must be {EXPECTED_FORMAT}, got {pack.get('max_format')!r}")
+        return 1
+    if "supported_formats" in pack:
+        print("supported_formats is not valid for a pack targeting only 1.21.11+")
+        return 1
+
+    assets_root = PACK_ROOT / "assets"
+    if not (assets_root / "therian").is_dir():
+        print("Missing assets/therian namespace directory")
+        return 1
+
+    invalid_paths = []
+    for path in assets_root.rglob("*"):
+        if not path.is_file() or path.name == ".gitkeep":
+            continue
+        relative = path.relative_to(assets_root).as_posix()
+        if not SAFE_PATH.fullmatch(relative):
+            invalid_paths.append(relative)
+
+    if invalid_paths:
+        print("Invalid resource paths (use lowercase ASCII, digits, '.', '_' or '-'): ")
+        print("\n".join(invalid_paths))
+        return 1
+
+    real_assets = [
+        path for path in assets_root.rglob("*")
+        if path.is_file() and path.name != ".gitkeep"
+    ]
+    print("Resource-pack metadata valid for Minecraft Java 1.21.11 (format 75.0).")
+    if not real_assets:
+        print("WARNING: no actual resource assets yet; this is not publishable as a finished pack.")
+    else:
+        print(f"Resource asset files checked: {len(real_assets)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

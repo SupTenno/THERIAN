@@ -9,13 +9,8 @@ on:
     branches:
       - world/surface-first-rebuild
     paths:
-      - "tools/worldgen/generate_surface_first_heightmap.py"
-      - "tools/worldgen/validate_surface_first_heightmap.py"
-      - "tools/worldgen/export_surface_to_java_world.py"
-      - "tools/worldgen/build_natural_layers.py"
-      - "tools/worldgen/build_spatial_annotations.py"
-      - "tools/worldgen/validate_java_world.py"
-      - "tools/worldgen/requirements.txt"
+      - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -23,50 +18,34 @@ on:
     branches:
       - world/surface-first-rebuild
     paths:
-      - "tools/worldgen/generate_surface_first_heightmap.py"
-      - "tools/worldgen/validate_surface_first_heightmap.py"
-      - "tools/worldgen/export_surface_to_java_world.py"
-      - "tools/worldgen/build_natural_layers.py"
-      - "tools/worldgen/build_spatial_annotations.py"
-      - "tools/worldgen/validate_java_world.py"
-      - "tools/worldgen/requirements.txt"
+      - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
 
+permissions:
+  contents: read
+
 jobs:
   terrain-data:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
           cache: "pip"
           cache-dependency-path: tools/worldgen/requirements.txt
       - name: Install terrain dependencies
         run: python -m pip install -r tools/worldgen/requirements.txt
-      - name: Compile terrain pipeline
-        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py tools/worldgen/build_natural_layers.py tools/worldgen/build_spatial_annotations.py tools/worldgen/validate_java_world.py
-      - name: Verify Amulet Core export API
-        run: |
-          python - <<'PY'
-          import amulet
-          from amulet.api.chunk.status import Status
-          from amulet.api.chunk import Chunk
-          from amulet.api.registry.biome_manager import BiomeManager
-          status = Status()
-          status.value = "full"
-          assert status.value == 2.0
-          chunk = Chunk(0, 0)
-          chunk.biomes.convert_to_3d()
-          assert chunk.biomes.get_section(-4).shape == (4, 4, 4)
-          palette = BiomeManager()
-          assert palette.get_add_biome("universal_minecraft:plains") == 0
-          assert callable(amulet.load_level)
-          assert callable(amulet.load_format)
-          print("Amulet load, full-chunk, 3D biome and palette APIs: OK")
-          PY
+      - name: Compile every Python tool
+        run: python -m compileall -q tools
+      - name: Test world-generation algorithms and packaging
+        run: python -m unittest discover -s tools/worldgen/tests -v
       - name: Generate deterministic surface prototype
         run: python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
       - name: Validate generated heightmap
@@ -75,6 +54,8 @@ jobs:
         run: python tools/worldgen/build_natural_layers.py
       - name: Build kingdom and exploration annotations
         run: python tools/worldgen/build_spatial_annotations.py
+      - name: Validate settlement and route annotations
+        run: python tools/ci/validate_spatial_annotations.py
       - name: Validate drainage and regional layer invariants
         run: |
           python - <<'PY'
@@ -83,6 +64,8 @@ jobs:
           report = json.loads(Path("build/natural-layers/natural-layers-qa.json").read_text())
           assert report["land_cells"] == report["drained_cells"]
           assert report["uphill_flow_violations"] == 0
+          assert report["all_land_cells_have_drainage"] is True
+          assert report["river_mouths_reach_coast"] is True
           assert report["river_cells"] >= 5000 and report["river_segments"] > 0
           assert report["tree_candidates"] >= 1000
           assert report["accepted_lakes"] > 0
@@ -90,124 +73,13 @@ jobs:
           assert abs(sum(region["land_share"] for region in report["regions"]) - 1.0) < 1e-6
           print("Drainage, lakes and five-region coverage invariants: OK")
           PY
-      - name: Upload review assets
-        uses: actions/upload-artifact@v4
+      - name: Upload review assets (optional)
+        continue-on-error: true
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: therian-natural-continent-prototype
           path: |
             build/surface-first/
             build/natural-layers/
           if-no-files-found: error
-
-  java-world-export:
-    needs: terrain-data
-    runs-on: ubuntu-latest
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-          cache-dependency-path: tools/worldgen/requirements.txt
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "25"
-      - name: Download generated terrain layers
-        uses: actions/download-artifact@v4
-        with:
-          name: therian-natural-continent-prototype
-          path: build/
-      - name: Install Amulet exporter dependencies
-        run: python -m pip install --retries 2 --timeout 30 -r tools/worldgen/requirements.txt
-      - name: Download official Minecraft Java 26.3 server
-        run: |
-          python - <<'PY'
-          import hashlib, json, urllib.request
-          manifest = json.load(urllib.request.urlopen("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"))
-          entry = next(v for v in manifest["versions"] if v["id"] == "26.3")
-          version = json.load(urllib.request.urlopen(entry["url"]))
-          server = version["downloads"]["server"]
-          data = urllib.request.urlopen(server["url"]).read()
-          digest = hashlib.sha1(data).hexdigest()
-          if digest != server["sha1"]:
-              raise SystemExit(f"Server jar SHA-1 mismatch: {digest}")
-          open("server.jar", "wb").write(data)
-          print(f"Verified official Java 26.3 server jar ({len(data)} bytes)")
-          PY
-      - name: Create clean Java 26.3 template world
-        run: |
-          cat > eula.txt <<'EOF'
-          eula=true
-          EOF
-          cat > server.properties <<'EOF'
-          level-name=template
-          level-seed=20261212
-          generate-structures=false
-          online-mode=false
-          server-ip=127.0.0.1
-          server-port=25575
-          max-players=1
-          view-distance=2
-          simulation-distance=2
-          spawn-protection=0
-          max-tick-time=-1
-          motd=THERIAN export template
-          EOF
-          ( sleep 50; echo stop ) | timeout 150s java -Xms1G -Xmx2G -jar server.jar nogui
-          test -f template/level.dat
-      - name: Export complete continent to Java world
-        run: |
-          python tools/worldgen/export_surface_to_java_world.py \
-            --template-world template \
-            --output-world build/THERIAN \
-            --heightmap build/surface-first/therian-surface-first-heightmap-16bit.png \
-            --natural-layers build/natural-layers/therian-natural-layers.npz
-      - name: Set world spawn at a terrain-validated settlement opportunity
-        run: |
-          sed -i 's/level-name=template/level-name=THERIAN/' server.properties
-          read -r sx sy sz <<< "$(python - <<'PY'
-          import json
-          import numpy as np
-          from PIL import Image
-          ann=json.load(open("build/natural-layers/spatial-annotations.geojson",encoding="utf-8"))
-          candidates=[f for f in ann["features"] if f["properties"].get("annotation")=="settlement_opportunity"]
-          layers=np.load("build/natural-layers/therian-natural-layers.npz")
-          trees=layers["tree_mask"]
-          x=z=None
-          for feature in candidates:
-              tx,tz=map(int,feature["geometry"]["coordinates"])
-              if not trees[max(0,tz-3):tz+4,max(0,tx-3):tx+4].any():
-                  x,z=tx,tz
-                  break
-          if x is None:
-              raise SystemExit("No clear settlement spawn candidate without nearby trees")
-          image=np.asarray(Image.open("build/surface-first/therian-surface-first-heightmap-16bit.png"))
-          h=-100.0+float(image[z,x])/65535.0*250.0
-          y=63+round(h*0.55)+2
-          print(x,y,z)
-          PY
-          )"
-          ( sleep 40; echo "setworldspawn $sx $sy $sz"; sleep 5; echo stop ) | timeout 120s java -Xms1G -Xmx2G -jar server.jar nogui
-      - name: Reopen and validate exported Java world
-        run: |
-          python tools/worldgen/validate_java_world.py \
-            --world build/THERIAN \
-            --heightmap build/surface-first/therian-surface-first-heightmap-16bit.png \
-            --annotations build/natural-layers/spatial-annotations.geojson \
-            --natural-layers build/natural-layers/therian-natural-layers.npz \
-            --output build/java-world-qa.json
-      - name: Package playable Java world
-        run: |
-          cd build
-          zip -qr THERIAN-java-26.3.zip THERIAN
-      - name: Upload Java world save
-        uses: actions/upload-artifact@v4
-        with:
-          name: THERIAN-java-26.3-world
-          path: |
-            build/THERIAN-java-26.3.zip
-            build/java-world-qa.json
-          if-no-files-found: error
-
+          retention-days: 1

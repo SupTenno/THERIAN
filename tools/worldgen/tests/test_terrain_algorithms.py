@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
+
+from build_natural_layers import coastal_land_mask, priority_flood
+from build_spatial_annotations import astar_land, sample_line
+from validate_spatial_annotations import validate_route_completeness
+
+
+class HydrologyTests(unittest.TestCase):
+    def test_coastal_mask_does_not_wrap_at_raster_edges(self) -> None:
+        land = np.ones((5, 5), dtype=bool)
+        land[:, 4] = False
+        coast = coastal_land_mask(land)
+        self.assertFalse(coast[2, 0])
+
+    def test_priority_flood_visits_land_and_parents_precede_children(self) -> None:
+        land = np.zeros((9, 9), dtype=bool)
+        land[2:7, 2:7] = True
+        elevation = np.full((9, 9), 10.0, dtype=np.float32)
+        elevation[4, 4] = -5.0
+
+        filled, parent, order = priority_flood(elevation, land)
+        rank = np.full(land.shape, -1, dtype=np.int32)
+        rank.flat[order] = np.arange(order.size, dtype=np.int32)
+        children = np.flatnonzero(land & (parent >= 0))
+
+        self.assertEqual(order.size, int(land.sum()))
+        self.assertTrue(np.all(rank.flat[parent.flat[children]] < rank.flat[children]))
+        self.assertTrue(np.all(filled[land] >= elevation[land]))
+
+
+class PathfindingTests(unittest.TestCase):
+    def test_line_sampling_never_exceeds_requested_step(self) -> None:
+        points = sample_line([[0, 0], [15, 0]], step=8.0)
+        distances = [
+            np.hypot(second[0] - first[0], second[1] - first[1])
+            for first, second in zip(points, points[1:])
+        ]
+        self.assertLessEqual(max(distances), 8.0)
+
+    def test_astar_rejects_diagonal_corner_cutting(self) -> None:
+        land = np.array([[True, False], [False, True]], dtype=bool)
+        path = astar_land((0, 0), (1, 1), land, np.zeros((2, 2), dtype=np.float32))
+        self.assertEqual(path, [])
+
+    def test_astar_allows_clear_diagonal(self) -> None:
+        land = np.ones((2, 2), dtype=bool)
+        path = astar_land((0, 0), (1, 1), land, np.zeros((2, 2), dtype=np.float32))
+        self.assertEqual(path, [[0, 0], [1, 1]])
+
+    def test_astar_never_leaves_land(self) -> None:
+        land = np.ones((7, 7), dtype=bool)
+        land[2:5, 3] = False
+        land[3, 3] = True
+        slope = np.zeros((7, 7), dtype=np.float32)
+        path = astar_land((0, 0), (6, 6), land, slope)
+        self.assertTrue(path)
+        for x, z in path:
+            self.assertTrue(land[z, x])
+
+
+
+class RouteCompletenessTests(unittest.TestCase):
+    def test_missing_source_route_result_fails(self) -> None:
+        errors = validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, [], [])
+        self.assertTrue(any("no A* result record" in error for error in errors))
+
+    def test_failed_route_requires_reason_and_no_path(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "failed", "failure_reason": None}]
+        errors = validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [])
+        self.assertTrue(any("no failure reason" in error for error in errors))
+
+    def test_required_route_failure_is_a_qa_error(self) -> None:
+        route_checks = [{
+            "id": "ROUTE-01", "status": "failed",
+            "failure_reason": "no_contiguous_land_path_found",
+        }]
+        errors = validate_route_completeness(["ROUTE-01"], route_checks, [])
+        self.assertTrue(any("could not be routed" in error for error in errors))
+
+    def test_successful_route_requires_exactly_one_path(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
+        path = {"type": "Feature", "properties": {
+            "id": "ROUTE-01-REVISED-CANDIDATE",
+            "annotation": "slope_aware_trade_route_option",
+        }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 0]]}}
+        self.assertEqual(validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [path]), [])
+
+    def test_derived_path_must_match_source_endpoints(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
+        path = {"type": "Feature", "properties": {
+            "id": "ROUTE-01-REVISED-CANDIDATE",
+            "annotation": "slope_aware_trade_route_option",
+        }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [2, 0]]}}
+        errors = validate_route_completeness(
+            {"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [path]
+        )
+        self.assertTrue(any("endpoints do not match" in error for error in errors))
+
+    def test_each_source_route_requires_its_own_derived_path(self) -> None:
+        errors = validate_route_completeness(
+            {"ROUTE-01": [[0, 0], [1, 0]], "ROUTE-02": [[0, 0], [1, 0]]},
+            [
+                {"id": "ROUTE-01", "status": "success", "failure_reason": None},
+                {"id": "ROUTE-02", "status": "success", "failure_reason": None},
+            ],
+            [],
+        )
+        self.assertEqual(sum("exactly one derived path" in error for error in errors), 2)
+
+    def test_duplicate_paths_for_one_route_fail(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
+        path = {"type": "Feature", "properties": {
+            "id": "ROUTE-01-REVISED-CANDIDATE",
+            "annotation": "slope_aware_trade_route_option",
+        }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 0]]}}
+        errors = validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [path, path])
+        self.assertTrue(any("exactly one derived path" in error for error in errors))
+
+
+if __name__ == "__main__":
+    unittest.main()

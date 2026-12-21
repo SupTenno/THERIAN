@@ -40,6 +40,16 @@ def raster_polygon(coords: list, size: int = SIZE) -> np.ndarray:
     return np.asarray(im, dtype=np.uint8).astype(bool)
 
 
+def coastal_land_mask(land: np.ndarray) -> np.ndarray:
+    """Return land cells touching ocean with no wraparound at raster edges."""
+    adjacent_ocean = np.zeros_like(land, dtype=bool)
+    adjacent_ocean[1:, :] |= ~land[:-1, :]
+    adjacent_ocean[:-1, :] |= ~land[1:, :]
+    adjacent_ocean[:, 1:] |= ~land[:, :-1]
+    adjacent_ocean[:, :-1] |= ~land[:, 1:]
+    return land & adjacent_ocean
+
+
 def priority_flood(elevation: np.ndarray, land: np.ndarray):
     """Priority-Flood with parent pointers; every land cell drains to ocean."""
     h, w = elevation.shape
@@ -49,8 +59,7 @@ def priority_flood(elevation: np.ndarray, land: np.ndarray):
     order = np.empty(int(land.sum()), dtype=np.int32)
     heap = []
     # Coast-adjacent land pixels are valid drainage outlets.
-    coast = land & (np.roll(~land,1,0) | np.roll(~land,-1,0)
-                    | np.roll(~land,1,1) | np.roll(~land,-1,1))
+    coast = coastal_land_mask(land)
     seeds = np.flatnonzero(coast)
     if not len(seeds):
         raise ValueError("No coast-adjacent land cells found")
@@ -239,7 +248,26 @@ def main():
                      "status":"derived_prototype_requires_visual_review"},
          "features":river_features}
     (args.output/"derived-rivers.geojson").write_text(json.dumps(geo,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-    outlet_cells=int(np.count_nonzero(land & (parent<0)))
+    outlet_mask=land & (parent<0)
+    outlet_cells=int(outlet_mask.sum())
+    coast=coastal_land_mask(land)
+    order_rank=np.full((SIZE,SIZE),-1,dtype=np.int32)
+    order_rank.flat[order]=np.arange(order.size,dtype=np.int32)
+    child_indices=np.flatnonzero(land & (parent>=0))
+    parent_indices=parent.flat[child_indices]
+    parent_order_valid=bool(np.all(order_rank.flat[parent_indices] < order_rank.flat[child_indices]))
+    all_land_have_drainage=bool(
+        order.size == int(land.sum())
+        and np.all(coast[outlet_mask])
+        and parent_order_valid
+    )
+    river_mouths_reach_coast=bool(river_features) and all(
+        coast[int(round(feature["geometry"]["coordinates"][-1][1])),
+              int(round(feature["geometry"]["coordinates"][-1][0]))]
+        and parent[int(round(feature["geometry"]["coordinates"][-1][1])),
+                   int(round(feature["geometry"]["coordinates"][-1][0]))] < 0
+        for feature in river_features
+    )
     uphill_violations=0
     for idx in order:
         z,x=divmod(int(idx),SIZE)
@@ -256,8 +284,8 @@ def main():
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
-        "river_mouths_reach_coast":bool(len(river_features)>0 and outlet_cells>0),
-        "all_land_cells_have_drainage":bool((parent[land]>=-1).all()),
+        "river_mouths_reach_coast":river_mouths_reach_coast,
+        "all_land_cells_have_drainage":all_land_have_drainage,
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
                     "land_share":float(np.mean(region_ids[land]==i))} for i,r in enumerate(REGIONS)],
         "lake_candidates_detail":lake_features,
