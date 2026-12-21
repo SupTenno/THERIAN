@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import runpy
 import tempfile
 import unittest
 from pathlib import Path
@@ -41,6 +42,22 @@ class CityDatapackPackagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             with self.assertRaises(ValueError):
                 MODULE.build_pack(Path(temp_dir) / "datapack", "")
+
+    def test_actual_city_generator_can_be_packaged(self) -> None:
+        namespace = runpy.run_path(str(MODULE.GENERATOR))
+        function_text = namespace["build"]()
+        self.assertTrue(function_text.strip())
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = Path(temp_dir) / "datapack"
+            count = MODULE.build_pack(output, function_text)
+            generated = (
+                output / "data" / "therian" / "function"
+                / "adventurers_city_skeleton.mcfunction"
+            )
+            self.assertTrue(generated.is_file())
+            self.assertGreater(count, 0)
+            self.assertEqual(generated.read_text(encoding="utf-8"), function_text)
 
 
 if __name__ == "__main__":
