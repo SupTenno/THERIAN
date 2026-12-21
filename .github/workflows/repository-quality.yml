@@ -21,6 +21,7 @@ on:
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
 
 permissions:
