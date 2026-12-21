@@ -9,13 +9,8 @@ on:
     branches:
       - world/surface-first-rebuild
     paths:
-      - "tools/worldgen/generate_surface_first_heightmap.py"
-      - "tools/worldgen/validate_surface_first_heightmap.py"
-      - "tools/worldgen/build_natural_layers.py"
-      - "tools/worldgen/build_spatial_annotations.py"
-      - "tools/worldgen/requirements.txt"
+      - "tools/worldgen/**"
       - "tools/ci/**"
-      - "tools/worldgen/tests/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -23,11 +18,8 @@ on:
     branches:
       - world/surface-first-rebuild
     paths:
-      - "tools/worldgen/generate_surface_first_heightmap.py"
-      - "tools/worldgen/validate_surface_first_heightmap.py"
-      - "tools/worldgen/build_natural_layers.py"
-      - "tools/worldgen/build_spatial_annotations.py"
-      - "tools/worldgen/requirements.txt"
+      - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -50,9 +42,9 @@ jobs:
           cache-dependency-path: tools/worldgen/requirements.txt
       - name: Install terrain dependencies
         run: python -m pip install -r tools/worldgen/requirements.txt
-      - name: Compile terrain pipeline
-        run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/build_natural_layers.py tools/worldgen/build_spatial_annotations.py tools/ci/validate_spatial_annotations.py
-      - name: Test drainage and land pathfinding algorithms
+      - name: Compile every Python tool
+        run: python -m compileall -q tools
+      - name: Test world-generation algorithms and packaging
         run: python -m unittest discover -s tools/worldgen/tests -v
       - name: Generate deterministic surface prototype
         run: python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
@@ -91,4 +83,3 @@ jobs:
             build/natural-layers/
           if-no-files-found: error
           retention-days: 1
-
