@@ -62,6 +62,8 @@ jobs:
           report = json.loads(Path("build/natural-layers/natural-layers-qa.json").read_text())
           assert report["land_cells"] == report["drained_cells"]
           assert report["uphill_flow_violations"] == 0
+          assert report["all_land_cells_have_drainage"] is True
+          assert report["river_mouths_reach_coast"] is True
           assert report["river_cells"] >= 5000 and report["river_segments"] > 0
           assert report["tree_candidates"] >= 1000
           assert report["accepted_lakes"] > 0
