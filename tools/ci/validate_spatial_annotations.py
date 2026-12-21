@@ -191,6 +191,9 @@ def main() -> int:
         if not source_id or len(source_coordinates) < 2:
             errors.append(f"{source_id or '<unnamed route>'}: source route has no ID or valid endpoints")
             continue
+        if source_id in expected_routes:
+            errors.append(f"{source_id}: source atlas contains a duplicate trade route ID")
+            continue
         expected_routes[source_id] = [
             [int(round(source_coordinates[0][0])), int(round(source_coordinates[0][1]))],
             [int(round(source_coordinates[-1][0])), int(round(source_coordinates[-1][1]))],
