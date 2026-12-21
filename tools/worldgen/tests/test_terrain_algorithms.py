@@ -105,7 +105,7 @@ class RouteCompletenessTests(unittest.TestCase):
         )
         self.assertTrue(any("endpoints do not match" in error for error in errors))
 
-    def test_duplicate_source_route_ids_fail(self) -> None:
+    def test_each_source_route_requires_its_own_derived_path(self) -> None:
         errors = validate_route_completeness(
             {"ROUTE-01": [[0, 0], [1, 0]], "ROUTE-02": [[0, 0], [1, 0]]},
             [
@@ -114,7 +114,7 @@ class RouteCompletenessTests(unittest.TestCase):
             ],
             [],
         )
-        self.assertTrue(any("exactly one derived path" in error for error in errors))
+        self.assertEqual(sum("exactly one derived path" in error for error in errors), 2)
 
     def test_duplicate_paths_for_one_route_fail(self) -> None:
         route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
