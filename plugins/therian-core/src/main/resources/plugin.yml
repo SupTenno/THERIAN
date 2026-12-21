@@ -1,0 +1,10 @@
+name: THERIAN
+version: '${version}'
+main: net.therian.core.TherianPlugin
+api-version: '1.21'
+author: SupTenno
+description: Core plugin for the THERIAN RPG server.
+commands:
+  therian:
+    description: Displays THERIAN server plugin information.
+    usage: /therian
