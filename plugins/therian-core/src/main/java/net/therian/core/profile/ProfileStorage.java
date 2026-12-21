@@ -38,8 +38,12 @@ public final class ProfileStorage {
         }
 
         try {
+            UUID storedId = UUID.fromString(required(data, "uuid"));
+            if (!storedId.equals(playerId)) {
+                throw new IOException("Profile UUID does not match its file name: " + playerId);
+            }
             return new PlayerProfile(
-                    UUID.fromString(required(data, "uuid")),
+                    storedId,
                     required(data, "name"),
                     Integer.parseInt(required(data, "level")),
                     Long.parseLong(required(data, "experience")),
