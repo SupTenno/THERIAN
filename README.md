@@ -10,6 +10,12 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - Игровая логика реализуется Paper-плагинами и совместимыми серверными инструментами.
 - Resource pack отвечает за визуальные ресурсы, а не за произвольный исполняемый клиентский код.
 
+## Главное задание Codex
+
+[CODEX_TASK.md](CODEX_TASK.md) — основное техническое задание по всему репозиторию: аудит и исправление основы, THERIAN Core, RPG-системы, генерация мира, resource pack и тестирование.
+
+Специализированное задание по созданию Minecraft-сохранения: [world-generation/CODEX_BRIEF.md](world-generation/CODEX_BRIEF.md).
+
 ## С чего начать
 
 ### Разработка и качество
@@ -29,7 +35,6 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - [Документация игрового мира](world/README.md)
 - [Текстуры, модели и интерфейсы](resource-pack/README.md)
 - [Рабочая область генерации мира](world-generation/README.md)
-- [Техническое задание на генерацию мира](world-generation/CODEX_BRIEF.md)
 
 ## Разделение проекта
 
