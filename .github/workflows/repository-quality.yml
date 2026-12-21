@@ -10,6 +10,7 @@ on:
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
   pull_request:
     branches:
@@ -44,3 +45,5 @@ jobs:
           python-version: "3.12"
       - name: Validate local documentation links and JSON resources
         run: python tools/ci/validate_repository.py
+      - name: Validate Minecraft 1.21.11 resource pack metadata and paths
+        run: python tools/ci/validate_resource_pack.py
