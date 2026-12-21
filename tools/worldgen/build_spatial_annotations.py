@@ -31,7 +31,7 @@ def sample_line(coords, step=8.0):
     out=[]
     for a,b in zip(coords[:-1],coords[1:]):
         dx=b[0]-a[0]; dz=b[1]-a[1]
-        n=max(1,int(np.hypot(dx,dz)/step))
+        n=max(1,int(np.ceil(np.hypot(dx,dz)/step)))
         for i in range(n):
             t=i/n; out.append((int(round(a[0]+dx*t)),int(round(a[1]+dz*t))))
     out.append((int(round(coords[-1][0])),int(round(coords[-1][1]))))
@@ -163,10 +163,14 @@ def main():
         revised=astar_land(start,goal,land,slope)
         if revised:
             revised_max=max(float(slope[z,x]) for x,z in revised)
+            revised_length=sum(
+                float(np.hypot(second[0]-first[0],second[1]-first[1]))
+                for first,second in zip(revised,revised[1:])
+            )
             features.append({"type":"Feature","properties":{
                 "id":rid+"-REVISED-CANDIDATE","annotation":"slope_aware_trade_route_option",
                 "status":"derived_land_path_candidate","max_sampled_slope":round(revised_max,4),
-                "length_blocks":len(revised),"construction":False
+                "length_blocks":round(revised_length,1),"construction":False
             },"geometry":{"type":"LineString","coordinates":revised}})
             crossings=[(x,z) for x,z in revised if river[z,x]]
             for n,(x,z) in enumerate(crossings[::max(1,len(crossings)//8 or 1)],1):
@@ -174,7 +178,7 @@ def main():
                     "id":rid+f"-RIVER-CROSSING-{n}","annotation":"bridge_or_ford_site_candidate",
                     "status":"crossing_annotation_only","construction":False
                 },"geometry":{"type":"Point","coordinates":[int(x),int(z)]}})
-            route_report[-1]["revised_length_blocks"]=len(revised)
+            route_report[-1]["revised_length_blocks"]=round(revised_length,1)
             route_report[-1]["revised_max_sampled_slope"]=revised_max
     # One high-relief exploration zone and one dungeon candidate per region.
     for reg in regions:
