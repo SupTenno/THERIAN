@@ -67,7 +67,8 @@ jobs:
           assert abs(sum(region["land_share"] for region in report["regions"]) - 1.0) < 1e-6
           print("Drainage, lakes and five-region coverage invariants: OK")
           PY
-      - name: Upload review assets
+      - name: Upload review assets (optional)
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: therian-natural-continent-prototype
