@@ -49,8 +49,8 @@ def astar_land(start, goal, land, slope):
     parent=np.full((h,w),-1,dtype=np.int32)
     gscore[sz,sx]=0.0
     heap=[(float(np.hypot(gx-sx,gz-sz)),0.0,sz*w+sx)]
-    moves=((-1,-1,1.4142),(-1,0,1.0),(-1,1,1.4142),(0,-1,1.0),
-           (0,1,1.0),(1,-1,1.4142),(1,0,1.0),(1,1,1.4142))
+    moves=((-1,-1,1.4142135623730951),(-1,0,1.0),(-1,1,1.4142),(0,-1,1.0),
+           (0,1,1.0),(1,-1,1.4142135623730951),(1,0,1.0),(1,1,1.4142135623730951))
     while heap:
         _,cost,idx=heapq.heappop(heap)
         z,x=divmod(idx,w)
