@@ -59,6 +59,11 @@ jobs:
           with urllib.request.urlopen(request, timeout=30) as response:
               builds = json.load(response)
 
+          if isinstance(builds, dict) and builds.get("ok") is False:
+              raise SystemExit(f"PaperMC Downloads Service error: {builds.get('message', 'unknown error')}")
+          if not isinstance(builds, list):
+              raise SystemExit("PaperMC Downloads Service returned an unexpected response")
+
           stable = next((item for item in builds if item.get("channel") == "STABLE"), None)
           if stable is None:
               raise SystemExit(f"No stable Paper build is available for Minecraft {version}")
@@ -99,7 +104,7 @@ jobs:
               encoding="utf-8",
           )
           print(
-              f"Prepared Paper {version} build {stable.get('build')} "
+              f"Prepared Paper {version} build {stable.get('id')} "
               f"with verified SHA-256 {actual_sha256}"
           )
           PY
