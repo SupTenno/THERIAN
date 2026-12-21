@@ -10,13 +10,17 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - Игровая логика реализуется Paper-плагинами и совместимыми серверными инструментами.
 - Resource pack отвечает за визуальные ресурсы, а не за произвольный исполняемый клиентский код.
 
+## С чего начать
+
+Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок, фактические статусы готовности и текущая схема веток/PR.
+
 ## Главное задание Codex
 
 [CODEX_TASK.md](CODEX_TASK.md) — основное техническое задание по всему репозиторию: аудит и исправление основы, THERIAN Core, RPG-системы, генерация мира, resource pack и тестирование.
 
 Специализированное задание по созданию Minecraft-сохранения: [world-generation/CODEX_BRIEF.md](world-generation/CODEX_BRIEF.md).
 
-## С чего начать
+## Документация и инструменты
 
 ### Разработка и качество
 - [Технический аудит репозитория](docs/CODEX_AUDIT.md)
@@ -38,7 +42,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - [Текстуры, модели и интерфейсы](resource-pack/README.md)
 - [Рабочая область генерации мира](world-generation/README.md)
 
-## Разделение проекта
+## Структура проекта
 
 - `server/` и `plugins/` — серверная архитектура и Paper-плагин.
 - `world/` и `world/maps/` — исходная документация, карты и геоданные.
@@ -50,13 +54,11 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## Сборка THERIAN Core
 
-Требуется Java 21 и Gradle 8.14.3 или совместимая проверенная версия:
+Требуется Java 21 и Gradle 8.14.3:
 
 ```bash
 cd plugins/therian-core
-gradle --no-daemon clean build
+gradle --no-daemon clean test build
 ```
 
-Результат появится в `plugins/therian-core/build/libs/`.
-
-Успешная сборка подтверждает компиляцию, но не заменяет запуск на Paper 1.21.11 и игровые тесты. Не устанавливать непроверенные сборки на основной сервер.
+Результат появится в `plugins/therian-core/build/libs/`. Сборка и unit-тесты не заменяют запуск на Paper 1.21.11. Для него в GitHub Actions предусмотрен отдельный smoke test. Не устанавливать непроверенные сборки на основной сервер.
