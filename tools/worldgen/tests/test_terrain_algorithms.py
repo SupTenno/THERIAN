@@ -78,6 +78,14 @@ class RouteCompletenessTests(unittest.TestCase):
         errors = validate_route_completeness(["ROUTE-01"], route_checks, [])
         self.assertTrue(any("no failure reason" in error for error in errors))
 
+    def test_required_route_failure_is_a_qa_error(self) -> None:
+        route_checks = [{
+            "id": "ROUTE-01", "status": "failed",
+            "failure_reason": "no_contiguous_land_path_found",
+        }]
+        errors = validate_route_completeness(["ROUTE-01"], route_checks, [])
+        self.assertTrue(any("could not be routed" in error for error in errors))
+
     def test_successful_route_requires_exactly_one_path(self) -> None:
         route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
         path = {"type": "Feature", "properties": {
