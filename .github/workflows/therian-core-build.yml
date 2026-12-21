@@ -110,13 +110,40 @@ jobs:
       - name: Start Paper, verify plugin enable and command, then stop
         working-directory: ${{ runner.temp }}
         run: |
-          set -o pipefail
-          {
-            sleep 35
-            printf 'therian\n'
-            sleep 3
-            printf 'stop\n'
-          } | timeout 180s java -Xms1G -Xmx1G -jar paper.jar --nogui 2>&1 | tee paper-smoke-test.log
+          set -euo pipefail
+          rm -f server-input
+          mkfifo server-input
+          java -Xms1G -Xmx1G -jar paper.jar --nogui < server-input > paper-smoke-test.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          exec 3>server-input
+
+          ready=false
+          for attempt in $(seq 1 90); do
+            if grep -Fq "Done (" paper-smoke-test.log; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              cat paper-smoke-test.log
+              exit 1
+            fi
+            sleep 2
+          done
+
+          if [ "$ready" != true ]; then
+            cat paper-smoke-test.log
+            echo "Paper did not finish startup within 180 seconds."
+            exit 1
+          fi
+
+          printf 'therian\n' >&3
+          sleep 2
+          printf 'stop\n' >&3
+          exec 3>&-
+          wait "$server_pid"
+          trap - EXIT
+
           grep -F "THERIAN Core 0.1.0-SNAPSHOT загружен." paper-smoke-test.log
           grep -F "THERIAN Core 0.1.0-SNAPSHOT — Paper 1.21.11" paper-smoke-test.log
       - name: Upload plugin JAR and smoke-test log (optional)
