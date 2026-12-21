@@ -11,6 +11,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/natural-layers/spatial-annotations.geojson"
 LAYERS = ROOT / "build/natural-layers/therian-natural-layers.npz"
+ATLAS = ROOT / "world/maps/world-atlas-v0.2.geojson"
 SIZE = 1200
 REGION_IDS = (
     "REG-NORTH-FORESTS",
@@ -28,8 +29,60 @@ LAND_POINT_ANNOTATIONS = {
 }
 
 
+def validate_route_completeness(expected_route_ids, route_checks, features) -> list[str]:
+    """Require one explicit A* outcome and one matching path per source route."""
+    errors: list[str] = []
+    check_ids = [route.get("id") for route in route_checks]
+    if len(check_ids) != len(set(check_ids)):
+        errors.append("Route report contains duplicate source route IDs")
+    expected = set(expected_route_ids)
+    actual = set(check_ids)
+    for route_id in sorted(expected - actual):
+        errors.append(f"{route_id}: source route has no A* result record")
+    for route_id in sorted(actual - expected):
+        errors.append(f"{route_id}: route result has no matching source route")
+
+    candidates: dict[str, list[dict]] = {}
+    suffix = "-REVISED-CANDIDATE"
+    for feature in features:
+        props = feature.get("properties", {})
+        if props.get("annotation") != "slope_aware_trade_route_option":
+            continue
+        feature_id = props.get("id", "")
+        if feature_id.endswith(suffix):
+            source_id = feature_id[:-len(suffix)]
+            candidates.setdefault(source_id, []).append(feature)
+        else:
+            errors.append(f"{feature_id}: revised route ID does not identify its source")
+
+    for route in route_checks:
+        route_id = route.get("id")
+        if route_id not in expected:
+            continue
+        status = route.get("status")
+        matching = candidates.get(route_id, [])
+        if status == "success":
+            if route.get("failure_reason") is not None:
+                errors.append(f"{route_id}: successful route has a failure reason")
+            if len(matching) != 1:
+                errors.append(f"{route_id}: successful route must have exactly one derived path; found {len(matching)}")
+        elif status == "failed":
+            if not route.get("failure_reason"):
+                errors.append(f"{route_id}: failed route has no failure reason")
+            if matching:
+                errors.append(f"{route_id}: failed route unexpectedly has a derived path")
+        else:
+            errors.append(f"{route_id}: invalid or missing route status {status!r}")
+            if matching:
+                errors.append(f"{route_id}: route has a derived path without a successful status")
+
+    for route_id in sorted(set(candidates) - expected):
+        errors.append(f"{route_id}: derived path has no matching source route")
+    return errors
+
+
 def main() -> int:
-    if not OUTPUT.is_file() or not LAYERS.is_file():
+    if not OUTPUT.is_file() or not LAYERS.is_file() or not ATLAS.is_file():
         print("Spatial annotations or source layers are missing")
         return 1
 
@@ -114,8 +167,16 @@ def main() -> int:
         errors.append(f"Regions without settlement candidates: {sorted(missing_settlements)}")
 
     route_checks = metadata.get("route_checks", [])
-    if not route_checks:
-        errors.append("No source trade routes were checked")
+    atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    expected_route_ids = [
+        feature.get("properties", {}).get("id")
+        for feature in atlas.get("features", [])
+        if feature.get("properties", {}).get("type") == "trade_route"
+        and feature.get("properties", {}).get("status") in {"proposed", "approved"}
+    ]
+    if not expected_route_ids:
+        errors.append("Source atlas contains no required trade routes")
+    errors.extend(validate_route_completeness(expected_route_ids, route_checks, features))
     for route in route_checks:
         if route.get("in_bounds_sample_share", 0) < 0.99:
             errors.append(f"{route.get('id')}: source route leaves the map bounds")
