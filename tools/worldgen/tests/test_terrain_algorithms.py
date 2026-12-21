@@ -70,12 +70,12 @@ class PathfindingTests(unittest.TestCase):
 
 class RouteCompletenessTests(unittest.TestCase):
     def test_missing_source_route_result_fails(self) -> None:
-        errors = validate_route_completeness(["ROUTE-01"], [], [])
+        errors = validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, [], [])
         self.assertTrue(any("no A* result record" in error for error in errors))
 
     def test_failed_route_requires_reason_and_no_path(self) -> None:
         route_checks = [{"id": "ROUTE-01", "status": "failed", "failure_reason": None}]
-        errors = validate_route_completeness(["ROUTE-01"], route_checks, [])
+        errors = validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [])
         self.assertTrue(any("no failure reason" in error for error in errors))
 
     def test_required_route_failure_is_a_qa_error(self) -> None:
@@ -92,7 +92,29 @@ class RouteCompletenessTests(unittest.TestCase):
             "id": "ROUTE-01-REVISED-CANDIDATE",
             "annotation": "slope_aware_trade_route_option",
         }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 0]]}}
-        self.assertEqual(validate_route_completeness(["ROUTE-01"], route_checks, [path]), [])
+        self.assertEqual(validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [path]), [])
+
+    def test_derived_path_must_match_source_endpoints(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
+        path = {"type": "Feature", "properties": {
+            "id": "ROUTE-01-REVISED-CANDIDATE",
+            "annotation": "slope_aware_trade_route_option",
+        }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [2, 0]]}}
+        errors = validate_route_completeness(
+            {"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [path]
+        )
+        self.assertTrue(any("endpoints do not match" in error for error in errors))
+
+    def test_duplicate_source_route_ids_fail(self) -> None:
+        errors = validate_route_completeness(
+            {"ROUTE-01": [[0, 0], [1, 0]], "ROUTE-02": [[0, 0], [1, 0]]},
+            [
+                {"id": "ROUTE-01", "status": "success", "failure_reason": None},
+                {"id": "ROUTE-02", "status": "success", "failure_reason": None},
+            ],
+            [],
+        )
+        self.assertTrue(any("exactly one derived path" in error for error in errors))
 
     def test_duplicate_paths_for_one_route_fail(self) -> None:
         route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
@@ -100,7 +122,7 @@ class RouteCompletenessTests(unittest.TestCase):
             "id": "ROUTE-01-REVISED-CANDIDATE",
             "annotation": "slope_aware_trade_route_option",
         }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 0]]}}
-        errors = validate_route_completeness(["ROUTE-01"], route_checks, [path, path])
+        errors = validate_route_completeness({"ROUTE-01": [[0, 0], [1, 0]]}, route_checks, [path, path])
         self.assertTrue(any("exactly one derived path" in error for error in errors))
 
 
