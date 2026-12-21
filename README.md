@@ -12,7 +12,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## С чего начать
 
-Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок, фактические статусы готовности и текущая схема веток/PR.
+Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок и фактические статусы готовности. Перед интеграцией веток смотри [план согласования](docs/BRANCH_RECONCILIATION.md).
 
 ## Главное задание Codex
 
@@ -24,6 +24,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ### Разработка и качество
 - [Технический аудит репозитория](docs/CODEX_AUDIT.md)
+- [План согласования веток](docs/BRANCH_RECONCILIATION.md)
 - [Автоматическая проверка Markdown-ссылок и JSON](tools/ci/validate_repository.py)
 - [Инструкции для ИИ-агентов](AGENTS.md)
 - [Правила разработки с использованием ИИ](AI_DEVELOPMENT_RULES.md)
