@@ -14,6 +14,7 @@ on:
       - "tools/worldgen/build_natural_layers.py"
       - "tools/worldgen/build_spatial_annotations.py"
       - "tools/worldgen/requirements.txt"
+      - "tools/ci/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
@@ -54,6 +55,8 @@ jobs:
         run: python tools/worldgen/build_natural_layers.py
       - name: Build kingdom and exploration annotations
         run: python tools/worldgen/build_spatial_annotations.py
+      - name: Validate settlement and route annotations
+        run: python tools/ci/validate_spatial_annotations.py
       - name: Validate drainage and regional layer invariants
         run: |
           python - <<'PY'
