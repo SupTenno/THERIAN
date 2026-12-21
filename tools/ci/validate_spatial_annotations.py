@@ -29,9 +29,12 @@ LAND_POINT_ANNOTATIONS = {
 }
 
 
-def validate_route_completeness(expected_route_ids, route_checks, features) -> list[str]:
-    """Require one explicit A* outcome and one matching path per source route."""
+def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
+    """Require one explicit A* outcome and one endpoint-matched path per source route."""
     errors: list[str] = []
+    expected_route_ids = list(expected_routes)
+    if len(expected_route_ids) != len(set(expected_route_ids)):
+        errors.append("Source atlas contains duplicate required trade route IDs")
     check_ids = [route.get("id") for route in route_checks]
     if len(check_ids) != len(set(check_ids)):
         errors.append("Route report contains duplicate source route IDs")
@@ -66,6 +69,13 @@ def validate_route_completeness(expected_route_ids, route_checks, features) -> l
                 errors.append(f"{route_id}: successful route has a failure reason")
             if len(matching) != 1:
                 errors.append(f"{route_id}: successful route must have exactly one derived path; found {len(matching)}")
+            elif route_id in expected_routes:
+                coordinates = matching[0].get("geometry", {}).get("coordinates", [])
+                source_endpoints = expected_routes[route_id]
+                if len(coordinates) < 2:
+                    errors.append(f"{route_id}: derived route has fewer than two coordinates")
+                elif coordinates[0][:2] != source_endpoints[0] or coordinates[-1][:2] != source_endpoints[1]:
+                    errors.append(f"{route_id}: derived route endpoints do not match the source route")
         elif status == "failed":
             reason = route.get("failure_reason")
             if not reason:
@@ -171,15 +181,23 @@ def main() -> int:
 
     route_checks = metadata.get("route_checks", [])
     atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
-    expected_route_ids = [
-        feature.get("properties", {}).get("id")
-        for feature in atlas.get("features", [])
-        if feature.get("properties", {}).get("type") == "trade_route"
-        and feature.get("properties", {}).get("status") in {"proposed", "approved"}
-    ]
-    if not expected_route_ids:
+    expected_routes = {}
+    for source_feature in atlas.get("features", []):
+        source_props = source_feature.get("properties", {})
+        if source_props.get("type") != "trade_route" or source_props.get("status") not in {"proposed", "approved"}:
+            continue
+        source_id = source_props.get("id")
+        source_coordinates = source_feature.get("geometry", {}).get("coordinates", [])
+        if not source_id or len(source_coordinates) < 2:
+            errors.append(f"{source_id or '<unnamed route>'}: source route has no ID or valid endpoints")
+            continue
+        expected_routes[source_id] = [
+            [int(round(source_coordinates[0][0])), int(round(source_coordinates[0][1]))],
+            [int(round(source_coordinates[-1][0])), int(round(source_coordinates[-1][1]))],
+        ]
+    if not expected_routes:
         errors.append("Source atlas contains no required trade routes")
-    errors.extend(validate_route_completeness(expected_route_ids, route_checks, features))
+    errors.extend(validate_route_completeness(expected_routes, route_checks, features))
     for route in route_checks:
         if route.get("in_bounds_sample_share", 0) < 0.99:
             errors.append(f"{route.get('id')}: source route leaves the map bounds")
