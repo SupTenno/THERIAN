@@ -7,9 +7,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
 from build_natural_layers import coastal_land_mask, priority_flood
 from build_spatial_annotations import astar_land, sample_line
+from validate_spatial_annotations import validate_route_completeness
 
 
 class HydrologyTests(unittest.TestCase):
@@ -63,6 +65,35 @@ class PathfindingTests(unittest.TestCase):
         self.assertTrue(path)
         for x, z in path:
             self.assertTrue(land[z, x])
+
+
+
+class RouteCompletenessTests(unittest.TestCase):
+    def test_missing_source_route_result_fails(self) -> None:
+        errors = validate_route_completeness(["ROUTE-01"], [], [])
+        self.assertTrue(any("no A* result record" in error for error in errors))
+
+    def test_failed_route_requires_reason_and_no_path(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "failed", "failure_reason": None}]
+        errors = validate_route_completeness(["ROUTE-01"], route_checks, [])
+        self.assertTrue(any("no failure reason" in error for error in errors))
+
+    def test_successful_route_requires_exactly_one_path(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
+        path = {"type": "Feature", "properties": {
+            "id": "ROUTE-01-REVISED-CANDIDATE",
+            "annotation": "slope_aware_trade_route_option",
+        }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 0]]}}
+        self.assertEqual(validate_route_completeness(["ROUTE-01"], route_checks, [path]), [])
+
+    def test_duplicate_paths_for_one_route_fail(self) -> None:
+        route_checks = [{"id": "ROUTE-01", "status": "success", "failure_reason": None}]
+        path = {"type": "Feature", "properties": {
+            "id": "ROUTE-01-REVISED-CANDIDATE",
+            "annotation": "slope_aware_trade_route_option",
+        }, "geometry": {"type": "LineString", "coordinates": [[0, 0], [1, 0]]}}
+        errors = validate_route_completeness(["ROUTE-01"], route_checks, [path, path])
+        self.assertTrue(any("exactly one derived path" in error for error in errors))
 
 
 if __name__ == "__main__":
