@@ -4,7 +4,7 @@
 **Original target:** Minecraft Java Edition 26.3.
 **Current THERIAN target:** Paper 1.21.11.
 
-This document records an earlier experiment. Do not use its exporter or generated 26.3 save on the live THERIAN server. A separate exporter profile and an in-game validation pass for Java 1.21.11 are required.
+This document is retained only as an historical record. The Java 26.3 exporter and its validator have been removed from the active codebase. Do not use artifacts from that experiment on the THERIAN server. A new exporter must target Java 1.21.11 and be validated in-game before release.
 
 ## Existing source assets reused
 
