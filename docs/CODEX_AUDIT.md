@@ -102,13 +102,20 @@
 **Действие:** исправлено в отдельном коммите.  
 **Статус:** Implemented; проверка общей системы ссылок ожидает CI.
 
-### AUD-008 — GitHub Actions использует изменяемые теги actions
+### AUD-008 — GitHub Actions использовал изменяемые теги
 
 **Приоритет:** средний  
-**Доказательство:** workflow использует ссылки вида `actions/checkout@v4`, `actions/setup-java@v4`, `actions/setup-python@v5`, `gradle/actions/setup-gradle@v4`, `actions/upload-artifact@v4`.  
+**Доказательство:** исходные workflow ссылались на major tags `@v4`/`@v5`.  
 **Риск:** теги могут перемещаться; это слабее фиксации конкретного commit SHA.  
-**Действие:** перед фиксацией SHA нужно подтвердить commit каждого action из официального репозитория и проверить обновление/поддержку. Не подставлять непроверенные SHA.  
-**Статус:** Open.
+**Действие:** обновлены и закреплены проверенными полными SHA:
+- `actions/checkout` v7.0.0 — `9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0`;
+- `actions/setup-java` v6.1.0 — `b843ebf9b913146b38da2eaa7aeddf76074ae1ad`;
+- `actions/setup-python` v7.0.0 — `5fda3b95a4ea91299a34e894583c3862153e4b97`;
+- `gradle/actions/setup-gradle` v6.5.0 — `e8fca55a592a1b6a1217db26eec54c8faaf5aceb`;
+- `actions/upload-artifact` v5.0.0 — `330a01c490aca151604b8cf639adc76d48f6c5d4`.
+
+Для Gradle Actions v6 отключено кэширование через `cache-disabled: true`, чтобы не использовать отдельный коммерческий caching-компонент без явного принятия его условий. Все SHA сверены с релизами/коммитами официальных репозиториев.  
+**Статус:** Implemented; Verified — новые workflow ещё не выполнились на текущем PR head.
 
 ## 5. Изменения, внесённые в ходе аудита
 
