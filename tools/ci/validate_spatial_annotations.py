@@ -67,8 +67,11 @@ def validate_route_completeness(expected_route_ids, route_checks, features) -> l
             if len(matching) != 1:
                 errors.append(f"{route_id}: successful route must have exactly one derived path; found {len(matching)}")
         elif status == "failed":
-            if not route.get("failure_reason"):
+            reason = route.get("failure_reason")
+            if not reason:
                 errors.append(f"{route_id}: failed route has no failure reason")
+            else:
+                errors.append(f"{route_id}: required source route could not be routed ({reason})")
             if matching:
                 errors.append(f"{route_id}: failed route unexpectedly has a derived path")
         else:
