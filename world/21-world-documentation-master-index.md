@@ -138,3 +138,23 @@
 
 ## 13. Следующий производственный этап
 После завершения документационного комплекта работа переходит из режима проектирования правил в режим точной картографии: контрольная оцифровка контура, согласованная шкала высот, затем числовая карта высот и батиметрия. Только после этого можно достоверно строить реки, биомы, политические границы и маршруты.
+## 14. Исследовательская библиотека четырёх ранобэ
+
+**Реестр корпусов (это каталоги, не копии книг):**
+- `world/references/collections/REZERO-complete-collection-register.md`
+- `world/references/collections/GRIMGAR-complete-collection-register.md`
+- `world/references/collections/TENSURA-complete-collection-register.md`
+- `world/references/collections/MUSHOKU-TENSEI-complete-collection-register.md`
+
+**Девять тематических исследовательских заметок:**
+1. `world/references/notes/01-detailed-geography.md` — детальная география.
+2. `world/references/notes/02-rpg-mechanics.md` — механики RPG.
+3. `world/references/notes/03-lore-concepts.md` — концепции лора.
+4. `world/references/notes/04-architecture-and-settlements.md` — архитектура и поселения.
+5. `world/references/notes/05-character-writing.md` — построение персонажей.
+6. `world/references/notes/06-dialogue-writing.md` — устройство диалогов.
+7. `world/references/notes/07-server-design-translation.md` — перевод литературных идей в устройство сервера.
+8. `world/references/notes/08-application-to-therian.md` — применение в THERIAN.
+9. `world/references/notes/09-completeness-checklist.md` — критерии полноты исследования и качества RPG.
+
+Все реестры и заметки сейчас являются структурой для исследования. Они не означают, что полные тексты томов получены или прочитаны. Полные книги в репозиторий не копируются; в него добавляются оригинальные конспекты, справочники и ссылки на легальные издания.
