@@ -107,8 +107,12 @@ def main():
     region_index_by_id={rid:index for index,rid in enumerate(REGION_IDS)}
     atlas_region_ids={f.get("properties",{}).get("id") for f in regions}
     missing_regions=set(REGION_IDS)-atlas_region_ids
-    if missing_regions:
-        raise ValueError(f"Atlas is missing natural regions: {sorted(missing_regions)}")
+    extra_regions=atlas_region_ids-set(REGION_IDS)
+    if missing_regions or extra_regions:
+        raise ValueError(
+            f"Natural region IDs do not match the generator schema; "
+            f"missing={sorted(missing_regions)}, extra={sorted(extra_regions)}"
+        )
     for reg in regions:
         rid=reg["properties"]["id"]
         # Reuse existing atlas polygons as natural-region boundaries.
