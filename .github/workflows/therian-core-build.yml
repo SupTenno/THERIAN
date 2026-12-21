@@ -161,3 +161,4 @@ jobs:
             plugins/therian-core/build/libs/*.jar
             ${{ runner.temp }}/paper-smoke-test.log
           if-no-files-found: warn
+          retention-days: 1
