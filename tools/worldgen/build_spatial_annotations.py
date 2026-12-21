@@ -161,7 +161,19 @@ def main():
         start=(int(round(coords[0][0])),int(round(coords[0][1])))
         goal=(int(round(coords[-1][0])),int(round(coords[-1][1])))
         revised=astar_land(start,goal,land,slope)
-        if revised:
+        if not revised:
+            if not (0 <= start[0] < SIZE and 0 <= start[1] < SIZE
+                    and 0 <= goal[0] < SIZE and 0 <= goal[1] < SIZE):
+                failure_reason="source_endpoint_outside_map"
+            elif not land[start[1],start[0]]:
+                failure_reason="source_start_endpoint_not_on_land"
+            elif not land[goal[1],goal[0]]:
+                failure_reason="source_goal_endpoint_not_on_land"
+            else:
+                failure_reason="no_contiguous_land_path_found"
+            route_report[-1].update(status="failed", failure_reason=failure_reason)
+        else:
+            route_report[-1].update(status="success", failure_reason=None)
             revised_max=max(float(slope[z,x]) for x,z in revised)
             revised_length=sum(
                 float(np.hypot(second[0]-first[0],second[1]-first[1]))
