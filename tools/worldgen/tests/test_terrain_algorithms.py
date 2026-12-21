@@ -14,12 +14,10 @@ from build_spatial_annotations import astar_land
 
 class HydrologyTests(unittest.TestCase):
     def test_coastal_mask_does_not_wrap_at_raster_edges(self) -> None:
-        land = np.zeros((5, 5), dtype=bool)
-        land[2, 0] = True
-        land[2, 4] = True
+        land = np.ones((5, 5), dtype=bool)
+        land[:, 4] = False
         coast = coastal_land_mask(land)
         self.assertFalse(coast[2, 0])
-        self.assertFalse(coast[2, 4])
 
     def test_priority_flood_visits_land_and_parents_precede_children(self) -> None:
         land = np.zeros((9, 9), dtype=bool)
