@@ -6,5 +6,9 @@ author: SupTenno
 description: Core plugin for the THERIAN RPG server.
 commands:
   therian:
-    description: Displays THERIAN server plugin information.
-    usage: /therian
+    description: THERIAN Core commands.
+    usage: /therian <profile|xp>
+permissions:
+  therian.admin:
+    description: Allows administrative THERIAN commands, including test XP grants.
+    default: op
