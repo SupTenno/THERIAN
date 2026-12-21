@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from build_natural_layers import coastal_land_mask, priority_flood
-from build_spatial_annotations import astar_land
+from build_spatial_annotations import astar_land, sample_line
 
 
 class HydrologyTests(unittest.TestCase):
@@ -36,6 +36,14 @@ class HydrologyTests(unittest.TestCase):
 
 
 class PathfindingTests(unittest.TestCase):
+    def test_line_sampling_never_exceeds_requested_step(self) -> None:
+        points = sample_line([[0, 0], [15, 0]], step=8.0)
+        distances = [
+            np.hypot(second[0] - first[0], second[1] - first[1])
+            for first, second in zip(points, points[1:])
+        ]
+        self.assertLessEqual(max(distances), 8.0)
+
     def test_astar_rejects_diagonal_corner_cutting(self) -> None:
         land = np.array([[True, False], [False, True]], dtype=bool)
         path = astar_land((0, 0), (1, 1), land, np.zeros((2, 2), dtype=np.float32))
