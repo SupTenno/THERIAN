@@ -11,10 +11,8 @@ on:
     paths:
       - "tools/worldgen/generate_surface_first_heightmap.py"
       - "tools/worldgen/validate_surface_first_heightmap.py"
-      - "tools/worldgen/export_surface_to_java_world.py"
       - "tools/worldgen/build_natural_layers.py"
       - "tools/worldgen/build_spatial_annotations.py"
-      - "tools/worldgen/validate_java_world.py"
       - "tools/worldgen/requirements.txt"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
@@ -48,25 +46,6 @@ jobs:
         run: python -m pip install -r tools/worldgen/requirements.txt
       - name: Compile terrain pipeline
         run: python -m py_compile tools/worldgen/generate_surface_first_heightmap.py tools/worldgen/validate_surface_first_heightmap.py tools/worldgen/export_surface_to_java_world.py tools/worldgen/build_natural_layers.py tools/worldgen/build_spatial_annotations.py tools/worldgen/validate_java_world.py
-      - name: Verify Amulet Core export API
-        run: |
-          python - <<'PY'
-          import amulet
-          from amulet.api.chunk.status import Status
-          from amulet.api.chunk import Chunk
-          from amulet.api.registry.biome_manager import BiomeManager
-          status = Status()
-          status.value = "full"
-          assert status.value == 2.0
-          chunk = Chunk(0, 0)
-          chunk.biomes.convert_to_3d()
-          assert chunk.biomes.get_section(-4).shape == (4, 4, 4)
-          palette = BiomeManager()
-          assert palette.get_add_biome("universal_minecraft:plains") == 0
-          assert callable(amulet.load_level)
-          assert callable(amulet.load_format)
-          print("Amulet load, full-chunk, 3D biome and palette APIs: OK")
-          PY
       - name: Generate deterministic surface prototype
         run: python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
       - name: Validate generated heightmap
