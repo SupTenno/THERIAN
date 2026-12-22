@@ -3,21 +3,21 @@
 **Implementation branch:** `integration/settlement-runtime-v2` (integration candidate; not merged)  
 **Current PR chain:** #40 → #61 → #62 → #64 → #65 → #67 → #70 → #73 → #79 → #81 → #84 → #87 → #90. See [branch reconciliation](BRANCH_RECONCILIATION.md) for ownership and dependencies.  
 **Acceptance:** Draft; automated and in-game checks remain pending.  
-**Plan contract:** schema version 2  
+**Plan contract:** integration baseline schema v2; proposed schema v3 with mandatory `site_radius` in PR #115  
 **Target runtime:** Paper 1.21.11, Java 21, WorldEdit Bukkit 7.3.19
 
 ## Runtime path
 
 1. The canonical terrain pipeline exports the natural-layer NPZ.
 2. `tools.worldgen.settlements.planner` is the sole canonical plan producer for this runtime; it evaluates footprints and roads against canonical terrain cells. The older `tools/worldgen/structures/plan_settlement.py` is retained for compatibility tests and supplies shared archetype/footprint constants only.
-3. The planner writes schema version 2 JSON. Every building contains a schematic ID, center coordinates, base Y, footprint dimensions, a road path, road surface elevations and bridge cells.
+3. The current integration baseline writes schema version 2 JSON. The pending PR #115 upgrades the producer and Paper consumer together to schema version 3 and adds the required `site_radius` field; do not mix a v3 producer with a v2 runtime.
 4. `build_library.py` creates the Sponge v2 `.schem` files referenced by building IDs.
 5. The operator places the plan JSON under `plugins/THERIANStructures/plans/` and the matching schematics under `plugins/THERIANStructures/schematics/`.
 6. `therianstructures build <world> <plan.json>` validates the full plan and then executes the placements.
 
 ## Runtime safeguards
 
-- Rejects plan versions other than 2 and plans that fail planner QA. JSON input is limited to 2 MiB, with at most 25,000 unique road cells.
+- Current integration baseline rejects plan versions other than 2 and plans that fail planner QA. PR #115 changes the accepted version to 3 and independently checks the required integer `site_radius` against every road point and the farthest building-footprint corner. JSON input is limited to 2 MiB, with at most 25,000 unique road cells.
 - Rejects overlapping building footprints and road paths that intersect building footprints.
 - Requires one connected road route and a terrain elevation for each road point. Road coordinates must be exact integers within the Minecraft `int` range; adjacency checks use `long` arithmetic.
 - Rejects missing schematics, unsupported formats, mismatched footprint dimensions and clipboard regions above 8,000 block positions. Schematic paths must resolve to regular files directly inside the schematics directory; symlinks are rejected and reads do not follow links. Compressed files are limited to 32 MiB; decompressed GZIP/NBT is limited to 8 MiB per file and 32 MiB across unique schematics in one settlement build.
@@ -31,7 +31,7 @@
 
 - Building `x,z` are footprint centers. Schematic region minimum is aligned to the centered footprint; clipboard origin offsets are accounted for separately.
 - Building `y` is the planned ground base elevation. The complete footprint must have `min_height == max_height == y`; the planner and runtime reject uneven fixed-height foundations until controlled terraforming exists.
-- Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Every route starts one block north of its building entrance, uses contiguous four-neighbour cells without repeats, and ends on the public-square perimeter at clear_radius=9. The planner tries up to 16 deterministic access points across the four sides. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
+- Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Every route starts one block north of its building entrance, uses contiguous four-neighbour cells without repeats, and ends on the public-square perimeter at clear_radius=9. The planner tries up to 16 deterministic access points across the four sides. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented. Pending PR #115 additionally checks each route point against the schema v3 site radius.
 - Tree candidate cells and the surrounding 5x5 canopy-clearance window are not considered buildable for footprints or roads.
 - Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
 - Road grade is limited to a maximum one-block change between adjacent dry cells; the planner rejects configuration values outside 0 or 1 to match the Paper runtime.
@@ -43,21 +43,21 @@
 - Checked the planner's strict integer inputs, 1–40 building cap, alternate plaza goals, road start/end/connectivity contract, land-only routing, tree-canopy clearance, full block-state verification, file/symlink policy, compressed and decompressed schematic limits, per-build clipboard reuse, disabled entity copying, WorldBorder checks and checkpoint resume safeguards. Existing limits remain 2 MiB per plan, 25,000 unique road cells and 8,000 block positions per schematic.
 - Checked relative Markdown links in the settlement and Structures documentation; no missing targets were found.
 - Rechecked the 15 generator specs against all 15 catalog entries and the legacy `FOOTPRINTS` map: IDs are unique, footprints/dimensions/floor counts agree, and the largest generated volume remains 5,814 positions (below the 8,000-position cap).
-- Follow-up branches add defense-in-depth for malformed A* output and plaza transit (#96/#101), require the explicit checkpoint recovery marker (#102), correct the chapel bell's floor support (#103), and make every placement QA gate fail when no buildings are accepted (#110). These are pending Draft PRs, not yet part of the integration branch.
+- Follow-up branches add strict planner metadata and A* validation (#96), Paper plaza validation (#101), schema v3 site-radius enforcement (#115), explicit checkpoint recovery validation (#102), the chapel bell support fix (#103), and empty-plan QA correction (#116). These are pending Draft PRs, not yet part of the integration branch. PR #110 is closed as superseded by #116.
 - Source-level checks only; they do not replace Python tests, Gradle compilation, Paper import, or in-game inspection.
 
 ## Acceptance checklist
 
-The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
+The workflow `.github/workflows/world-generation-runtime.yml` currently asserts schema v2 on the integration baseline. PR #115 updates the same workflow to assert schema v3 and the example `site_radius` of 48. After #115 is integrated, the workflow and runtime must move together. It attempts to:
 
 - generate the structure library and a terrain-aware settlement plan;
-- assert the plan is schema version 2 and contains at least one accepted building;
+- assert the plan schema version and site radius match the runtime contract and that at least one building is accepted;
 - start an isolated Paper 1.21.11 server with THERIANWorldGen, THERIANStructures and WorldEdit;
 - validate all generated schematics and verify the generated world surface/water samples;
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. The follow-up PR runs are recorded in `docs/BRANCH_RECONCILIATION.md`: #96 (`51117587067`, `51117587070`), #101 (`51117796992`), #102 (`51131516671`, `51131516761`) and #103 (`51131754238`). PR #110 runs `51133063851` and `51133063685` also failed before the first step (`steps=null`). Every corresponding job returned `steps=null`; the log endpoint for PR #102 job `157903186459` returned `404 BlobNotFound`. The workflows therefore failed before test steps ran. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Compilation, automated tests and runtime acceptance remain **unconfirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. The follow-up PR runs are recorded in `docs/BRANCH_RECONCILIATION.md`: #96 (`51117587067`, `51117587070`), #101 (`51117796992`), #102 (`51131516671`, `51131516761`), #103 (`51131754238`), #106 (`51133257786`) and #115 (`51134824747`, `51134824765`). The latest #115 jobs also returned `steps=null`; the step endpoint for job `157914818752` returned an empty array. PR #110 runs (`51133063851`, `51133063685`) belong to the superseded branch and are not part of the active stack. The workflows therefore failed before test steps ran. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Compilation, automated tests and runtime acceptance remain **unconfirmed**.
 
 ## Remaining manual acceptance
 
