@@ -1,0 +1,16 @@
+[Unit]
+Description=THERIAN Paper server health monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=therian
+Group=therian
+EnvironmentFile=/etc/therian/monitor.env
+ExecStart=/usr/bin/python3 /opt/therian/ops/monitor/therian_monitor.py --pid-file /run/therian/paper.pid --log-file /srv/therian/logs/latest.log --state-file /var/lib/therian-monitor/state.json
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/therian-monitor
