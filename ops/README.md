@@ -110,7 +110,7 @@ python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian --output
 Процедура измерения производительности и шаблон базовой линии: [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).  
 Шаблон отчёта об инциденте: [INCIDENT_REPORT_TEMPLATE.md](INCIDENT_REPORT_TEMPLATE.md).
 
-**Ограничение:** символические ссылки и Windows reparse points (включая directory junctions) намеренно запрещены в исходном дереве и каталогах резервного копирования. На Windows POSIX-права не применяются, поскольку модель ACL отличается; защищайте каталог архивов средствами NTFS ACL. Это не образ диска и не сохраняет ACL, владельцев, alternate data streams или hard links.
+**Ограничение:** символические ссылки и Windows reparse points (включая directory junctions) намеренно запрещены в исходном дереве, каталогах резервного копирования и существующих родительских компонентах путей источника, ZIP, хранилища, восстановления и диагностического отчёта. На Windows POSIX-права не применяются, поскольку модель ACL отличается; защищайте каталог архивов средствами NTFS ACL. Это не образ диска и не сохраняет ACL, владельцев, alternate data streams или hard links.
 
 ## Изолированное тестовое окружение
 
