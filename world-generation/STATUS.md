@@ -154,6 +154,41 @@ digest; сравнение выполняется после EOF. Это пок�
 как exclusive, поэтому проверка `groundY + 2 < maxY` соответствует двум
 реальным блокам над полом. JUnit/Paper runtime пока не запускались.
 
+## Согласованы высотные ограничения Paper world и terrain bundle
+
+Следующий проход выявил расхождение: `generateNoise` и `generateSurface`
+ограничивают Y через фактический диапазон `ChunkData`, а прежний
+`getBaseHeight` использовал только исходные значения bundle. В нестандартном
+мире с меньшей высотой это могло давать неверную heightmap-оценку. У влажных
+колонок была дополнительная опасность: если грунт доходил до последнего
+доступного блока, для воды уже не оставалось допустимого Y.
+
+Исправлено:
+- единый `groundY(...)` рассчитывает верх грунта для noise, surface и
+  `getBaseHeight`;
+- сухая колонка может доходить до `maxY - 1`;
+- влажная колонка ограничивает грунт `maxY - 2`, оставляя один блок для воды;
+- `getBaseHeight` теперь пересекает высоты `WorldInfo` и bundle, а водную
+  поверхность ограничивает последним допустимым блоком;
+- тесты используют `WorldInfo` proxy с реальными exclusive bounds.
+
+Регрессионные сценарии: мир с maxY=100 и сухой рельеф из bundle на Y=318;
+океан при maxY=60; высокое русло с дном Y=318 и водой Y=319 при maxY=320,
+проверенное в мире maxY=100. Отдельный noise-stage test проверяет, что
+водная область заканчивается ровно на exclusive maxY и не пишет за границу.
+
+В `TherianChunkGeneratorTest.java` теперь 12 уникальных тестовых методов,
+без дубликатов и вызовов `getBaseHeight(null, ...)`. Это статическая сверка
+исходников и тестовых сценариев; JUnit/Paper runtime всё ещё ожидают реального
+исполнения на runner.
+
+Paper 1.21.11 API:
+- `WorldInfo.getMinHeight/getMaxHeight` задают допустимый вертикальный диапазон:
+  https://javadocs.papermc.io/paper/1.21.11/org/bukkit/generator/WorldInfo.html
+- `getBaseHeight` возвращает высоту noise-only до surface/bedrock/caves/decorations;
+  callbacks генерации должны быть thread-safe:
+  https://javadocs.papermc.io/paper/1.21.11/org/bukkit/generator/ChunkGenerator.html
+
 ## Сверка кодов биомов Python → THERIAN1 → Paper
 
 После исправления региональных переходов сверил таблицу кодов на трёх сторонах:
