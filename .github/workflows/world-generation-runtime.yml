@@ -9,6 +9,9 @@ on:
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-core/**"
@@ -48,6 +51,8 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
         with:
           persist-credentials: false
+      - name: Verify pinned Gradle wrapper
+        run: bash tools/ci/verify_gradle_wrapper.sh
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.12"

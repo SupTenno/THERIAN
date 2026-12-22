@@ -4,12 +4,14 @@ on:
   push:
     branches:
       - server/paper-rpg-1.21.11
+      - integration/core-worldgen-staging
     paths:
       - "**.md"
       - "**.json"
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "tools/worldgen/**"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
   pull_request:
@@ -19,6 +21,7 @@ on:
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "tools/worldgen/**"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
 
@@ -32,7 +35,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
@@ -42,6 +45,13 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
+      - name: Install world-generation dependencies
+        run: python -m pip install -r tools/worldgen/requirements.txt
+      - name: Compile and test world-generation tools
+        run: |
+          python -m compileall -q tools
+          python -m unittest discover -s tools/worldgen/tests -v
+          python -m unittest discover -s tools/worldgen/structures/tests -v
       - name: Validate local documentation links and JSON resources
         run: python tools/ci/validate_repository.py
       - name: Validate Minecraft 1.21.11 resource pack metadata and paths
