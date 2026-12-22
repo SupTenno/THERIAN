@@ -278,6 +278,56 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             verify_archive(link)
 
+    def test_rejects_zip_member_larger_than_manifest_before_restore(self):
+        payload = b"x" * (2 * 1024 * 1024)
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "level.dat",
+                "size": 1,
+                "sha256": hashlib.sha256(b"x").hexdigest(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        archive = self.root / "oversized-member.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+
+        with self.assertRaisesRegex(BackupError, "Размер в ZIP и manifest"):
+            verify_archive(archive)
+
+        target = self.root / "must-not-be-created"
+        with self.assertRaisesRegex(BackupError, "Размер в ZIP и manifest"):
+            restore_backup(archive, target)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(p.name.startswith(".must-not-be-created.restore-") for p in self.root.iterdir()))
+
+    def test_rejects_nonempty_directory_zip_member(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 1,
+            "directories": [{"path": "world", "mode": 0o755, "mtime_ns": 1}],
+            "files": [],
+        }
+        archive = self.root / "nonempty-directory.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("world/", b"unexpected")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "тип каталога"):
+            verify_archive(archive)
+
     def test_verify_detects_sha256_mismatch(self):
         self.make_backup()
         tampered = self.root / "tampered.zip"
