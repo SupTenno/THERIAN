@@ -21,6 +21,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
@@ -130,15 +131,21 @@ public final class MentorListener implements Listener {
                             currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
                     .whenComplete((updated, saveError) -> {
                         reservation.state.complete(saveError == null);
+                        if (saveError != null) {
+                            // Log the persistence outcome before scheduling any Bukkit work.
+                            if (isSkillLearningRejected(saveError)) {
+                                logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
+                            } else {
+                                logger.log(Level.SEVERE, "Skill learning save failed for " + playerId, saveError);
+                            }
+                        }
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
                             if (saveError != null) {
                                 refundEmeralds(current == player ? current : null, reservation.location);
                                 if (isSkillLearningRejected(saveError)) {
-                                    logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
                                     if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
                                 } else {
-                                    logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
                                     if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
                                 }
                             } else if (current == player) {
@@ -219,10 +226,15 @@ public final class MentorListener implements Listener {
         return remaining == 0;
     }
 
-    private static void refundEmeralds(Player player, Location location) {
+    private void refundEmeralds(Player player, Location location) {
         ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
         if (player == null) {
-            if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, refund);
+            if (location.getWorld() != null) {
+                location.getWorld().dropItemNaturally(location, refund);
+            } else {
+                logger.severe("Cannot refund mentor emeralds: original world is unavailable; "
+                        + PRICE_EMERALDS + " emeralds remain unresolved.");
+            }
             return;
         }
         var overflow = player.getInventory().addItem(refund);
