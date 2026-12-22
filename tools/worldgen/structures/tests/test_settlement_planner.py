@@ -14,6 +14,7 @@ class SettlementPlannerTests(unittest.TestCase):
   a=planner.plan(self.site()); b=planner.plan(self.site())
   self.assertEqual(a,b); self.assertEqual(a["qa"]["placed"],7)
   self.assertTrue(a["qa"]["all_non_overlapping"])
+  self.assertTrue(a["qa"]["roads_avoid_other_buildings"])
   self.assertTrue(all(p["road_connection"] for p in a["placements"]))
  def test_rejects_steep_terrain(self):
   s=self.site()
