@@ -33,7 +33,7 @@ public final class ProfileMenuService {
         String playerName = player.getName();
 
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
-            runOnMainThread(playerId, online -> {
+            runOnMainThread(player, online -> {
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
@@ -63,7 +63,7 @@ public final class ProfileMenuService {
         String playerName = player.getName();
         profiles.allocateAttributePoint(playerId, playerName, attribute)
                 .whenComplete((profile, error) ->
-                    runOnMainThread(playerId, online -> {
+                    runOnMainThread(player, online -> {
                         if (error != null) {
                             Throwable cause = rootCause(error);
                             if (cause instanceof InsufficientAttributePointsException) {
@@ -153,14 +153,19 @@ public final class ProfileMenuService {
         return player.getOpenInventory().getTopInventory().getHolder(false) instanceof ProfileMenuHolder;
     }
 
-    private void runOnMainThread(UUID playerId, java.util.function.Consumer<Player> action) {
+    /**
+     * Applies an asynchronous GUI result only to the exact Player session that
+     * initiated it. A reconnect with the same UUID must not receive stale UI work.
+     */
+    private void runOnMainThread(Player expectedPlayer, java.util.function.Consumer<Player> action) {
+        UUID playerId = expectedPlayer.getUniqueId();
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!plugin.isEnabled()) {
                     return;
                 }
                 Player online = Bukkit.getPlayer(playerId);
-                if (online != null) {
+                if (online == expectedPlayer) {
                     action.accept(online);
                 }
             });
