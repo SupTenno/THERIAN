@@ -69,6 +69,43 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaises(DiagnosticsError):
             collect_report(server)
 
+    def test_rejects_plugin_jar_symlink(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        external_jar = self.root / "external.jar"
+        external_jar.write_bytes(b"outside-plugin-data")
+        link = plugins / "external.jar"
+        try:
+            link.symlink_to(external_jar)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(server)
+
+    def test_report_writer_rejects_symlink_without_touching_target(self):
+        target = self.root / "existing-report.json"
+        target.write_text('{"keep": true}', encoding="utf-8")
+        link = self.root / "report-link.json"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            write_report({"keep": False}, link)
+        self.assertEqual(target.read_text(encoding="utf-8"), '{"keep": true}')
+
+    def test_report_writer_rejects_broken_symlink(self):
+        link = self.root / "broken-report-link.json"
+        try:
+            link.symlink_to(self.root / "missing-report.json")
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            write_report({"unexpected": True}, link)
+        self.assertTrue(link.is_symlink())
+        self.assertFalse((self.root / "missing-report.json").exists())
+
     def test_tcp_probe_reports_reachable_local_listener(self):
         with socket.socket() as listener:
             listener.bind(("127.0.0.1", 0))
