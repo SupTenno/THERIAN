@@ -246,7 +246,10 @@ public final class ProfileService implements AutoCloseable {
                 try {
                     PlayerProfile current = currentProfile(playerId, playerName);
                     PlayerProfile updated = current.addWeaponMastery(weaponId, amount);
-                    if (updated == current) {
+                    // An unchanged cached profile needs no write. A profile loaded
+                    // from disk still needs to be published into the cache and its
+                    // current player name persisted, even when mastery is capped.
+                    if (updated == current && cache.get(playerId) == current) {
                         return current;
                     }
                     storage.save(updated);
