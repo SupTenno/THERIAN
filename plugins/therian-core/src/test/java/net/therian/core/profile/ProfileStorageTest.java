@@ -72,7 +72,7 @@ class ProfileStorageTest {
         Path primary = directory.resolve(playerId + ".properties");
         Path backup = directory.resolve(playerId + ".properties.bak");
         String backupBefore = Files.readString(backup);
-        String unsupported = Files.readString(primary).replace("schema=2", "schema=99");
+        String unsupported = Files.readString(primary).replace("schema=3", "schema=99");
         Files.writeString(primary, unsupported);
 
         assertThrows(IOException.class,
@@ -167,6 +167,25 @@ class ProfileStorageTest {
         Path primary = directory.resolve(playerId + ".properties");
         Files.writeString(primary, "corrupted");
         assertEquals(25, storage.load(playerId, "Adventurer").experience());
+    }
+
+
+    @Test
+    void migratesSchemaV2AndPreservesSkillsAndMastery() throws IOException {
+        UUID id = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(id + ".properties"),
+                "schema=2\\n" + "uuid=" + id + "\\n" + "name=OldName\\n"
+                + "level=2\\n" + "experience=10\\n" + "strength=7\\n"
+                + "vitality=8\\n" + "agility=9\\n" + "intelligence=10\\n"
+                + "skills=therian:warrior/power_strike\\n" + "weapon_mastery=therian:sword=12\\n");
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile loaded = storage.load(id, "CurrentName");
+        assertEquals(0, loaded.unspentAttributePoints());
+        assertTrue(loaded.learnedSkills().contains("therian:warrior/power_strike"));
+        assertEquals(12, loaded.weaponMastery().get("therian:sword"));
+        storage.save(loaded);
+        assertTrue(Files.readString(directory.resolve(id + ".properties")).contains("unspent_attribute_points=0"));
     }
 
     @Test
