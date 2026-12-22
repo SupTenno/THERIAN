@@ -2,6 +2,7 @@ package net.therian.core.skills;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -60,6 +61,23 @@ class SkillRegistryTest {
 
         assertThrows(IllegalArgumentException.class, () -> registry.register(null));
         assertThrows(IllegalArgumentException.class, () -> registry.registerAll(null));
+    }
+
+
+    @Test
+    void validatesDeepPrerequisiteChainsWithoutRecursiveStackGrowth() {
+        SkillRegistry registry = new SkillRegistry();
+        List<SkillDefinition> chain = new ArrayList<>();
+        String previousId = null;
+        for (int index = 0; index < 20_000; index++) {
+            String id = "therian:test/skill_" + index;
+            Set<String> prerequisites = previousId == null ? Set.of() : Set.of(previousId);
+            chain.add(definition(id, prerequisites));
+            previousId = id;
+        }
+
+        assertDoesNotThrow(() -> registry.registerAll(chain));
+        assertSame(chain.get(chain.size() - 1), registry.get(previousId));
     }
 
     private static SkillDefinition definition(String id, Set<String> prerequisites) {
