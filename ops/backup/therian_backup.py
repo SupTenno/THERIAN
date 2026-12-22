@@ -270,9 +270,10 @@ def _metadata(path: Path) -> dict[str, int]:
 
 
 def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
+    # Set timestamps before restrictive permissions (notably read-only on Windows).
+    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
     if os.name == "posix":
         os.chmod(path, metadata["mode"])
-    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
 
 
 def _make_staging_tree_writable(directory_fd: int) -> None:
