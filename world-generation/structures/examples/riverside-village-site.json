@@ -1,0 +1,668 @@
+{
+  "schema_version": 1,
+  "sites": [
+    {
+      "id": "demo_riverside_village",
+      "type": "village",
+      "center": {
+        "x": 0,
+        "z": 0
+      },
+      "seed": 20261222,
+      "building_count": 8,
+      "radius": 45,
+      "max_slope": 0.12,
+      "min_water_clearance": 5,
+      "terrain_samples": [
+        {
+          "x": -48,
+          "z": -48,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": -48,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": -48,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": -48,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": -48,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": -48,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": -48,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": -48,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": -48,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": -36,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": -36,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": -24,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": -24,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": -24,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": -24,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": -24,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": -24,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": -24,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": -24,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": -24,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": -12,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": -12,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": 0,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": 0,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": 0,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": 0,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": 0,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": 0,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": 0,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": 0,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": 12,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": 12,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": 12,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": 12,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": 12,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": 12,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": 12,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": 12,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": 12,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": 24,
+          "height": 72,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": 24,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": 24,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": 36,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": 36,
+          "height": 71,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": 36,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": 36,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": 36,
+          "height": 70,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": 36,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": 36,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": 36,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": 36,
+          "height": 69,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -48,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -36,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -24,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": -12,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 0,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 12,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 24,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 36,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        },
+        {
+          "x": 48,
+          "z": 48,
+          "height": 68,
+          "slope": 0.03,
+          "water_distance": 24,
+          "biome": "minecraft:plains"
+        }
+      ]
+    }
+  ]
+}
