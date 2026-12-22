@@ -338,6 +338,15 @@ def _read_manifest(
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict):
         raise BackupError("Неподдерживаемая версия manifest.")
+    created_utc = manifest.get("created_utc")
+    if not isinstance(created_utc, str):
+        raise BackupError("Некорректное поле created_utc в manifest.")
+    try:
+        created_at = datetime.fromisoformat(created_utc)
+    except (ValueError, OverflowError) as exc:
+        raise BackupError("Некорректное поле created_utc в manifest.") from exc
+    if created_at.tzinfo is None or created_at.utcoffset() is None:
+        raise BackupError("Поле created_utc должно содержать часовой пояс.")
     schema_version = manifest.get("schema_version")
     if (
         not isinstance(schema_version, int)
