@@ -90,7 +90,7 @@ def _route_to_public_square(
     blocked_cells: set[tuple[int, int]],
     rules: RoadRules,
     site_radius: int,
-) -> tuple[object | None, object | None, str | None]:
+) -> tuple[RoadRoute | None, RoadProfile | None, str | None]:
     """Try several plaza entrances so one blocked edge does not reject a valid building."""
     route_found = False
     profile_missing = False
