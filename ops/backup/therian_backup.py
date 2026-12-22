@@ -251,8 +251,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 archive.writestr(entry, b"")
                 manifest["directories"].append({"path": relative, **metadata})
             for file_path, relative in files:
-                with _open_source_file(file_path) as source_stream:
-                    opened_info = os.fstat(source_stream.fileno())
+                source_stream, opened_info = _open_source_file(file_path)
+                with source_stream:
                     metadata = _source_metadata(opened_info)
                     entry = zipfile.ZipInfo(relative)
                     entry.create_system = 3
