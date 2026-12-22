@@ -137,8 +137,10 @@ class ProfileServiceSkillOperationsTest {
         try {
             UUID id = UUID.randomUUID();
             service.load(id, "Adventurer").join();
-            assertThrows(CompletionException.class,
+            CompletionException failure = assertThrows(CompletionException.class,
                     () -> service.allocateAttributePoint(id, "Adventurer", CharacterAttribute.STRENGTH).join());
+            assertInstanceOf(ProfileService.ProfileStorageException.class, failure.getCause());
+            assertInstanceOf(InsufficientAttributePointsException.class, failure.getCause().getCause());
         } finally {
             service.close();
         }
