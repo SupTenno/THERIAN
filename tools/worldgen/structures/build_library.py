@@ -78,7 +78,9 @@ def make_build(spec):
     for x in range(3,w-3,3):
         for y in (3,6,9):
             if y<wall_top:
-                b.set(x,y,1,"minecraft:glass_pane")
+                # Never let a facade window replace the upper half of the entrance door.
+                if not (x==cx and y==3):
+                    b.set(x,y,1,"minecraft:glass_pane")
                 b.set(x,y,l-2,"minecraft:glass_pane")
     for z in range(3,l-3,3):
         for y in (3,6,9):
