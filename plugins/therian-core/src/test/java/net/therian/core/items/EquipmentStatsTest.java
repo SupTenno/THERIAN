@@ -28,6 +28,13 @@ class EquipmentStatsTest {
     }
 
     @Test
+    void nullBonusEntriesAreRejected() {
+        var bonuses = new java.util.HashMap<CharacterAttribute, Integer>();
+        bonuses.put(CharacterAttribute.STRENGTH, null);
+        assertThrows(IllegalArgumentException.class, () -> EquipmentStats.empty().plus(bonuses));
+    }
+
+    @Test
     void nullBonusesAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> EquipmentStats.empty().plus(null));
     }
