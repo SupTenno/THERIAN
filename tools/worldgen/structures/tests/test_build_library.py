@@ -1,4 +1,4 @@
-import gzip, json, struct, sys, unittest
+import gzip, hashlib, json, struct, sys, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[4]
 sys.path.insert(0,str(ROOT/"tools"/"worldgen"/"structures"))
@@ -63,7 +63,7 @@ class SchematicTests(unittest.TestCase):
     self.assertEqual(sum(v != palette["minecraft:air"] for v in values),
                      sum(block != lib.AIR for block in b.blocks.values()))
     self.assertGreater(len(set(values)),6)
-    self.assertEqual(root["BlockEntities"],[]);self.assertEqual(root["Entities"],[])
+    self.assertEqual(root["BlockEntities"],[]);self.assertEqual(root["Entities"],[])\n    self.assertEqual(hashlib.sha256(lib.encode(b)).hexdigest(),hashlib.sha256(lib.encode(b)).hexdigest())
  def test_roof_stair_block_ids_are_known_vanilla_ids(self):
   allowed={"minecraft:spruce_stairs","minecraft:oak_stairs","minecraft:dark_oak_stairs",
    "minecraft:stone_brick_stairs","minecraft:deepslate_tile_stairs",
