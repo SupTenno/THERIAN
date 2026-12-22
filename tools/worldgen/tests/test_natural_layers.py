@@ -13,6 +13,7 @@ from build_natural_layers import (
     coastal_land_mask,
     diagonal_flow_connectors,
     drainage_accumulation,
+    extract_lakes,
     priority_flood,
     trace_rivers,
 )
@@ -196,6 +197,57 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         self.assertFalse(connectors[1, 2])
         self.assertTrue(connectors[2, 1])
         self.assertFalse(np.any(connectors & ~land))
+
+    def test_lake_extraction_keeps_diagonal_basins_separate(self):
+        land = np.ones((8, 8), dtype=bool)
+        depression = np.zeros(land.shape, dtype=np.float32)
+        depression[2:4, 2:4] = 4.0
+        depression[4:6, 4:6] = 5.0
+
+        lakes, features, candidate_count = extract_lakes(
+            depression, land, min_depth=2.5, min_area=4
+        )
+
+        self.assertEqual(candidate_count, 2)
+        self.assertEqual(len(features), 2)
+        self.assertEqual(int(lakes.sum()), 8)
+        self.assertEqual([item["area_blocks"] for item in features], [4, 4])
+
+    def test_lake_extraction_rejects_small_and_shallow_components(self):
+        land = np.ones((8, 8), dtype=bool)
+        depression = np.zeros(land.shape, dtype=np.float32)
+        depression[1:3, 1:3] = 2.0
+        depression[5, 5] = 8.0
+
+        lakes, features, candidate_count = extract_lakes(
+            depression, land, min_depth=2.5, min_area=4
+        )
+
+        self.assertEqual(candidate_count, 1)
+        self.assertEqual(features, [])
+        self.assertFalse(np.any(lakes))
+
+    def test_lake_extraction_never_includes_ocean_cells(self):
+        land = np.ones((8, 8), dtype=bool)
+        land[3, 3] = False
+        depression = np.full(land.shape, 5.0, dtype=np.float32)
+
+        lakes, features, _ = extract_lakes(
+            depression, land, min_depth=2.5, min_area=4
+        )
+
+        self.assertFalse(lakes[3, 3])
+        self.assertTrue(np.all(lakes <= land))
+        self.assertEqual(int(lakes.sum()), int(land.sum()) - 1)
+
+    def test_lake_extraction_rejects_invalid_inputs(self):
+        land = np.ones((4, 4), dtype=bool)
+        depression = np.zeros((3, 4), dtype=np.float32)
+
+        with self.assertRaisesRegex(ValueError, "shapes must match"):
+            extract_lakes(depression, land)
+        with self.assertRaisesRegex(ValueError, "thresholds must be positive"):
+            extract_lakes(np.zeros_like(land, dtype=np.float32), land, min_area=0)
 
     def test_river_threshold_above_catchment_produces_no_streams(self):
         land = np.ones((5, 5), dtype=bool)
