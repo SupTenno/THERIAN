@@ -67,11 +67,12 @@ that world. Use a new world folder for a different terrain bundle; do not
 delete or rewrite the pin for a world that already contains generated chunks.
 Include the pin file in world backups.
 
-Bundle pin validation also rejects an unsafe `region` storage path on
-every generator selection, including worlds that already have a matching pin.
-A symlink or non-directory at `region` is refused before the generator is
-returned; this prevents an already-pinned world's chunk storage from being
-redirected after initial setup. The world folder itself and the pin file are
+Bundle pin validation also rejects unsafe `region`, `entities` and `poi`
+storage paths on every generator selection, including worlds that already
+have a matching pin. A symlink or non-directory at any of these paths is
+refused before the generator is returned. When no pin exists, existing files
+in any of these storage directories cause the world to be rejected; empty
+storage directories are allowed for a new world. The world folder itself and the pin file are
 also required to be non-symlink paths.
 
 The pin is part of the world backup contract. A restored world is accepted only
