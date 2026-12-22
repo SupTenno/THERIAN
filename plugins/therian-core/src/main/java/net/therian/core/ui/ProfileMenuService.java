@@ -36,7 +36,12 @@ public final class ProfileMenuService {
         String playerName = player.getName();
         Inventory requestedInventory = player.getOpenInventory().getTopInventory();
 
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                // Log storage failures before the session/view guard or Bukkit scheduling can suppress the GUI callback.
+                plugin.getLogger().log(Level.SEVERE,
+                        "Profile menu load failed for " + playerId, error);
+            }
             runOnMainThread(playerId, player, online -> {
                 if (!ProfileMenuRequestGuard.isSameSessionAndView(
                         player, online, requestedInventory,
@@ -46,14 +51,11 @@ public final class ProfileMenuService {
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
-                    if (error != null) {
-                        plugin.getLogger().log(Level.SEVERE,
-                                "Profile menu load failed for " + playerId, error);
-                    }
                     return;
                 }
                 online.openInventory(createInventory(profile));
-            }));
+            });
+        });
     }
 
     public void close(Player player) {
@@ -94,7 +96,13 @@ public final class ProfileMenuService {
         String playerName = player.getName();
         Inventory requestedInventory = player.getOpenInventory().getTopInventory();
         profiles.allocateAttributePoint(playerId, playerName, attribute)
-                .whenComplete((profile, error) ->
+                .whenComplete((profile, error) -> {
+                    Throwable cause = error == null ? null : rootCause(error);
+                    if (error != null && !(cause instanceof InsufficientAttributePointsException)) {
+                        // Log persistence failures even when the request's profile view is stale.
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Attribute allocation failed for " + playerId, error);
+                    }
                     runOnMainThread(playerId, player, online -> {
                         if (!ProfileMenuRequestGuard.isSameSessionAndView(
                                 player, online, requestedInventory,
@@ -109,8 +117,6 @@ public final class ProfileMenuService {
                             } else {
                                 online.sendMessage(Component.text(
                                         "Не удалось распределить очко. Сообщите администратору."));
-                                plugin.getLogger().log(Level.SEVERE,
-                                        "Attribute allocation failed for " + playerId, error);
                             }
                             if (isProfileMenuOpen(online)) {
                                 open(online);
@@ -121,7 +127,8 @@ public final class ProfileMenuService {
                         if (isProfileMenuOpen(online)) {
                             online.openInventory(createInventory(profile));
                         }
-                    }));
+                    });
+                });
     }
 
     private Inventory createInventory(PlayerProfile profile) {
