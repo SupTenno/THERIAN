@@ -111,7 +111,7 @@ public final class SkillScrollListener implements Listener {
                             });
                         });
             });
-        });;
+        });
     }
 
     private ItemStack removeOneScroll(Player player, String skillId) {
