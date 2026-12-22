@@ -161,6 +161,19 @@ def collect_report(
                 or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
             ):
                 raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
+        else:
+            # A missing directory is part of the inventory snapshot too. Detect
+            # creation during collection rather than silently reporting zero JARs.
+            try:
+                plugins_dir.lstat()
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                raise DiagnosticsError(
+                    f"Не удалось повторно проверить отсутствие каталога plugins: {exc}"
+                ) from exc
+            else:
+                raise DiagnosticsError("Каталог plugins появился во время инвентаризации.")
         try:
             current_server_info = resolved.lstat()
         except OSError as exc:
