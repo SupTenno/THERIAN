@@ -147,6 +147,44 @@ def region_map(atlas: dict, land: np.ndarray):
 
 
 
+
+def build_settlement_suitability(height: np.ndarray, land: np.ndarray,
+                                 slope: np.ndarray, river_mask: np.ndarray,
+                                 lake_mask: np.ndarray, min_height: float = 8.0,
+                                 max_height: float = 58.0, max_slope: float = 0.08,
+                                 water_buffer: float = 6.0, min_patch_area: int = 16):
+    """Return exploratory terrain suitability patches; thresholds are not approved gameplay rules."""
+    shape = height.shape
+    if height.ndim != 2 or any(array.shape != shape for array in
+                               (land, slope, river_mask, lake_mask)):
+        raise ValueError("Height, land, slope, river and lake arrays must share a 2D shape")
+    if min_height >= max_height or max_slope < 0 or water_buffer < 0 or min_patch_area < 1:
+        raise ValueError("Invalid settlement suitability thresholds")
+    if not np.all(np.isfinite(height[land])) or not np.all(np.isfinite(slope[land])):
+        raise ValueError("Land height and slope values must be finite")
+    water_distance = distance_transform_edt(~(river_mask | lake_mask))
+    suitable = land & ~river_mask & ~lake_mask
+    suitable &= (height >= min_height) & (height <= max_height)
+    suitable &= (slope <= max_slope) & (water_distance > water_buffer)
+    labels, count = label(suitable, structure=np.ones((3, 3), dtype=np.uint8))
+    patch_mask = np.zeros_like(land, dtype=bool)
+    patches = []
+    for component_id in range(1, count + 1):
+        cells = labels == component_id
+        area = int(cells.sum())
+        if area < min_patch_area:
+            continue
+        patch_mask |= cells
+        rows, cols = np.nonzero(cells)
+        patches.append({
+            "id": f"SETTLEMENT-SITE-CAND-{len(patches) + 1:03d}",
+            "area_cells": area,
+            "centroid_xz": [float(cols.mean()), float(rows.mean())],
+            "bounds_xz": [int(cols.min()), int(rows.min()), int(cols.max()), int(rows.max())],
+        })
+    return patch_mask, patches, water_distance
+
+
 def build_tree_layers(height: np.ndarray, land: np.ndarray, region_ids: np.ndarray,
                       river_mask: np.ndarray, lake_mask: np.ndarray,
                       seed: int = 20261212):
@@ -284,13 +322,16 @@ def main():
     biome_codes[wet & (height<38)]=8  # river/lake corridor
     # Deterministic natural tree cover, limited by region, slope and water buffers.
     tree_mask,tree_species,slope=build_tree_layers(height,land,region_ids,river_mask,lakes)
+    settlement_sites,settlement_site_features,water_distance=build_settlement_suitability(
+        height,land,slope,river_mask,lakes
+    )
 
     args.output.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(args.output/"therian-natural-layers.npz",
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
-        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species)
+        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species,\n        settlement_site_candidates=settlement_sites,water_distance=water_distance)
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
@@ -338,7 +379,7 @@ def main():
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "river_segments":len(river_features),
-        "tree_candidates":int(tree_mask.sum()),
+        "tree_candidates":int(tree_mask.sum()),\n        "settlement_site_candidate_cells":int(settlement_sites.sum()),\n        "settlement_site_candidate_patches":len(settlement_site_features),\n        "settlement_site_candidates":settlement_site_features,
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
@@ -349,7 +390,7 @@ def main():
         "lake_candidates_detail":lake_features,
         "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
                  "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
-                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending."]}
+                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",\n                 "Settlement-site masks are exploratory terrain candidates, not approved settlement locations or buildability guarantees."]}
     (args.output/"natural-layers-qa.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
