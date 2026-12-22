@@ -149,6 +149,12 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly for tree candidates"):
             build_cells(layers)
 
+    def test_rejects_tree_candidate_without_tree_species(self):
+        layers = sample_layers()
+        layers["tree_species"][20, 20] = 0
+        with self.assertRaisesRegex(ValueError, "exactly for tree candidates"):
+            build_cells(layers)
+
     def test_rejects_negative_flow_accumulation_before_uint32_narrowing(self):
         layers = sample_layers()
         layers["flow_accumulation"] = layers["flow_accumulation"].astype(np.int64)
