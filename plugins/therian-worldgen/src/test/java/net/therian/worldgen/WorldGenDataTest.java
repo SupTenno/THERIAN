@@ -52,6 +52,52 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsFreshwaterFeatureWithoutWaterSurface() throws IOException {
+        Path file = writeBundle(true, true);
+        long flagsOffset = 44L + (5L * 16L + 5L) * 8L + 5L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(flagsOffset);
+            random.writeByte(WorldGenData.FLAG_LAND | WorldGenData.FLAG_RIVER);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
+    void rejectsWaterOverLandWithoutRiverOrLakeClassification() throws IOException {
+        Path file = writeBundle(true, true);
+        long cellOffset = 44L + (5L * 16L + 5L) * 8L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(cellOffset + 2L);
+            random.writeShort(25);
+            random.seek(cellOffset + 5L);
+            random.writeByte(WorldGenData.FLAG_LAND | WorldGenData.FLAG_WATER);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
+    void rejectsCoordinateRangeOverflow() throws IOException {
+        Path file = writeBundle(true, true);
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(28L);
+            random.writeInt(Integer.MAX_VALUE - 5);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
+    void rejectsOverflowingVerticalRange() throws IOException {
+        Path file = writeBundle(true, true);
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(20L);
+            random.writeInt(Integer.MIN_VALUE);
+            random.seek(24L);
+            random.writeInt(Integer.MAX_VALUE);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
     void rejectsTruncatedBundle() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(true, false)));
     }
