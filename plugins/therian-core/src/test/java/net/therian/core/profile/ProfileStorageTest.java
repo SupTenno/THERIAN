@@ -194,6 +194,21 @@ class ProfileStorageTest {
     }
 
     @Test
+    void recoversFromOversizedPrimaryUsingLastGoodBackup() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "Player");
+        storage.save(original);
+        storage.save(original.addExperience(25));
+
+        Files.writeString(directory.resolve(playerId + ".properties"),
+                "x".repeat(1024 * 1024 + 1));
+
+        assertEquals(original, storage.load(playerId, "Player"));
+        assertEquals(original, storage.load(playerId, "Player"));
+    }
+
+    @Test
     void rejectsUnsupportedSchema() throws IOException {
         UUID playerId = UUID.randomUUID();
         Files.createDirectories(directory);
