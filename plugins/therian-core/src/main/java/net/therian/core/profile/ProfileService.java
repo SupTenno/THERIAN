@@ -10,6 +10,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Supplier;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -48,7 +50,7 @@ public final class ProfileService implements AutoCloseable {
         if (closing.get()) {
             return failed(new IllegalStateException("Profile service is shutting down"));
         }
-        return CompletableFuture.supplyAsync(() -> {
+        return supplyAsync(() -> {
             PlayerProfile profile = cache.get(playerId);
             if (profile == null) {
                 try {
@@ -104,7 +106,7 @@ public final class ProfileService implements AutoCloseable {
         if (closing.get()) {
             return CompletableFuture.completedFuture(null);
         }
-        return CompletableFuture.runAsync(() -> {
+        return runAsync(() -> {
             PlayerProfile profile = cache.remove(playerId);
             if (profile == null) {
                 return;
@@ -155,6 +157,22 @@ public final class ProfileService implements AutoCloseable {
         } catch (TimeoutException exception) {
             executor.shutdownNow();
             throw new IllegalStateException("Timed out while saving profiles during shutdown", exception);
+        }
+    }
+
+    private <T> CompletableFuture<T> supplyAsync(Supplier<T> task) {
+        try {
+            return CompletableFuture.supplyAsync(task, executor);
+        } catch (RejectedExecutionException exception) {
+            return failed(exception);
+        }
+    }
+
+    private CompletableFuture<Void> runAsync(Runnable task) {
+        try {
+            return CompletableFuture.runAsync(task, executor);
+        } catch (RejectedExecutionException exception) {
+            return failed(exception);
         }
     }
 
