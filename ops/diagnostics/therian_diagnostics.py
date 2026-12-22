@@ -28,6 +28,16 @@ class DiagnosticsError(Exception):
     """Expected diagnostic collection error."""
 
 
+def _require_path_identity(info: os.stat_result, description: str) -> tuple[int, int]:
+    """Require a usable inode/file index before path-based identity comparisons."""
+    inode = getattr(info, "st_ino", 0)
+    if not inode:
+        raise DiagnosticsError(
+            f"Файловая система не предоставляет устойчивый идентификатор объекта: {description}."
+        )
+    return (info.st_dev, inode)
+
+
 def _is_link_or_reparse_point(info: os.stat_result) -> bool:
     """Reject symbolic links and Windows reparse points, including junctions."""
     if stat.S_ISLNK(info.st_mode):
@@ -357,7 +367,11 @@ def collect_report(
             raise DiagnosticsError(f"Не удалось проверить каталог сервера: {exc}") from exc
         if _is_link_or_reparse_point(candidate_info) or not stat.S_ISDIR(candidate_info.st_mode):
             raise DiagnosticsError("Каталог сервера должен быть обычным каталогом, не ссылкой или reparse point.")
-        candidate_identity = (candidate_info.st_dev, candidate_info.st_ino)
+        candidate_identity = (
+            _require_path_identity(candidate_info, "каталог сервера")
+            if os.name != "posix"
+            else (candidate_info.st_dev, candidate_info.st_ino)
+        )
         candidate_directory_mtime_ns = candidate_info.st_mtime_ns
         try:
             resolved = candidate.resolve(strict=True)
@@ -422,7 +436,9 @@ def collect_report(
             if plugins_info is not None:
                 if _is_link_or_reparse_point(plugins_info) or not stat.S_ISDIR(plugins_info.st_mode):
                     raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой или reparse point.")
-                plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
+                plugins_identity = _require_path_identity(
+                    plugins_info, "каталог plugins"
+                )
                 plugins_directory_mtime_ns = plugins_info.st_mtime_ns
                 try:
                     for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
@@ -438,12 +454,14 @@ def collect_report(
                             raise DiagnosticsError(
                                 f"Неподдерживаемая запись в каталоге plugins: {jar.name}"
                             )
+                        jar_identity = _require_path_identity(
+                            jar_info, f"JAR {jar.name}"
+                        )
                         plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
                         plugin_file_snapshots.append((
                             jar,
                             (
-                                jar_info.st_dev,
-                                jar_info.st_ino,
+                                *jar_identity,
                                 jar_info.st_size,
                                 jar_info.st_mtime_ns,
                                 jar_info.st_ctime_ns,
