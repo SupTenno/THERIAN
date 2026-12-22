@@ -37,19 +37,19 @@ python -m unittest discover -s tools/worldgen/tests -v
 
 ```bash
 cd plugins/therian-core
-gradle --no-daemon clean test build
+./gradlew --no-daemon :plugins:therian-core:clean :plugins:therian-core:test :plugins:therian-core:build
 ```
 
 Для генератора чанков:
 
 ```bash
-gradle --no-daemon -p plugins/therian-worldgen clean test build
+./gradlew --no-daemon :plugins:therian-worldgen:clean :plugins:therian-worldgen:test :plugins:therian-worldgen:build
 ```
 
 Для вставки архитектурных схем:
 
 ```bash
-gradle --no-daemon -p plugins/therian-structures clean test build
+./gradlew --no-daemon :plugins:therian-structures:clean :plugins:therian-structures:test :plugins:therian-structures:build
 ```
 
 Полный процесс генерации и проверки Paper-мира описан в [инструкции WorldGen](../plugins/therian-worldgen/README.md).
