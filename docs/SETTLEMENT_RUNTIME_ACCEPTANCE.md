@@ -1,0 +1,60 @@
+# THERIAN settlement runtime — acceptance record
+
+**Implementation branch:** `feature/settlement-runtime-placement`  
+**Draft PR:** [#22 — Execute terrain-aware settlement plans in Paper](https://github.com/SupTenno/THERIAN/pull/22)  
+**Plan contract:** schema version 2  
+**Target runtime:** Paper 1.21.11, Java 21, WorldEdit Bukkit 7.3.19
+
+## Runtime path
+
+1. The canonical terrain pipeline exports the natural-layer NPZ.
+2. `tools.worldgen.settlements.planner` evaluates footprints and roads against canonical terrain cells.
+3. The planner writes schema version 2 JSON. Every building contains a schematic ID, center coordinates, base Y, footprint dimensions, a road path, road surface elevations and bridge cells.
+4. `build_library.py` creates the Sponge v2 `.schem` files referenced by building IDs.
+5. The operator places the plan JSON under `plugins/THERIANStructures/plans/` and the matching schematics under `plugins/THERIANStructures/schematics/`.
+6. `therianstructures build <world> <plan.json>` validates the full plan and then executes the placements.
+
+## Runtime safeguards
+
+- Rejects plan versions other than 2 and plans that fail planner QA.
+- Rejects overlapping building footprints and road paths that intersect building footprints.
+- Requires one connected road route and a terrain elevation for each road point.
+- Rejects missing schematics, oversized files, unsupported formats, mismatched footprint dimensions and oversized clipboard regions.
+- Computes paste bounds relative to the clipboard origin, using long arithmetic before conversion to Minecraft coordinates.
+- Checks world height and WorldBorder before the first edit.
+- Places one building per tick and road cells in batches of 128 per tick.
+- Verifies the block ID at every clipboard coordinate after paste, including air, and checks the non-air block count.
+- Persists the plan hash, world UUID and next building/road indexes using atomic file replacement. The same plan can resume after interruption; another incomplete plan is rejected.
+
+## Planner-to-world coordinate contract
+
+- Building `x,z` are footprint centers. Schematic region minimum is aligned to the centered footprint; clipboard origin offsets are accounted for separately.
+- Building `y` is the planned ground base elevation.
+- Dry road elevation is the canonical ground block Y. Wet road elevation is the canonical water-surface block Y. The runtime places the road block one block above that surface.
+- Tree candidate cells are not considered buildable for footprints or dry road routing.
+- Road grade defaults to a maximum one-block change between adjacent dry cells.
+
+## Acceptance checklist
+
+The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
+
+- generate the structure library and a terrain-aware settlement plan;
+- assert the plan is schema version 2 and contains at least one accepted building;
+- start an isolated Paper 1.21.11 server with THERIANWorldGen, THERIANStructures and WorldEdit;
+- validate all generated schematics and verify the generated world surface/water samples;
+- execute the settlement plan in the generated world;
+- wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
+
+A successful workflow run is required before runtime acceptance can be claimed. The current GitHub Actions jobs terminate before runner allocation (`runner_id=0`, no steps); the available log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
+
+## Remaining manual acceptance
+
+Even after CI passes, inspect the generated settlement in-game for:
+
+- foundation contact with actual terrain and absence of floating/buried floors;
+- roof shape, doors, stairs/ladders and interior clearance;
+- lighting, block-state orientation and visual consistency;
+- road joins, bridge deck height, support and railing needs;
+- player navigation and chunk/tick impact.
+
+The first runtime does not terraform uneven plots, rotate schematics, add bridge supports/railings or roll back a partially pasted building. Use a disposable world and take a backup before production placement.
