@@ -1024,3 +1024,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Аудированы читатели `therian-natural-layers.npz`: основной `build_spatial_annotations.py` и CI `tools/ci/validate_spatial_annotations.py`. CI reader ранее обходил raster contract; исправлен: теперь использует `validate_npz_archive`, `allow_pickle=False`, context manager, требует land/region_id и сверяет raster_grid в output GeoJSON. Основной reader дополнительно проверяет исходную heightmap на shape 1200×1200 и dtype uint16 через `validate_heightmap_array`.
 
 Добавлен regression test для heightmap shape/dtype. В test_raster_contract.py теперь 19 уникальных методов, включая реальный NPZ round-trip. Повторно прочитаны оба reader, contract и tests. Полный unittest/Actions/worldgen build не подтверждён. Обнаружено, что текущая metadata не содержит fingerprint исходной heightmap; следующий шаг — source fingerprint/generation ID. Отчёт 70.
+
+
+## 95. Natural-layer source heightmap fingerprint (22.12.2026)
+
+Добавлен SHA-256 fingerprint точных байтов исходной heightmap. Writer записывает `source_heightmap_sha256` в NPZ raster_metadata, derived-rivers GeoJSON и natural-layers QA JSON. Spatial annotations reader вычисляет hash перед обработкой и сверяет с NPZ. CI reader проверяет наличие source PNG, сверяет hash NPZ и output GeoJSON. В raster_contract.py добавлены потоковый sha256_file, validate_source_fingerprint и metadata_json(source_heightmap_sha256). Добавлено 5 тестов; всего 24 уникальных метода в test_raster_contract.py.
+
+Хеш фиксирует конкретный PNG artifact, но пока не включает outline, atlas и generation parameters. Старые NPZ без fingerprint необходимо пересобрать. Полный unittest, worldgen build и Actions не подтверждены. Отчёт 71.
