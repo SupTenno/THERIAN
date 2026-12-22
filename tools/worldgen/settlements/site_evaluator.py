@@ -37,10 +37,16 @@ class WaterDistanceField:
     def nearest_distance(self, footprint: list[tuple[int, int]]) -> float:
         if not footprint:
             return float("inf")
-        return min(
-            float(self.distances[z - self.min_z, x - self.min_x])
+        indices = [
+            (z - self.min_z, x - self.min_x)
             for x, z in footprint
-        )
+        ]
+        if any(
+            z < 0 or x < 0 or z >= self.distances.shape[0] or x >= self.distances.shape[1]
+            for z, x in indices
+        ):
+            raise ValueError("water distance field does not cover the requested footprint")
+        return min(float(self.distances[z, x]) for z, x in indices)
 
 
 def build_water_distance_field(
