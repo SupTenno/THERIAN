@@ -19,7 +19,7 @@ import java.util.UUID;
  * All methods must run off the Paper server thread.
  */
 public final class ProfileStorage implements ProfileRepository {
-    private static final int SCHEMA_VERSION = 2;
+    private static final int SCHEMA_VERSION = 3;
     private final Path directory;
 
     public ProfileStorage(Path directory) {
@@ -84,8 +84,9 @@ public final class ProfileStorage implements ProfileRepository {
             Set<String> skills = schema >= 2 ? parseSkills(data.getProperty("skills", "")) : Set.of();
             Map<String, Integer> mastery = schema >= 2
                     ? parseMastery(data.getProperty("weapon_mastery", "")) : Map.of();
+            int points = schema >= 3 ? Integer.parseInt(required(data, "unspent_attribute_points")) : 0;
 
-            // Schema v1 profiles are migrated in memory; the next successful save writes v2.
+            // Schemas v1/v2 migrate in memory; the next successful save writes v3.
             return new PlayerProfile(
                     storedId,
                     playerName,
@@ -95,6 +96,7 @@ public final class ProfileStorage implements ProfileRepository {
                     Integer.parseInt(required(data, "vitality")),
                     Integer.parseInt(required(data, "agility")),
                     Integer.parseInt(required(data, "intelligence")),
+                    points,
                     skills,
                     mastery
             );
@@ -121,6 +123,7 @@ public final class ProfileStorage implements ProfileRepository {
         data.setProperty("vitality", Integer.toString(profile.vitality()));
         data.setProperty("agility", Integer.toString(profile.agility()));
         data.setProperty("intelligence", Integer.toString(profile.intelligence()));
+        data.setProperty("unspent_attribute_points", Integer.toString(profile.unspentAttributePoints()));
         data.setProperty("skills", profile.learnedSkills().stream().sorted()
                 .collect(java.util.stream.Collectors.joining(",")));
         data.setProperty("weapon_mastery", profile.weaponMastery().entrySet().stream()
