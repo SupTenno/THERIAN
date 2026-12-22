@@ -4,6 +4,7 @@ import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -26,6 +27,7 @@ public final class WeaponMasteryListener implements Listener {
     private final Plugin plugin;
     private final ProfileService profiles;
     private final NamespacedKey projectileFamilyKey;
+    private final NamespacedKey itemFamilyKey;
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<UUID, Map<String, Integer>> mastery = new HashMap<>();
@@ -37,6 +39,7 @@ public final class WeaponMasteryListener implements Listener {
         this.plugin = plugin;
         this.profiles = profiles;
         this.projectileFamilyKey = new NamespacedKey(plugin, "projectile_weapon_family");
+        this.itemFamilyKey = new NamespacedKey(plugin, "weapon_family");
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -66,7 +69,7 @@ public final class WeaponMasteryListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity().getShooter() instanceof Player player)) return;
-        WeaponFamily family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
+        WeaponFamily family = resolveFamily(player.getInventory().getItemInMainHand());
         if (family == null) return;
         event.getEntity().getPersistentDataContainer().set(
                 projectileFamilyKey, PersistentDataType.STRING, family.id());
@@ -133,7 +136,7 @@ public final class WeaponMasteryListener implements Listener {
         if (event.getDamager() instanceof Player direct
                 && direct.hasMetadata(SkillCombatService.SKILL_DAMAGE_METADATA)) return null;
         if (event.getDamager() instanceof Player direct) {
-            WeaponFamily family = WeaponFamily.from(direct.getInventory().getItemInMainHand().getType());
+            WeaponFamily family = resolveFamily(direct.getInventory().getItemInMainHand());
             return family == null ? null : new WeaponHit(direct, family);
         }
         if (event.getDamager() instanceof Projectile projectile
@@ -154,12 +157,20 @@ public final class WeaponMasteryListener implements Listener {
         }
     }
 
+    /**
+     * Resolves custom weapon families before falling back to vanilla material types.
+     * Custom item creators must store a WeaponFamily.id() string under therian:weapon_family.
+     */
+    private WeaponFamily resolveFamily(ItemStack item) {
+        if (item == null || item.getType().isAir()) return null;
+        String familyId = item.getPersistentDataContainer()
+                .get(itemFamilyKey, PersistentDataType.STRING);
+        WeaponFamily customFamily = WeaponFamily.fromId(familyId);
+        return customFamily == null ? WeaponFamily.from(item.getType()) : customFamily;
+    }
+
     private static WeaponFamily familyFromId(String id) {
-        if (id == null) return null;
-        for (WeaponFamily family : WeaponFamily.values()) {
-            if (family.id().equals(id)) return family;
-        }
-        return null;
+        return WeaponFamily.fromId(id);
     }
 
     private record WeaponHit(Player player, WeaponFamily family) {}
