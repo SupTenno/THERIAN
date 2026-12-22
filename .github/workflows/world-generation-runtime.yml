@@ -104,7 +104,8 @@ jobs:
           PY
       - name: Build and test Paper 1.21.11 generator plugin
         run: gradle --no-daemon -p plugins/therian-worldgen clean test build
-      - name: Build THERIAN structure placement plugin against WorldEdit 7.4.6\n        run: gradle --no-daemon -p plugins/therian-structures clean test build\n      - name: Prepare isolated Paper 1.21.11 server
+      - name: Build THERIAN structure placement plugin against WorldEdit 7.4.6
+        run: gradle --no-daemon -p plugins/therian-structures clean test build\n      - name: Prepare isolated Paper 1.21.11 server
         working-directory: ${{ runner.temp }}
         run: |
           python - <<'PY'
