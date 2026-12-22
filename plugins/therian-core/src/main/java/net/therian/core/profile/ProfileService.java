@@ -18,17 +18,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Minecraft server thread. Bukkit/Paper objects must never enter this service.
  */
 public final class ProfileService implements AutoCloseable {
-    private final ProfileStorage storage;
+    private final ProfileRepository storage;
     private final ExecutorService executor;
     private final Duration shutdownTimeout;
     private final Map<UUID, PlayerProfile> cache = new HashMap<>();
     private final AtomicBoolean closing = new AtomicBoolean();
 
-    public ProfileService(ProfileStorage storage) {
+    public ProfileService(ProfileRepository storage) {
         this(storage, Duration.ofSeconds(30));
     }
 
-    public ProfileService(ProfileStorage storage, Duration shutdownTimeout) {
+    public ProfileService(ProfileRepository storage, Duration shutdownTimeout) {
         if (storage == null) {
             throw new IllegalArgumentException("storage cannot be null");
         }
