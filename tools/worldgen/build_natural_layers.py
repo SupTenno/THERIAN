@@ -125,10 +125,10 @@ def region_map(atlas: dict, land: np.ndarray):
 def extract_lakes(depression: np.ndarray, land: np.ndarray,
                   min_depth: float = 2.5, min_area: int = 24):
     """Extract four-connected inland depression components above depth/area limits."""
-    if depression.shape != land.shape:
-        raise ValueError("Depression depth and land mask shapes must match")
-    if min_depth <= 0 or min_area < 1:
-        raise ValueError("Lake depth and area thresholds must be positive")
+    if depression.ndim != 2 or land.ndim != 2 or depression.shape != land.shape:
+        raise ValueError("Depression depth and land mask must be matching 2D arrays")
+    if not np.isfinite(min_depth) or min_depth <= 0 or min_area < 1:
+        raise ValueError("Lake depth and area thresholds must be finite and positive")
     if not np.isfinite(depression).all():
         raise ValueError("Depression depth contains NaN or infinite values")
     candidates = land & (depression >= min_depth)
