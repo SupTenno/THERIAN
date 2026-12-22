@@ -11,7 +11,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.abort;
 
 class TrainingTransactionJournalTest {
     @TempDir
@@ -127,8 +126,9 @@ class TrainingTransactionJournalTest {
                 prepared.transitionTo(TrainingTransactionState.RESERVED, "reserved");
         assertThrows(IllegalArgumentException.class, () -> journal.create(reserved));
 
-        Path unsupported = directory.resolve(UUID.randomUUID() + ".training.properties");
-        Files.createDirectories(directory);
+        Path playerDirectory = directory.resolve(prepared.playerId().toString());
+        Files.createDirectories(playerDirectory);
+        Path unsupported = playerDirectory.resolve(UUID.randomUUID() + ".training.properties");
         Files.writeString(unsupported, "schema=99\n");
         assertThrows(IOException.class, () -> journal.findUnresolved(prepared.playerId()));
     }
@@ -139,8 +139,9 @@ class TrainingTransactionJournalTest {
         TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
         journal.create(prepared);
 
-        Path original = directory.resolve(prepared.transactionId() + ".training.properties");
-        Path renamed = directory.resolve(UUID.randomUUID() + ".training.properties");
+        Path playerDirectory = directory.resolve(prepared.playerId().toString());
+        Path original = playerDirectory.resolve(prepared.transactionId() + ".training.properties");
+        Path renamed = playerDirectory.resolve(UUID.randomUUID() + ".training.properties");
         Files.copy(original, renamed);
 
         assertThrows(IOException.class, () -> journal.findUnresolved(prepared.playerId()));
@@ -228,11 +229,12 @@ class TrainingTransactionJournalTest {
         journal.create(original);
 
         UUID aliasId = UUID.randomUUID();
-        Path originalPath = directory.resolve(original.transactionId() + ".training.properties");
-        Path aliasPath = directory.resolve(aliasId + ".training.properties");
+        Path playerDirectory = directory.resolve(playerId.toString());
+        Path originalPath = playerDirectory.resolve(original.transactionId() + ".training.properties");
+        Path aliasPath = playerDirectory.resolve(aliasId + ".training.properties");
         createSymlinkOrAbort(aliasPath, originalPath);
 
-        assertThrows(IOException.class, () -> journal.load(aliasId));
+        assertThrows(IOException.class, () -> journal.load(playerId, aliasId));
         assertThrows(IOException.class, () -> journal.findUnresolved(playerId));
     }
 
@@ -240,8 +242,10 @@ class TrainingTransactionJournalTest {
     void rejectsDanglingSymlinkWhenCreatingTransaction() throws IOException {
         TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
         TrainingTransactionRecord record = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
-        Path target = directory.resolve(record.transactionId() + ".training.properties");
-        createSymlinkOrAbort(target, directory.resolve("missing-target.properties"));
+        Path playerDirectory = directory.resolve(record.playerId().toString());
+        Files.createDirectories(playerDirectory);
+        Path target = playerDirectory.resolve(record.transactionId() + ".training.properties");
+        createSymlinkOrAbort(target, playerDirectory.resolve("missing-target.properties"));
 
         assertThrows(IOException.class, () -> journal.create(record));
     }
