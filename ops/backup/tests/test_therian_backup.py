@@ -148,6 +148,18 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             restore_backup(self.archive, target)
 
+    def test_restore_refuses_archive_symlink(self):
+        self.make_backup()
+        link = self.root / "restore-archive-link.zip"
+        try:
+            link.symlink_to(self.archive)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        target = self.root / "must-not-exist"
+        with self.assertRaises(BackupError):
+            restore_backup(link, target)
+        self.assertFalse(target.exists())
+
     def test_restore_refuses_broken_destination_symlink(self):
         self.make_backup()
         target = self.root / "restore-link"
