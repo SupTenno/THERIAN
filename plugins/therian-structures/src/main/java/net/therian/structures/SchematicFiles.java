@@ -68,14 +68,16 @@ final class SchematicFiles {
         return canonicalFile;
     }
 
-    static byte[] readValidated(File file, long maxCompressedBytes, long maxUncompressedBytes)
+    record ValidatedData(byte[] compressedBytes, long uncompressedBytes) {}
+
+    static ValidatedData readValidated(File file, long maxCompressedBytes, long maxUncompressedBytes)
             throws IOException {
         byte[] compressed;
         try (InputStream input = open(file, maxCompressedBytes)) {
             compressed = input.readAllBytes();
         }
-        validateGzipSize(compressed, maxUncompressedBytes);
-        return compressed;
+        long uncompressedBytes = validateGzipSize(compressed, maxUncompressedBytes);
+        return new ValidatedData(compressed, uncompressedBytes);
     }
 
     static long validateGzipSize(byte[] compressed, long maxUncompressedBytes) throws IOException {
