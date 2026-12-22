@@ -132,6 +132,30 @@ class TherianBackupTests(unittest.TestCase):
         return create_backup(self.source, self.archive, [], server_stopped=True)
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptor cleanup")
+    def test_cleanup_staging_closes_parent_after_directory_fd_close_error(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            staging = Path(temporary) / "staging"
+            staging.mkdir()
+            identity_info = staging.lstat()
+            expected = (identity_info.st_dev, identity_info.st_ino)
+            real_close = os.close
+            attempts = []
+
+            def close_with_first_error(descriptor):
+                attempts.append(descriptor)
+                real_close(descriptor)
+                if len(attempts) == 1:
+                    raise OSError("simulated ambiguous close failure")
+
+            with patch("therian_backup.os.close", side_effect=close_with_first_error):
+                removed = _cleanup_staging(staging, expected)
+
+            self.assertFalse(removed)
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(len(set(attempts)), 2)
+            self.assertTrue(staging.is_dir())
+
     def test_cleanup_staging_does_not_mask_errors_when_fchmod_fails(self):
         staging = self.root / "staging-cleanup"
         (staging / "nested").mkdir(parents=True)
