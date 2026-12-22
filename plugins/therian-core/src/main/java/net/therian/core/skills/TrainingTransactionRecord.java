@@ -48,6 +48,11 @@ public record TrainingTransactionRecord(
                 || afterSnapshot == null || afterSnapshot.isBlank()) {
             throw new IllegalArgumentException("Both inventory snapshots are required");
         }
+        TrainingInventorySnapshot before = TrainingInventorySnapshot.decode(beforeSnapshot);
+        TrainingInventorySnapshot after = TrainingInventorySnapshot.decode(afterSnapshot);
+        if (!before.slots().equals(after.slots())) {
+            throw new IllegalArgumentException("Before/after snapshots must cover identical inventory slots");
+        }
         if (lastReason == null || lastReason.isBlank()) {
             throw new IllegalArgumentException("lastReason is required");
         }
