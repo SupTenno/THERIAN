@@ -27,6 +27,10 @@ import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
     private static final int PRICE_EMERALDS = 5;
+    private static final int MENU_SIZE = 54;
+    private static final int PREVIOUS_PAGE_SLOT = 45;
+    private static final int PAGE_INDICATOR_SLOT = 49;
+    private static final int NEXT_PAGE_SLOT = 53;
     private final Plugin plugin;
     private final ProfileService profiles;
     private final SkillRegistry registry;
@@ -71,27 +75,63 @@ public final class MentorListener implements Listener {
     }
 
     private void open(Player player, TrainingDiscipline discipline) {
-        MentorMenuHolder holder = new MentorMenuHolder(discipline);
-        var skills = registry.forDiscipline(discipline);
-        int size = Math.max(9, Math.min(54, ((skills.size() + 8) / 9) * 9));
-        var inventory = Bukkit.createInventory(holder, size, Component.text("Обучение: " + discipline.name()));
+        open(player, discipline, 0);
+    }
+
+    private void open(Player player, TrainingDiscipline discipline, int pageIndex) {
+        var skills = java.util.List.copyOf(registry.forDiscipline(discipline));
+        MentorMenuPaging.PageRange page = MentorMenuPaging.range(skills.size(), pageIndex);
+        MentorMenuHolder holder = new MentorMenuHolder(
+                discipline, page.pageIndex(), page.pageCount());
+        var inventory = Bukkit.createInventory(
+                holder, MENU_SIZE, Component.text("Обучение: " + discipline.name()));
         holder.bind(inventory);
-        int slot = 0;
-        for (SkillDefinition skill : skills) {
-            if (slot >= size) break;
+
+        for (int index = page.fromIndex(); index < page.toIndex(); index++) {
+            SkillDefinition skill = skills.get(index);
+            int slot = index - page.fromIndex();
             ItemStack icon = new ItemStack(Material.ENCHANTED_BOOK);
             var meta = icon.getItemMeta();
+            if (meta == null) {
+                logger.severe("Could not create mentor skill icon for " + skill.id());
+                continue;
+            }
             meta.displayName(Component.text(skill.id()));
             java.util.List<Component> lore = new java.util.ArrayList<>();
             SkillRequirementLore.lines(skill).stream().map(Component::text).forEach(lore::add);
             lore.add(Component.text("Изумруды: " + PRICE_EMERALDS));
             lore.add(Component.text("Нажмите, чтобы изучить"));
             meta.lore(lore);
-            icon.setItemMeta(meta);
+            if (!icon.setItemMeta(meta)) {
+                logger.severe("Could not apply mentor skill icon metadata for " + skill.id());
+                continue;
+            }
             inventory.setItem(slot, icon);
-            holder.add(slot++, skill.id());
+            holder.add(slot, skill.id());
+        }
+
+        inventory.setItem(PAGE_INDICATOR_SLOT, menuControl(
+                Material.PAPER, "Страница " + (page.pageIndex() + 1) + " из " + page.pageCount()));
+        if (page.pageIndex() > 0) {
+            inventory.setItem(PREVIOUS_PAGE_SLOT, menuControl(Material.ARROW, "Предыдущая страница"));
+        }
+        if (page.pageIndex() + 1 < page.pageCount()) {
+            inventory.setItem(NEXT_PAGE_SLOT, menuControl(Material.ARROW, "Следующая страница"));
         }
         player.openInventory(inventory);
+    }
+
+    private static ItemStack menuControl(Material material, String name) {
+        ItemStack item = new ItemStack(material);
+        var meta = item.getItemMeta();
+        if (meta == null) {
+            throw new IllegalStateException("Could not create mentor menu control metadata");
+        }
+        meta.displayName(Component.text(name));
+        if (!item.setItemMeta(meta)) {
+            throw new IllegalStateException("Could not apply mentor menu control metadata");
+        }
+        return item;
     }
 
     @EventHandler
