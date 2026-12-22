@@ -11,6 +11,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
@@ -22,7 +23,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
-        if (!Files.isRegularFile(bundle)) {
+        if (!Files.isRegularFile(bundle, LinkOption.NOFOLLOW_LINKS)) {
             getLogger().warning("terrain.bundle отсутствует. Генератор будет недоступен до установки файла.");
             return;
         }
