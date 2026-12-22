@@ -13,6 +13,11 @@ public final class TherianStructuresPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        if (!ensureDirectory(getDataFolder())) {
+            getLogger().severe("Plugin data folder must be a regular non-symlink directory.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         schematicsDirectory = new File(getDataFolder(), "schematics");
         plansDirectory = new File(getDataFolder(), "plans");
         if (!ensureDirectory(schematicsDirectory) || !ensureDirectory(plansDirectory)) {
