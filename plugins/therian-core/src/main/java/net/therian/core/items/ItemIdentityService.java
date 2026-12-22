@@ -1,0 +1,54 @@
+package net.therian.core.items;
+
+import net.kyori.adventure.text.Component;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+/**
+ * Creates and resolves THERIAN items using persistent metadata.
+ * Display names and vanilla material are never used as item identity.
+ */
+public final class ItemIdentityService {
+    private final ItemRegistry registry;
+    private final NamespacedKey itemIdKey;
+
+    public ItemIdentityService(Plugin plugin, ItemRegistry registry) {
+        if (plugin == null || registry == null) {
+            throw new IllegalArgumentException("Plugin and item registry are required");
+        }
+        this.registry = registry;
+        this.itemIdKey = new NamespacedKey(plugin, "item_id");
+    }
+
+    public ItemStack create(String id) {
+        ItemDefinition definition = registry.get(id);
+        if (definition == null) {
+            throw new IllegalArgumentException("Unknown THERIAN item ID: " + id);
+        }
+
+        ItemStack item = new ItemStack(definition.material());
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(definition.displayName()));
+        meta.getPersistentDataContainer().set(itemIdKey, PersistentDataType.STRING, definition.id());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** Returns a registered definition only when the persistent ID is known. */
+    public ItemDefinition resolve(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+            return null;
+        }
+        String id = item.getItemMeta().getPersistentDataContainer()
+                .get(itemIdKey, PersistentDataType.STRING);
+        return registry.get(id);
+    }
+
+    public String readId(ItemStack item) {
+        ItemDefinition definition = resolve(item);
+        return definition == null ? null : definition.id();
+    }
+}
