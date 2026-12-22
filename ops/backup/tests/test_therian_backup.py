@@ -3183,6 +3183,51 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(older.read_bytes(), expected)
         self.assertFalse(list(backup_dir.glob(".therian-prune-*.tmp")))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative prune is required")
+    def test_prune_surfaces_quarantine_name_if_archive_cannot_be_restored(self):
+        backup_dir = self.root / "retention-quarantine-restore-failure"
+        backup_dir.mkdir()
+        older = backup_dir / "backup-old.zip"
+        newer = backup_dir / "backup-new.zip"
+        create_backup(self.source, older, [], server_stopped=True)
+        time.sleep(0.03)
+        create_backup(self.source, newer, [], server_stopped=True)
+        expected = older.read_bytes()
+        original_rename = _rename_entry_noreplace_at
+        original_unlink = os.unlink
+        rename_calls = 0
+
+        def fail_restore_rename(source_name, destination_name, directory_fd):
+            nonlocal rename_calls
+            rename_calls += 1
+            if rename_calls == 2:
+                raise OSError("simulated quarantine restore failure")
+            return original_rename(source_name, destination_name, directory_fd)
+
+        def fail_quarantine_unlink(name, *args, **kwargs):
+            if isinstance(name, str) and name.startswith(".therian-prune-"):
+                raise OSError("simulated quarantine unlink failure")
+            return original_unlink(name, *args, **kwargs)
+
+        with patch(
+            "therian_backup._rename_entry_noreplace_at",
+            side_effect=fail_restore_rename,
+        ):
+            with patch("therian_backup.os.unlink", side_effect=fail_quarantine_unlink):
+                with self.assertRaisesRegex(
+                    BackupQuarantineError, "объект оставлен в карантине"
+                ) as caught:
+                    prune_backups(backup_dir, keep=1, apply=True)
+
+        quarantine_name = next(
+            token for token in str(caught.exception).split()
+            if token.startswith(".therian-prune-")
+        )
+        quarantine = backup_dir / quarantine_name
+        self.assertEqual(quarantine.read_bytes(), expected)
+        self.assertFalse(older.exists())
+        quarantine.unlink()
+
     def test_prune_skips_archive_replaced_during_verification(self):
         backup_dir = self.root / "retention-race"
         backup_dir.mkdir()
