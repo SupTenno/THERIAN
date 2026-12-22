@@ -688,6 +688,18 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(len(leftovers), 1)
         shutil.rmtree(leftovers[0])
 
+    def test_restore_does_not_create_parent_for_invalid_archive(self):
+        invalid_archive = self.root / "invalid-source.zip"
+        invalid_archive.write_bytes(b"not a zip archive")
+        missing_parent = self.root / "not-created-until-validated"
+        target = missing_parent / "restored"
+
+        with self.assertRaises(BackupError):
+            restore_backup(invalid_archive, target)
+
+        self.assertFalse(missing_parent.exists())
+        self.assertFalse(target.exists())
+
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
         target = self.root / "existing"
