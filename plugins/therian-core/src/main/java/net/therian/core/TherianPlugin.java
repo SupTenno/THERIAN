@@ -39,16 +39,13 @@ public final class TherianPlugin extends JavaPlugin {
 
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
         String storageDirectory = getConfig().getString("profiles.directory", "players");
-        if (storageDirectory == null || storageDirectory.isBlank()) {
-            throw new IllegalArgumentException("profiles.directory must not be empty");
-        }
-        Path configuredDirectory = Path.of(storageDirectory);
-        if (configuredDirectory.isAbsolute()) {
-            throw new IllegalArgumentException("profiles.directory must be a relative path");
-        }
-        Path storagePath = dataDirectory.resolve(configuredDirectory).normalize();
-        if (!storagePath.startsWith(dataDirectory)) {
-            throw new IllegalArgumentException("profiles.directory must stay inside the THERIAN data folder");
+        Path storagePath;
+        Path transactionJournalPath;
+        try {
+            storagePath = PluginDataPaths.resolveDirectory(dataDirectory, storageDirectory);
+            transactionJournalPath = PluginDataPaths.resolveDirectory(dataDirectory, "training-transactions");
+        } catch (java.io.IOException | IllegalArgumentException exception) {
+            throw new IllegalStateException("Invalid THERIAN data directory configuration", exception);
         }
 
         long shutdownTimeout = getConfig().getLong("profiles.shutdown-timeout-seconds", 30L);
@@ -63,7 +60,7 @@ public final class TherianPlugin extends JavaPlugin {
                 storageShutdownTimeout
         );
         trainingTransactions = new TrainingTransactionService(
-                new TrainingTransactionJournal(dataDirectory.resolve("training-transactions")),
+                new TrainingTransactionJournal(transactionJournalPath),
                 storageShutdownTimeout
         );
 
