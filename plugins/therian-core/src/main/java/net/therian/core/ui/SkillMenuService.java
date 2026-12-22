@@ -103,7 +103,7 @@ public final class SkillMenuService {
                 lore.add("Обучение: получение связано с заданием.");
             }
             inventory.setItem(slot, item(icon, skillName(skill.id()), lore));
-            holder.add(slot, skill.id());
+            holder.add(slot, skill.id(), learned, available);
             slot++;
             if (slot % 9 == 8) slot += 2;
         }
