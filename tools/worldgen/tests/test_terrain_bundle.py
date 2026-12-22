@@ -119,6 +119,13 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "river_centerline.*binary"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_river_centerline_outside_land(self):
+        layers = sample_layers()
+        layers["river_centerline"][0, 3] = True
+        layers["flow_accumulation"][0, 3] = 100
+        with self.assertRaisesRegex(ValueError, "River centreline.*contained by land"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_tree_without_species(self):
         layers = sample_layers()
         layers["tree_species"][20, 20] = 0
