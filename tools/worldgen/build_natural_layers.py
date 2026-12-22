@@ -181,7 +181,7 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                 end_type = "non_stream"
                 break
             if upstream_count[z, x] != 1:
-                end_type = "confluence"
+                end_type = "outlet" if int(parent[z, x]) < 0 else "confluence"
                 break
 
         # GeoJSON LineStrings need at least two coordinates. Keeping short
