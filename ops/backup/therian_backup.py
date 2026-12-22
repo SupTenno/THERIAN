@@ -246,15 +246,13 @@ def _read_manifest(
     expected_files: dict[str, zipfile.ZipInfo] = {}
     expected_directories: dict[str, zipfile.ZipInfo] = {}
     portable_names: set[str] = set()
+    portable_components: dict[str, str] = {}
     for item in directories:
         if not isinstance(item, dict):
             raise BackupError("Некорректная запись каталога в manifest.")
         key = _safe_relative_path(item.get("path")).as_posix()
         archive_name = key + "/"
-        portable_key = key.casefold()
-        if portable_key in portable_names:
-            raise BackupError(f"Путь конфликтует без учёта регистра: {key}")
-        portable_names.add(portable_key)
+        _register_portable_path(key, portable_names, portable_components)
         if key in expected_directories or key in expected_files or archive_name not in entries:
             raise BackupError(f"Каталог отсутствует или повторяется в архиве: {key}")
         info = entries[archive_name]
@@ -269,10 +267,7 @@ def _read_manifest(
         if not isinstance(item, dict):
             raise BackupError("Некорректная запись файла в manifest.")
         key = _safe_relative_path(item.get("path")).as_posix()
-        portable_key = key.casefold()
-        if portable_key in portable_names:
-            raise BackupError(f"Путь конфликтует без учёта регистра: {key}")
-        portable_names.add(portable_key)
+        _register_portable_path(key, portable_names, portable_components)
         if key in expected_files or key in expected_directories or key not in entries:
             raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
         info = entries[key]
@@ -299,6 +294,27 @@ def _read_manifest(
     if set(entries) != set(expected_files) | {key + "/" for key in expected_directories} | {MANIFEST_NAME}:
         raise BackupError("Архив содержит файлы или каталоги, не описанные в manifest.")
     return manifest, expected_files, expected_directories
+
+
+def _register_portable_path(
+    value: str,
+    portable_names: set[str],
+    portable_components: dict[str, str],
+) -> None:
+    """Reject case-insensitive collisions in full paths and every path prefix."""
+    parts = value.split("/")
+    for index in range(1, len(parts) + 1):
+        prefix = "/".join(parts[:index])
+        folded = prefix.casefold()
+        previous = portable_components.get(folded)
+        if previous is not None and previous != prefix:
+            raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
+        portable_components[folded] = prefix
+
+    portable_key = value.casefold()
+    if portable_key in portable_names:
+        raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
+    portable_names.add(portable_key)
 
 
 def _validate_metadata(item: dict[str, Any], key: str) -> None:
