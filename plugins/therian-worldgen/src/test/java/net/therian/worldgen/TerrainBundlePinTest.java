@@ -74,6 +74,32 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void rejectsRegionSymlinkEvenWhenWorldAlreadyHasMatchingPin() throws Exception {
+        TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
+        Path region = Files.createDirectory(directory.resolve("region"));
+        Path outside = Files.createDirectory(directory.resolve("outside"));
+        Files.delete(region);
+        try {
+            Files.createSymbolicLink(region, outside);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+    }
+
+    @Test
+    void rejectsNonDirectoryRegionPathEvenWhenWorldIsPinned() throws Exception {
+        TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
+        Files.writeString(directory.resolve("region"), "not a directory", StandardCharsets.UTF_8);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+    }
+
+    @Test
     void rejectsMalformedDigestAndUnsafePinFile() throws Exception {
         assertThrows(IOException.class, () -> TerrainBundlePin.verifyOrCreate(directory, new byte[31]));
 
