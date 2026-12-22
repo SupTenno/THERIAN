@@ -8,7 +8,7 @@ from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_ter
 
 
 class TerrainBundleAdapterTests(unittest.TestCase):
-    def make_layers(self, path: Path):
+    def make_layers(self, path: Path, base_height: float = 10.0, depression: bool = False):
         shape = (16, 16)
         land = np.ones(shape, dtype=bool)
         land[[0, -1], :] = False
@@ -22,11 +22,19 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         centerline[8, 8] = True
         accumulation[8, 8] = 10
         river[8, 8] = True
+        heights = np.full(shape, base_height, dtype=np.float32)
+        filled = np.full(shape, base_height, dtype=np.float32)
+        # Keep the river lower than its banks in the high-bank fixture.
+        if base_height > 10.0:
+            heights[8, 8] = 10.0
+            filled[8, 8] = 10.0
+        if depression:
+            filled[6, 8] = base_height + 3.0
         np.savez_compressed(
             path,
-            height=np.full(shape, 10.0, dtype=np.float32),
+            height=heights,
             land=land,
-            filled_height=np.full(shape, 10.0, dtype=np.float32),
+            filled_height=filled,
             river_mask=river,
             lake_mask=lake,
             biome_code=np.ones(shape, dtype=np.uint8),
@@ -50,6 +58,36 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         self.assertEqual(cells[(1208, -392)].water, True)
         self.assertFalse(cells[(1208, -392)].buildable)
         self.assertEqual(cells[(1207, -392)].biome, "code:1")
+
+    def test_marks_low_ground_near_water_as_flood_risk(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path)
+            cells = load_canonical_terrain_cells(
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388), sea_level=63
+            )
+        self.assertTrue(cells[(1207, -392)].flood_risk)
+
+    def test_does_not_mark_high_bank_as_flood_risk(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path, base_height=20.0)
+            cells = load_canonical_terrain_cells(
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388), sea_level=63
+            )
+        self.assertFalse(cells[(1207, -392)].flood_risk)
+
+    def test_marks_deep_filled_depression_as_flood_risk(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path, base_height=20.0, depression=True)
+            cells = load_canonical_terrain_cells(
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388), sea_level=63
+            )
+        self.assertTrue(cells[(1206, -392)].flood_risk)
 
     def test_rejects_bounds_clipped_by_raster_edge(self):
         with tempfile.TemporaryDirectory() as temp:
