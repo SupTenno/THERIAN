@@ -342,6 +342,86 @@ class DiagnosticsTests(unittest.TestCase):
             '{"replacement": true}',
         )
 
+    def test_rejects_server_directory_reparse_point(self):
+        import therian_diagnostics
+
+        server = self.root / "server"
+        server.mkdir()
+        info = server.lstat()
+        original_check = therian_diagnostics._is_link_or_reparse_point
+
+        def mark_server_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_diagnostics._is_link_or_reparse_point", side_effect=mark_server_as_reparse):
+            with self.assertRaisesRegex(DiagnosticsError, "reparse point"):
+                collect_report(server)
+
+    def test_rejects_plugins_directory_reparse_point(self):
+        import therian_diagnostics
+
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        info = plugins.lstat()
+        original_check = therian_diagnostics._is_link_or_reparse_point
+
+        def mark_plugins_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with (
+            patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []}),
+            patch("therian_diagnostics._is_link_or_reparse_point", side_effect=mark_plugins_as_reparse),
+        ):
+            with self.assertRaisesRegex(DiagnosticsError, "reparse point"):
+                collect_report(server)
+
+    def test_rejects_plugin_jar_reparse_point(self):
+        import therian_diagnostics
+
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        jar = plugins / "THERIAN-Core.jar"
+        jar.write_bytes(b"plugin")
+        info = jar.lstat()
+        original_check = therian_diagnostics._is_link_or_reparse_point
+
+        def mark_jar_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with (
+            patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []}),
+            patch("therian_diagnostics._is_link_or_reparse_point", side_effect=mark_jar_as_reparse),
+        ):
+            with self.assertRaisesRegex(DiagnosticsError, "Неподдерживаемая запись"):
+                collect_report(server)
+
+    def test_report_writer_rejects_reparse_point(self):
+        import therian_diagnostics
+
+        output = self.root / "reparse-report.json"
+        output.write_text("keep unchanged", encoding="utf-8")
+        info = output.lstat()
+        original_check = therian_diagnostics._is_link_or_reparse_point
+
+        def mark_output_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_diagnostics._is_link_or_reparse_point", side_effect=mark_output_as_reparse):
+            with self.assertRaisesRegex(DiagnosticsError, "reparse point"):
+                write_report({"changed": True}, output)
+
+        self.assertEqual(output.read_text(encoding="utf-8"), "keep unchanged")
+
     def test_rejects_server_symlink(self):
         server = self.root / "server"
         server.mkdir()
