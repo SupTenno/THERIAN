@@ -111,6 +111,48 @@ def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9
     return _plaza_goals(center, start, radius=radius, limit=1)[0]
 
 
+def _route_matches_contract(
+    route: RoadRoute,
+    start: tuple[int, int],
+    goal: tuple[int, int],
+    terrain: Mapping[tuple[int, int], TerrainCell],
+    blocked_cells: set[tuple[int, int]],
+    rules: RoadRules,
+) -> bool:
+    """Reject malformed router output before exporting it to the Paper runtime."""
+    points = getattr(route, "points", None)
+    if not isinstance(points, (tuple, list)) or len(points) < 2:
+        return False
+
+    normalized = []
+    for point in points:
+        if not isinstance(point, (tuple, list)) or len(point) != 2:
+            return False
+        x, z = point
+        if type(x) is not int or type(z) is not int:
+            return False
+        cell = (x, z)
+        if cell not in terrain or cell in blocked_cells:
+            return False
+        if normalized and abs(cell[0] - normalized[-1][0]) + abs(cell[1] - normalized[-1][1]) != 1:
+            return False
+        normalized.append(cell)
+
+    if normalized[0] != start or normalized[-1] != goal:
+        return False
+    if len(normalized) != len(set(normalized)):
+        return False
+
+    bridge_cells = getattr(route, "bridge_cells", ())
+    if not isinstance(bridge_cells, (tuple, list)):
+        return False
+    if not rules.allow_bridges and bridge_cells:
+        return False
+    if any(tuple(point) not in normalized for point in bridge_cells):
+        return False
+    return True
+
+
 def _route_to_public_square(
     start: tuple[int, int],
     center: tuple[int, int],
@@ -142,14 +184,16 @@ def _route_to_public_square(
         if route is None:
             continue
         route_found = True
+        # The router is a separate component. Validate its complete result here:
+        # endpoints, coordinate types, terrain coverage, 4-neighbour continuity,
+        # no loops, no reserved cells, and no unsupported bridge markers.
+        if not _route_matches_contract(
+            route, start, goal, terrain, route_blocked, rules,
+        ):
+            continue
         if any(math.hypot(px - center[0], pz - center[1]) > site_radius
                for px, pz in route.points):
             outside_radius = True
-            continue
-        # Treat the router as an independent component: never trust a returned
-        # path that crosses a reserved plaza cell, even if a future router
-        # implementation accidentally ignores blocked_cells.
-        if set(route.points) & route_blocked:
             continue
         return route, None
 
