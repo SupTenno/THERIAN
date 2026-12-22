@@ -223,3 +223,30 @@ Workflow подготовлен, но GitHub Actions jobs пока заверш�
 - PR #101: runtime запрет транзита через внутренность площади уже присутствует в `SettlementRoadContract` интеграционной ветки; отдельный перенос не выполнялся.
 - PR #100: stale callback guard для Profile GUI оставлен в исходной цепочке #98; он не переносился без всей зависимости Core/UI.
 - Дополнительная проверка CI для текущего push: jobs завершаются с failure до первого шага (`steps=[]`); тесты и Paper runtime не исполнялись.
+
+## Core/Profile — повторная сверка 22.12.2026, 18:10 UTC
+
+Текущий HEAD интеграционной ветки подтверждён: `684f48a88b80ef7f9b13b2d902586082f481dcbd`. В её дереве `ProfileStorage` остаётся на schema v1; `ProfileMenuService` отсутствует. Следовательно, Core/Profile progression из PR #19 и GUI нельзя считать интегрированными.
+
+### Проверенные refs и зависимости
+
+| PR | Head | Base | Состояние |
+|---:|---|---|---|
+| #19 | `server/character-progression-foundation` @ `e251ee489f15cd5eff5cc28f0fd264fe4b7d4a4c` | `integration/core-skills-foundation` @ `e486d183e72ee5a3238a6666838247203db07616` | Draft; schema v3, progression, items/equipment и profile GUI |
+| #98 | `fix/mentor-shutdown-thread-guard` @ `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4` | `fix/mentor-menu-pagination` | Draft; зависит от полной Core/skills цепочки |
+| #100 | `fix/profile-menu-stale-callback-guard` @ `f475b9db2fae8d7600248020c794a33615fcec3b` | старый base PR #98 @ `c2440ff13ad01c3577d3c405927c10355bbe0353` | Draft; 4 commits уникальны для PR #100, текущий PR #98 содержит ещё 12 commits; требуется сверка/rebase |
+
+PR #19 нельзя вливать обычным merge в текущую интеграционную ветку: compare текущего HEAD с PR #19 head показывает diverged history (254 commits head-side и 508 commits base-side). Аналогично PR #19 base-ветка и текущая integration branch diverged (122/508 по compare между их актуальными heads). Нужен отдельный перенос неделимого Core/Profile набора с анализом файловых конфликтов и зависимостей, а не cherry-pick всей истории.
+
+### Найденные follow-up проверки
+
+1. В PR #19 `ProfileStorage.validateDirectory()` проверяет конечный каталог, но не все его родительские компоненты. `TherianPlugin.onEnable()` отдельно проверяет путь от data directory до storage directory, однако сам storage-класс не обеспечивает эквивалентную защиту при самостоятельном использовании. В существующем `ProfileStorageTest` есть проверка symlink самого каталога, но нет теста symlink-родителя. До приёмки добавить проверку всей цепочки и тесты для primary/backup.
+2. В PR #100 `open()` и `close()` используют проверку исходного Player и Inventory. В `allocateAttribute()` callback проверяет только Player session, затем обновляет любой открытый в этот момент ProfileMenu. Захватить исходный Inventory и не обновлять другое/повторно открытое окно; добавить тест на смену окна во время распределения очка.
+3. PR #100 основан на старом base PR #98. Compare current PR #98 head → PR #100 head: diverged (4 commits PR #100, 12 commits current PR #98); уникальное изменение текущей ветки PR #98 затрагивает `MentorListener`. Сначала синхронизировать базу, затем повторно проверить combined diff.
+
+### CI
+
+Для PR #19 head и PR #100 head проверки `validate` и `build-and-smoke-test` завершились failure. У всех четырёх jobs `steps=[]`; Gradle/JUnit и Paper runtime не стартовали. Это инфраструктурный no-runner симптом, не доказательство ошибки компиляции и не успешное прохождение тестов.
+
+**Решение:** не переносить PR #19/#98/#100 частями в текущую ветку. Сначала сформировать согласованный Core/Profile baseline, затем применить thread/session guards и GUI fixes поверх него. Исходные PR и ветки оставить нетронутыми.
+
