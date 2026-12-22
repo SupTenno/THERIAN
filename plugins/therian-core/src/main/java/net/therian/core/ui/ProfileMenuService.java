@@ -34,9 +34,15 @@ public final class ProfileMenuService {
         if (player == null) throw new IllegalArgumentException("Player cannot be null");
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        Inventory requestedInventory = player.getOpenInventory().getTopInventory();
 
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
-            runOnMainThread(playerId, online -> {
+            runOnMainThread(playerId, player, online -> {
+                if (!ProfileMenuRequestGuard.isSameSessionAndView(
+                        player, online, requestedInventory,
+                        online.getOpenInventory().getTopInventory())) {
+                    return;
+                }
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
@@ -56,8 +62,12 @@ public final class ProfileMenuService {
             throw new IllegalArgumentException("Player cannot be null");
         }
         UUID playerId = player.getUniqueId();
-        runOnMainThread(playerId, online -> {
-            if (isProfileMenuOpen(online)) {
+        Inventory requestedInventory = player.getOpenInventory().getTopInventory();
+        runOnMainThread(playerId, player, online -> {
+            if (ProfileMenuRequestGuard.isSameSessionAndView(
+                    player, online, requestedInventory,
+                    online.getOpenInventory().getTopInventory())
+                    && isProfileMenuOpen(online)) {
                 online.closeInventory();
             }
         });
@@ -77,11 +87,21 @@ public final class ProfileMenuService {
             return;
         }
 
+        if (!isProfileMenuOpen(player)) {
+            return;
+        }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        Inventory requestedInventory = player.getOpenInventory().getTopInventory();
         profiles.allocateAttributePoint(playerId, playerName, attribute)
                 .whenComplete((profile, error) ->
-                    runOnMainThread(playerId, online -> {
+                    runOnMainThread(playerId, player, online -> {
+                        if (!ProfileMenuRequestGuard.isSameSessionAndView(
+                                player, online, requestedInventory,
+                                online.getOpenInventory().getTopInventory())
+                                || !isProfileMenuOpen(online)) {
+                            return;
+                        }
                         if (error != null) {
                             Throwable cause = rootCause(error);
                             if (cause instanceof InsufficientAttributePointsException) {
@@ -171,14 +191,15 @@ public final class ProfileMenuService {
         return player.getOpenInventory().getTopInventory().getHolder(false) instanceof ProfileMenuHolder;
     }
 
-    private void runOnMainThread(UUID playerId, java.util.function.Consumer<Player> action) {
+    private void runOnMainThread(
+            UUID playerId, Player expectedPlayer, java.util.function.Consumer<Player> action) {
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!plugin.isEnabled()) {
                     return;
                 }
                 Player online = Bukkit.getPlayer(playerId);
-                if (online != null) {
+                if (ProfileMenuRequestGuard.isCurrentSession(expectedPlayer, online)) {
                     action.accept(online);
                 }
             });
