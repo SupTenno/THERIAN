@@ -14,6 +14,10 @@ def collections(candidates, atlas_features=()):
             {"type": "FeatureCollection", "features": list(atlas_features)})
 
 
+def square_outline():
+    return {"geometry": {"type": "Polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]]}}
+
+
 class HydrologyCandidateTests(unittest.TestCase):
     def test_disjoint_candidate_is_clean(self):
         a, b = collections([feature("RIVER-CAND-01", "river_candidate", [[0, 0], [1, 1]])])
@@ -72,6 +76,29 @@ class HydrologyCandidateTests(unittest.TestCase):
         report = audit_hydrology_candidates(a, b)
         self.assertTrue(any("no root status" in item for item in report["warnings"]))
         self.assertEqual("proposed_algorithmic", report["candidates"][0]["status"])
+
+    def test_coastline_audit_reports_inland_and_offshore_endpoints(self):
+        candidate = feature("RIVER-CAND-01", "river_candidate", [[5, 5], [15, 5]])
+        a, b = collections([candidate])
+        report = audit_hydrology_candidates(a, b, square_outline())
+        coast = report["candidates"][0]["coastline"]
+        self.assertEqual(["inside", "outside"], [item["relation"] for item in coast["endpoints"]])
+        self.assertEqual(1, len(coast["coastline_relations"]))
+        self.assertEqual("proper", coast["coastline_relations"][0]["relation"])
+
+    def test_candidate_without_coast_contact_is_reported_as_such(self):
+        candidate = feature("RIVER-CAND-01", "river_candidate", [[2, 2], [8, 8]])
+        a, b = collections([candidate])
+        report = audit_hydrology_candidates(a, b, square_outline())
+        self.assertEqual([], report["candidates"][0]["coastline"]["coastline_relations"])
+        self.assertEqual(["inside", "inside"], [item["relation"] for item in report["candidates"][0]["coastline"]["endpoints"]])
+
+    def test_invalid_open_coastline_ring_fails_clearly(self):
+        candidate = feature("RIVER-CAND-01", "river_candidate", [[2, 2], [8, 8]])
+        a, b = collections([candidate])
+        invalid = {"geometry": {"type": "Polygon", "coordinates": [[[0, 0], [10, 0], [10, 10], [0, 10]]]}}
+        with self.assertRaises(ValueError):
+            audit_hydrology_candidates(a, b, invalid)
 
 
 if __name__ == "__main__":
