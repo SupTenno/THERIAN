@@ -72,6 +72,14 @@ class SchematicTests(unittest.TestCase):
    for block in lib.make_build(spec).blocks.values():
     if block.endswith("_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]") or block.endswith("_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"):
      self.assertIn(block.split("[")[0],allowed)
+ def test_two_storey_buildings_have_an_internal_stair_connection(self):
+  for spec in lib.SPECS:
+   if spec[1] in {"townhouse","townhall"}:
+    blocks=lib.make_build(spec).blocks
+    stair_blocks=[block for block in blocks.values()
+                  if block.startswith("minecraft:oak_stairs[")]
+    self.assertGreaterEqual(len(stair_blocks),3,spec[0])
+
  def test_manifest_dimensions_match_build_specs(self):
   for spec in lib.SPECS:
    b=lib.make_build(spec)
