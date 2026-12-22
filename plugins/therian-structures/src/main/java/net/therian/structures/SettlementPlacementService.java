@@ -302,6 +302,12 @@ final class SettlementPlacementService {
             Placement placement = placements.get(preflightIndex);
             try {
                 Clipboard clipboard = loadClipboard(placement.schematic());
+                BlockVector3 regionMin = clipboard.getRegion().getMinimumPoint();
+                if (regionMin.getBlockX() != 0 || regionMin.getBlockY() != 0
+                        || regionMin.getBlockZ() != 0) {
+                    throw new IllegalArgumentException("схема должна иметь region minimum (0, 0, 0): "
+                            + placement.buildingId());
+                }
                 int expectedWidth = placement.width();
                 int expectedLength = placement.length();
                 if (clipboard.getRegion().getWidth() != expectedWidth
