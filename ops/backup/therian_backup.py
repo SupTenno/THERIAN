@@ -938,6 +938,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     if destination.exists() or destination.is_symlink():
         raise BackupError(f"Каталог назначения уже существует или является ссылкой: {destination}")
     staging: Path | None = None
+    staging_identity: tuple[int, int] | None = None
     try:
         # Verification and extraction share one open descriptor, so replacing
         # the archive path after validation cannot substitute different bytes.
@@ -957,6 +958,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
                 )
             staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
+            staging_info = staging.lstat()
+            if _is_link_or_reparse_point(staging_info) or not stat.S_ISDIR(staging_info.st_mode):
+                raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
+            staging_identity = (staging_info.st_dev, staging_info.st_ino)
             # Create directories first, including empty ones.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 safe_path = _safe_relative_path(relative)
@@ -991,6 +996,24 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 f"Каталог назначения появился во время восстановления: {destination}"
             ) from exc
     except BaseException as original_error:
+        # A signal can arrive after the atomic rename has committed but before
+        # Python returns from the publication call. Compare directory identity
+        # so the operator is not told that a completed restore is missing.
+        if staging_identity is not None:
+            try:
+                published_info = destination.lstat()
+            except OSError:
+                published_info = None
+            if (
+                published_info is not None
+                and not _is_link_or_reparse_point(published_info)
+                and stat.S_ISDIR(published_info.st_mode)
+                and (published_info.st_dev, published_info.st_ino) == staging_identity
+            ):
+                raise BackupError(
+                    f"Восстановление уже опубликовано: {destination}. "
+                    f"После публикации поступило прерывание или ошибка: {original_error}"
+                ) from original_error
         # KeyboardInterrupt/SystemExit must not leave a partially extracted staging tree.
         if staging is not None and not _cleanup_staging(staging):
             raise BackupError(
