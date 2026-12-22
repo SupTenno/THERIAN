@@ -96,6 +96,41 @@ Java/JUnit и Paper runtime не запускались; это изменени
 digest; сравнение выполняется после EOF. Это пока проверка исходников, не
 исполнение JUnit.
 
+## Исправлена высота getBaseHeight для noise-stage
+
+Сверил реализацию с Paper 1.21.11 Javadocs:
+- `ChunkGenerator.getBaseHeight` возвращает высоту блока на стадии шума,
+  до surface, bedrock, caves и decorations;
+- `OCEAN_FLOOR` и `OCEAN_FLOOR_WG` исключают жидкость;
+- `WORLD_SURFACE`, `WORLD_SURFACE_WG`, `MOTION_BLOCKING` и
+  `MOTION_BLOCKING_NO_LEAVES` учитывают воду.
+
+В прежней реализации сухая поверхность и дно водоёмов возвращались на один
+блок выше фактического верхнего блока noise-stage. Причина: `generateNoise`
+заполняет камень диапазоном до `groundY` не включая его, а `generateSurface`
+ставит верхний блок уже на `groundY`.
+
+Исправлено:
+- для сухой земли и solid-floor heightmaps возвращается `groundY - 1`;
+- для water-aware heightmaps над водой возвращается верхний блок водяной колонки;
+- ожидания тестов пересчитаны по реальным диапазонам генерации.
+
+Дополнительное покрытие:
+- proxy-тест фиксирует фактический вызов `setRegion` в noise-stage и
+  сопоставляет его верхний блок с `getBaseHeight`;
+- проверяются отключённые vanilla generation stages;
+- добавлен параллельный read-test для `getBaseHeight` и `BiomeProvider`,
+  поскольку Paper требует thread-safe worldgen callbacks.
+
+В `TherianChunkGeneratorTest.java` теперь 9 уникальных тестовых методов.
+Статическая сверка подтвердила соответствие тестовых значений коду:
+сухая земля 82 при поверхности 83, океанское дно 52 при поверхности 53,
+вода остаётся на своих абсолютных Y. JUnit/Paper runtime ещё не запускались.
+
+Ссылки на API:
+- https://javadocs.papermc.io/paper/1.21.11/org/bukkit/generator/ChunkGenerator.html
+- https://javadocs.papermc.io/paper/1.21.11/org/bukkit/HeightMap.html
+
 ## Сверка кодов биомов Python → THERIAN1 → Paper
 
 После исправления региональных переходов сверил таблицу кодов на трёх сторонах:
