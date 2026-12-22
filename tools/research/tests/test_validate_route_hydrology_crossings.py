@@ -126,6 +126,32 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         self.assertFalse(result["crossings"][0]["approved_bridge_candidate_nearby"])
         self.assertTrue(any("not approved" in warning for warning in result["warnings"]))
 
+
+    def test_geojson_audit_uses_trade_route_features_only(self):
+        atlas = {
+            "type":"FeatureCollection",
+            "features":[
+                feature("ROUTE-1","trade_route",{"type":"LineString","coordinates":[[10,10],[30,30]]}),
+                feature("OTHER-LINE","road",{"type":"LineString","coordinates":[[10,10],[30,30]]}),
+                feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]}),
+            ],
+        }
+        result = analyze(atlas)
+        self.assertEqual(1,result["summary"]["route_segments"])
+        self.assertEqual("ROUTE-1",result["crossings"][0]["route_segment_id"])
+
+    def test_duplicate_route_id_is_detected_in_direct_geojson(self):
+        atlas = {
+            "type":"FeatureCollection",
+            "features":[
+                feature("ROUTE-1","trade_route",{"type":"LineString","coordinates":[[10,10],[True,30]]}),
+                feature("ROUTE-1","trade_route",{"type":"LineString","coordinates":[[10,10],[30,30]]}),
+                feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]}),
+            ],
+        }
+        result = analyze(atlas)
+        self.assertTrue(any("duplicate id 'ROUTE-1'" in error for error in result["errors"]))
+
     def test_missing_rivers_is_warning_not_success_claim(self):
         result = analyze(payload(
             [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}], []))
