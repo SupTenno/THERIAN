@@ -1,52 +1,30 @@
-# Аудит согласованности индексов natural regions между producer и annotations
+# Аудит и закрытие контракта индексов natural regions
 
-**Статус:** статическая проверка контрактов двух скриптов; исходники не менялись.
+**Статус:** общий входной контракт добавлен и подключён к producer/consumer. Синтетические unit-тесты добавлены; их выполнение и полный worldgen pipeline требуют отдельного CI/runtime подтверждения.
 
-## 1. Два независимых источника порядка
+## Что было неверно
 
-В `build_natural_layers.py` кортеж `REGIONS` задаёт индексы `region_id`:
-0. REG-NORTH-FORESTS
-1. REG-EAST-HIGHLANDS
-2. REG-WEST-VALLEYS
-3. REG-CENTRAL-PLAINS
-4. REG-SOUTH-COAST
+Предыдущая версия аудита описывала зависимость annotations от порядка features в GeoJSON. На текущем HEAD consumer уже использовал явную таблицу ID → индекс, поэтому это описание устарело. Однако оба скрипта не отклоняли дублирующиеся `natural_region` ID: producer выбирал первое совпадение через `next(...)`, а consumer проверял только множества ID. Повтор одного ID оставался незамеченным. Не было общего preflight для типа геометрии и замкнутости внешнего кольца.
 
-В `build_spatial_annotations.py` список `regions` строится из порядка features в GeoJSON atlas, затем индекс берётся через `region_ids.index(rid)`.
+## Исправление
 
-В текущем atlas v0.2 порядок совпадает с REGIONS. Поэтому на текущем файле индексы согласованы.
+- Добавлен `tools/worldgen/region_contract.py` — единая таблица пяти стабильных ID и общая проверка FeatureCollection.
+- Контракт требует точный набор ID без повторов и неизвестных ID, Polygon geometry и замкнутый внешний ring минимум из четырёх точек.
+- `build_natural_layers.py` получает полигоны только через проверенную таблицу ID → feature.
+- `build_spatial_annotations.py` использует ту же таблицу ID → индекс; порядок features в GeoJSON не влияет на назначение region_id.
+- Оба скрипта выполняют preflight до записи производных результатов.
 
-## 2. Скрытая зависимость
+## Проверки
 
-Annotations не читает таблицу соответствия из NPZ/metadata и не сверяет фактический порядок producer. Если редактор переставит natural_region features в GeoJSON, код продолжит выполняться, но маска каждого ID будет сопоставлена не тому индексу `region_id`.
+Добавлен `tools/worldgen/tests/test_region_contract.py`:
+- перестановка регионов принимается;
+- дубликат, пропуск и неизвестный ID отклоняются;
+- LineString вместо Polygon отклоняется;
+- незамкнутое кольцо отклоняется;
+- неверный тип FeatureCollection отклоняется.
 
-Пример: если поменять местами REG-WEST-VALLEYS и REG-EAST-HIGHLANDS в atlas, `mask=data["region_id"]==region_ids.index(rid)` начнёт выбирать не те raster cells. В результате:
-- кандидаты поселений получат неправильный region_id;
-- settlement options будут опубликованы под неверными ID;
-- dungeon/exploration candidates могут быть привязаны к неверному региону;
-- ошибки не обязательно вызовут исключение.
+Тесты пока являются добавленными тест-кейсами, а не подтверждённым результатом запуска. Полный producer, annotations, визуальный просмотр и Minecraft save в этом цикле не запускались.
 
-Это ложноположительный сценарий: скрипт успешно завершится, но пространственная семантика будет неверной.
+## Ограничения
 
-## 3. Второй риск: дубли и пропущенные IDs
-
-Producer ищет каждый ожидаемый ID через `next(...)`, но не проверяет дублирующиеся features с одинаковым ID и неверный тип geometry. Annotations формирует список всех features типа natural_region без строгой проверки точного набора пяти ID.
-
-Нужны preconditions:
-- точный набор пяти уникальных IDs;
-- geometry Polygon и валидное замкнутое кольцо;
-- явный `region_id_by_feature_id` из общей константы/metadata;
-- экспорт producer metadata с таблицей code→region ID;
-- consumer сверяет mapping и отклоняет несовпадение до любых annotations.
-
-## 4. Приёмочные тесты
-
-1. Текущий atlas order: пять IDs совпадают с producer mapping.
-2. Перестановка features в atlas не меняет spatial annotations.
-3. Дубликат natural_region ID даёт понятный FAIL.
-4. Неизвестный/отсутствующий ID даёт FAIL до raster read.
-5. Неверный geometry type или незамкнутое кольцо отклоняется.
-6. NPZ mapping metadata не совпадает с consumer mapping — pipeline останавливается, не создавая candidate output.
-
-## 5. Ограничения
-
-Сейчас порядок atlas v0.2 совпадает с REGIONS, поэтому активного mismatch не обнаружено. Риск — хрупкая связь двух независимых списков. Никакие данные и скрипты не менялись; тест с перестановкой выполняется только как описанный acceptance case, не как запущенный unit test.
+Проверяется внешний ring и его замкнутость; полная топологическая валидность Polygon, holes и географические границы остаются задачами отдельных валидаторов. Runtime worldgen и Paper smoke test — отдельные gate.
