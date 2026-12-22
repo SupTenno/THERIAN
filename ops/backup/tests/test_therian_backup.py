@@ -92,6 +92,29 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(payload.read_text(encoding="utf-8"), "keep")
         os.chmod(external, 0o700)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_cleanup_staging_does_not_follow_nested_symlink(self):
+        staging = self.root / "staging-with-link"
+        staging.mkdir()
+        external = self.root / "external-nested-target"
+        external.mkdir()
+        payload = external / "keep.txt"
+        payload.write_text("keep", encoding="utf-8")
+        os.chmod(external, 0o500)
+        original_mode = stat.S_IMODE(external.stat().st_mode)
+        try:
+            (staging / "linked").symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            os.chmod(external, 0o700)
+            self.skipTest("Directory symlink creation is not permitted in this environment")
+
+        self.assertTrue(_cleanup_staging(staging))
+
+        self.assertFalse(os.path.lexists(staging))
+        self.assertEqual(stat.S_IMODE(external.stat().st_mode), original_mode)
+        self.assertEqual(payload.read_text(encoding="utf-8"), "keep")
+        os.chmod(external, 0o700)
+
     def test_cleanup_staging_unlinks_dangling_symlink(self):
         staging_link = self.root / "dangling-staging-link"
         try:
