@@ -229,3 +229,5 @@
 - `70-natural-layer-reader-audit.md` — аудит NPZ readers, исправление CI consumer и проверка source heightmap.
 
 - `71-natural-layer-source-fingerprint.md` — SHA-256 provenance исходной heightmap и проверки writer/readers/CI.
+
+- `72-natural-layer-generation-manifest.md` — generation manifest исходников и параметров natural layers с проверками в readers/CI.
