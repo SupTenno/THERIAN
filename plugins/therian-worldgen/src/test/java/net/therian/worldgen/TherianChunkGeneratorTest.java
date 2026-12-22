@@ -164,6 +164,10 @@ class TherianChunkGeneratorTest {
                     if (method.getName().equals("getMinHeight")) return -64;
                     if (method.getName().equals("getMaxHeight")) return 320;
                     if (method.getName().equals("setBlock") && args[3] == Material.BEDROCK) {
+                        int y = (int) args[1];
+                        if (y < -64 || y > -61) {
+                            throw new AssertionError("Bedrock escaped the bottom four layers: " + y);
+                        }
                         counts[(int) args[2]][(int) args[0]]++;
                     }
                     return null;
