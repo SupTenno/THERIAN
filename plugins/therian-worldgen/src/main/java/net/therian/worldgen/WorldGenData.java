@@ -3,12 +3,15 @@ package net.therian.worldgen;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 
 final class WorldGenData {
@@ -69,6 +72,7 @@ final class WorldGenData {
     }
 
     static WorldGenData load(Path path, byte[] expectedSha256) throws IOException {
+        TerrainBundlePathSafety.rejectSymbolicLinks(path);
         if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Terrain bundle must be a regular non-symlink file");
         }
@@ -83,10 +87,13 @@ final class WorldGenData {
                 throw new IOException("SHA-256 is unavailable in this Java runtime", exception);
             }
         }
-        var fileInput = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
-        var bufferedInput = new BufferedInputStream(fileInput);
-        var checkedInput = digest == null ? bufferedInput : new DigestInputStream(bufferedInput, digest);
-        try (DataInputStream input = new DataInputStream(checkedInput)) {
+        try (FileChannel channel = FileChannel.open(
+                path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            long openedFileSize = channel.size();
+            var fileInput = Channels.newInputStream(channel);
+            var bufferedInput = new BufferedInputStream(fileInput);
+            var checkedInput = digest == null ? bufferedInput : new DigestInputStream(bufferedInput, digest);
+            DataInputStream input = new DataInputStream(checkedInput);
             byte[] magic = input.readNBytes(MAGIC.length);
             if (!Arrays.equals(magic, MAGIC)) {
                 throw new IOException("Invalid THERIAN terrain bundle signature");
@@ -117,7 +124,7 @@ final class WorldGenData {
             }
 
             long expectedFileSize = 44L + cellCount * 8L;
-            if (Files.size(path) != expectedFileSize) {
+            if (openedFileSize != expectedFileSize || channel.size() != expectedFileSize) {
                 throw new IOException("Terrain bundle size does not match its header dimensions");
             }
 
@@ -197,6 +204,9 @@ final class WorldGenData {
             }
             if (input.read() != -1) {
                 throw new IOException("Terrain bundle contains unexpected trailing data");
+            }
+            if (channel.size() != expectedFileSize) {
+                throw new IOException("Terrain bundle changed size while it was being read");
             }
             if (expectedSha256 != null && !MessageDigest.isEqual(expectedSha256, digest.digest())) {
                 throw new IOException("Terrain bundle SHA-256 does not match its sidecar");

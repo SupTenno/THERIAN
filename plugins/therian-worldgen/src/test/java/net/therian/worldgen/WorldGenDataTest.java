@@ -170,6 +170,23 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsBundleInsideSymlinkedParentDirectory() throws IOException {
+        Path original = writeBundle(true, true);
+        Path realParent = Files.createDirectory(directory.resolve("real-bundle-parent"));
+        Path realBundle = realParent.resolve("terrain.bundle");
+        Files.move(original, realBundle);
+        Path linkedParent = directory.resolve("linked-bundle-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, realParent);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            abort("Directory symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> WorldGenData.load(linkedParent.resolve("terrain.bundle")));
+    }
+
+    @Test
     void rejectsInvalidSignature() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(false, true)));
     }
