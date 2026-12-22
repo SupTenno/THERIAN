@@ -133,7 +133,7 @@ final class StructuresCommand implements CommandExecutor {
             }
         }
         if (failed) {
-            sender.sendMessage(ChatColor.RED + "Проверка схем завершилась с ошибками: " + validated + "/" + files.length + ".");
+            sender.sendMessage(ChatColor.RED + "Schematic validation failed: " + validated + "/" + files.length + ".");
         } else {
             sender.sendMessage(ChatColor.GREEN + "Validated " + validated + " THERIAN schematics with WorldEdit.");
         }
