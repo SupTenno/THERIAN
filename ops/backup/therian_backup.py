@@ -147,7 +147,7 @@ def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path
 def _metadata(path: Path) -> dict[str, int]:
     info = path.stat(follow_symlinks=False)
     return {
-        "mode": stat.S_IMODE(info.st_mode),
+        "mode": stat.S_IMODE(info.st_mode) & 0o777,
         "mtime_ns": info.st_mtime_ns,
     }
 
@@ -426,7 +426,7 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
         raise BackupError(f"Некорректные метаданные: {key}")
     mode = item.get("mode")
     mtime_ns = item.get("mtime_ns")
-    if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode <= 0o7777:
+    if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode <= 0o777:
         raise BackupError(f"Некорректные права доступа: {key}")
     if not isinstance(mtime_ns, int) or isinstance(mtime_ns, bool) or mtime_ns < 0:
         raise BackupError(f"Некорректная временная метка: {key}")
