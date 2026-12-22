@@ -2159,6 +2159,7 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(sum(path.exists() for path in archives), 1)
         self.assertTrue((backup_dir / "broken.zip").exists())
 
+    @unittest.skipUnless(os.name == "nt", "Windows path-based prune fallback")
     def test_prune_aborts_if_backup_directory_is_replaced_during_listing(self):
         backup_dir = self.root / "retention-directory-race"
         backup_dir.mkdir()
@@ -2191,6 +2192,53 @@ class TherianBackupTests(unittest.TestCase):
         self.assertTrue((moved_directory / "old.zip").is_file())
         self.assertEqual(external_archive.read_bytes(), b"external data")
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative prune is required")
+    def test_prune_aborts_if_backup_directory_is_replaced_during_descriptor_listing(self):
+        backup_dir = self.root / "retention-descriptor-directory-race"
+        backup_dir.mkdir()
+        archive = backup_dir / "old.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+        external = self.root / "external-descriptor-backups"
+        external.mkdir()
+        external_archive = external / "external.zip"
+        external_archive.write_bytes(b"external data")
+        moved_directory = self.root / "retention-descriptor-original"
+        original_open = os.open
+        original_scandir = os.scandir
+        opened_backup_fds = set()
+        replaced = False
+
+        def capture_backup_directory(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if Path(path) == backup_dir.resolve() and kwargs.get("dir_fd") is None:
+                opened_backup_fds.add(descriptor)
+            return descriptor
+
+        def replace_before_descriptor_listing(path):
+            nonlocal replaced
+            if isinstance(path, int) and path in opened_backup_fds and not replaced:
+                replaced = True
+                backup_dir.rename(moved_directory)
+                try:
+                    backup_dir.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            return original_scandir(path)
+
+        with patch("therian_backup.os.open", side_effect=capture_backup_directory):
+            with patch("therian_backup.os.scandir", side_effect=replace_before_descriptor_listing):
+                with self.assertRaisesRegex(
+                    BackupError, "Каталог резервных копий был заменён"
+                ):
+                    prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(replaced)
+        self.assertTrue((moved_directory / "old.zip").is_file())
+        self.assertEqual(external_archive.read_bytes(), b"external data")
+        backup_dir.unlink()
+        shutil.rmtree(moved_directory)
+        shutil.rmtree(external)
+
     def test_prune_reports_directory_replacement_when_archive_verification_fails(self):
         import therian_backup
 
@@ -2200,7 +2248,7 @@ class TherianBackupTests(unittest.TestCase):
         create_backup(self.source, archive, [], server_stopped=True)
         moved_directory = self.root / "retention-original-before-failed-verification"
 
-        def replace_directory_then_fail(_candidate):
+        def replace_directory_then_fail(_candidate, **_kwargs):
             backup_dir.rename(moved_directory)
             backup_dir.mkdir()
             (backup_dir / "replacement.txt").write_text(
@@ -2224,6 +2272,53 @@ class TherianBackupTests(unittest.TestCase):
         )
         self.assertEqual(list(moved_directory.iterdir()), [moved_directory / "old.zip"])
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative prune is required")
+    def test_prune_unlinks_only_from_original_directory_if_path_is_replaced_at_unlink(self):
+        backup_dir = self.root / "retention-descriptor-unlink-race"
+        backup_dir.mkdir()
+        older = backup_dir / "backup-old.zip"
+        newer = backup_dir / "backup-new.zip"
+        create_backup(self.source, older, [], server_stopped=True)
+        time.sleep(0.03)
+        create_backup(self.source, newer, [], server_stopped=True)
+        moved_directory = self.root / "retention-descriptor-before-unlink"
+        replacement_payload = b"foreign archive must remain"
+        original_open = os.open
+        original_unlink = os.unlink
+        opened_backup_fds = set()
+        replaced = False
+
+        def capture_backup_directory(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if Path(path) == backup_dir.resolve() and kwargs.get("dir_fd") is None:
+                opened_backup_fds.add(descriptor)
+            return descriptor
+
+        def replace_path_before_relative_unlink(name, *args, **kwargs):
+            nonlocal replaced
+            if (
+                kwargs.get("dir_fd") in opened_backup_fds
+                and name == older.name
+                and not replaced
+            ):
+                replaced = True
+                backup_dir.rename(moved_directory)
+                backup_dir.mkdir()
+                (backup_dir / older.name).write_bytes(replacement_payload)
+            return original_unlink(name, *args, **kwargs)
+
+        with patch("therian_backup.os.open", side_effect=capture_backup_directory):
+            with patch("therian_backup.os.unlink", side_effect=replace_path_before_relative_unlink):
+                result = prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(replaced)
+        self.assertIn(older.name, result["removed"])
+        self.assertFalse((moved_directory / older.name).exists())
+        self.assertTrue((moved_directory / newer.name).is_file())
+        self.assertEqual((backup_dir / older.name).read_bytes(), replacement_payload)
+        shutil.rmtree(backup_dir)
+        shutil.rmtree(moved_directory)
+
     def test_prune_skips_archive_replaced_during_verification(self):
         backup_dir = self.root / "retention-race"
         backup_dir.mkdir()
@@ -2237,9 +2332,9 @@ class TherianBackupTests(unittest.TestCase):
         original_verify = verify_archive
         replaced = False
 
-        def verify_then_replace(candidate):
+        def verify_then_replace(candidate, **kwargs):
             nonlocal replaced
-            manifest = original_verify(candidate)
+            manifest = original_verify(candidate, **kwargs)
             if candidate == archives[0] and not replaced:
                 os.replace(replacement, candidate)
                 replaced = True
