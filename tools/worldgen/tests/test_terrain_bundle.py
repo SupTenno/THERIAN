@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import sys
 import unittest
 from pathlib import Path
@@ -276,6 +277,12 @@ class TerrainBundleTests(unittest.TestCase):
             self.assertEqual(metadata["tree_candidates"], 1)
             self.assertEqual(metadata["runtime_safe_tree_candidates"], 1)
             self.assertTrue(output_path.is_file())
+            checksum_path = output_path.with_suffix(output_path.suffix + ".sha256")
+            self.assertTrue(checksum_path.is_file())
+            digest, filename = checksum_path.read_text(encoding="ascii").strip().split("  ", 1)
+            self.assertEqual(metadata["sha256"], digest)
+            self.assertEqual(output_path.name, filename)
+            self.assertEqual(hashlib.sha256(output_path.read_bytes()).hexdigest(), digest)
 
     def test_export_bundle_rejects_tree_candidates_outside_world_chunk_bounds(self):
         layers = sample_layers()
@@ -306,6 +313,43 @@ class TerrainBundleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "No tree candidate fits Paper chunk-local"):
                 export_bundle(layers_path, output_path, max_y=94)
             self.assertFalse(output_path.exists())
+
+
+    def test_export_bundle_rejects_symlink_output_path(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            layers_path = root / "layers.npz"
+            output_path = root / "terrain.bundle"
+            protected = root / "protected.bin"
+            np.savez_compressed(layers_path, **layers)
+            protected.write_bytes(b"do not overwrite")
+            output_path.symlink_to(protected)
+
+            with self.assertRaisesRegex(ValueError, "symbolic link"):
+                export_bundle(layers_path, output_path)
+
+            self.assertEqual(b"do not overwrite", protected.read_bytes())
+            self.assertTrue(output_path.is_symlink())
+
+    def test_export_bundle_rejects_symlink_checksum_path(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            layers_path = root / "layers.npz"
+            output_path = root / "terrain.bundle"
+            protected = root / "protected.bin"
+            checksum_path = output_path.with_suffix(output_path.suffix + ".sha256")
+            np.savez_compressed(layers_path, **layers)
+            protected.write_bytes(b"do not overwrite")
+            checksum_path.symlink_to(protected)
+
+            with self.assertRaisesRegex(ValueError, "sidecar outputs"):
+                export_bundle(layers_path, output_path)
+
+            self.assertFalse(output_path.exists())
+            self.assertEqual(b"do not overwrite", protected.read_bytes())
+            self.assertTrue(checksum_path.is_symlink())
 
 
 if __name__ == "__main__":
