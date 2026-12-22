@@ -458,14 +458,11 @@ final class SettlementBuildService {
                 buildingInProgress
         );
         boolean samePlanAndWorld = stored.planHash().equals(hash) && stored.worldId().equals(worldId);
-        if (!samePlanAndWorld && !stored.complete()) {
-            throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml вручную.");
+        if (!samePlanAndWorld) {
+            throw new IllegalStateException("Checkpoint относится к другому плану или миру. Сначала проверьте затронутый мир и удалите settlement-progress.yml вручную.");
         }
-        if (samePlanAndWorld) {
-            return new Progress(stored.nextBuilding(), stored.nextRoad(), stored.complete(), true,
-                    stored.buildingInProgress());
-        }
-        return new Progress(0, 0, false, false, false);
+        return new Progress(stored.nextBuilding(), stored.nextRoad(), stored.complete(), true,
+                stored.buildingInProgress());
     }
 
     private void saveProgress(String hash, UUID worldId, int nextBuilding, int nextRoad,
