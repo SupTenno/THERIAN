@@ -9,6 +9,11 @@ public final class WeaponMasteryRules {
         return 1.0 + mastery * 0.0025;
     }
 
+    public static boolean canGain(int current) {
+        if (current < 0 || current > 100) throw new IllegalArgumentException("mastery must be 0..100");
+        return current < 100;
+    }
+
     public static int masteryFromHit(int current, int amount) {
         if (current < 0 || current > 100 || amount < 0) throw new IllegalArgumentException("Invalid mastery");
         return (int) Math.min(100L, (long) current + amount);
