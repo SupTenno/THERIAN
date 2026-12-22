@@ -26,11 +26,14 @@ public final class SkillMenuService {
     private final Plugin plugin;
     private final ProfileService profiles;
     private final SkillRegistry skills;
+    private final MenuNavigationState navigation;
 
-    public SkillMenuService(Plugin plugin, ProfileService profiles, SkillRegistry skills) {
+    public SkillMenuService(Plugin plugin, ProfileService profiles, SkillRegistry skills,
+                            MenuNavigationState navigation) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.skills = skills;
+        this.navigation = navigation;
     }
 
     public void open(Player player) {
@@ -40,6 +43,7 @@ public final class SkillMenuService {
     public void open(Player player, int requestedPage) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        long requestId = navigation.begin(playerId);
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
             if (!plugin.isEnabled()) {
                 return;
@@ -47,6 +51,9 @@ public final class SkillMenuService {
             try {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     if (!plugin.isEnabled()) {
+                        return;
+                    }
+                    if (!navigation.isCurrent(playerId, requestId)) {
                         return;
                     }
                     Player online = Bukkit.getPlayer(playerId);
