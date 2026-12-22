@@ -93,7 +93,8 @@ final class StructuresCommand implements CommandExecutor {
         final File file;
         try {
             schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
-            file = new File(schematicDirectory, id + ".schem").getCanonicalFile();
+            file = PlacementPlanFiles.resolveRegularChild(
+                    schematicDirectory.toPath(), id + ".schem").toFile();
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
