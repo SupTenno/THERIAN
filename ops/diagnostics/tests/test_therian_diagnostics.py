@@ -139,6 +139,10 @@ class DiagnosticsTests(unittest.TestCase):
             with self.subTest(port=port), self.assertRaises(DiagnosticsError):
                 collect_report(probe_host="127.0.0.1", probe_port=port)
 
+    def test_tcp_probe_rejects_hostnames_without_starting_dns_lookup(self):
+        with self.assertRaisesRegex(DiagnosticsError, "буквальный IPv4- или IPv6-адрес"):
+            collect_report(probe_host="localhost", probe_port=25565)
+
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
         write_report({"safe": True}, output)
