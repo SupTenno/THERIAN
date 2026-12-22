@@ -45,6 +45,7 @@ final class TerrainBundlePin {
             throw new IOException("WorldGen world name must be a single folder name");
         }
 
+        TerrainBundlePathSafety.rejectSymbolicLinks(worldContainer);
         Path root = worldContainer.toAbsolutePath().normalize();
         Path folder = root.resolve(relative).normalize();
         if (!root.equals(folder.getParent())) {
