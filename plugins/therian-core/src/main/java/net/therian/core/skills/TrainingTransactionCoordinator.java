@@ -125,7 +125,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                 logger.log(Level.SEVERE, "Training transaction requires recovery for " + playerId
                         + " (transaction " + prepared.transactionId() + ")", unwrap(error));
                 notifyOnServer(playerId, player, completion, Outcome.RECOVERY_REQUIRED);
-                recover(player);
+                scheduleRecovery(playerId);
                 return;
             }
             if (outcome == Outcome.RECOVERY_REQUIRED) recoveryBlocked.add(playerId);
@@ -379,6 +379,17 @@ public final class TrainingTransactionCoordinator implements Listener {
             });
         } catch (RuntimeException exception) {
             logger.log(Level.SEVERE, "Could not schedule training completion for " + playerId, exception);
+        }
+    }
+
+    private void scheduleRecovery(UUID playerId) {
+        try {
+            scheduler.runTask(plugin, () -> {
+                Player current = Bukkit.getPlayer(playerId);
+                if (current != null) recover(current);
+            });
+        } catch (RuntimeException exception) {
+            logger.log(Level.WARNING, "Could not schedule training recovery for " + playerId, exception);
         }
     }
 
