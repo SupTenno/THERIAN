@@ -137,7 +137,28 @@ def main() -> int:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f"Cannot read spatial annotations: {exc}")
         return 1
-    metadata = document.get("metadata", {})
+    if not isinstance(document, dict):
+        print("Spatial annotations root must be a JSON object")
+        return 1
+    metadata = document.get("metadata")
+    features = document.get("features")
+    if not isinstance(metadata, dict):
+        print("Spatial annotations metadata must be a JSON object")
+        return 1
+    if not isinstance(features, list):
+        print("Spatial annotations features must be an array")
+        return 1
+    for index, feature in enumerate(features):
+        if not isinstance(feature, dict):
+            print(f"Spatial annotation feature {index} must be an object")
+            return 1
+        if not isinstance(feature.get("properties", {}), dict):
+            print(f"Spatial annotation feature {index} properties must be an object")
+            return 1
+        if not isinstance(feature.get("geometry", {}), dict):
+            print(f"Spatial annotation feature {index} geometry must be an object")
+            return 1
+
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
         print("Unexpected spatial annotation coordinate system")
         return 1
@@ -148,7 +169,6 @@ def main() -> int:
         print("Planning annotations must not claim that structures were generated")
         return 1
 
-    features = document.get("features", [])
     errors: list[str] = []
     settlement_regions: set[str] = set()
     natural_boundaries = {
@@ -214,10 +234,30 @@ def main() -> int:
         errors.append(f"Regions without settlement candidates: {sorted(missing_settlements)}")
 
     route_checks = metadata.get("route_checks", [])
-    atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    if not isinstance(route_checks, list) or any(
+        not isinstance(route, dict) for route in route_checks
+    ):
+        print("Spatial annotation route_checks must be an array of objects")
+        return 1
+
+    try:
+        atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        print(f"Cannot read source atlas: {exc}")
+        return 1
+    if not isinstance(atlas, dict) or not isinstance(atlas.get("features"), list):
+        print("Source atlas must contain a features array")
+        return 1
+
     expected_routes = {}
-    for source_feature in atlas.get("features", []):
+    for index, source_feature in enumerate(atlas["features"]):
+        if not isinstance(source_feature, dict):
+            print(f"Source atlas feature {index} must be an object")
+            return 1
         source_props = source_feature.get("properties", {})
+        if not isinstance(source_props, dict):
+            print(f"Source atlas feature {index} properties must be an object")
+            return 1
         if source_props.get("type") != "trade_route" or source_props.get("status") not in {"proposed", "approved"}:
             continue
         source_id = source_props.get("id")
