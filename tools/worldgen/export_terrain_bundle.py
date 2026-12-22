@@ -177,13 +177,29 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         stream.write(cells.tobytes(order="C"))
 
     digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
+    source_layers_digest = hashlib.sha256(layers_path.read_bytes()).hexdigest()
+    if type(origin_x) is not int or type(origin_z) is not int:
+        raise ValueError("World origin coordinates must be integers")
+    if (origin_x < -2147483648 or origin_z < -2147483648
+            or origin_x + width - 1 > 2147483647
+            or origin_z + height - 1 > 2147483647):
+        raise ValueError("World origin and raster dimensions exceed Minecraft int coordinates")
     metadata = {
         "format": "THERIAN terrain bundle",
         "format_version": FORMAT_VERSION,
         "file": output_path.name,
         "sha256": digest,
-        "resolution": [width, height],
+        "source_bundle_sha256": digest,
+        "source_layers_sha256": source_layers_digest,
+        "coordinate_contract_version": 1,
+        "raster_coordinate_system": "LOCAL_XZ",
+        "world_coordinate_system": "MINECRAFT_BLOCK_XZ",
         "coordinate_system": "LOCAL_XZ",
+        "cell_addressing": "integer_block_columns",
+        "origin_x": origin_x,
+        "origin_z": origin_z,
+        "origin_status": "local_generation_origin_only",
+        "resolution": [width, height],
         "world_origin": [origin_x, origin_z],
         "world_origin_status": "local_generation_origin_not_global_lore_coordinates",
         "sea_level_y": sea_level,
