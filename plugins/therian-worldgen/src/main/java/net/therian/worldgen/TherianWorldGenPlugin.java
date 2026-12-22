@@ -89,6 +89,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                 || worldName.equals(".") || worldName.equals("..")) {
             throw new IOException("World name must be a single direct-child directory name");
         }
+        TerrainBundlePathSafety.rejectSymbolicLinks(worldContainer);
         Path container = worldContainer.toAbsolutePath().normalize();
         Path worldFolder = container.resolve(name).normalize();
         if (!container.equals(worldFolder.getParent())) {
