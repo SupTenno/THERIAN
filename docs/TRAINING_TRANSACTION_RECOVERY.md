@@ -9,7 +9,7 @@ The current flow is:
 1. Read a profile snapshot.
 2. Remove five emeralds or one PDC-tagged scroll from the player's inventory.
 3. Call `ProfileService.learnSkill`, which writes the updated profile on its serialized storage executor.
-4. If the future completes with an error, read the profile directly from the repository (bypassing stale cache) before deciding whether a refund is safe. If the persisted profile contains the skill, keep the resource consumed; if it can be read and does not contain the skill, refund; if it cannot be verified, do not refund automatically and log a recovery-required error.
+4. If the future completes with an error, read the profile directly from the repository (bypassing stale cache and refreshing the cache) before deciding whether a refund is safe. If the persisted profile contains the skill, keep the resource consumed; if it can be read and does not contain the skill, refund; if it cannot be verified, do not refund automatically and log a recovery-required error.
 
 This handles ordinary in-process save failures when the callback can return to the server thread. It does not cover:
 - process termination after the resource was removed but before the profile write;
