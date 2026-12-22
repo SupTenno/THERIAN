@@ -79,8 +79,8 @@ the spawn column, representative ocean/river/lake samples, a safely placed tree,
 and a 9x9 grid distributed across the complete source raster. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
-The command reports the number of checked points/chunks, total elapsed time and
-the slowest first-load chunk time.
+The command reports the number of checked points/chunks, total elapsed time,
+average first-load chunk time and the slowest first-load chunk time.
 
 GitHub Actions runs this acceptance check on a temporary Paper 1.21.11 server
 and publishes the stopped test-world save plus server log as the
