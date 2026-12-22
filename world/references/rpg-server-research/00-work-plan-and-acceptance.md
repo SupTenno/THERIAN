@@ -976,6 +976,6 @@ TradeNetwork ссылается на разрешённые travel connections, 
 
 ## 89. Atlas bridge marker alignment audit (22.12.2026)
 
-Пересчитаны геометрические пересечения trade routes и rivers в `world-atlas-v0.2.geojson`. Найдено 3 пересечения: ROUTE-01/RIVER-01 (497.500,573.500), ROUTE-02/RIVER-02 (805,565), ROUTE-03/RIVER-04 (474.074,792.593). Ближайшие bridge markers: BRIDGE-01 на 42.29; BRIDGE-03 на 240.52; BRIDGE-04 на 126.14. Все дальше bridge tolerance 8; значит, 3 пересечения unbridged. Bridge marker не гарантирует переправу даже если расположен на торговой линии.
+Пересчитаны геометрические пересечения trade routes и rivers в `world-atlas-v0.2.geojson`. Найдено 4 пересечения с учётом касания в общей конечной точке: ROUTE-01/RIVER-01 (497.500,573.500), ROUTE-02/RIVER-02 (805,565), ROUTE-03/RIVER-03 (600,800), ROUTE-03/RIVER-04 (474.074,792.593). BRIDGE-04 точно совпадает с ROUTE-03/RIVER-03, но имеет proposed status. Остальные ближайшие markers: BRIDGE-01 на 42.29; BRIDGE-03 на 240.52; BRIDGE-04 на 126.14 — все дальше tolerance 8. Итого 3 unbridged, 1 matched but unapproved. Первоначальный ручной подсчёт пропустил endpoint touch; отчёт и integration test исправлены. Bridge marker не гарантирует переправу даже если расположен на торговой линии.
 
 Добавлен integration test в `test_validate_trade_water_crossings.py`, читающий реальный atlas v0.2 и фиксирующий 3 crossings / 3 unbridged / null bridge IDs. Атлас не изменялся, bridge points остаются proposed. Отчёт 64.
