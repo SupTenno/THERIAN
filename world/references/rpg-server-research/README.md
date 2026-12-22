@@ -153,3 +153,5 @@
 - `40-atlas-route-river-bridge-geometry-audit.md` — точные пересечения ROUTE-01..03 с RIVER-01..04 и сверка route_id/river_id четырёх bridge markers по геометрии.
 
 - `41-settlement-road-network-topology-audit.md` — шесть endpoint-to-settlement совпадений, внутренние junctions и связность пяти proposed-поселений через три маршрута.
+
+- `42-bridge-reference-integrity-fix.md` — исправление сопоставления переправ: ближайший мост теперь обязан соответствовать route_id и river_id пересечения.
