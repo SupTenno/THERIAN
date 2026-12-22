@@ -53,7 +53,7 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     required = {
         "schema_version", "world_id", "continent_id", "seed",
-        "coordinate_system", "vertical_reference", "regions", "artifacts", "status",
+        "coordinate_system", "vertical_reference", "regions", "artifacts", "quality", "status",
     }
     missing = required - manifest.keys()
     if missing:
@@ -76,6 +76,10 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
             errors.append("coordinate_system.world must be MINECRAFT_XZ")
         if coordinate.get("column_axis") != "positive_x" or coordinate.get("row_axis") != "positive_z":
             errors.append("Raster axis mapping must be column=+X and row=+Z")
+        if coordinate.get("cell_size_blocks") != 1:
+            errors.append("coordinate_system.cell_size_blocks must be 1")
+        if coordinate.get("origin_status") not in {"provisional_local_origin", "approved_world_origin"}:
+            errors.append("coordinate_system.origin_status is invalid")
         if not all(isinstance(coordinate.get(key), int) for key in ("origin_x", "origin_z", "width", "height")):
             errors.append("Coordinate origin and raster dimensions must be integers")
         if isinstance(coordinate.get("width"), int) and coordinate["width"] <= 0:
@@ -85,6 +89,11 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     vertical = manifest["vertical_reference"]
     if not isinstance(vertical, dict) or vertical.get("axis") != "MINECRAFT_Y":
         errors.append("vertical_reference.axis must be MINECRAFT_Y")
+    elif (vertical.get("terrain_heights") != "relative_to_sea_level"
+          or not all(isinstance(vertical.get(key), int) for key in ("sea_level_y", "min_y", "max_y_exclusive"))
+          or vertical["min_y"] >= vertical["sea_level_y"]
+          or vertical["sea_level_y"] >= vertical["max_y_exclusive"]):
+        errors.append("vertical_reference contains an invalid Minecraft height range")
     regions = manifest["regions"]
     if not isinstance(regions, list) or not regions:
         errors.append("regions must be a non-empty array")
@@ -104,6 +113,14 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
                 errors.append(f"artifacts.{name}.path is required")
             if not isinstance(record.get("sha256"), str) or not re.fullmatch(r"[0-9a-f]{64}", record["sha256"]):
                 errors.append(f"artifacts.{name}.sha256 must be a lowercase SHA-256 digest")
+    quality = manifest["quality"]
+    quality_fields = {
+        "all_land_cells_have_drainage", "river_mouths_reach_coast",
+        "uphill_flow_violations", "buildability_status", "spatial_status",
+        "paper_bundle_format_version",
+    }
+    if not isinstance(quality, dict) or quality_fields - quality.keys():
+        errors.append("quality must contain all required QA fields")
     if manifest["status"] != "candidate_only":
         errors.append("Manifest status must remain candidate_only until world approval")
     return errors
@@ -137,6 +154,12 @@ def build_manifest(
         raise ValueError("Terrain bundle resolution does not match the source heightmap")
     if bundle_meta.get("world_origin") != [origin_x, origin_z]:
         raise ValueError("Terrain bundle origin does not match manifest origin")
+    if natural_qa.get("all_land_cells_have_drainage") is not True:
+        raise ValueError("Natural-layer QA did not confirm drainage for every land cell")
+    if natural_qa.get("river_mouths_reach_coast") is not True:
+        raise ValueError("Natural-layer QA did not confirm that river mouths reach the coast")
+    if natural_qa.get("uphill_flow_violations") != 0:
+        raise ValueError("Natural-layer QA reported uphill drainage violations")
     if buildability.get("metadata", {}).get("status") != "planning_candidates_only":
         raise ValueError("Buildability output is not marked planning_candidates_only")
     if spatial.get("metadata", {}).get("coordinate_system") != "LOCAL_XZ_1200":
