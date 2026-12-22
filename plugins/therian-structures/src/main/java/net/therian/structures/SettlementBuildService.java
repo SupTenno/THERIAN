@@ -86,7 +86,7 @@ final class SettlementBuildService {
             List<PreparedBuilding> buildings = prepareBuildings(world, plan, firstTerrainCheckIndex);
             validateRoads(world, plan);
 
-            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false, false);
+            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false, progress.buildingInProgress);
             sender.sendMessage(ChatColor.GREEN + "План проверен: " + buildings.size()
                     + " зданий, " + plan.roads.size() + " дорожных блоков. Начинаю размещение.");
             plugin.getLogger().info("Starting settlement " + plan.siteId + " in world " + world.getName()
