@@ -90,6 +90,43 @@ def bridge_geometry_distance(point, geometry):
     return None
 
 
+
+def validate_bridge_span_endpoints(geometry, land_mask):
+    """Check LineString span endpoints against a supplied 2D land mask."""
+    if not isinstance(land_mask, list) or not land_mask or not isinstance(land_mask[0], list):
+        raise ValueError("land_mask must be a non-empty rectangular 2D list")
+    width = len(land_mask[0])
+    if width == 0 or any(not isinstance(row, list) or len(row) != width for row in land_mask):
+        raise ValueError("land_mask must be a non-empty rectangular 2D list")
+    if geometry.get("type") != "LineString":
+        raise ValueError("bridge span geometry must be a LineString")
+    coords = geometry.get("coordinates")
+    if not isinstance(coords, list) or len(coords) < 2:
+        raise ValueError("bridge span must contain at least two coordinates")
+    endpoints = []
+    height = len(land_mask)
+    for name, point in (("start", coords[0]), ("end", coords[-1])):
+        if (not isinstance(point, (list, tuple)) or len(point) < 2
+                or not isinstance(point[0], (int, float))
+                or not isinstance(point[1], (int, float))
+                or not math.isfinite(point[0]) or not math.isfinite(point[1])):
+            raise ValueError("bridge span endpoints must be finite coordinate pairs")
+        x, z = int(round(point[0])), int(round(point[1]))
+        in_bounds = 0 <= x < width and 0 <= z < height
+        on_land = bool(land_mask[z][x]) if in_bounds else False
+        endpoints.append({
+            "endpoint": name,
+            "coordinate": [point[0], point[1]],
+            "grid_cell": [x, z],
+            "in_bounds": in_bounds,
+            "on_land": on_land,
+        })
+    return {
+        "valid": all(item["in_bounds"] and item["on_land"] for item in endpoints),
+        "endpoints": endpoints,
+    }
+
+
 def crossings(route_geometry, river_geometry):
     found = []
     for rpart in line_parts(route_geometry):
