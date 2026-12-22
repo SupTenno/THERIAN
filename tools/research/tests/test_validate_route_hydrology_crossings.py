@@ -78,6 +78,16 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         self.assertEqual([0,1],crossing["river_part_indices"])
         self.assertEqual([20.0,20.0],crossing["intersection"])
 
+
+    def test_zero_length_river_segment_is_rejected(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}],
+            [feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,20],[10,20],[30,10]]})],
+        )
+        result = analyze(data)
+        self.assertTrue(any("zero-length consecutive coordinates" in error for error in result["errors"]))
+        self.assertEqual(0,result["summary"]["rivers"])
+
     def test_missing_rivers_is_warning_not_success_claim(self):
         result = analyze(payload(
             [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}], []))
