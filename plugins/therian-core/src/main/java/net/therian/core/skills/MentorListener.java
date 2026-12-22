@@ -15,6 +15,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -176,6 +177,7 @@ public final class MentorListener implements Listener {
         if (clickedSlot < 0 || clickedSlot >= MentorMenuPaging.SKILLS_PER_PAGE) return;
 
         String skillId = holder.skillAt(clickedSlot);
+        Inventory requestedInventory = event.getView().getTopInventory();
         UUID playerId = player.getUniqueId();
         if (skillId == null || !pending.add(playerId)) return;
         SkillDefinition skill = registry.get(skillId);
@@ -228,7 +230,11 @@ public final class MentorListener implements Listener {
                             }
                             reservations.remove(playerId, reservation);
                             pending.remove(playerId);
-                            if (currentSession) current.closeInventory();
+                            if (SkillCallbackSessionGuard.isCurrentSessionAndView(
+                                    player, current, requestedInventory,
+                                    current == null ? null : current.getOpenInventory().getTopInventory())) {
+                                current.closeInventory();
+                            }
                         });
                     });
         }));
