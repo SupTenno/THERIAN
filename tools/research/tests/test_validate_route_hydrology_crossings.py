@@ -88,6 +88,27 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         self.assertTrue(any("zero-length consecutive coordinates" in error for error in result["errors"]))
         self.assertEqual(0,result["summary"]["rivers"])
 
+
+    def test_duplicate_route_id_is_detected_even_if_first_geometry_is_invalid(self):
+        data = payload(
+            [
+                {"id":"SEG-1","coordinates":[[10,10],[True,30]]},
+                {"id":"SEG-1","coordinates":[[10,10],[30,30]]},
+            ],
+            [feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]})],
+        )
+        result = analyze(data)
+        self.assertTrue(any("duplicate id 'SEG-1'" in error for error in result["errors"]))
+
+    def test_duplicate_atlas_feature_id_is_rejected(self):
+        river = feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]})
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}],
+            [river, river.copy()],
+        )
+        result = analyze(data)
+        self.assertTrue(any("duplicate feature id 'RIVER-1'" in error for error in result["errors"]))
+
     def test_missing_rivers_is_warning_not_success_claim(self):
         result = analyze(payload(
             [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}], []))
