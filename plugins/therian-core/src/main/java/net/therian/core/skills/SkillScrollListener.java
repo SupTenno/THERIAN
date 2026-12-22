@@ -3,13 +3,11 @@ package net.therian.core.skills;
 import net.kyori.adventure.text.Component;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
@@ -23,15 +21,18 @@ public final class SkillScrollListener implements Listener {
     private final ProfileService profiles;
     private final SkillRegistry registry;
     private final SkillScrollFactory scrolls;
+    private final TrainingTransactionCoordinator transactions;
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
 
-    public SkillScrollListener(Plugin plugin, ProfileService profiles, SkillRegistry registry, SkillScrollFactory scrolls) {
+    public SkillScrollListener(Plugin plugin, ProfileService profiles, SkillRegistry registry,
+                               SkillScrollFactory scrolls, TrainingTransactionCoordinator transactions) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.registry = registry;
         this.scrolls = scrolls;
+        this.transactions = transactions;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -51,67 +52,76 @@ public final class SkillScrollListener implements Listener {
         }
         UUID playerId = player.getUniqueId();
         if (!pending.add(playerId)) return;
+        if (!transactions.claim(playerId)) {
+            pending.remove(playerId);
+            return;
+        }
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+        String playerName = player.getName();
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> runOnServer(() -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
                 pending.remove(playerId);
+                transactions.release(playerId);
                 return;
             }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
-                online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
+            if (error != null || profile == null) {
+                online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
                 if (error != null) logger.warning("Could not read profile for scroll use: " + error.getMessage());
                 pending.remove(playerId);
+                transactions.release(playerId);
+                return;
+            }
+            if (!SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
+                online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
+                pending.remove(playerId);
+                transactions.release(playerId);
                 return;
             }
 
-            // Reserve one matching PDC-tagged scroll before asynchronous persistence.
-            ItemStack reserved = removeOneScroll(online, id);
-            if (reserved == null) {
+            TrainingInventoryReservation reservation;
+            try {
+                reservation = TrainingInventoryReservation.scroll(
+                        online.getInventory().getStorageContents(), scrolls, id);
+            } catch (RuntimeException exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                        "Could not capture scroll inventory reservation for " + playerId, exception);
+                online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
+                pending.remove(playerId);
+                transactions.release(playerId);
+                return;
+            }
+            if (reservation == null) {
                 online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
                 pending.remove(playerId);
+                transactions.release(playerId);
                 return;
             }
-            Location refundLocation = online.getLocation().clone();
-            profiles.learnSkill(playerId, online.getName(), id).whenComplete((updated, saveError) ->
-                    runOnServer(() -> {
-                        Player current = Bukkit.getPlayer(playerId);
-                        if (saveError != null) {
-                            refundScroll(current == player ? current : null, refundLocation, reserved);
-                            logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
-                            if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
-                        } else if (current == player) {
-                            current.sendMessage(Component.text("Вы изучили: " + id));
-                        }
-                        pending.remove(playerId);
-                    }));
+
+            try {
+                transactions.begin(online, id,
+                        TrainingTransactionRecord.Source.SCROLL,
+                        TrainingTransactionRecord.ResourceKind.SKILL_SCROLL,
+                        1, reservation,
+                        (current, outcome) -> {
+                            switch (outcome) {
+                                case LEARNED -> current.sendMessage(Component.text("Вы изучили: " + id));
+                                case REFUNDED -> current.sendMessage(Component.text(
+                                        "Не удалось сохранить обучение. Свиток возвращён."));
+                                case NOT_RESERVED -> current.sendMessage(Component.text(
+                                        "Инвентарь изменился. Свиток не списан, обучение не началось."));
+                                case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
+                                        "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное использование свитков временно заблокировано."));
+                            }
+                        });
+            } catch (RuntimeException exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                        "Could not start scroll training transaction for " + playerId, exception);
+                pending.remove(playerId);
+                transactions.release(playerId);
+                online.sendMessage(Component.text("Не удалось начать обучение. Свиток не списан."));
+            }
         }));
-    }
-
-    private ItemStack removeOneScroll(Player player, String skillId) {
-        ItemStack[] contents = player.getInventory().getStorageContents();
-        for (int slot = 0; slot < contents.length; slot++) {
-            ItemStack item = contents[slot];
-            if (!skillId.equals(scrolls.read(item))) continue;
-            ItemStack reserved = item.clone();
-            reserved.setAmount(1);
-            if (item.getAmount() == 1) contents[slot] = null;
-            else item.setAmount(item.getAmount() - 1);
-            player.getInventory().setStorageContents(contents);
-            return reserved;
-        }
-        return null;
-    }
-
-    private void refundScroll(Player player, Location location, ItemStack reserved) {
-        if (player == null) {
-            if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, reserved);
-            else logger.severe("Cannot refund a skill scroll: original world is unavailable.");
-            return;
-        }
-        var overflow = player.getInventory().addItem(reserved);
-        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
     }
 
     private void runOnServer(Runnable task) {
