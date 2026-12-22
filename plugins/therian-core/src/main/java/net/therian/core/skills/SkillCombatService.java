@@ -1,0 +1,122 @@
+package net.therian.core.skills;
+
+import net.kyori.adventure.text.Component;
+import net.therian.core.profile.PlayerProfile;
+import net.therian.core.profile.ProfileService;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Wolf;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.util.RayTraceResult;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Logger;
+
+/** Executes the first server-side skill effects and owns per-player cooldowns. */
+public final class SkillCombatService implements Listener {
+    private static final long COOLDOWN_MILLIS = 5_000L;
+    private final Plugin plugin;
+    private final ProfileService profiles;
+    private final BukkitScheduler scheduler;
+    private final Logger logger;
+    private final Map<String, Long> cooldowns = new HashMap<>();
+
+    public SkillCombatService(Plugin plugin, ProfileService profiles) {
+        this.plugin = plugin;
+        this.profiles = profiles;
+        this.scheduler = plugin.getServer().getScheduler();
+        this.logger = plugin.getLogger();
+    }
+
+    public void cast(Player player, SkillDefinition skill) {
+        if (skill == null) {
+            player.sendMessage(Component.text("Такого умения нет."));
+            return;
+        }
+        String key = key(player.getUniqueId(), skill.id());
+        long now = System.currentTimeMillis();
+        long until = cooldowns.getOrDefault(key, 0L);
+        if (until > now) {
+            player.sendMessage(Component.text("Умение восстановится через " + ((until - now + 999) / 1000) + " сек."));
+            return;
+        }
+
+        UUID playerId = player.getUniqueId();
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
+            try {
+                scheduler.runTask(plugin, () -> {
+                    Player online = Bukkit.getPlayer(playerId);
+                    if (online == null) return;
+                    if (error != null || profile == null || !profile.learnedSkills().contains(skill.id())) {
+                        online.sendMessage(Component.text("Вы ещё не изучили это умение."));
+                        if (error != null) logger.warning("Could not read profile before skill cast: " + error.getMessage());
+                        return;
+                    }
+                    execute(online, skill, profile);
+                });
+            } catch (RuntimeException exception) {
+                logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
+            }
+        });
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        String prefix = event.getPlayer().getUniqueId() + ":";
+        cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
+    private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
+        long now = System.currentTimeMillis();
+        String key = key(player.getUniqueId(), skill.id());
+        if (cooldowns.getOrDefault(key, 0L) > now) return;
+        cooldowns.put(key, now + COOLDOWN_MILLIS);
+
+        if (skill.id().equals("therian:summoner/wolf_call")) {
+            Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
+            wolf.setOwner(player);
+            wolf.customName(Component.text("Призванный волк"));
+            wolf.setCustomNameVisible(true);
+            player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (wolf.isValid()) wolf.remove();
+            }, 20L * 30L);
+            return;
+        }
+
+        RayTraceResult trace = player.getWorld().rayTraceEntities(
+                player.getEyeLocation(), player.getEyeLocation().getDirection(),
+                20.0, 0.6, entity -> entity instanceof LivingEntity && entity != player);
+        Entity hit = trace == null ? null : trace.getHitEntity();
+        if (!(hit instanceof LivingEntity target)) {
+            player.sendMessage(Component.text("Нет цели перед вами."));
+            return;
+        }
+
+        double damage = switch (skill.id()) {
+            case "therian:warrior/power_strike" -> 6.0 + profile.strength() * 0.15;
+            case "therian:archer/aimed_shot" -> 7.0 + profile.agility() * 0.12;
+            case "therian:assassin/quick_cut" -> 5.0 + profile.agility() * 0.18;
+            case "therian:mage/arcane_bolt" -> 6.0 + profile.intelligence() * 0.16;
+            default -> 0.0;
+        };
+        if (damage <= 0) {
+            player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
+            return;
+        }
+        target.damage(damage, player);
+        player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
+    }
+
+    private static String key(UUID playerId, String skillId) {
+        return playerId + ":" + skillId;
+    }
+}
