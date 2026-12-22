@@ -239,6 +239,16 @@ class SettlementPlannerTests(unittest.TestCase):
                     plan_settlement(site, flat_window())
 
 
+    def test_rejects_site_radius_above_runtime_limit(self):
+        site = {
+            "id": "too_large_radius", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 513,
+        }
+        with self.assertRaisesRegex(ValueError, "radius must be from 1 to 512"):
+            validate_site_bounds(site, (-600, -600, 601, 601))
+        with self.assertRaisesRegex(ValueError, "radius must be from 12 to 512"):
+            plan_settlement(site, flat_window())
+
     def test_rejects_more_buildings_than_runtime_can_place(self):
         site = {
             "id": "too_many_buildings", "type": "village",
