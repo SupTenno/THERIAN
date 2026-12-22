@@ -117,6 +117,7 @@ def _hash_stream(stream: Any, output: Any | None = None, max_bytes: int | None =
 
 def _is_excluded(relative: str, patterns: list[str]) -> bool:
     path = PurePosixPath(relative)
+    # Only omit transient directories at the server root; nested plugin caches may be durable data.
     if path.parts and path.parts[0] in DEFAULT_EXCLUDED_DIRS:
         return True
     return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
@@ -226,6 +227,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     if not source.is_dir():
         raise BackupError(f"Каталог сервера не найден: {source}")
     output = output.expanduser()
+    # Reject the final symlink before resolve(), which would otherwise follow it.
     if output.is_symlink():
         raise BackupError("Путь выходного архива не должен быть символической ссылкой.")
     output = output.resolve()
@@ -289,8 +291,10 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 MANIFEST_NAME,
                 json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             )
+        # Verify the completed temporary archive before making it visible.
         verify_archive(temp_path)
         os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
+        # Hard-link publication is exclusive and will not overwrite a concurrent output.
         try:
             os.link(temp_path, output)
         except FileExistsError:
@@ -502,6 +506,8 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
         opened_info = os.fstat(descriptor)
         if not stat.S_ISREG(opened_info.st_mode):
             raise BackupError("Путь архива должен указывать на обычный файл.")
+        # O_NOFOLLOW is not available everywhere; compare the pre-open path identity
+        # with the opened descriptor to detect a final-component replacement.
         if path_info.st_dev != opened_info.st_dev or path_info.st_ino != opened_info.st_ino:
             raise BackupError("Файл архива изменился во время открытия.")
         stream = os.fdopen(descriptor, "rb")
@@ -521,6 +527,8 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
 
 def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
     try:
+        # Reading every listed member to EOF checks ZIP CRC; the declared size
+        # is enforced before accepting the decompressed payload.
         manifest, expected, _ = _read_manifest(archive)
         manifest_items = {item["path"]: item for item in manifest["files"]}
         for relative, info in expected.items():
@@ -554,6 +562,8 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     parent.mkdir(parents=True, exist_ok=True)
     staging: Path | None = None
     try:
+        # Verification and extraction share one open descriptor, so replacing
+        # the archive path after validation cannot substitute different bytes.
         with _open_zip_archive(archive_path) as archive:
             manifest = _verify_open_archive(archive)
             _, expected_files, expected_directories = _read_manifest(archive)
@@ -568,6 +578,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
                 )
             staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
+            # Create directories first, including empty ones.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 safe_path = _safe_relative_path(relative)
                 staging.joinpath(*safe_path.parts).mkdir(parents=True, exist_ok=True)
@@ -582,6 +593,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
                 if "mode" in item and "mtime_ns" in item:
                     _apply_metadata(target, item)
+            # Apply directory metadata last so child creation does not alter directory mtimes.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
                 item = directory_items.get(relative)
                 if item is not None:
@@ -590,6 +602,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 _apply_metadata(staging, manifest["root_metadata"])
         if staging is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
+        # Recheck before publishing; staging is on the same filesystem, so rename is atomic.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
         os.rename(staging, destination)
@@ -637,6 +650,7 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     if apply:
         for _, candidate, expected_identity in obsolete:
             try:
+                # Recheck identity and archive contents immediately before deletion.
                 if _file_identity(candidate) != expected_identity:
                     raise BackupError("Архив был заменён после составления плана ротации.")
                 verify_archive(candidate)
