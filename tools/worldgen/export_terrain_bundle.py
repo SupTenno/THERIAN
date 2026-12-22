@@ -140,6 +140,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Every tree candidate must have a valid nonzero species code")
     if np.any(centerline & ~land):
         raise ValueError("River centreline must be contained by land")
+    if np.any(centerline & ~river):
+        raise ValueError("River centreline must be contained by the river mask")
     if not centerline.any() or np.any(accumulation[centerline] == 0):
         raise ValueError("River centreline is missing valid drainage accumulation")
 
