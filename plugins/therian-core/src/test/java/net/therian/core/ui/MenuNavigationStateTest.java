@@ -39,6 +39,22 @@ class MenuNavigationStateTest {
     }
 
     @Test
+    void closingMenuInvalidatesPendingAsyncNavigation() {
+        MenuNavigationState state = new MenuNavigationState();
+        UUID playerId = UUID.randomUUID();
+
+        long pendingRequest = state.begin(playerId);
+        assertTrue(state.isCurrent(playerId, pendingRequest));
+
+        state.invalidate(playerId);
+
+        assertFalse(state.isCurrent(playerId, pendingRequest));
+        long nextRequest = state.begin(playerId);
+        assertNotEquals(pendingRequest, nextRequest);
+        assertTrue(state.isCurrent(playerId, nextRequest));
+    }
+
+    @Test
     void rejectsNullPlayerId() {
         MenuNavigationState state = new MenuNavigationState();
         org.junit.jupiter.api.Assertions.assertThrows(
