@@ -4,13 +4,20 @@ import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.channels.Channels;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 
 final class SchematicFiles {
+    private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
 
     private SchematicFiles() {}
 
@@ -42,6 +49,156 @@ final class SchematicFiles {
     }
 
     static InputStream open(File file) throws IOException {
-        return Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS);
+        return open(file, MAX_FILE_BYTES);
+    }
+
+    static InputStream open(File file, long maximumBytes) throws IOException {
+        if (maximumBytes < 1) {
+            throw new IllegalArgumentException("maximumBytes must be positive");
+        }
+
+        Path path = file.toPath();
+        BasicFileAttributes before = Files.readAttributes(
+                path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!before.isRegularFile() || before.size() <= 0 || before.size() > maximumBytes) {
+            throw new IOException("schematic must be a regular file between 1 byte and "
+                    + maximumBytes + " bytes");
+        }
+
+        SeekableByteChannel channel = Files.newByteChannel(
+                path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+        try {
+            long openedSize = channel.size();
+            BasicFileAttributes opened = Files.readAttributes(
+                    path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!sameFile(before, opened) || openedSize != opened.size()) {
+                throw new IOException("schematic changed while opening");
+            }
+            if (openedSize <= 0 || openedSize > maximumBytes) {
+                throw new IOException("opened schematic exceeds the allowed size");
+            }
+            return new BoundedSchematicInputStream(
+                    Channels.newInputStream(channel), channel, path, opened, maximumBytes);
+        } catch (IOException | RuntimeException exception) {
+            try {
+                channel.close();
+            } catch (IOException closeException) {
+                exception.addSuppressed(closeException);
+            }
+            throw exception;
+        }
+    }
+
+    private static boolean sameFile(BasicFileAttributes first, BasicFileAttributes second) {
+        return first.isRegularFile()
+                && second.isRegularFile()
+                && java.util.Objects.equals(first.fileKey(), second.fileKey())
+                && first.size() == second.size()
+                && first.lastModifiedTime().equals(second.lastModifiedTime())
+                && first.creationTime().equals(second.creationTime());
+    }
+
+    private static final class BoundedSchematicInputStream extends FilterInputStream {
+        private final SeekableByteChannel channel;
+        private final Path path;
+        private final BasicFileAttributes opened;
+        private final long maximumBytes;
+        private long bytesRead;
+        private boolean closed;
+
+        private BoundedSchematicInputStream(InputStream input, SeekableByteChannel channel,
+                                            Path path, BasicFileAttributes opened, long maximumBytes) {
+            super(input);
+            this.channel = channel;
+            this.path = path;
+            this.opened = opened;
+            this.maximumBytes = maximumBytes;
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (bytesRead > maximumBytes) {
+                throw tooLarge();
+            }
+            int value = super.read();
+            if (value >= 0) {
+                count(1);
+            }
+            return value;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            if (bytesRead > maximumBytes) {
+                throw tooLarge();
+            }
+            int allowed = (int) Math.min((long) length, maximumBytes - bytesRead + 1L);
+            int read = super.read(buffer, offset, allowed);
+            if (read > 0) {
+                count(read);
+            }
+            return read;
+        }
+
+        @Override
+        public long skip(long amount) throws IOException {
+            if (amount <= 0) {
+                return 0;
+            }
+            if (bytesRead > maximumBytes) {
+                throw tooLarge();
+            }
+            long allowed = Math.min(amount, maximumBytes - bytesRead + 1L);
+            long skipped = super.skip(allowed);
+            if (skipped > 0) {
+                count(skipped);
+            }
+            return skipped;
+        }
+
+        private void count(long amount) throws IOException {
+            bytesRead += amount;
+            if (bytesRead > maximumBytes) {
+                throw tooLarge();
+            }
+        }
+
+        private IOException tooLarge() {
+            return new IOException("schematic grew beyond the allowed " + maximumBytes + " bytes while reading");
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            IOException failure = null;
+            try {
+                BasicFileAttributes current = Files.readAttributes(
+                        path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                if (channel.size() != opened.size() || !sameFile(opened, current)) {
+                    failure = new IOException("schematic changed while it was being read");
+                }
+            } catch (IOException exception) {
+                failure = exception;
+            }
+
+            try {
+                super.close();
+            } catch (IOException exception) {
+                if (failure == null) {
+                    failure = exception;
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            }
+            if (failure != null) {
+                throw failure;
+            }
+        }
     }
 }
