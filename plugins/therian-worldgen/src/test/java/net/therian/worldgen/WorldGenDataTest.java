@@ -215,11 +215,11 @@ class WorldGenDataTest {
             random.seek(16L);
             random.writeInt(-62);
             random.seek(24L);
-            random.writeInt(-58);
+            random.writeInt(-57);
         }
 
         IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
-        assertTrue(error.getMessage().contains("at least seven blocks"));
+        assertTrue(error.getMessage().contains("at least eight blocks"));
     }
 
     @Test
