@@ -78,9 +78,9 @@ public final class SkillCombatService implements Listener {
         long now = System.currentTimeMillis();
         String key = key(player.getUniqueId(), skill.id());
         if (cooldowns.getOrDefault(key, 0L) > now) return;
-        cooldowns.put(key, now + COOLDOWN_MILLIS);
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
+            cooldowns.put(key, now + COOLDOWN_MILLIS);
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
             wolf.setOwner(player);
             wolf.customName(Component.text("Призванный волк"));
@@ -112,6 +112,7 @@ public final class SkillCombatService implements Listener {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
+        cooldowns.put(key, now + COOLDOWN_MILLIS);
         target.damage(damage, player);
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
     }
