@@ -73,6 +73,7 @@ Allowed transitions:
 - `REFUND_PENDING -> ABORTED`
 - `REFUND_PENDING -> RECOVERY_REQUIRED`
 - `PROFILE_COMMITTED -> SETTLED`
+- `PROFILE_COMMITTED -> RECOVERY_REQUIRED` when a later persisted-profile verification fails; this state must never trigger an automatic refund.
 
 A save error alone is not enough to authorize a refund. First determine whether the profile actually contains the skill. If the result is uncertain, preserve the journal and move to `RECOVERY_REQUIRED`.
 
