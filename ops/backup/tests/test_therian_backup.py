@@ -1025,6 +1025,8 @@ class TherianBackupTests(unittest.TestCase):
         self.make_backup()
         target = self.root / "restore-restrictive-directory"
         original_apply_metadata = therian_backup._apply_metadata
+        original_open = os.open
+        denied_child_open = False
 
         def apply_restrictive_metadata_then_fail(path, metadata):
             original_apply_metadata(path, metadata)
@@ -1032,15 +1034,24 @@ class TherianBackupTests(unittest.TestCase):
                 os.chmod(path, 0)
                 raise BackupError("simulated failure after restrictive directory mode")
 
+        def deny_first_child_open(path, flags, *args, **kwargs):
+            nonlocal denied_child_open
+            if path == "world" and not denied_child_open:
+                denied_child_open = True
+                raise PermissionError("simulated mode-000 directory open failure")
+            return original_open(path, flags, *args, **kwargs)
+
         with patch(
             "therian_backup._apply_metadata",
             side_effect=apply_restrictive_metadata_then_fail,
         ):
-            with self.assertRaisesRegex(
-                BackupError, "simulated failure after restrictive directory mode"
-            ):
-                restore_backup(self.archive, target)
+            with patch("therian_backup.os.open", side_effect=deny_first_child_open):
+                with self.assertRaisesRegex(
+                    BackupError, "simulated failure after restrictive directory mode"
+                ):
+                    restore_backup(self.archive, target)
 
+        self.assertTrue(denied_child_open)
         self.assertFalse(target.exists())
         self.assertFalse(any(
             path.name.startswith(f".{target.name}.restore-")
