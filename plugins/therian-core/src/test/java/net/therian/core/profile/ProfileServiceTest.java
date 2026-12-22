@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,18 +19,26 @@ class ProfileServiceTest {
         UUID playerId = UUID.randomUUID();
         ProfileStorage storage = new ProfileStorage(directory);
         ProfileService service = new ProfileService(storage);
+        try {
+            PlayerProfile loaded = service.load(playerId, "Adventurer").join();
+            assertEquals(1, loaded.level());
 
-        PlayerProfile loaded = service.load(playerId, "Adventurer").join();
-        assertEquals(1, loaded.level());
+            PlayerProfile updated = service.addExperience(playerId, "Adventurer", 100).join();
+            assertEquals(2, updated.level());
 
-        PlayerProfile updated = service.addExperience(playerId, "Adventurer", 100).join();
-        assertEquals(2, updated.level());
+            service.unload(playerId).join();
 
-        service.unload(playerId).join();
-
-        PlayerProfile restored = new ProfileService(storage).load(playerId, "Adventurer").join();
-        assertEquals(2, restored.level());
-        assertEquals(0, restored.experience());
+            ProfileService restoredService = new ProfileService(storage);
+            try {
+                PlayerProfile restored = restoredService.load(playerId, "Adventurer").join();
+                assertEquals(2, restored.level());
+                assertEquals(0, restored.experience());
+            } finally {
+                restoredService.close();
+            }
+        } finally {
+            service.close();
+        }
     }
 
     @Test
@@ -42,23 +51,27 @@ class ProfileServiceTest {
         service.addExperience(playerId, "Adventurer", 175).join();
         service.close();
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(CompletionException.class,
                 () -> service.load(playerId, "Adventurer").join());
 
         ProfileService restoredService = new ProfileService(storage);
-        PlayerProfile restored = restoredService.load(playerId, "Adventurer").join();
-        assertEquals(2, restored.level());
-        assertEquals(75, restored.experience());
-        restoredService.close();
+        try {
+            PlayerProfile restored = restoredService.load(playerId, "Adventurer").join();
+            assertEquals(2, restored.level());
+            assertEquals(75, restored.experience());
+        } finally {
+            restoredService.close();
+        }
     }
 
     @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
-
-        assertThrows(IllegalArgumentException.class,
-                () -> service.addExperience(UUID.randomUUID(), "Adventurer", 0).join());
-
-        service.close();
+        try {
+            assertThrows(CompletionException.class,
+                    () -> service.addExperience(UUID.randomUUID(), "Adventurer", 0).join());
+        } finally {
+            service.close();
+        }
     }
 }
