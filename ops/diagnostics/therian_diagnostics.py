@@ -313,10 +313,11 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
         prefix=f".{output.name}.", suffix=".tmp", dir=output.parent
     )
     temp_path = Path(temp_name)
-    temp_info = os.fstat(fd)
-    temp_identity = (temp_info.st_dev, temp_info.st_ino)
+    temp_identity: tuple[int, int] | None = None
     published = False
     try:
+        temp_info = os.fstat(fd)
+        temp_identity = (temp_info.st_dev, temp_info.st_ino)
         stream = os.fdopen(fd, "w", encoding="utf-8")
         fd = -1
         with stream:
@@ -338,6 +339,14 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
                 os.close(fd)
             except OSError:
                 pass
+        if temp_identity is None:
+            # Without a successful fstat we cannot prove the pathname still
+            # names the file created by mkstemp. Leave it for manual inspection
+            # instead of risking deletion of a concurrent replacement.
+            raise DiagnosticsError(
+                f"Не удалось определить владельца временного отчёта; файл оставлен: "
+                f"{temp_path}. Исходная ошибка: {original_error}"
+            ) from original_error
         if not published:
             try:
                 final_info = output.lstat()
