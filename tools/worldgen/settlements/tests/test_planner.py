@@ -87,6 +87,16 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported settlement type: unknown_type"):
             validate_site_bounds(site, (-40, -40, 41, 41))
 
+    def test_rejects_road_grade_above_paper_runtime_limit(self):
+        site = {
+            "id": "invalid_road_grade", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 17,
+            "building_count": 3, "radius": 40,
+            "road_max_height_delta": 2,
+        }
+        with self.assertRaisesRegex(ValueError, "road_max_height_delta must be 0 or 1"):
+            plan_settlement(site, flat_window())
+
     def test_is_deterministic(self):
         terrain = flat_window()
         site = {
