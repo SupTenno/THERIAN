@@ -53,16 +53,19 @@ def analyze(data: Any = None, source_id: str | None = None,
 
     nodes = index_records("nodes", raw_nodes)
     segments = index_records("route_segments", raw_segments)
+    invalid_segments: set[str] = set()
     for segment_id, segment in segments.items():
         start_junction, end_junction = segment.get("from_junction_id"), segment.get("to_junction_id")
         if (start_junction is None) != (end_junction is None):
             result["errors"].append(f"route segment {segment_id}: both junction refs must be supplied together")
+            invalid_segments.add(segment_id)
         elif start_junction is not None and (
             not isinstance(start_junction, str) or not start_junction or
             not isinstance(end_junction, str) or not end_junction or
             start_junction == end_junction
         ):
             result["errors"].append(f"route segment {segment_id}: invalid junction endpoints")
+            invalid_segments.add(segment_id)
     edges = raw_edges if isinstance(raw_edges, list) else []
     adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     accepted: dict[str, dict[str, Any]] = {}
