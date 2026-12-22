@@ -17,6 +17,7 @@ on:
     paths:
       - "ops/backup/**"
       - "ops/diagnostics/**"
+      - "ops/monitor/**"
       - ".github/workflows/ops-backup-tests.yml"
 
 permissions:
