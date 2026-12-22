@@ -95,6 +95,11 @@ final class WorldGenData {
                 throw new IOException("Spawn candidate is outside the terrain raster");
             }
 
+            long expectedFileSize = 44L + cellCount * 8L;
+            if (Files.size(path) != expectedFileSize) {
+                throw new IOException("Terrain bundle size does not match its header dimensions");
+            }
+
             int size = (int) cellCount;
             short[] ground = new short[size];
             short[] water = new short[size];
