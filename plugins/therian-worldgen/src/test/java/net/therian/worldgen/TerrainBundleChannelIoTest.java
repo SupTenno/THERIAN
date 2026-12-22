@@ -3,6 +3,7 @@ package net.therian.worldgen;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.ReadableByteChannel;
@@ -49,8 +50,20 @@ class TerrainBundleChannelIoTest {
     }
 
     @Test
+    void rejectsTruncatedFullyReadInput() {
+        ByteBuffer buffer = ByteBuffer.allocate(2);
+        assertThrows(EOFException.class, () -> TerrainBundleChannelIo.readFully(
+                new StubReadableChannel(new byte[] {1}, 1, false), buffer, "test input"));
+    }
+
+    @Test
     void completesShortReadsAndWritesWithoutLosingBytes() throws Exception {
         byte[] expected = new byte[] {1, 2, 3, 4, 5};
+        ByteBuffer fullInput = ByteBuffer.allocate(expected.length);
+        TerrainBundleChannelIo.readFully(
+                new StubReadableChannel(expected, 2, false), fullInput, "test input");
+        assertArrayEquals(expected, fullInput.array());
+
         ByteBuffer input = ByteBuffer.allocate(expected.length);
         int bytesRead = TerrainBundleChannelIo.readUntilEofOrFull(
                 new StubReadableChannel(expected, 2, false), input, "test input");
