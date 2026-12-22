@@ -802,7 +802,6 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     destination = parent / raw_destination.name
     if destination.exists() or destination.is_symlink():
         raise BackupError(f"Каталог назначения уже существует или является ссылкой: {destination}")
-    parent.mkdir(parents=True, exist_ok=True)
     staging: Path | None = None
     try:
         # Verification and extraction share one open descriptor, so replacing
@@ -810,6 +809,8 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         with _open_zip_archive(archive_path) as archive:
             manifest = _verify_open_archive(archive)
             _, expected_files, expected_directories = _read_manifest(archive)
+            # Delay filesystem changes until the archive and manifest have passed validation.
+            parent.mkdir(parents=True, exist_ok=True)
             directory_items = {item["path"]: item for item in manifest["directories"]}
             file_items = {item["path"]: item for item in manifest["files"]}
             required_bytes = sum(item["size"] for item in file_items.values())
