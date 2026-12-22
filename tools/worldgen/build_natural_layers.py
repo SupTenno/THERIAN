@@ -45,6 +45,10 @@ def raster_polygon(coords: list, size: int | tuple[int, int] = SIZE) -> np.ndarr
 
 def coastal_land_mask(land: np.ndarray) -> np.ndarray:
     """Return land cells touching ocean with no wraparound at raster edges."""
+    if land.ndim != 2 or not land.size:
+        raise ValueError("Land mask must be a non-empty two-dimensional raster")
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
     adjacent_ocean = np.zeros_like(land, dtype=bool)
     adjacent_ocean[1:, :] |= ~land[:-1, :]
     adjacent_ocean[:-1, :] |= ~land[1:, :]
@@ -55,6 +59,12 @@ def coastal_land_mask(land: np.ndarray) -> np.ndarray:
 
 def priority_flood(elevation: np.ndarray, land: np.ndarray):
     """Priority-Flood with parent pointers; every land cell drains to ocean."""
+    if elevation.ndim != 2 or land.ndim != 2 or elevation.shape != land.shape or not land.size:
+        raise ValueError("Elevation and land mask must be matching non-empty 2D arrays")
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
+    if not np.isfinite(elevation).all():
+        raise ValueError("Elevation contains NaN or infinite values")
     h, w = elevation.shape
     seen = np.zeros((h,w), dtype=bool)
     filled = elevation.copy()
