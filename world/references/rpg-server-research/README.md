@@ -105,3 +105,5 @@
 - `16-surface-first-export-and-ci-audit.md` — аудит экспорта: неверный pull_request base filter PR #2, тавтологичный QA-счётчик дренажа, необработанные пустые маски в validator, отсутствие асимметричного теста raster-to-chunk, проверка границ чанков для деревьев.
 
 - `17-surface-heightmap-generator-validation-audit.md` — аудит preflight GeoJSON, пустых масок, молчаливого clipping, тривиальных границ кодирования и отсутствующих slope acceptance thresholds.
+
+- `18-spatial-annotations-site-selection-audit.md` — аудит выбора поселений и центров политических регионов, пустых exploration anchors, входных растров, локальной пригодной площади и единиц измерения маршрутов.
