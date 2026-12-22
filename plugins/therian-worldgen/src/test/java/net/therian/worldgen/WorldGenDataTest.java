@@ -48,6 +48,19 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsWorldCoordinateOverflow() throws IOException {
+        Path file = directory.resolve("overflow.bundle");
+        try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
+            out.write("THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.writeInt(16); out.writeInt(16);
+            out.writeInt(63); out.writeInt(-64); out.writeInt(320);
+            out.writeInt(Integer.MAX_VALUE - 5); out.writeInt(0);
+            out.writeInt(5); out.writeInt(5);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
     void treeFootprintMustStayInsideChunkForTwoBlockCanopy() {
         assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(2, 2));
         assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(13, 13));
