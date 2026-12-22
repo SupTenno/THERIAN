@@ -141,6 +141,12 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tree candidate.*species"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_species_outside_tree_candidates(self):
+        layers = sample_layers()
+        layers["tree_species"][21, 21] = 2
+        with self.assertRaisesRegex(ValueError, "zero outside tree candidates"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_biome_code_before_uint8_wraparound(self):
         layers = sample_layers()
         layers["biome_code"] = layers["biome_code"].astype(np.uint16)
