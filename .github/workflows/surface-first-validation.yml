@@ -8,6 +8,8 @@ on:
   push:
     branches:
       - world/surface-first-rebuild
+      - integration/platform-architecture-baseline
+      - integration/core-worldgen-staging
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
