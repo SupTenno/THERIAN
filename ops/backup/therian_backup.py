@@ -925,6 +925,12 @@ def _cleanup_staging(
     ):
         return False
 
+    # shutil.rmtree is only resistant to symlink-swap attacks when its
+    # implementation uses the platform's fd-based traversal. On platforms
+    # without that guarantee, leave the private staging tree for manual cleanup
+    # rather than recursively deleting through a path that may have been swapped.
+    if not getattr(shutil.rmtree, "avoids_symlink_attacks", False):
+        return False
     try:
         shutil.rmtree(path)
     except OSError:
