@@ -12,7 +12,7 @@
 
 ## Единый источник версий и сборка
 
-Версии Java, Paper API, JUnit, WorldEdit и артефакта THERIAN plugin задаются в `gradle/libs.versions.toml`. Корневой Gradle composite build собирает `therian-core`, `therian-worldgen` и `therian-structures` одной командой, сохраняя самостоятельную сборку каждого модуля. См. [архитектуру платформы](docs/PLATFORM_ARCHITECTURE.md).
+Версии Java, Paper API, JUnit, WorldEdit и артефакта THERIAN plugin задаются в `gradle/libs.versions.toml`. Корневой Gradle aggregator через Wrapper 8.14.3 собирает независимые сборки `therian-core`, `therian-worldgen` и `therian-structures` одной командой, сохраняя самостоятельную сборку каждого модуля. См. [архитектуру платформы](docs/PLATFORM_ARCHITECTURE.md).
 
 ## Правила добавления зависимостей
 До включения библиотеки или плагина фиксировать точное имя и версию, официальный источник и лицензию, поддержку Paper 1.21.11 и Java 21, необходимость и альтернативы, транзитивные зависимости, влияние на обычного клиента, известные конфликты, обновление/удаление и runtime-проверку.
