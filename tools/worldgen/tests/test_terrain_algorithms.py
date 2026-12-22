@@ -105,7 +105,7 @@ class LakeMaskInvariantTests(unittest.TestCase):
         river = np.zeros(land.shape, dtype=bool)
         lakes = np.zeros(land.shape, dtype=bool)
         lakes[1:6, 1:6] = True
-        lakes[7:11, 7:11] = True
+        lakes[7:12, 7:12] = True
 
         self.assertTrue(lake_mask_invariants(land, river, lakes))
 
