@@ -12,13 +12,29 @@
   },
   "snapshot": {
     "create_command": [
-      "btrfs", "subvolume", "snapshot", "-r",
-      "{server_root}", "{snapshot_path}"
+      "btrfs",
+      "subvolume",
+      "snapshot",
+      "-r",
+      "{server_root}",
+      "{snapshot_path}"
     ],
     "remove_command": [
-      "btrfs", "subvolume", "delete", "{snapshot_path}"
+      "btrfs",
+      "subvolume",
+      "delete",
+      "{snapshot_path}"
     ],
-    "timeout_seconds": 180
+    "timeout_seconds": 180,
+    "verify_command": [
+      "btrfs",
+      "property",
+      "get",
+      "-ts",
+      "{snapshot_path}",
+      "ro"
+    ],
+    "verify_output_contains": "ro=true"
   },
   "profile_barrier_begin_command": "therian backup begin",
   "profile_barrier_status_command": "therian backup status",
