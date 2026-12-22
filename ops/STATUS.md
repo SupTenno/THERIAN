@@ -60,7 +60,7 @@
 
 ## Проверки CI и ограничения
 
-- Последний CI run `51118265646` для HEAD `b0c4d7800286e1da3598c21b08684b5503d33cf4`: Windows завершился failure до шагов, Ubuntu на момент проверки ещё ожидал runner; raw Jobs API обоих jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Ни тест fail-closed, ни полный набор не стартовали. Причина неназначения runner не установлена.
+- Последний CI run `51118364244` для HEAD `a827148e0ee7272f9c4a41e7f5d58660916cbcd8`: Ubuntu и Windows завершились failure до первого шага; raw Jobs API обоих jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Ни тест fail-closed, ни полный набор не стартовали. Причина неназначения runner не установлена.
 - Локальный запуск тестов не подтверждён: рабочая среда не смогла получить исходники с GitHub из-за недоступности DNS `github.com`.
 - Реальный restore drill на отдельном Paper 1.21.11 / Java 21 не проводился.
 - Performance baseline на целевом хосте не измерялась.
