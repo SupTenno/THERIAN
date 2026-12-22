@@ -20,4 +20,11 @@ class WeaponMasteryRulesTest {
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.damageMultiplier(101));
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.masteryFromHit(1, -1));
     }
+    @Test void masteryGainStopsAtCap() {
+        assertTrue(WeaponMasteryRules.canGain(99));
+        assertFalse(WeaponMasteryRules.canGain(100));
+        assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.canGain(-1));
+        assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.canGain(101));
+    }
+
 }
