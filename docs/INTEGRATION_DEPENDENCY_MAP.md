@@ -8,7 +8,7 @@
 ## Снимок состояния
 
 - 91 ветка; все возвращённые refs имеют `protected: false`.
-- 67 открытых Pull Request; все 67 находятся в Draft.
+- 68 открытых Pull Request; все 68 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -58,6 +58,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем |
 | #73 | `fix/schematic-validator-file-safety` → `fix/schematic-decompression-limits` | Ограничение распакованного объёма схем |
 | #76 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-pin-atomic-publish-current` | Атомарная публикация WorldGen bundle pins |
+| #77 | `fix/worldgen-pin-atomic-publish-current` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
 
@@ -127,8 +128,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/settlement-progress-validation-v2`
 - `fix/skill-menu-slot-layout`
 - `fix/ui-close-invalidates-menu-load`
-- `fix/worldgen-pin-atomic-publish`
-- `fix/worldgen-sidecar-bounded-read`
 - `integration/core-progression-ui`
 - `integration/repository-stabilization`
 - `main`
