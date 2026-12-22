@@ -22,7 +22,7 @@ The profile file and the player's inventory are separate persistence systems. Th
 
 ## 2. Implemented transaction model
 
-The following Bukkit-free components now exist:
+The following transaction components now exist (the state, record, journal and snapshot codec are Bukkit-free):
 
 - `TrainingTransactionState`: validates the only allowed forward transitions. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal.
 - `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, opaque before/after inventory snapshots, and last transition reason.
@@ -38,7 +38,7 @@ The journal enforces:
 - malformed schemas, mismatched file/record IDs, and non-regular journal paths fail closed;
 - terminal records are retained as evidence; there is no delete operation.
 
-`create`, `update`, `load`, and `findUnresolved` perform blocking file I/O. They must run off the Paper server thread, with one journal instance owned by a serialized storage executor. The journal does not store Bukkit objects. Snapshot encoding is intentionally opaque at this layer and still needs a separately versioned inventory-snapshot implementation.
+`create`, `update`, `load`, and `findUnresolved` perform blocking file I/O. They must run off the Paper server thread, with one journal instance owned by a serialized storage executor. The journal does not store Bukkit objects. Snapshot bytes use an independent format version; the journal treats them as opaque strings. Capture, comparison and deserialization through the Paper adapter must stay on the server thread.
 
 ## 3. Required transaction record
 
@@ -127,11 +127,12 @@ Implemented:
 - explicit transaction state enum and transition validation;
 - immutable Bukkit-free transaction record with source/resource consistency checks;
 - atomic per-transaction file journal with schema validation, immutable reservation evidence and unresolved-record scanning;
-- JUnit tests for transition rules, persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch and source/resource mismatch.
+- JUnit tests for transition rules, persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch and snapshot codec validation.
 
 Locally verified with Java 21:
 - source compilation for the state, record and journal classes;
-- standalone journal harness covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records.
+- standalone journal harness covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
+- snapshot codec and adapter contract harness using a local ItemStack stub. This verifies the codec and slot mapping, not Paper's actual NBT implementation.
 
 Not yet implemented or verified:
 - JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; GitHub Actions currently fails before executing steps);
