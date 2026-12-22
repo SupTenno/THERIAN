@@ -76,7 +76,7 @@ public final class SkillMenuService {
                 List.of("Каталог берётся из реестра игровых умений.",
                         "Требования проверяются по данным персонажа.")));
 
-        List<SkillDefinition> registeredSkills = skills.all();
+        List<SkillDefinition> registeredSkills = List.copyOf(skills.all());
         for (int index = 0; index < registeredSkills.size(); index++) {
             int slot = skillSlotForIndex(index);
             if (slot < 0) break;
