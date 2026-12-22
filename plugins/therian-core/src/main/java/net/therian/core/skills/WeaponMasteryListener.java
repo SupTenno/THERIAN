@@ -128,6 +128,10 @@ public final class WeaponMasteryListener implements Listener {
     }
 
     private WeaponHit resolveHit(EntityDamageByEntityEvent event) {
+        // Skill effects call LivingEntity#damage(amount, player), which exposes
+        // the player as the damager too. They must not count as weapon hits.
+        if (event.getDamager() instanceof Player direct
+                && direct.hasMetadata(SkillCombatService.SKILL_DAMAGE_METADATA)) return null;
         if (event.getDamager() instanceof Player direct) {
             WeaponFamily family = WeaponFamily.from(direct.getInventory().getItemInMainHand().getType());
             return family == null ? null : new WeaponHit(direct, family);
