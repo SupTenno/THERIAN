@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
     HEADER, build_cells, choose_spawn, export_bundle,
+    validate_lake_surface_levels,
 )
 
 
@@ -31,7 +32,7 @@ def sample_layers(size=32):
     river[15:18, 4:28] = True
     lake = np.zeros_like(land)
     lake[8:11, 8:11] = True
-    filled[lake] += 3.5
+    filled[lake] = float(np.max(height[lake]) + 3.5)
     accumulation = np.zeros((size, size), dtype=np.uint32)
     accumulation[centerline] = 5000
     tree = np.zeros_like(land)
@@ -117,6 +118,28 @@ class TerrainBundleTests(unittest.TestCase):
         qa = masks["river_lake_transition_qa"]
         self.assertEqual(qa["river_lake_boundary_pairs"], 0)
         self.assertTrue(qa["river_lake_water_columns_connected"])
+
+    def test_connected_lake_component_requires_one_water_surface_level(self):
+        layers = sample_layers()
+        layers["filled_height"][9, 9] += 1.0
+
+        with self.assertRaisesRegex(ValueError, "multiple water surface levels"):
+            build_cells(layers)
+
+    def test_separate_lakes_may_have_different_water_surface_levels(self):
+        lake = np.zeros((8, 8), dtype=bool)
+        lake[1:3, 1:3] = True
+        lake[5:7, 5:7] = True
+        water = np.zeros((8, 8), dtype=np.int32)
+        water[1:3, 1:3] = 12
+        water[5:7, 5:7] = 18
+
+        qa = validate_lake_surface_levels(lake, water)
+
+        self.assertTrue(qa["lake_surfaces_level"])
+        self.assertEqual(qa["lake_surface_components"], 2)
+        self.assertEqual(qa["lake_surface_nonflat_components"], 0)
+        self.assertEqual(qa["lake_surface_max_internal_step"], 0)
 
     def test_dry_land_shoreline_must_be_above_ocean_water(self):
         layers = sample_layers()
