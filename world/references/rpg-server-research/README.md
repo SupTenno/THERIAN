@@ -220,4 +220,4 @@
 
 - `66-bridge-bank-endpoint-validation.md` — проверка береговых концов LineString bridge span по raster land mask.
 
-- `67-bridge-approach-connectivity-contract.md` — контракт двух береговых подходов и проверки их связи с дорогами по walkable mask.
+- `67-bridge-approach-connectivity-contract.md` — контракт двух береговых подходов и проверки их связи с дорогами по walkable mask; повторная проверка выявила и исправила пропущенную инициализацию bridge ID, добавлены проверки дублирующихся ID и некорректных координат.
