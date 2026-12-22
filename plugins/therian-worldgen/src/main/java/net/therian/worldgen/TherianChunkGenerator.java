@@ -67,7 +67,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
                 for (int depth = 1; depth <= 3 && groundY - depth > minY; depth++) {
                     chunkData.setBlock(x, groundY - depth, z, filler);
                 }
-                if ((flags & WorldGenData.FLAG_TREE) != 0 && !wet) {
+                // ChunkData uses chunk-local coordinates. The source raster's
+                // safety margin is not sufficient when the raster origin is not
+                // aligned to a 16-block chunk boundary, so enforce the footprint
+                // here as well before writing a tree canopy.
+                if ((flags & WorldGenData.FLAG_TREE) != 0 && !wet
+                        && isTreeFootprintInsideChunk(x, z)) {
                     placeTree(chunkData, x, groundY + 1, z, data.treeSpeciesAt(worldX, worldZ), random, maxY);
                 }
             }
@@ -110,6 +115,11 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
+    }
+
+    static boolean isTreeFootprintInsideChunk(int x, int z) {
+        // The largest canopy radius is two blocks in every horizontal direction.
+        return x >= 2 && x <= 13 && z >= 2 && z <= 13;
     }
 
     private static Material surfaceMaterial(int biome, boolean wet) {
