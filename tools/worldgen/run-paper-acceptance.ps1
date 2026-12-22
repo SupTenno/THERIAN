@@ -20,7 +20,7 @@ function Assert-Version {
     Write-Host $output.Trim()
 }
 
-$repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..\..")).Path
+$repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $repo
 foreach ($path in @("tools/worldgen/requirements.txt","tools/worldgen/export_terrain_bundle.py","plugins/therian-worldgen","plugins/therian-structures")) {
     if (-not (Test-Path (Join-Path $repo $path))) { throw "Repository file is missing: $path" }
@@ -146,7 +146,7 @@ max-tick-time=60000
 worlds:
   therian:
     generator: THERIANWorldGen
-"@ | Set-Content -Path (Join-Path $serverRoot "bukkit.yml") -Encoding utf8
+"@ | Set-Content -Path (Join-Path $serverRoot "bukkit.yml") -Encoding ascii
 
 Write-Host ""
 Write-Host "[7/7] Start Paper and run in-game acceptance"
