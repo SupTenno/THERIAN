@@ -16,16 +16,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
-from region_contract import region_features_by_id
+from region_contract import REGION_SPECS, region_features_by_id
 
 SIZE = 1200
-REGIONS = (
-    ("REG-NORTH-FORESTS", "Северные леса", "minecraft:taiga"),
-    ("REG-EAST-HIGHLANDS", "Восточные нагорья", "minecraft:windswept_hills"),
-    ("REG-WEST-VALLEYS", "Западные долины", "minecraft:forest"),
-    ("REG-CENTRAL-PLAINS", "Центральные равнины", "minecraft:plains"),
-    ("REG-SOUTH-COAST", "Южные прибрежные леса", "minecraft:birch_forest"),
-)
+REGIONS = REGION_SPECS
 NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
 
