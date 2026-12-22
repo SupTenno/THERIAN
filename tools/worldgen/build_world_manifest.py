@@ -121,6 +121,22 @@ def validate_manifest(manifest: dict[str, Any]) -> list[str]:
     }
     if not isinstance(quality, dict) or quality_fields - quality.keys():
         errors.append("quality must contain all required QA fields")
+    else:
+        if not isinstance(quality["all_land_cells_have_drainage"], bool):
+            errors.append("quality.all_land_cells_have_drainage must be boolean")
+        if not isinstance(quality["river_mouths_reach_coast"], bool):
+            errors.append("quality.river_mouths_reach_coast must be boolean")
+        if (not isinstance(quality["uphill_flow_violations"], int)
+                or isinstance(quality["uphill_flow_violations"], bool)
+                or quality["uphill_flow_violations"] < 0):
+            errors.append("quality.uphill_flow_violations must be a non-negative integer")
+        for key in ("buildability_status", "spatial_status"):
+            if not isinstance(quality[key], str):
+                errors.append(f"quality.{key} must be a string")
+        if (not isinstance(quality["paper_bundle_format_version"], int)
+                or isinstance(quality["paper_bundle_format_version"], bool)
+                or quality["paper_bundle_format_version"] < 1):
+            errors.append("quality.paper_bundle_format_version must be a positive integer")
     if manifest["status"] != "candidate_only":
         errors.append("Manifest status must remain candidate_only until world approval")
     return errors
