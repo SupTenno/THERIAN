@@ -28,3 +28,6 @@
 ## Ограничения
 
 Контракт проверяет геометрию, нужную текущему rasterizer, но не выполняет полную топологическую проверку самопересечений и взаимных пересечений полигонов. Для этого нужен отдельный геометрический QA. Runtime worldgen и Paper smoke test остаются отдельными gate.
+
+
+Дополнительный аудит взаимных пересечений природных регионов и выхода их вершин за контур континента см. в [48-natural-region-continent-topology-and-raster-qa.md](48-natural-region-continent-topology-and-raster-qa.md). Для raster-level QA генератор теперь публикует отдельные счётчики overlap, uncovered и polygon cells outside land.
