@@ -386,6 +386,62 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     return destination
 
 
+
+def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
+    if keep < 1:
+        raise BackupError("Параметр --keep должен быть не меньше 1.")
+    directory = directory.expanduser()
+    if directory.is_symlink():
+        raise BackupError("Каталог резервных копий не должен быть символической ссылкой.")
+    directory = directory.resolve(strict=True)
+    if not directory.is_dir():
+        raise BackupError("Путь резервных копий должен быть каталогом.")
+
+    verified: list[tuple[datetime, Path]] = []
+    skipped: list[str] = []
+    for candidate in sorted(directory.iterdir(), key=lambda item: item.name):
+        if candidate.suffix.lower() != ".zip":
+            continue
+        if candidate.is_symlink() or not candidate.is_file():
+            skipped.append(candidate.name)
+            continue
+        try:
+            manifest = verify_archive(candidate)
+            created = datetime.fromisoformat(manifest["created_utc"])
+            if created.tzinfo is None:
+                raise ValueError("created_utc must include timezone")
+            verified.append((created, candidate))
+        except (BackupError, OSError, KeyError, TypeError, ValueError):
+            skipped.append(candidate.name)
+
+    verified.sort(key=lambda item: (item[0], item[1].name), reverse=True)
+    obsolete = [path for _, path in verified[keep:]]
+    removed: list[str] = []
+    if apply:
+        for candidate in obsolete:
+            # Verify again immediately before deletion; never delete an archive
+            # that has changed or become a symlink since the inventory pass.
+            if candidate.is_symlink() or not candidate.is_file():
+                skipped.append(candidate.name)
+                continue
+            try:
+                verify_archive(candidate)
+            except (BackupError, OSError):
+                skipped.append(candidate.name)
+                continue
+            candidate.unlink()
+            removed.append(candidate.name)
+
+    return {
+        "verified_count": len(verified),
+        "kept": [path.name for _, path in verified[:keep]],
+        "would_remove": [path.name for path in obsolete],
+        "removed": removed,
+        "skipped": skipped,
+        "applied": apply,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Резервное копирование остановленного сервера THERIAN.")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -402,6 +458,11 @@ def build_parser() -> argparse.ArgumentParser:
     restore = commands.add_parser("restore", help="Восстановить архив в новый каталог.")
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--destination", type=Path, required=True)
+
+    prune = commands.add_parser("prune", help="Показать или удалить старые проверенные архивы.")
+    prune.add_argument("--directory", type=Path, required=True)
+    prune.add_argument("--keep", type=int, required=True, help="Сколько последних проверенных архивов сохранить.")
+    prune.add_argument("--apply", action="store_true", help="Фактически удалить старые проверенные архивы; без флага только показать план.")
     return parser
 
 
@@ -419,6 +480,9 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "restore":
             target = restore_backup(args.archive, args.destination)
             print(f"Восстановление завершено: {target}")
+        elif args.command == "prune":
+            result = prune_backups(args.directory, args.keep, args.apply)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     except (BackupError, OSError, zipfile.BadZipFile) as exc:
         print(f"Ошибка: {exc}", file=sys.stderr)
