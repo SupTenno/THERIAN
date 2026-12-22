@@ -20,6 +20,7 @@ from therian_backup import (
     prune_backups,
     restore_backup,
     verify_archive,
+    _safe_relative_path,
 )
 
 
@@ -417,6 +418,22 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             verify_archive(bad_archive)
 
+
+    def test_rejects_windows_invalid_characters_and_extended_device_names(self):
+        invalid_paths = (
+            "plugins/bad?name.yml",
+            "plugins/bad*name.yml",
+            "plugins/bad<name>.yml",
+            "plugins/bad|name.yml",
+            'plugins/bad"name.yml',
+            "plugins/control\x1fname.yml",
+            "plugins/COM¹.log",
+            "plugins/LPT³",
+            "plugins/CONIN$.txt",
+        )
+        for path in invalid_paths:
+            with self.subTest(path=path), self.assertRaises(BackupError):
+                _safe_relative_path(path)
 
     def test_refuses_symlink_output_path(self):
         target = self.root / "actual-target.zip"
