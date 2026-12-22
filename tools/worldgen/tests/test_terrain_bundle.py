@@ -40,6 +40,36 @@ def sample_layers(size=32):
     biome[~land] = 0
     species = np.zeros((size, size), dtype=np.uint8)
     species[tree] = 1
+
+    # Keep the baseline fixture physically consistent: dry bank tops must not
+    # sit below adjacent ocean, river or lake water surfaces.
+    nearest = np.indices(land.shape)
+    from scipy.ndimage import distance_transform_edt
+    nearest = distance_transform_edt(
+        ~centerline, return_distances=False, return_indices=True
+    )
+    river_water = np.rint(filled[nearest[0], nearest[1]]).astype(np.int32)
+    water_levels = np.full(land.shape, np.iinfo(np.int32).min, dtype=np.int32)
+    water_levels[~land] = 0
+    water_levels[river] = river_water[river]
+    water_levels[lake] = np.rint(filled[lake]).astype(np.int32)
+    dry = land & ~river & ~lake
+    bank_floor = np.full(land.shape, np.iinfo(np.int32).min, dtype=np.int32)
+    for dry_slice, wet_slice in (
+        ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+        ((slice(1, None), slice(None)), (slice(None, -1), slice(None))),
+        ((slice(None), slice(None, -1)), (slice(None), slice(1, None))),
+        ((slice(None), slice(1, None)), (slice(None), slice(None, -1))),
+    ):
+        pairs = dry[dry_slice] & (~land | river | lake)[wet_slice]
+        target = bank_floor[dry_slice]
+        target[pairs] = np.maximum(target[pairs], water_levels[wet_slice][pairs])
+    has_water_neighbor = bank_floor != np.iinfo(np.int32).min
+    height[has_water_neighbor] = np.maximum(
+        height[has_water_neighbor], bank_floor[has_water_neighbor].astype(np.float32)
+    )
+    filled[dry] = np.maximum(filled[dry], height[dry])
+
     return {
         "land": land, "height": height, "filled_height": filled,
         "river_mask": river, "lake_mask": lake, "river_centerline": centerline,
