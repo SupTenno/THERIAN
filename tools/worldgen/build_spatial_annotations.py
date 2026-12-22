@@ -7,14 +7,9 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.special import expit
 
+from region_contract import REGION_IDS, region_features_by_id
+
 SIZE=1200
-REGION_IDS=(
-    "REG-NORTH-FORESTS",
-    "REG-EAST-HIGHLANDS",
-    "REG-WEST-VALLEYS",
-    "REG-CENTRAL-PLAINS",
-    "REG-SOUTH-COAST",
-)
 
 def polygon_centroid(ring):
     pts=ring[:-1] if ring[0]==ring[-1] else ring
@@ -91,6 +86,7 @@ def main():
     data=np.load(args.layers)
     land=data["land"].astype(bool); river=data["river_mask"].astype(bool); lake=data["lake_mask"].astype(bool)
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
+    region_features_by_id(atlas)
     freshwater=river|lake
     water_dist=distance_transform_edt(~freshwater)
     coast_dist=distance_transform_edt(land)
@@ -103,18 +99,10 @@ def main():
     settle_score=expit((0.07-slope)*65)*water_score*elevation_score
     settle_score[~habitable]=0
     features=[]
-    regions=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="natural_region"]
+    region_features = region_features_by_id(atlas)
     region_index_by_id={rid:index for index,rid in enumerate(REGION_IDS)}
-    atlas_region_ids={f.get("properties",{}).get("id") for f in regions}
-    missing_regions=set(REGION_IDS)-atlas_region_ids
-    extra_regions=atlas_region_ids-set(REGION_IDS)
-    if missing_regions or extra_regions:
-        raise ValueError(
-            f"Natural region IDs do not match the generator schema; "
-            f"missing={sorted(missing_regions)}, extra={sorted(extra_regions)}"
-        )
-    for reg in regions:
-        rid=reg["properties"]["id"]
+    for rid in REGION_IDS:
+        reg = region_features[rid]
         # Reuse existing atlas polygons as natural-region boundaries.
         features.append({"type":"Feature","properties":{"id":rid,"annotation":"natural_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":reg["geometry"]})
         mask=data["region_id"]==region_index_by_id[rid]
