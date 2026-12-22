@@ -22,7 +22,10 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class WeaponMasteryListener implements Listener {
@@ -64,14 +67,20 @@ public final class WeaponMasteryListener implements Listener {
         // while its own persisted snapshot is still loading.
         mastery.remove(id);
         awardGate.clearPrefix(id + ":");
-        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
-            if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> {
             if (error != null) {
-                logger.warning("Could not load weapon mastery for " + id + ": " + error.getMessage());
-                return;
+                logger.log(Level.WARNING, "Could not load weapon mastery for " + id, unwrap(error));
             }
-            mastery.put(id, profile.weaponMastery());
-        }));
+            runOnServer(() -> {
+                if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+                if (error != null) return;
+                if (profile == null) {
+                    logger.warning("Could not load weapon mastery for " + id + ": profile snapshot was empty");
+                    return;
+                }
+                mastery.put(id, profile.weaponMastery());
+            });
+        });
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -128,19 +137,25 @@ public final class WeaponMasteryListener implements Listener {
                 throttleKey, session, System.nanoTime(), MASTERY_GAIN_COOLDOWN_NANOS)) return;
 
         profiles.addWeaponMastery(id, hit.player().getName(), hit.family().id(), 1)
-                .whenComplete((updated, error) -> runOnServer(() -> {
-                    // Release/confirm the reservation before checking the connection:
-                    // a failed write must be retryable, while a stale session must
-                    // never alter a reservation owned by a newer connection.
-                    awardGate.complete(
-                            throttleKey, session, System.nanoTime(), error == null);
+                .whenComplete((updated, error) -> {
                     if (error != null) {
-                        logger.warning("Could not save weapon mastery for " + id + ": " + error.getMessage());
-                        return;
+                        logger.log(Level.WARNING, "Could not save weapon mastery for " + id, unwrap(error));
                     }
-                    if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
-                    mastery.put(id, updated.weaponMastery());
-                }));
+                    runOnServer(() -> {
+                        // Release/confirm the reservation before checking the connection:
+                        // a failed write must be retryable, while a stale session must
+                        // never alter a reservation owned by a newer connection.
+                        awardGate.complete(
+                                throttleKey, session, System.nanoTime(), error == null);
+                        if (error != null) return;
+                        if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+                        if (updated == null) {
+                            logger.warning("Could not save weapon mastery for " + id + ": update result was empty");
+                            return;
+                        }
+                        mastery.put(id, updated.weaponMastery());
+                    });
+                });
     }
 
     @EventHandler
@@ -199,8 +214,17 @@ public final class WeaponMasteryListener implements Listener {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
-            logger.warning("Could not schedule weapon mastery callback: " + exception.getMessage());
+            logger.log(Level.WARNING, "Could not schedule weapon mastery callback", exception);
         }
+    }
+
+    private static Throwable unwrap(Throwable error) {
+        Throwable current = error;
+        while ((current instanceof CompletionException || current instanceof ExecutionException)
+                && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     /**
