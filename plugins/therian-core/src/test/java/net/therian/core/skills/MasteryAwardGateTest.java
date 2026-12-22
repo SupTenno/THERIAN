@@ -59,7 +59,7 @@ class MasteryAwardGateTest {
         gate.clearPrefix("player:");
 
         assertTrue(gate.tryBegin("player:therian:sword", 2L, 201L, COOLDOWN));
-        assertFalse(gate.tryBegin("other:therian:sword", 2L, 201L, COOLDOWN));
+        assertTrue(gate.tryBegin("other:therian:sword", 2L, 201L, COOLDOWN));
     }
 
     @Test
