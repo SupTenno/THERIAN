@@ -258,6 +258,46 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         self.assertEqual(by_start[(2, 2)]["class"], "tributary")
         self.assertEqual(by_start[(3, 2)]["class"], "major")
 
+    def test_randomized_river_segments_cover_each_stream_edge_exactly_once(self):
+        for seed in range(20):
+            with self.subTest(seed=seed):
+                rng = np.random.default_rng(seed)
+                land = np.zeros((32, 32), dtype=bool)
+                land[1:-1, 1:-1] = True
+                elevation = rng.normal(0.0, 12.0, land.shape).astype(np.float32)
+
+                _, parent, order = priority_flood(elevation, land)
+                accumulation = drainage_accumulation(parent, order, land)
+                threshold = int(rng.integers(1, 40))
+                stream, features = trace_rivers(
+                    accumulation, parent, land,
+                    threshold=threshold, major_threshold=1000,
+                )
+
+                expected_edges = set()
+                for z, x in zip(*np.nonzero(stream)):
+                    parent_index = int(parent[z, x])
+                    if parent_index >= 0:
+                        parent_z, parent_x = divmod(parent_index, land.shape[1])
+                        if stream[parent_z, parent_x]:
+                            expected_edges.add(((x, z), (parent_x, parent_z)))
+
+                actual_edges = []
+                for feature in features:
+                    coordinates = feature["geometry"]["coordinates"]
+                    self.assertGreaterEqual(len(coordinates), 2)
+                    for first, second in zip(coordinates, coordinates[1:]):
+                        x, z = first
+                        parent_x, parent_z = second
+                        self.assertEqual(
+                            int(parent[z, x]),
+                            parent_z * land.shape[1] + parent_x,
+                        )
+                        actual_edges.append((tuple(first), tuple(second)))
+
+                self.assertEqual(len(actual_edges), len(set(actual_edges)))
+                self.assertEqual(set(actual_edges), expected_edges)
+
     def test_traced_river_segments_from_priority_flood_reach_coastal_outlets(self):
         land = np.zeros((24, 24), dtype=bool)
         land[1:23, 1:23] = True
