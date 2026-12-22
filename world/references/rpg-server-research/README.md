@@ -186,3 +186,5 @@
 - `52-hydrology-land-boundary-audit.md` — проверка семи гидрологических кандидатов и atlas rivers относительно draft continent outline v0.3.
 
 - `52-hydrology-coastline-crosscheck.md` — положение семи hydrology candidates относительно чернового coastline outline v0.3.
+
+- `53-continent-outline-geometry-integrity.md` — замыкание, нулевые рёбра, самопересечения и площадь draft outline v0.3.
