@@ -123,18 +123,18 @@ the two-block-safe spawn column, the final 1–4 layer bedrock profile, world-he
 compatibility, complete representative ocean/river/lake water columns, a safely
 placed tree (trunk and matching foliage),
 and shoreline validation for dry land adjacent to ocean, rivers and lakes.
-The exporter rejects any shoreline bank below its neighboring water surface and
-It also verifies that the supplied `depression_depth` raster equals
-`max(filled_height - height, 0)` within a small floating-point tolerance, so
-the depression signal cannot silently disagree with the terrain used for
-drainage and lake extraction.
-records per-water-body boundary counts and minimum bank clearances in bundle
-metadata. The runtime acceptance pipeline requires zero submerged dry-bank
-pairs. It also rejects a connected lake component
-whose exported water blocks contain more than one surface level; separate lakes
-may still have different levels. River centreline levels are checked against the D8 parent graph as well:
-the exported block-level water surface may stay flat or descend downstream,
-but must never step upward. It also checks a 9x9 grid distributed across the complete source raster. Grid points also
+The exporter rejects any shoreline bank below its neighboring water surface,
+checks that the supplied `depression_depth` raster equals
+`max(filled_height - height, 0)` within an absolute floating-point tolerance,
+and reports depression-cell count and maximum depth in bundle metadata.
+This prevents the depression signal used by lake extraction and QA from
+silently disagreeing with the terrain and filled-height rasters. The runtime
+acceptance pipeline requires zero submerged dry-bank pairs. It also rejects a
+connected lake component whose exported water blocks contain more than one
+surface level; separate lakes may still have different levels. River centreline
+levels are checked against the D8 parent graph: the exported block-level water
+surface may stay flat or descend downstream, but must never step upward.
+It also checks a 9x9 grid distributed across the complete source raster. Grid points also
 check the surface, three filler layers, stone foundation and biome mapping. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
