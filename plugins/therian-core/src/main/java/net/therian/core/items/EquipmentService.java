@@ -49,8 +49,13 @@ public final class EquipmentService {
         if (definition != null) equipped.put(slot, definition);
     }
 
-    public record CharacterStats(int strength, int vitality, int agility, int intelligence) {
-        public int get(CharacterAttribute attribute) {
+    public record CharacterStats(long strength, long vitality, long agility, long intelligence) {
+        /** Source-compatible constructor for callers using integer base stats. */
+        public CharacterStats(int strength, int vitality, int agility, int intelligence) {
+            this((long) strength, vitality, agility, intelligence);
+        }
+
+        public long get(CharacterAttribute attribute) {
             return switch (attribute) {
                 case STRENGTH -> strength;
                 case VITALITY -> vitality;
