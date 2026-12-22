@@ -20,7 +20,7 @@ python tools/worldgen/export_terrain_bundle.py
 The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
 sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
 candidate and feature counts. The Paper plugin verifies the sidecar before loading
-the bundle; do not copy the bundle without its matching checksum file.
+the bundle; do not copy the bundle without its matching checksum file. The sidecar is capped at 256 bytes and opened through a non-symlink file descriptor; malformed UTF-8 is rejected.
 
 ## Build the plugin
 
@@ -56,12 +56,16 @@ room for a water block above a wet surface. The Paper generator also clamps
 terrain below the exclusive world ceiling so at least one air block remains.
 
 When a world first selects this generator, the plugin stores
-`therian-worldgen.bundle.sha256` in that world's folder. The pin prevents a
-server restart from combining chunks whose noise stage used one bundle with a
-surface or bedrock stage generated from another bundle. If the bundle digest
-changes, the plugin refuses to provide the generator for that world. Use a new
-world folder for a different terrain bundle; do not delete or rewrite the pin
-for a world that already contains generated chunks. Include the pin file in
+`therian-worldgen.bundle.sha256` in that world's folder. The pin is first written
+and flushed to a temporary file, then published with an exclusive hard-link
+creation. A crash during the temporary write cannot leave a partially written
+final pin, and concurrent initializers cannot silently replace each other's
+digest. The pin also prevents a restart from combining chunks generated from
+different bundles. The world filesystem must support hard-link creation; if it
+does not, WorldGen fails closed instead of creating an unsafe pin. If the bundle
+digest changes, the plugin refuses to provide the generator for that world. Use
+a new world folder for a different terrain bundle; do not delete or rewrite the
+pin for a world that already contains generated chunks. Include the pin file in
 world backups.
 
 Bundle pin validation also rejects an unsafe `region` storage path on
@@ -70,6 +74,11 @@ A symlink or non-directory at `region` is refused before the generator is
 returned; this prevents an already-pinned world's chunk storage from being
 redirected after initial setup. The world folder itself and the pin file are
 also required to be non-symlink paths.
+
+The pin is part of the world backup contract. A restored world is accepted only
+when its copied pin matches the exact terrain bundle digest; a different bundle
+is refused even if the region files and pin were copied together.
+
 
 World folder names are validated as a single direct-child path component before
 any directory is created. Absolute paths, blank names, nested paths and
@@ -181,11 +190,3 @@ surroundings in Minecraft before promoting the result.
 При первом создании pin плагин теперь проверяет папку `region`. Если pin отсутствует, а в ней уже есть файлы регионов, загрузка отклоняется: это может быть мир, ранее созданный другой версией terrain bundle. Пустая папка `region` допускается для нового мира. Символическая ссылка или объект неправильного типа на месте каталога регионов также отклоняются. Это предотвращает молчаливое продолжение старого мира с новой картой; автоматическая миграция старых миров не выполняется.
 
 Добавлены тесты для нового мира с пустым каталогом регионов, старого мира с существующим region-файлом и небезопасного symlink-каталога.
-New world pins are written to a temporary file in the world folder, flushed
-through the file channel, and moved into place only after the complete digest
-has been written. A competing initializer cannot replace an existing pin with
-a different digest; leftover temporary files are cleaned up on normal failure.
-
-The pin is part of the world backup contract. A restore is accepted only when
-the copied pin matches the exact terrain bundle digest; a different bundle is
-refused even if the region files and pin were copied together.
