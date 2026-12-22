@@ -89,12 +89,23 @@ class WorldGenDataTest {
     }
 
     @Test
+    void acceptsSpawnWithExactlyTwoClearBlocksAtWorldCeiling() throws IOException {
+        Path file = writeBundle(true, true);
+        long spawnCellOffset = 44L + (5L * 16L + 5L) * 8L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(spawnCellOffset);
+            random.writeShort(254); // sea level 63 + ground offset 254 = Y 317; Y 318 and 319 remain inside the world.
+        }
+        assertEquals(317, WorldGenData.load(file).spawnGroundY());
+    }
+
+    @Test
     void rejectsSpawnWithoutTwoBlockPlayerClearance() throws IOException {
         Path file = writeBundle(true, true);
         long spawnCellOffset = 44L + (5L * 16L + 5L) * 8L;
         try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
             random.seek(spawnCellOffset);
-            random.writeShort(254); // sea level 63 + ground offset 254 = Y 317; Y 320 is outside the world.
+            random.writeShort(255); // ground Y=318; the second clear block would be at maxY=320.
         }
         assertThrows(IOException.class, () -> WorldGenData.load(file));
     }
