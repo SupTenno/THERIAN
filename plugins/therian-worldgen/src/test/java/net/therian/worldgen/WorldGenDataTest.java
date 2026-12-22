@@ -185,6 +185,17 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsTreeSpeciesWithoutTreeCandidateFlag() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        int dryLandIndex = 5 * 16 + 5;
+        bytes[44 + dryLandIndex * 8 + 6] = 1;
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
     void rejectsTreeCandidateOutsideDryLand() throws IOException {
         Path bundle = writeBundle(true, true);
         byte[] bytes = Files.readAllBytes(bundle);
