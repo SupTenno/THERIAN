@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
 final class SettlementPlacementService {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
     private static final int MAX_PLACEMENTS = 12;
+    private static final long MAX_PLAN_FILE_BYTES = 1L * 1024L * 1024L;
     private static final long MAX_SCHEMATIC_BYTES = 16L * 1024L * 1024L;
     private static final long MAX_PLAN_BLOCKS = 80_000L;
     private static final long MAX_SINGLE_VOLUME = 20_000L;
@@ -67,7 +68,13 @@ final class SettlementPlacementService {
             File directory = plugin.getPlansDirectory().getCanonicalFile();
             planFile = new File(directory, planId + ".json").getCanonicalFile();
             if (!planFile.getParentFile().equals(directory) || !planFile.isFile()) {
+                activePlayers.remove(player.getUniqueId());
                 player.sendMessage(ChatColor.RED + "План поселения не найден: " + planId);
+                return;
+            }
+            if (planFile.length() <= 0 || planFile.length() > MAX_PLAN_FILE_BYTES) {
+                activePlayers.remove(player.getUniqueId());
+                player.sendMessage(ChatColor.RED + "Размер JSON-плана должен быть от 1 байта до 1 MiB.");
                 return;
             }
         } catch (IOException exception) {
@@ -80,7 +87,7 @@ final class SettlementPlacementService {
         final List<Placement> placements;
         try {
             placements = readPlan(planFile, player.getWorld());
-        } catch (IOException | IllegalArgumentException exception) {
+        } catch (IOException | RuntimeException exception) {
             activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "План отклонён: " + exception.getMessage());
             return;
@@ -122,6 +129,16 @@ final class SettlementPlacementService {
         if (siteId.isBlank()) {
             throw new IllegalArgumentException("site_id не должен быть пустым");
         }
+        JsonObject qa = root.has("qa") && root.get("qa").isJsonObject()
+                ? root.getAsJsonObject("qa") : null;
+        if (qa == null
+                || !requiredTrue(qa, "all_footprints_inside_terrain")
+                || !requiredTrue(qa, "all_footprints_inside_site_radius")
+                || !requiredTrue(qa, "all_placements_non_overlapping")
+                || !requiredTrue(qa, "roads_avoid_building_footprints")
+                || !requiredTrue(qa, "all_roads_inside_site_radius")) {
+            throw new IllegalArgumentException("QA плана не подтверждает границы, пересечения и дорожные коридоры");
+        }
         JsonArray array = requiredArray(root, "placements");
         if (array.size() < 1 || array.size() > MAX_PLACEMENTS) {
             throw new IllegalArgumentException("число построек должно быть от 1 до " + MAX_PLACEMENTS);
@@ -150,6 +167,12 @@ final class SettlementPlacementService {
             int width = requiredInt(item, "width");
             int length = requiredInt(item, "length");
             int rotation = optionalInt(item, "rotation", 0);
+            JsonObject terrain = item.has("terrain") && item.get("terrain").isJsonObject()
+                    ? item.getAsJsonObject("terrain") : null;
+            if (terrain == null || requiredInt(terrain, "min_height") != requiredInt(terrain, "max_height")) {
+                throw new IllegalArgumentException("для безопасной посадки пока принимаются только ровные footprint-ы: "
+                        + placementId);
+            }
             if (width < 1 || width > 64 || length < 1 || length > 64) {
                 throw new IllegalArgumentException("недопустимый footprint у " + placementId);
             }
@@ -192,6 +215,12 @@ final class SettlementPlacementService {
         double half = world.getWorldBorder().getSize() / 2.0;
         return bounds.minX >= center.getX() - half && bounds.maxX < center.getX() + half
                 && bounds.minZ >= center.getZ() - half && bounds.maxZ < center.getZ() + half;
+    }
+
+    private static boolean requiredTrue(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value != null && value.isJsonPrimitive()
+                && value.getAsJsonPrimitive().isBoolean() && value.getAsBoolean();
     }
 
     private static JsonArray requiredArray(JsonObject object, String key) {
