@@ -105,11 +105,15 @@ class TherianBackupTests(unittest.TestCase):
 
     def test_verify_detects_sha256_mismatch(self):
         self.make_backup()
-        with zipfile.ZipFile(self.archive, "a") as zf:
-            # Duplicate names are intentionally rejected before content validation.
-            zf.writestr("world/level.dat", b"tampered")
-        with self.assertRaises(BackupError):
-            verify_archive(self.archive)
+        tampered = self.root / "tampered.zip"
+        with zipfile.ZipFile(self.archive, "r") as source, zipfile.ZipFile(tampered, "w") as target:
+            for info in source.infolist():
+                data = source.read(info)
+                if info.filename == "world/level.dat":
+                    data = b"tampered-world-state"
+                target.writestr(info, data)
+        with self.assertRaisesRegex(BackupError, "SHA-256"):
+            verify_archive(tampered)
 
     def test_rejects_path_traversal(self):
         self.make_backup()
