@@ -120,7 +120,12 @@ def _open_source_file(
     ) != expected_identity:
         raise BackupError(f"Исходный файл был заменён после обхода дерева: {path.name}")
 
-    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
     try:
         descriptor = os.open(path, flags)
     except OSError as exc:
@@ -148,6 +153,126 @@ def _open_source_file(
     finally:
         if descriptor >= 0:
             os.close(descriptor)
+
+
+def _open_source_file_from_root(
+    source: Path,
+    source_identity: tuple[int, int],
+    relative: str,
+    directory_identities: dict[str, tuple[int, int]],
+    expected_file_identity: tuple[int, int, int, int, int],
+) -> tuple[Any, os.stat_result]:
+    """Open a source file through verified parent directory descriptors on POSIX."""
+    safe_path = _safe_relative_path(relative)
+    if os.name != "posix":
+        return _open_source_file(
+            source.joinpath(*safe_path.parts), expected_file_identity
+        )
+    if (
+        not getattr(os, "O_DIRECTORY", 0)
+        or not getattr(os, "O_NOFOLLOW", 0)
+        or os.open not in os.supports_dir_fd
+    ):
+        raise BackupError(
+            "Эта POSIX-система не поддерживает безопасное чтение исходных файлов "
+            "через directory descriptors; резервное копирование отменено."
+        )
+
+    directory_flags = (
+        os.O_RDONLY
+        | os.O_DIRECTORY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    file_flags = (
+        os.O_RDONLY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    root_fd = -1
+    current_fd = -1
+    file_fd = -1
+    try:
+        root_fd = os.open(source, directory_flags)
+        current_fd = root_fd
+        root_info = os.fstat(root_fd)
+        if (
+            _is_link_or_reparse_point(root_info)
+            or not stat.S_ISDIR(root_info.st_mode)
+            or (root_info.st_dev, root_info.st_ino) != source_identity
+        ):
+            raise BackupError("Корневой каталог исходного сервера был заменён перед чтением файла.")
+
+        parent_parts = safe_path.parts[:-1]
+        relative_parts: list[str] = []
+        for part in parent_parts:
+            relative_parts.append(part)
+            directory_relative = "/".join(relative_parts)
+            expected_directory = directory_identities.get(directory_relative)
+            if expected_directory is None:
+                raise BackupError(
+                    f"Каталог не был зарегистрирован при обходе исходного дерева: "
+                    f"{directory_relative}"
+                )
+            child_fd = -1
+            try:
+                child_fd = os.open(part, directory_flags, dir_fd=current_fd)
+                child_info = os.fstat(child_fd)
+                if (
+                    _is_link_or_reparse_point(child_info)
+                    or not stat.S_ISDIR(child_info.st_mode)
+                    or (child_info.st_dev, child_info.st_ino) != expected_directory
+                ):
+                    raise BackupError(
+                        f"Каталог исходного сервера был заменён перед чтением файла: "
+                        f"{directory_relative}"
+                    )
+                previous_fd = current_fd
+                current_fd = child_fd
+                child_fd = -1
+                if previous_fd != root_fd:
+                    os.close(previous_fd)
+            finally:
+                if child_fd >= 0:
+                    os.close(child_fd)
+
+        try:
+            file_fd = os.open(safe_path.name, file_flags, dir_fd=current_fd)
+        except OSError as exc:
+            raise BackupError(
+                f"Не удалось безопасно открыть исходный файл {relative}: {exc}"
+            ) from exc
+        opened_info = os.fstat(file_fd)
+        opened_identity = (
+            opened_info.st_dev,
+            opened_info.st_ino,
+            opened_info.st_size,
+            opened_info.st_mtime_ns,
+            opened_info.st_ctime_ns,
+        )
+        if (
+            _is_link_or_reparse_point(opened_info)
+            or not stat.S_ISREG(opened_info.st_mode)
+            or opened_identity != expected_file_identity
+        ):
+            raise BackupError(
+                f"Исходный файл был заменён после обхода дерева: {relative}"
+            )
+        stream = os.fdopen(file_fd, "rb")
+        file_fd = -1
+        return stream, opened_info
+    except OSError as exc:
+        raise BackupError(
+            f"Не удалось безопасно пройти исходный путь {relative}: {exc}"
+        ) from exc
+    finally:
+        if file_fd >= 0:
+            os.close(file_fd)
+        if current_fd >= 0 and current_fd != root_fd:
+            os.close(current_fd)
+        if root_fd >= 0:
+            os.close(root_fd)
 
 
 def _source_metadata(info: os.stat_result) -> dict[str, int]:
