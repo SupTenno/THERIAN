@@ -100,6 +100,30 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertLess(first["x"] + site["radius"] + first["required_water_halo"] + 1, bounds[2] + 1)
         self.assertLess(first["z"] + site["radius"] + first["required_water_halo"] + 1, bounds[3] + 1)
 
+    def test_auto_center_result_runs_through_canonical_settlement_planner(self):
+        terrain = flat_window(size=241)
+        site = {
+            "id": "auto_hamlet", "type": "hamlet",
+            "center": {"x": 0, "z": 0}, "seed": 19,
+            "building_count": 1, "radius": 32,
+            "min_water_clearance": 4,
+        }
+        bounds = (-120, -120, 121, 121)
+        selection = select_site_center(
+            site, bounds, terrain, selection_radius=12,
+            candidate_step=8, min_spacing=32,
+        )
+        site["center"] = {"x": selection["x"], "z": selection["z"]}
+        validate_site_bounds(site, bounds)
+        result = plan_settlement(site, terrain)
+        self.assertEqual(result["center"], site["center"])
+        self.assertEqual(result["qa"]["requested"], 1)
+        self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
+        self.assertTrue(result["qa"]["all_footprints_inside_site_radius"])
+        self.assertTrue(result["qa"]["all_placements_non_overlapping"])
+        self.assertTrue(result["qa"]["roads_avoid_building_footprints"])
+        self.assertTrue(result["qa"]["all_roads_inside_site_radius"])
+
     def test_auto_center_rejects_when_no_complete_candidate_window(self):
         terrain = flat_window(size=41)
         site = {
