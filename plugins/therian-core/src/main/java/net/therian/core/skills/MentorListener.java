@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -106,10 +107,11 @@ public final class MentorListener implements Listener {
                         pending.remove(player.getUniqueId());
                         return;
                     }
+                    Location refundLocation = player.getLocation().clone();
                     profiles.learnSkill(player.getUniqueId(), player.getName(), skillId).whenComplete((updated, saveError) ->
                             Bukkit.getScheduler().runTask(plugin, () -> {
                                 if (saveError != null) {
-                                    refundEmeralds(player);
+                                    refundEmeralds(player, refundLocation);
                                     player.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
                                     plugin.getLogger().severe("Skill learning save failed: " + saveError.getMessage());
                                 } else {
@@ -143,10 +145,10 @@ public final class MentorListener implements Listener {
         return remaining == 0;
     }
 
-    private static void refundEmeralds(Player player) {
+    private static void refundEmeralds(Player player, Location fallbackLocation) {
         ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
         if (!player.isOnline()) {
-            player.getWorld().dropItemNaturally(player.getLocation(), refund);
+            fallbackLocation.getWorld().dropItemNaturally(fallbackLocation, refund);
             return;
         }
         var overflow = player.getInventory().addItem(refund);
