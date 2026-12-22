@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-REGISTRY_ROW = re.compile(r"^\\|\\s*([A-Z][A-Z0-9-]+)\\s*\\|\\s*([^|]+)", re.M)
+REGISTRY_ROW = re.compile(r"^\|\s*([A-Z][A-Z0-9-]+)\s*\|\s*([^|]+)", re.M)
 APPROVED = {"approved", "implemented"}
 
 
