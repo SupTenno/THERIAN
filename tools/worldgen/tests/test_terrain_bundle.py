@@ -177,6 +177,8 @@ class TerrainBundleTests(unittest.TestCase):
             np.savez_compressed(layers_path, **layers)
             with self.assertRaisesRegex(ValueError, "signed int32 bundle range"):
                 export_bundle(layers_path, Path(temp) / "terrain.bundle", origin_x=2**31)
+            with self.assertRaisesRegex(ValueError, "signed int32 bundle range"):
+                export_bundle(layers_path, Path(temp) / "terrain.bundle", origin_z=-(2**31) - 1)
 
     def test_export_bundle_rejects_raster_end_coordinate_overflow(self):
         layers = sample_layers()
