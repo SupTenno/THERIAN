@@ -17,6 +17,21 @@ class PaperMonitorTest(unittest.TestCase):
         )
         self.assertEqual(metrics, {"tps_1m": 19.5, "mspt_1m": 42.0})
 
+    def test_parses_native_paper_mspt_avg_min_max_windows(self):
+        metrics = parse_paper_metrics(
+            "TPS from last 1m, 5m, 15m: 20.0, 20.0, 20.0",
+            "Server tick times (avg/min/max) from last 5s, 10s, 1m: "
+            "11.0/8.0/40.0, 19.0/9.0/80.0, 52.4/40.2/611.0",
+        )
+        self.assertEqual(metrics, {"tps_1m": 20.0, "mspt_1m": 52.4})
+
+    def test_parses_average_tick_compatibility_response(self):
+        metrics = parse_paper_metrics(
+            "TPS from last 1m, 5m, 15m: 19.0, 19.5, 20.0",
+            "Average tick: 8.0ms, 9.0ms, 10.0ms. Maximum tick: 40.0ms, 50.0ms, 60.0ms",
+        )
+        self.assertEqual(metrics["mspt_1m"], 10.0)
+
     def test_thresholds_generate_alerts(self):
         alerts = evaluate(
             {"tps_1m": 15.0, "mspt_1m": 80.0},
