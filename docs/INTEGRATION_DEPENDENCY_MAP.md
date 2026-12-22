@@ -7,8 +7,8 @@
 
 ## Снимок состояния
 
-- 93 ветки; все возвращённые refs имеют `protected: false`.
-- 70 открытых Pull Request; все 70 находятся в Draft.
+- 96 веток; все возвращённые refs имеют `protected: false`.
+- 72 открытых Pull Request; все 72 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -41,6 +41,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #16 | `integration/settlement-planner` → `feature/settlement-placement-runtime` | Runtime размещение поселений |
 | #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Выбранный runtime placement candidate, портирован в integration; исходный PR остаётся Draft |
 | #69 | `feature/settlement-placement-runtime` → `fix/settlement-placement-ledger` | Дополнительный ledger для альтернативной реализации PR #16 |
+| #80 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback-current` | Актуальный fallback входа дороги к площади
 | #71 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback` | Альтернативные входы дорог к общественной площади |
 | #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
 | #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика |
@@ -58,6 +59,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем |
 | #73 | `fix/schematic-validator-file-safety` → `fix/schematic-decompression-limits` | Ограничение распакованного объёма схем |
 | #79 | `fix/schematic-decompression-limits` → `fix/settlement-road-contract-runtime-stack` | Восстановление проверки road endpoint в runtime placement |
+| #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets
 | #76 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-pin-atomic-publish-current` | Атомарная публикация WorldGen bundle pins |
 | #77 | `fix/worldgen-pin-atomic-publish-current` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar
 
@@ -90,6 +92,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #72 | `fix/projectile-mastery-source-item` → `fix/skill-cooldown-after-accepted-damage` | Cooldown списывается только при принятом уроне |
 | #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до начисления mastery |
 | #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Показывать полные требования навыка в меню наставника |
+| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Защита каталога предметов от symlink
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
@@ -127,6 +130,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/deployment-runbook-links`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
+- `fix/settlement-plaza-route-fallback`
 - `fix/settlement-plan-bounded-read`
 - `fix/skill-menu-slot-layout`
 - `fix/ui-close-invalidates-menu-load`
