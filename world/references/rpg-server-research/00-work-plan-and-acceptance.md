@@ -486,3 +486,18 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - export report создаётся до spawn update, поэтому не описывает финальные world metadata.
 
 Код чужой ветки не менялся. Minecraft/Amulet/Paper runtime не запускались.
+
+
+## 43. Аудит CI surface-first и acceptance guarantees (22.12.2026)
+
+Проверен `.github/workflows/surface-first-validation.yml` и вызываемые скрипты. Добавлен `25-surface-first-ci-acceptance-audit.md`.
+
+Найдено:
+- workflow собирает Java 26.3 prototype под Java 25; это не проверка целевой Paper 1.21.11 / Java 21;
+- assertion land_cells == drained_cells не является независимой проверкой: drained_cells складывается из parent>=0 и land parent<0, то есть разбивает land по знаку parent;
+- heightmap validator продолжает вычисления после dtype error и не защищён от пустых land/ocean masks;
+- CI проверяет агрегатные количества, но не проверяет shape/dtype/range и согласованность natural NPZ arrays;
+- отдельные unit tests для synthetic cases не запускаются;
+- readback допускает 9000 вместо 10 000 чанков и не проверяет spawn metadata/negative-Y indexing.
+
+Исходный workflow и чужие скрипты не менялись. Запуск Actions не подтверждён.
