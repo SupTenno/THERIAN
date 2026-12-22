@@ -23,7 +23,10 @@ public final class SkillRegistry {
     }
 
     public void register(SkillDefinition definition) {
-        registerAll(List.of(definition));
+        if (definition == null) {
+            throw new IllegalArgumentException("Skill definition cannot be null");
+        }
+        registerAll(java.util.Collections.singletonList(definition));
     }
 
     /**
