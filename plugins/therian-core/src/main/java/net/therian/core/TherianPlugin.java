@@ -10,6 +10,8 @@ import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillScrollListener;
 import net.therian.core.skills.WeaponMasteryListener;
+import net.therian.core.ui.ProfileMenuListener;
+import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -55,18 +57,20 @@ public final class TherianPlugin extends JavaPlugin {
         SkillCombatService combat = new SkillCombatService(this, profiles);
         SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
+        ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
 
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         getServer().getPluginManager().registerEvents(mentors, this);
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
+        getServer().getPluginManager().registerEvents(new ProfileMenuListener(), this);
 
         PluginCommand command = getCommand("therian");
         if (command == null) {
             throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
         }
-        TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls);
+        TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls, profileMenus);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
 
