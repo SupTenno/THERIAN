@@ -43,6 +43,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - [Документация игрового мира](world/README.md)
 - [Текстуры, модели и интерфейсы](resource-pack/README.md)
 - [Рабочая область генерации мира](world-generation/README.md)
+- [Архитектурная библиотека построек THERIAN](world-generation/structures/README.md)
 
 ## Структура проекта
 
