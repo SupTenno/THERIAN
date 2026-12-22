@@ -40,6 +40,14 @@ final class SettlementRoadContract {
             if (!visited.add(point)) {
                 throw new IllegalArgumentException("Road route must not revisit a coordinate.");
             }
+            if (index < points.size() - 1) {
+                long dx = Math.abs((long) point.x() - centerX);
+                long dz = Math.abs((long) point.z() - centerZ);
+                if (Math.max(dx, dz) <= PLAZA_RADIUS) {
+                    throw new IllegalArgumentException(
+                            "Road route must stay outside the public-square interior until its selected entrance.");
+                }
+            }
             if (index > 0) {
                 Point previous = points.get(index - 1);
                 long distance = Math.abs((long) point.x() - previous.x())
