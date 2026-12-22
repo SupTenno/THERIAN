@@ -124,6 +124,27 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void refusesToCreatePinForWorldWithExistingRegionChunks() throws Exception {
+        Path region = Files.createDirectory(directory.resolve("region"));
+        Files.writeString(region.resolve("r.0.0.mca"), "existing chunk storage");
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+        assertFalse(Files.exists(directory.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
+    void allowsNewWorldWithEmptyChunkStorageDirectories() throws Exception {
+        Files.createDirectory(directory.resolve("region"));
+        Files.createDirectory(directory.resolve("entities"));
+        Files.createDirectory(directory.resolve("poi"));
+
+        TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
+
+        assertTrue(Files.isRegularFile(directory.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
     void rejectsChangedBundleForAnExistingWorld() throws Exception {
         TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
         assertThrows(IOException.class,
