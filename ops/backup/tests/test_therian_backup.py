@@ -2315,6 +2315,34 @@ class TherianBackupTests(unittest.TestCase):
         ))
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux descriptor-relative restore is required")
+    @unittest.skipUnless(os.name == "posix", "POSIX held-parent cleanup is required")
+    def test_cleanup_staging_falls_back_to_verified_path_if_parent_swapped_before_creation(self):
+        parent = self.root / "cleanup-parent-before-staging"
+        parent.mkdir()
+        parent_fd = os.open(
+            parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        )
+        displaced = self.root / "displaced-cleanup-parent-before-staging"
+        try:
+            parent.rename(displaced)
+            parent.mkdir()
+            staging = parent / ".restore-staging"
+            (staging / "nested").mkdir(parents=True)
+            payload = staging / "nested" / "payload.txt"
+            payload.write_text("owned staging", encoding="utf-8")
+            info = staging.lstat()
+            expected = (info.st_dev, info.st_ino)
+
+            self.assertTrue(
+                _cleanup_staging(staging, expected, held_parent_fd=parent_fd)
+            )
+            self.assertFalse(staging.exists())
+            self.assertEqual(list(displaced.iterdir()), [])
+        finally:
+            os.close(parent_fd)
+            shutil.rmtree(parent)
+            shutil.rmtree(displaced)
+
     def test_restore_cleanup_uses_open_parent_after_parent_path_is_replaced(self):
         import therian_backup
 
