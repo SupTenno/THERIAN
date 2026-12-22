@@ -139,7 +139,8 @@ public final class SkillScrollListener implements Listener {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
-            logger.severe("Could not schedule skill scroll completion: " + exception.getMessage());
+            logger.severe("Could not schedule skill scroll completion: " + exception.getMessage()
+                    + "; any reserved scroll requires manual reconciliation.");
             // Bukkit state must not be touched from this completion thread.
             pending.remove(playerId);
         }
