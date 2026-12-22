@@ -3,6 +3,7 @@ package net.therian.core.command;
 import net.kyori.adventure.text.Component;
 import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
+import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -20,12 +21,14 @@ import java.util.logging.Logger;
 public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final JavaPlugin plugin;
     private final ProfileService profiles;
+    private final ProfileMenuService profileMenus;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
-    public TherianCommand(JavaPlugin plugin, ProfileService profiles) {
+    public TherianCommand(JavaPlugin plugin, ProfileService profiles, ProfileMenuService profileMenus) {
         this.plugin = plugin;
         this.profiles = profiles;
+        this.profileMenus = profileMenus;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -35,7 +38,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|xp>"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp>"));
             return true;
         }
 
@@ -44,7 +47,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Эта команда доступна только игроку."));
                 return true;
             }
-            showProfile(player);
+            profileMenus.open(player);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("menu")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Эта команда доступна только игроку."));
+                return true;
+            }
+            profileMenus.open(player);
             return true;
         }
 
@@ -79,7 +91,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("profile", "xp").stream()
+            return List.of("profile", "menu", "xp").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .filter(value -> !value.equals("xp") || sender.hasPermission("therian.admin"))
                     .toList();
