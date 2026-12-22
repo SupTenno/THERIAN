@@ -73,6 +73,15 @@ class TherianBackupTests(unittest.TestCase):
             _cleanup_staging(staging)
         self.assertFalse(staging.exists())
 
+    def test_cleanup_staging_preserves_replacement_regular_file(self):
+        staging = self.root / "staging-replaced-file"
+        staging.write_text("replacement data", encoding="utf-8")
+
+        self.assertFalse(_cleanup_staging(staging))
+
+        self.assertTrue(staging.is_file())
+        self.assertEqual(staging.read_text(encoding="utf-8"), "replacement data")
+
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup is not available")
     def test_cleanup_staging_preserves_replacement_directory(self):
         import therian_backup
