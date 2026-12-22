@@ -42,11 +42,23 @@ final class TerrainBundlePin {
 
         rejectUnpinnedExistingChunks(worldFolder);
 
+        Path temporaryPin = Files.createTempFile(worldFolder, "." + FILE_NAME + ".", ".tmp");
         try {
-            Files.writeString(pin, expected, StandardCharsets.US_ASCII,
-                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
-        } catch (FileAlreadyExistsException exception) {
-            verifyExistingPin(pin, expected);
+            try (var channel = java.nio.channels.FileChannel.open(
+                    temporaryPin, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                java.nio.ByteBuffer content = StandardCharsets.US_ASCII.encode(expected);
+                while (content.hasRemaining()) {
+                    channel.write(content);
+                }
+                channel.force(true);
+            }
+            try {
+                Files.move(temporaryPin, pin);
+            } catch (FileAlreadyExistsException exception) {
+                verifyExistingPin(pin, expected);
+            }
+        } finally {
+            Files.deleteIfExists(temporaryPin);
         }
     }
 
