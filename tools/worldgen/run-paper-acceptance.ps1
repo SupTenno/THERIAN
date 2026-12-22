@@ -19,6 +19,26 @@ function Assert-Version {
     if ($LASTEXITCODE -ne 0 -or $output -notmatch $Pattern) { throw "$Expected is required. Detected: $output" }
     Write-Host $output.Trim()
 }
+function Test-ServerLogPattern {
+    param([string[]]$Paths, [string]$Pattern)
+    foreach ($path in $Paths) {
+        if ((Test-Path $path) -and (Select-String -Path $path -Pattern $Pattern -Quiet)) {
+            return $true
+        }
+    }
+    return $false
+}
+function Merge-ServerLogs {
+    param([string[]]$Paths, [string]$Destination)
+    $lines = New-Object 'System.Collections.Generic.List[string]'
+    foreach ($path in $Paths) {
+        if (Test-Path $path) {
+            foreach ($line in [System.IO.File]::ReadAllLines($path)) { $lines.Add($line) }
+        }
+    }
+    $ordered = @($lines.ToArray() | Sort-Object)
+    [System.IO.File]::WriteAllLines($Destination, [string[]]$ordered)
+}
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $repo
@@ -153,6 +173,9 @@ worlds:
 Write-Host ""
 Write-Host "[7/7] Start Paper and run in-game acceptance"
 $logPath = Join-Path $serverRoot "paper-worldgen.log"
+$stdoutLogPath = Join-Path $serverRoot "paper-worldgen.stdout.log"
+$stderrLogPath = Join-Path $serverRoot "paper-worldgen.stderr.log"
+$logPaths = @($stdoutLogPath, $stderrLogPath)
 $psi = [System.Diagnostics.ProcessStartInfo]::new()
 $psi.FileName = "java"
 $psi.Arguments = "-Xms$($MemoryGb)G -Xmx$($MemoryGb)G -jar paper.jar --nogui"
@@ -166,15 +189,23 @@ $process = [System.Diagnostics.Process]::new()
 $process.StartInfo = $psi
 $stdoutHandler = [System.Diagnostics.DataReceivedEventHandler]{
     param($sender,$eventArgs)
-    if ($null -ne $eventArgs.Data) { [System.IO.File]::AppendAllText($logPath,$eventArgs.Data + [Environment]::NewLine) }
+    if ($null -ne $eventArgs.Data) {
+        $line = [DateTime]::UtcNow.ToString("o") + " [stdout] " + $eventArgs.Data + [Environment]::NewLine
+        [System.IO.File]::AppendAllText($stdoutLogPath, $line)
+    }
 }
 $stderrHandler = [System.Diagnostics.DataReceivedEventHandler]{
     param($sender,$eventArgs)
-    if ($null -ne $eventArgs.Data) { [System.IO.File]::AppendAllText($logPath,$eventArgs.Data + [Environment]::NewLine) }
+    if ($null -ne $eventArgs.Data) {
+        $line = [DateTime]::UtcNow.ToString("o") + " [stderr] " + $eventArgs.Data + [Environment]::NewLine
+        [System.IO.File]::AppendAllText($stderrLogPath, $line)
+    }
 }
 $process.add_OutputDataReceived($stdoutHandler)
 $process.add_ErrorDataReceived($stderrHandler)
 [System.IO.File]::WriteAllText($logPath,"")
+[System.IO.File]::WriteAllText($stdoutLogPath,"")
+[System.IO.File]::WriteAllText($stderrLogPath,"")
 if (-not $process.Start()) { throw "Could not start Paper." }
 $process.BeginOutputReadLine()
 $process.BeginErrorReadLine()
@@ -187,7 +218,7 @@ try {
         if (Select-String -Path $logPath -Pattern "Done \(" -Quiet) { $ready=$true; break }
     }
     if (-not $ready) { throw "Paper startup timed out. Log: $logPath" }
-    if (-not (Select-String -Path $logPath -Pattern "Loaded THERIAN structure service" -Quiet)) {
+    if (-not (Test-ServerLogPattern -Paths $logPaths -Pattern "Loaded THERIAN structure service")) {
         throw "THERIANStructures did not enable. Log: $logPath"
     }
     $process.StandardInput.WriteLine("therianstructures validate")
@@ -195,7 +226,7 @@ try {
     for ($i=0; $i -lt 45; $i++) {
         Start-Sleep -Seconds 2
         if (Select-String -Path $logPath -Pattern "Validated 15 THERIAN schematics with WorldEdit\." -Quiet) { $structuresOk=$true; break }
-        if (Select-String -Path $logPath -Pattern "Schematic validation failed" -Quiet) { throw "Schematic validation failed. Log: $logPath" }
+        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Schematic validation failed") { throw "Schematic validation failed. Log: $logPath" }
         if ($process.HasExited) { throw "Paper exited during structure validation. Log: $logPath" }
     }
     if (-not $structuresOk) { throw "Structure validation timed out. Log: $logPath" }
@@ -204,8 +235,8 @@ try {
     $worldgenOk = $false
     for ($i=0; $i -lt 60; $i++) {
         Start-Sleep -Seconds 2
-        if (Select-String -Path $logPath -Pattern "Worldgen grid verification passed" -Quiet) { $worldgenOk=$true; break }
-        if (Select-String -Path $logPath -Pattern "Worldgen verification failed" -Quiet) { throw "WorldGen acceptance failed. Log: $logPath" }
+        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Worldgen grid verification passed") { $worldgenOk=$true; break }
+        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Worldgen verification failed") { throw "WorldGen acceptance failed. Log: $logPath" }
         if ($process.HasExited) { throw "Paper exited during WorldGen verification. Log: $logPath" }
     }
     if (-not $worldgenOk) { throw "WorldGen verification timed out. Log: $logPath" }
@@ -222,7 +253,11 @@ catch {
     }
     throw
 }
-finally { $process.Dispose() }
+finally {
+    $process.WaitForExit()
+    Merge-ServerLogs -Paths $logPaths -Destination $logPath
+    $process.Dispose()
+}
 
 $worldPath = Join-Path $serverRoot "therian"
 if (-not (Test-Path $worldPath)) { throw "Paper did not save the expected world: $worldPath" }
