@@ -468,5 +468,26 @@ class WorldAtlasValidatorRobustnessTests(unittest.TestCase):
         self.assertTrue(any("broken: geometry must be an object" in error for error in errors))
 
 
+
+class SpatialAnnotationCoordinateParsingTests(unittest.TestCase):
+    def test_finite_coordinate_pair_is_rounded(self):
+        from validate_spatial_annotations import rounded_xz
+        self.assertEqual(rounded_xz([12.4, 27.6]), (12, 28))
+
+    def test_boolean_and_non_finite_coordinates_are_rejected(self):
+        from validate_spatial_annotations import rounded_xz
+        self.assertIsNone(rounded_xz([True, 4]))
+        self.assertIsNone(rounded_xz([float("nan"), 4]))
+        self.assertIsNone(rounded_xz([4, float("inf")]))
+
+    def test_malformed_coordinate_shapes_are_rejected(self):
+        from validate_spatial_annotations import rounded_xz
+        self.assertIsNone(rounded_xz(None))
+        self.assertIsNone(rounded_xz([1]))
+        self.assertIsNone(rounded_xz(["x", 2]))
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
