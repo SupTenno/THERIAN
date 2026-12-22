@@ -46,6 +46,27 @@ class SchematicFilesTest {
     }
 
     @Test
+    void snapshotKeepsTheExactBytesThatPassedTheDecompressionLimit() throws IOException {
+        Path schematic = tempDirectory.resolve("replace-after-snapshot.schem");
+        byte[] safePayload = "safe payload".getBytes(StandardCharsets.UTF_8);
+        try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(schematic))) {
+            output.write(safePayload);
+        }
+
+        byte[] snapshot = SchematicFiles.readSnapshot(schematic.toFile());
+        byte[] oversizedPayload = new byte[4096];
+        try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(schematic))) {
+            output.write(oversizedPayload);
+        }
+
+        assertEquals(safePayload.length,
+                SchematicFiles.validateGzipSize(snapshot, safePayload.length));
+        assertThrows(IOException.class,
+                () -> SchematicFiles.validateGzipSize(
+                        SchematicFiles.readSnapshot(schematic.toFile()), safePayload.length));
+    }
+
+    @Test
     void countsDecompressedGzipBytesWithinLimit() throws IOException {
         Path schematic = tempDirectory.resolve("small.schem");
         byte[] payload = "bounded schematic payload".getBytes(StandardCharsets.UTF_8);
