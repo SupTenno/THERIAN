@@ -27,6 +27,23 @@ REGIONS = (
 NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
 
+
+def lake_mask_invariants(
+    land: np.ndarray,
+    river_mask: np.ndarray,
+    lake_mask: np.ndarray,
+    minimum_area: int = 24,
+) -> bool:
+    """Check that accepted lake components are valid freshwater land features."""
+    if land.shape != river_mask.shape or land.shape != lake_mask.shape:
+        return False
+    if minimum_area < 1 or np.any(lake_mask & ~land) or np.any(lake_mask & river_mask):
+        return False
+    components, count = label(lake_mask, structure=np.ones((3, 3), dtype=np.uint8))
+    return all(int(np.count_nonzero(components == component)) >= minimum_area
+               for component in range(1, count + 1))
+
+
 def read_heightmap(path: Path) -> np.ndarray:
     try:
         with Image.open(path) as image:
@@ -325,6 +342,7 @@ def main():
                    int(round(feature["geometry"]["coordinates"][-1][0]))] < 0
         for feature in terminal_river_segments
     )
+    lake_masks_are_valid=lake_mask_invariants(land,river_mask,lakes)
     uphill_violations=0
     for idx in order:
         z,x=divmod(int(idx),SIZE)
@@ -338,7 +356,7 @@ def main():
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "river_segments":len(river_features),
         "tree_candidates":int(tree_mask.sum()),
-        "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
+        "lake_cells":int(lakes.sum()),"lake_candidates":int(count),\n        "lake_masks_are_valid":lake_masks_are_valid,
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
         "river_mouths_reach_coast":river_mouths_reach_coast,
