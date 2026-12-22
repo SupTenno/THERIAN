@@ -449,8 +449,14 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         land = np.ones((4, 4), dtype=bool)
         depression = np.zeros((3, 4), dtype=np.float32)
 
-        with self.assertRaisesRegex(ValueError, "shapes must match"):
+        with self.assertRaisesRegex(ValueError, "matching non-empty 2D arrays"):
             extract_lakes(depression, land)
+        with self.assertRaisesRegex(ValueError, "matching non-empty 2D arrays"):
+            extract_lakes(np.zeros((0, 4), dtype=np.float32), np.zeros((0, 4), dtype=bool))
+        with self.assertRaisesRegex(ValueError, "finite positive number"):
+            extract_lakes(np.zeros_like(land, dtype=np.float32), land, min_depth=True)
+        with self.assertRaisesRegex(ValueError, "finite positive number"):
+            extract_lakes(np.zeros_like(land, dtype=np.float32), land, min_depth="2.5")
         with self.assertRaisesRegex(ValueError, "positive integer"):
             extract_lakes(np.zeros_like(land, dtype=np.float32), land, min_area=0)
         with self.assertRaisesRegex(ValueError, "positive integer"):
