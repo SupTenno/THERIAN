@@ -43,6 +43,12 @@ tasks.register("testAll") {
     dependsOn(pluginBuilds.keys.map { "${it}Test" })
 }
 
+pluginBuilds.keys.forEach { module ->
+    tasks.named("${module}Build") {
+        dependsOn("cleanAll")
+    }
+}
+
 tasks.register("buildAll") {
     group = "build"
     description = "Build every first-party Paper plugin."
