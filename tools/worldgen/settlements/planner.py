@@ -18,6 +18,7 @@ from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
+from tools.worldgen.settlements.site_selector import SiteSelectionRules, rank_site_candidates
 
 
 def _footprint_cells(x: int, z: int, width: int, depth: int) -> set[tuple[int, int]]:
@@ -83,6 +84,50 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
             "terrain bounds do not cover the settlement radius and water-search halo; "
             f"required at least {required}"
         )
+
+
+
+def select_site_center(site, bounds, terrain, *, selection_radius=24, candidate_step=8, min_spacing=64):
+    """Select a deterministic site center without clipping the planner's full radius/halo."""
+    if len(bounds) != 4:
+        raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
+    min_x, min_z, max_x, max_z = (int(v) for v in bounds)
+    kind = site.get("type")
+    if kind not in ARCHETYPES:
+        raise ValueError(f"unsupported settlement type: {kind}")
+    radius = int(site.get("radius", 48))
+    min_clearance = int(site.get("min_water_clearance", 5))
+    max_water_distance = int(site.get("max_water_distance", 0))
+    max_mill_water_distance = int(site.get("max_mill_water_distance", 24))
+    halo = max(min_clearance, max_water_distance,
+               max_mill_water_distance if "watermill_riverside_a" in ARCHETYPES[kind] else 0)
+    margin = radius + halo
+    candidate_bounds = (min_x + margin, min_z + margin, max_x - margin, max_z - margin)
+    rules = SiteSelectionRules(
+        radius=selection_radius, candidate_step=candidate_step,
+        min_buildable_ratio=float(site.get("selection_min_buildable_ratio", 0.72)),
+        max_height_delta=int(site.get("selection_max_height_delta", 5)),
+        max_adjacent_height_delta=int(site.get("selection_max_adjacent_height_delta", 2)),
+        max_flood_risk_ratio=float(site.get("selection_max_flood_risk_ratio", 0.10)),
+        preferred_water_min=site.get("selection_preferred_water_min", 8.0),
+        preferred_water_max=site.get("selection_preferred_water_max", 48.0),
+        allowed_biomes=tuple(site.get("selection_allowed_biomes", ())),
+    )
+    ranked = rank_site_candidates(candidate_bounds, terrain, rules=rules,
+                                  min_spacing=min_spacing, limit=1)
+    if not ranked:
+        raise ValueError("no suitable automatic settlement center found inside the supplied terrain bounds")
+    item = ranked[0]
+    return {
+        "x": item.x, "z": item.z, "score": item.score,
+        "buildable_ratio": round(item.buildable_ratio, 4),
+        "flood_risk_ratio": round(item.flood_risk_ratio, 4),
+        "water_distance": item.water_distance if math.isfinite(item.water_distance) else None,
+        "min_height": item.min_height, "max_height": item.max_height,
+        "biome_counts": dict(item.biome_counts), "selection_radius": selection_radius,
+        "candidate_step": candidate_step, "required_site_radius": radius,
+        "required_water_halo": halo,
+    }
 
 
 def plan_settlement(
@@ -274,6 +319,10 @@ def main():
     parser.add_argument("--origin-x", type=int, default=0)
     parser.add_argument("--origin-z", type=int, default=0)
     parser.add_argument("--sea-level", type=int, default=63)
+    parser.add_argument("--auto-center", action="store_true", help="choose a suitable center from canonical terrain")
+    parser.add_argument("--selection-radius", type=int, default=24)
+    parser.add_argument("--candidate-step", type=int, default=8)
+    parser.add_argument("--min-center-spacing", type=int, default=64)
     args = parser.parse_args()
 
     from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_terrain_cells
@@ -281,12 +330,21 @@ def main():
     config = json.loads(args.input.read_text(encoding="utf-8"))
     site = config["site"]
     bounds = tuple(config["bounds"])
-    validate_site_bounds(site, bounds)
     terrain = load_canonical_terrain_cells(
         args.layers, bounds=bounds, origin_x=args.origin_x,
         origin_z=args.origin_z, sea_level=args.sea_level,
     )
+    selection = None
+    if args.auto_center:
+        selection = select_site_center(site, bounds, terrain,
+            selection_radius=args.selection_radius, candidate_step=args.candidate_step,
+            min_spacing=args.min_center_spacing)
+        site = dict(site)
+        site["center"] = {"x": selection["x"], "z": selection["z"]}
+    validate_site_bounds(site, bounds)
     result = plan_settlement(site, terrain)
+    if selection is not None:
+        result["site_selection"] = selection
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Planned {result['qa']['placed']}/{result['qa']['requested']} buildings")
