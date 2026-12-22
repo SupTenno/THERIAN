@@ -6,7 +6,10 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
-from tools.worldgen.raster_contract import canonical_metadata, validate_npz_archive
+try:
+    from tools.worldgen.raster_contract import canonical_metadata, validate_npz_archive
+except ModuleNotFoundError:  # direct script execution from tools/worldgen
+    from raster_contract import canonical_metadata, validate_npz_archive
 from scipy.special import expit
 
 SIZE=1200
