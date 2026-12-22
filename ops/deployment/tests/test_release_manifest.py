@@ -1,0 +1,127 @@
+from __future__ import annotations
+
+import copy
+import hashlib
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "deployment"))
+
+from validate_release_manifest import ManifestError, load_manifest, validate_manifest
+
+
+class ReleaseManifestTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.artifacts = self.root / "dist"
+        self.artifacts.mkdir()
+        payload = b"paper test artifact"
+        (self.artifacts / "paper.jar").write_bytes(payload)
+        self.manifest = {
+            "schema_version": 1,
+            "release_id": "2026-12-22_001",
+            "created_utc": "2026-12-22T12:00:00Z",
+            "source": {"repository": "SupTenno/THERIAN", "commit": "1" * 40},
+            "runtime": {
+                "minecraft": "1.21.11",
+                "paper_build": "paper-1.21.11-45",
+                "java": "21",
+            },
+            "artifacts": [{
+                "name": "paper.jar",
+                "version": "45",
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }],
+            "plugins": [],
+            "resource_pack": None,
+            "config_changes": [],
+            "data_migrations": [],
+            "rollback": {
+                "previous_release_id": "2026-12-21_001",
+                "requires_data_restore": False,
+                "notes": "Code rollback is compatible.",
+            },
+        }
+
+    def test_valid_manifest_and_artifact(self) -> None:
+        self.assertEqual(validate_manifest(self.manifest, self.artifacts), ["paper.jar"])
+
+    def test_structure_only_does_not_require_files(self) -> None:
+        self.assertEqual(validate_manifest(self.manifest), [])
+
+    def test_rejects_modified_artifact(self) -> None:
+        (self.artifacts / "paper.jar").write_bytes(b"modified")
+        with self.assertRaisesRegex(ManifestError, "SHA-256 mismatch"):
+            validate_manifest(self.manifest, self.artifacts)
+
+    def test_rejects_missing_artifact(self) -> None:
+        (self.artifacts / "paper.jar").unlink()
+        with self.assertRaisesRegex(ManifestError, "missing"):
+            validate_manifest(self.manifest, self.artifacts)
+
+    def test_rejects_path_traversal(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        broken["artifacts"][0]["name"] = "../paper.jar"
+        with self.assertRaisesRegex(ManifestError, "unsafe"):
+            validate_manifest(broken)
+
+    def test_rejects_absolute_and_windows_paths(self) -> None:
+        for name in ("/tmp/paper.jar", r"..\paper.jar", "C:/paper.jar"):
+            broken = copy.deepcopy(self.manifest)
+            broken["artifacts"][0]["name"] = name
+            with self.subTest(name=name), self.assertRaises(ManifestError):
+                validate_manifest(broken)
+
+    def test_rejects_placeholder_values(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        broken["runtime"]["paper_build"] = "REPLACE_WITH_BUILD"
+        with self.assertRaisesRegex(ManifestError, "placeholder"):
+            validate_manifest(broken)
+
+    def test_rejects_zero_commit_and_zero_digest(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        broken["source"]["commit"] = "0" * 40
+        with self.assertRaisesRegex(ManifestError, "commit"):
+            validate_manifest(broken)
+        broken = copy.deepcopy(self.manifest)
+        broken["artifacts"][0]["sha256"] = "0" * 64
+        with self.assertRaisesRegex(ManifestError, "zero placeholder"):
+            validate_manifest(broken)
+
+    def test_rejects_wrong_runtime_and_boolean_schema_version(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        broken["runtime"]["minecraft"] = "1.21.10"
+        with self.assertRaisesRegex(ManifestError, "1.21.11"):
+            validate_manifest(broken)
+        broken = copy.deepcopy(self.manifest)
+        broken["schema_version"] = True
+        with self.assertRaisesRegex(ManifestError, "integer 1"):
+            validate_manifest(broken)
+
+    def test_rejects_duplicate_artifact_names_case_insensitively(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        duplicate = copy.deepcopy(broken["artifacts"][0])
+        duplicate["name"] = "PAPER.JAR"
+        broken["plugins"] = [duplicate]
+        with self.assertRaisesRegex(ManifestError, "duplicate artifact"):
+            validate_manifest(broken)
+
+    def test_rejects_duplicate_json_keys(self) -> None:
+        path = self.root / "duplicate.json"
+        path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
+        with self.assertRaisesRegex(ManifestError, "duplicate JSON key"):
+            load_manifest(path)
+
+    def test_rejects_non_utc_timestamp(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        broken["created_utc"] = "2026-12-22T12:00:00+03:00"
+        with self.assertRaisesRegex(ManifestError, "UTC"):
+            validate_manifest(broken)
+
+
+if __name__ == "__main__":
+    unittest.main()
