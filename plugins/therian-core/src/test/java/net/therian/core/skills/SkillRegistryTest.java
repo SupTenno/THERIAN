@@ -53,6 +53,12 @@ class SkillRegistryTest {
     }
 
     @Test
+    void customWeaponFamilyOverridesVanillaMaterialAndUnknownIdsFallBack() {
+        assertEquals(WeaponFamily.STAFF, WeaponFamily.resolve(Material.BLAZE_ROD, "therian:staff"));
+        assertEquals(WeaponFamily.SWORD, WeaponFamily.resolve(Material.IRON_SWORD, "therian:unknown"));
+    }
+
+    @Test
     void rejectsUnknownOrMissingCustomWeaponFamilyIds() {
         assertNull(WeaponFamily.fromId("therian:unknown"));
         assertNull(WeaponFamily.fromId(null));
