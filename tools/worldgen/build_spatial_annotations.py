@@ -78,6 +78,51 @@ def astar_land(start, goal, land, slope):
     path.reverse()
     return path
 
+def load_spatial_inputs(heightmap_path: Path, layers_path: Path):
+    """Load and validate the raster inputs used by spatial annotation generation."""
+    from PIL import Image
+
+    try:
+        with Image.open(heightmap_path) as image:
+            encoded = np.asarray(image).copy()
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot read heightmap image: {exc}") from exc
+    if encoded.shape != (SIZE, SIZE) or encoded.dtype != np.uint16:
+        raise ValueError("Heightmap must be 1200x1200 uint16 PNG")
+    height = -100.0 + encoded.astype(np.float32) / 65535.0 * 250.0
+
+    required = ("land", "river_mask", "lake_mask", "region_id")
+    try:
+        with np.load(layers_path, allow_pickle=False) as archive:
+            missing = [name for name in required if name not in archive.files]
+            if missing:
+                raise ValueError(f"Natural layers are missing arrays: {', '.join(missing)}")
+            layers = {name: np.array(archive[name], copy=True) for name in required}
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot read natural layers: {exc}") from exc
+
+    for name, values in layers.items():
+        if values.shape != (SIZE, SIZE):
+            raise ValueError(f"Natural layer {name} must be 1200x1200, got {values.shape}")
+    for name in ("land", "river_mask", "lake_mask"):
+        if layers[name].dtype != np.bool_:
+            raise ValueError(f"Natural layer {name} must contain boolean values")
+    if not np.issubdtype(layers["region_id"].dtype, np.integer):
+        raise ValueError("Natural layer region_id must contain integer IDs")
+
+    land = layers["land"]
+    river = layers["river_mask"]
+    lake = layers["lake_mask"]
+    region_id = layers["region_id"]
+    if np.any((river | lake) & ~land):
+        raise ValueError("River and lake masks must be contained within land")
+    if np.any(river & lake):
+        raise ValueError("River and lake masks must not overlap")
+    if np.any((region_id[land] < 0) | (region_id[land] >= len(REGION_IDS))):
+        raise ValueError("Land region IDs must be in the configured range 0..4")
+    return height, land, river, lake, region_id
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
@@ -85,11 +130,7 @@ def main():
     ap.add_argument("--atlas",type=Path,default=Path("world/maps/world-atlas-v0.2.geojson"))
     ap.add_argument("--output",type=Path,default=Path("build/natural-layers/spatial-annotations.geojson"))
     args=ap.parse_args()
-    from PIL import Image
-    encoded=np.asarray(Image.open(args.heightmap))
-    height=-100.0+encoded.astype(np.float32)/65535.0*250.0
-    data=np.load(args.layers)
-    land=data["land"].astype(bool); river=data["river_mask"].astype(bool); lake=data["lake_mask"].astype(bool)
+    height,land,river,lake,region_ids=load_spatial_inputs(args.heightmap,args.layers)
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
     freshwater=river|lake
     water_dist=distance_transform_edt(~freshwater)
@@ -117,7 +158,7 @@ def main():
         rid=reg["properties"]["id"]
         # Reuse existing atlas polygons as natural-region boundaries.
         features.append({"type":"Feature","properties":{"id":rid,"annotation":"natural_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":reg["geometry"]})
-        mask=data["region_id"]==region_index_by_id[rid]
+        mask=region_ids==region_index_by_id[rid]
         # Greedy separated candidates, ranked by gentle relief and freshwater access.
         score=np.where(land & mask,settle_score,-1)
         chosen=[]
@@ -195,7 +236,7 @@ def main():
     # One high-relief exploration zone and one dungeon candidate per region.
     for reg in regions:
         rid=reg["properties"]["id"]; idx=region_index_by_id[rid]
-        mask=land & (data["region_id"]==idx) & ~freshwater
+        mask=land & (region_ids==idx) & ~freshwater
         if not np.any(mask):
             continue
         dungeon_score=np.where(mask,(height/145)*0.55+(rough/18)*0.25+(slope/0.25)*0.20,0)
