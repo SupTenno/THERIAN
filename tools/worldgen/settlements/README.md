@@ -56,3 +56,30 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 - No automatic schematic placement in Paper.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
+
+## Adapter to the existing World Generation Core layers
+
+`terrain_bundle_adapter.py` now reads the existing `therian-natural-layers.npz`
+and delegates cell encoding to `tools.worldgen.export_terrain_bundle.build_cells`.
+It therefore reuses the existing ground/water/river/biome flags, sea-level offset,
+and LOCAL_XZ + world-origin convention rather than inventing another interchange
+format. It only builds an in-memory view for the settlement evaluator; it does not
+write or modify the canonical bundle.
+
+Important limits of bundle v1:
+- The bundle does not contain a flood-risk field; adapter cells are marked
+  `flood_risk=False` as "not flagged", not as proof of flood safety.
+- Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
+  is not yet published as a Python contract.
+- Buildability here means land and not water only. Slope and footprint checks
+  remain the evaluator's responsibility; richer buildability annotations are
+  not silently inferred.
+- The adapter depends on the current `build_cells` helper in the core exporter.
+  If the owning team changes its inputs or semantics, update this adapter only
+  after agreeing the contract with that owner.
+
+Run adapter tests:
+
+```bash
+python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter -v
+```
