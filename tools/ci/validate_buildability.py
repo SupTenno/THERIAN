@@ -88,7 +88,7 @@ def main() -> int:
             errors.append(f"{site_id}: footprint contains non-land cells")
         if np.any(water[z0:z1, x0:x1]):
             errors.append(f"{site_id}: footprint overlaps a river or lake")
-        if props.get("estimated_cut_m3", -1) < 0 or props.get("estimated_fill_m3", -1) < 0:
+        if props.get("estimated_cut_blocks3", -1) < 0 or props.get("estimated_fill_blocks3", -1) < 0:
             errors.append(f"{site_id}: earthworks estimates must be non-negative")
         if props.get("suitability_score", 0) <= 0:
             errors.append(f"{site_id}: suitability score must be positive")
