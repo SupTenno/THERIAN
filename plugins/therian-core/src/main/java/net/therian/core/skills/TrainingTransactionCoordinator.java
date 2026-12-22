@@ -54,6 +54,11 @@ public final class TrainingTransactionCoordinator implements Listener {
         return journal.findUnresolved(playerId);
     }
 
+    /** Stops new claims and recovery attempts before service executors are drained. */
+    public void stopAccepting() {
+        ownership.stopAccepting();
+    }
+
     public boolean claim(UUID playerId) {
         return ownership.claim(playerId);
     }
@@ -80,7 +85,7 @@ public final class TrainingTransactionCoordinator implements Listener {
         }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
-        if (!ownership.isPending(playerId)) {
+        if (!ownership.isAccepting() || !ownership.isPending(playerId)) {
             logger.warning("Rejected unclaimed training transaction for " + playerId);
             completion.accept(player, Outcome.NOT_RESERVED);
             return;
@@ -239,7 +244,7 @@ public final class TrainingTransactionCoordinator implements Listener {
     }
 
     public void recover(Player player) {
-        if (player == null) return;
+        if (player == null || !ownership.isAccepting()) return;
         UUID playerId = player.getUniqueId();
         // A live transaction owns this player's journal record until its flow
         // finishes. Recovery must not inspect or mutate the same record in parallel.
