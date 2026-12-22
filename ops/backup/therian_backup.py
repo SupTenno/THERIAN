@@ -1492,6 +1492,10 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             created = _parse_utc_timestamp(manifest["created_utc"])
             verified.append((created, candidate, identity_after))
         except (BackupError, OSError, KeyError, TypeError, ValueError):
+            # A failed archive check can coincide with replacement of the
+            # storage directory. Do not misreport that path change as merely
+            # one corrupt archive, especially when this is the last candidate.
+            verify_backup_directory()
             skipped.append(candidate.name)
     verified.sort(key=lambda item: (item[0], item[1].name), reverse=True)
     obsolete = verified[keep:]
