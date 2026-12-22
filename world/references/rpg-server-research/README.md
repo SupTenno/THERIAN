@@ -103,3 +103,5 @@
 - `15-surface-first-route-planner-audit.md` — статический аудит A* по суше: диагональное срезание водных углов, пробелы тестирования и ограничения выборочного route QA. Исправление оставлено владельцу surface-first ветки.
 
 - `16-surface-first-export-and-ci-audit.md` — аудит экспорта: неверный pull_request base filter PR #2, тавтологичный QA-счётчик дренажа, необработанные пустые маски в validator, отсутствие асимметричного теста raster-to-chunk, проверка границ чанков для деревьев.
+
+- `17-surface-heightmap-generator-validation-audit.md` — аудит preflight GeoJSON, пустых масок, молчаливого clipping, тривиальных границ кодирования и отсутствующих slope acceptance thresholds.
