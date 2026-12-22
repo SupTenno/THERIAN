@@ -18,6 +18,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 from region_contract import REGION_SPECS, region_features_by_id
 from atomic_output import atomic_write, atomic_write_text
+from provenance import file_sha256
 
 SIZE = 1200
 REGIONS = REGION_SPECS
@@ -253,7 +254,10 @@ def main():
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
-        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species)
+        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species,
+        source_heightmap_sha256=np.asarray(file_sha256(args.heightmap)),
+        source_outline_sha256=np.asarray(file_sha256(args.outline)),
+        source_atlas_sha256=np.asarray(file_sha256(args.atlas)))
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
