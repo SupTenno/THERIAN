@@ -36,6 +36,7 @@ def sample_layers(size=32):
     tree = np.zeros_like(land)
     tree[20, 20] = True
     biome = np.ones((size, size), dtype=np.uint8)
+    biome[~land] = 0
     species = np.zeros((size, size), dtype=np.uint8)
     species[tree] = 1
     return {
@@ -200,6 +201,18 @@ class TerrainBundleTests(unittest.TestCase):
         layers["biome_code"] = layers["biome_code"].astype(np.int16)
         layers["biome_code"][10, 10] = -1
         with self.assertRaisesRegex(ValueError, "Unknown biome code"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_ocean_biome_on_land(self):
+        layers = sample_layers()
+        layers["biome_code"][10, 10] = 0
+        with self.assertRaisesRegex(ValueError, "non-ocean on land"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_land_biome_in_ocean(self):
+        layers = sample_layers()
+        layers["biome_code"][0, 10] = 1
+        with self.assertRaisesRegex(ValueError, "ocean on ocean cells"):
             build_cells(layers)
 
     def test_export_bundle_rejects_unrepresentable_terrain_elevation(self):
