@@ -140,9 +140,10 @@ final class SettlementPlacementService {
 
     private PreparedPlan readPlan(File file, World world) throws IOException {
         byte[] planBytes = PlacementPlanFiles.read(file.toPath(), MAX_PLAN_FILE_BYTES);
+        String planText = PlacementPlanFiles.decodeUtf8(planBytes);
         JsonObject root;
         try {
-            JsonElement parsed = JsonParser.parseString(new String(planBytes, StandardCharsets.UTF_8));
+            JsonElement parsed = JsonParser.parseString(planText);
             if (!parsed.isJsonObject()) {
                 throw new IllegalArgumentException("корень JSON должен быть объектом");
             }
