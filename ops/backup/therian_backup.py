@@ -599,7 +599,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         temp_identity = (temp_info.st_dev, temp_info.st_ino)
         temp_stream = os.fdopen(fd, "w+b")
         fd = -1
-        with temp_stream:
+        try:
             with zipfile.ZipFile(temp_stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
                 for directory_path, relative in directories:
                     verify_source_directories(relative)
@@ -637,6 +637,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                     MANIFEST_NAME,
                     json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
                 )
+            temp_stream.flush()
+            os.fsync(temp_stream.fileno())
+            if hasattr(os, "fchmod"):
+                os.fchmod(temp_stream.fileno(), stat.S_IRUSR | stat.S_IWUSR)
+        finally:
+            temp_stream.close()
         # Verify the same temporary file that mkstemp created. A path swap
         # during verification must never be accepted for publication.
         _verify_temporary_archive_identity(temp_path, temp_identity)
@@ -654,7 +660,6 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         ):
             raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
         _verify_temporary_archive_identity(temp_path, temp_identity)
-        os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
         _verify_temporary_archive_identity(temp_path, temp_identity)
         # Hard-link publication is exclusive and will not overwrite a concurrent output.
         try:
