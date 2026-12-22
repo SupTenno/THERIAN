@@ -165,6 +165,22 @@ def _open_source_file(
             os.close(descriptor)
 
 
+def _close_descriptors_once(descriptors: tuple[int, ...]) -> OSError | None:
+    """Attempt each owned descriptor close once and return the first cleanup error."""
+    close_error: OSError | None = None
+    seen: set[int] = set()
+    for descriptor in descriptors:
+        if descriptor < 0 or descriptor in seen:
+            continue
+        seen.add(descriptor)
+        try:
+            os.close(descriptor)
+        except OSError as exc:
+            if close_error is None:
+                close_error = exc
+    return close_error
+
+
 def _open_source_file_from_root(
     source: Path,
     source_identity: tuple[int, int],
@@ -203,6 +219,7 @@ def _open_source_file_from_root(
     root_fd = -1
     current_fd = -1
     file_fd = -1
+    stream = None
     try:
         root_fd = os.open(source, directory_flags)
         current_fd = root_fd
@@ -277,12 +294,17 @@ def _open_source_file_from_root(
             f"Не удалось безопасно пройти исходный путь {relative}: {exc}"
         ) from exc
     finally:
-        if file_fd >= 0:
-            os.close(file_fd)
-        if current_fd >= 0 and current_fd != root_fd:
-            os.close(current_fd)
-        if root_fd >= 0:
-            os.close(root_fd)
+        close_error = _close_descriptors_once((file_fd, current_fd, root_fd))
+        if close_error is not None and sys.exc_info()[0] is None:
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+            raise BackupError(
+                f"Не удалось закрыть дескрипторы исходного файла {relative}: "
+                f"{close_error}"
+            ) from close_error
 
 
 def _source_directory_info_from_root(
@@ -391,10 +413,12 @@ def _source_directory_info_from_root(
             f"Не удалось безопасно пройти исходный путь каталога {relative or '.'}: {exc}"
         ) from exc
     finally:
-        if current_fd >= 0 and current_fd != root_fd:
-            os.close(current_fd)
-        if root_fd >= 0:
-            os.close(root_fd)
+        close_error = _close_descriptors_once((current_fd, root_fd))
+        if close_error is not None and sys.exc_info()[0] is None:
+            raise BackupError(
+                f"Не удалось закрыть дескрипторы исходного каталога {relative or '.'}: "
+                f"{close_error}"
+            ) from close_error
 
 
 def _source_metadata(info: os.stat_result) -> dict[str, int]:
