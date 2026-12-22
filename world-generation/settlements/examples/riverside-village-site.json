@@ -12,5 +12,12 @@
     "min_water_clearance": 5,
     "max_mill_water_distance": 24
   },
-  "bounds": [520, 520, 680, 680]
+  "bounds": [
+    520,
+    520,
+    680,
+    680
+  ],
+  "coordinate_contract_version": 1,
+  "coordinate_system": "MINECRAFT_BLOCK_XZ"
 }
