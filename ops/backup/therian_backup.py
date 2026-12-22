@@ -310,7 +310,7 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
     for name in child_names:
         try:
             child_fd = os.open(name, open_flags, dir_fd=directory_fd)
-        except OSError:
+        except PermissionError:
             # Restored metadata may have made a nested directory unreadable
             # (for example mode 000). Its parent is still open and writable,
             # so relax that one entry relative to the parent descriptor without
@@ -336,6 +336,8 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
                 child_fd = os.open(name, open_flags, dir_fd=directory_fd)
             except (OSError, NotImplementedError):
                 continue
+        except OSError:
+            continue
         try:
             opened_info = os.fstat(child_fd)
             if stat.S_ISDIR(opened_info.st_mode):
