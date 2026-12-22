@@ -58,6 +58,23 @@ class SchematicFilesTest {
     }
 
     @Test
+    void readsAndValidatesTheExactCompressedBytesUsedByTheClipboardReader() throws IOException {
+        Path schematic = tempDirectory.resolve("single-read.schem");
+        byte[] payload = "single descriptor validation".getBytes(StandardCharsets.UTF_8);
+        try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(schematic))) {
+            output.write(payload);
+        }
+
+        SchematicFiles.ValidatedData validated =
+                SchematicFiles.readValidated(schematic.toFile(), 1024, payload.length);
+
+        assertEquals(payload.length, validated.uncompressedBytes());
+        assertEquals(Files.size(schematic), validated.compressedBytes().length);
+        assertEquals(payload.length,
+                SchematicFiles.validateGzipSize(validated.compressedBytes(), payload.length));
+    }
+
+    @Test
     void rejectsGzipExpansionAboveLimit() throws IOException {
         Path schematic = tempDirectory.resolve("expanded.schem");
         byte[] payload = new byte[4096];
