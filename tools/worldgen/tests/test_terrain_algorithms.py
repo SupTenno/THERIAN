@@ -11,7 +11,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood, read_heightmap, region_map
+from build_natural_layers import coastal_land_mask, priority_flood, read_heightmap, region_map, validate_river_thresholds
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -44,6 +44,22 @@ class HeightmapLoadingTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "Cannot read heightmap image"):
                 read_heightmap(path)
+
+
+class RiverThresholdTests(unittest.TestCase):
+    def test_accepts_ordered_positive_thresholds(self) -> None:
+        validate_river_thresholds(2600, 18000)
+        validate_river_thresholds(1, 1)
+
+    def test_rejects_zero_or_negative_river_threshold(self) -> None:
+        for threshold in (0, -1):
+            with self.subTest(threshold=threshold):
+                with self.assertRaisesRegex(ValueError, "positive cell count"):
+                    validate_river_thresholds(threshold, 18000)
+
+    def test_rejects_major_threshold_below_river_threshold(self) -> None:
+        with self.assertRaisesRegex(ValueError, "greater than or equal"):
+            validate_river_thresholds(2600, 2599)
 
 
 class HydrologyTests(unittest.TestCase):
