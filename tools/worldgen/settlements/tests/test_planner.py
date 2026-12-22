@@ -266,7 +266,7 @@ class SettlementPlannerTests(unittest.TestCase):
                     plan_settlement(site, flat_window())
 
     def test_rejects_malformed_allowed_biomes_before_planning(self):
-        invalid_values = ("code:1", ["code:1", 7], [""], None)
+        invalid_values = ("code:1", ["code:1", 7], [""], ["  "], None)
         for allowed_biomes in invalid_values:
             with self.subTest(allowed_biomes=allowed_biomes):
                 site = {
