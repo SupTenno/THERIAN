@@ -20,6 +20,7 @@ on:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
+      - "plugins/therian-structures/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/world-generation-runtime.yml"
