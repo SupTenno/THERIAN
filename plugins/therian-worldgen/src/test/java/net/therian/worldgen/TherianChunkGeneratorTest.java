@@ -11,6 +11,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -80,6 +83,46 @@ class TherianChunkGeneratorTest {
 
         assertEquals(Biome.TAIGA, provider.getBiome(null, 5, 83, 5));
         assertEquals(Biome.OCEAN, provider.getBiome(null, 0, 53, 0));
+    }
+
+    @Test
+    void vanillaGenerationStagesRemainDisabled() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+
+        assertFalse(generator.shouldGenerateNoise());
+        assertFalse(generator.shouldGenerateSurface());
+        assertFalse(generator.shouldGenerateCaves());
+        assertFalse(generator.shouldGenerateDecorations());
+        assertFalse(generator.shouldGenerateMobs());
+        assertFalse(generator.shouldGenerateStructures());
+    }
+
+    @Test
+    void baseHeightAndBiomeReadsAreSafeAcrossConcurrentCallers() throws Exception {
+        WorldGenData data = WorldGenData.load(writeTerrainBundle());
+        TherianChunkGenerator generator = new TherianChunkGenerator(data);
+        TherianBiomeProvider biomes = new TherianBiomeProvider(data);
+        ExecutorService workers = Executors.newFixedThreadPool(4);
+        try {
+            Future<?>[] tasks = new Future<?>[4];
+            for (int worker = 0; worker < tasks.length; worker++) {
+                final int seed = worker;
+                tasks[worker] = workers.submit(() -> {
+                    Random random = new Random(seed);
+                    for (int iteration = 0; iteration < 500; iteration++) {
+                        assertEquals(52, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR));
+                        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE));
+                        assertEquals(82, generator.getBaseHeight(null, random, 5, 5, HeightMap.WORLD_SURFACE));
+                        assertEquals(88, generator.getBaseHeight(null, random, 6, 5, HeightMap.MOTION_BLOCKING));
+                        assertEquals(Biome.OCEAN, biomes.getBiome(null, 0, 53, 0));
+                        assertEquals(Biome.TAIGA, biomes.getBiome(null, 5, 83, 5));
+                    }
+                });
+            }
+            for (Future<?> task : tasks) task.get();
+        } finally {
+            workers.shutdownNow();
+        }
     }
 
     @Test
