@@ -93,6 +93,19 @@ class NpcCatalogLoaderTest {
 
 
     @Test
+    void rejectsSymbolicLinkAsCatalogueRoot() throws IOException {
+        Path file = write("npcs: {}\\n");
+        Path linkedRoot = temporaryDirectory.resolve("linked-root");
+        try {
+            Files.createSymbolicLink(linkedRoot, temporaryDirectory);
+            assertThrows(IOException.class,
+                    () -> NpcCatalogLoader.load(linkedRoot.resolve(file.getFileName()), linkedRoot));
+        } catch (UnsupportedOperationException | SecurityException ignored) {
+            // Symlink creation may be disabled by the host operating system.
+        }
+    }
+
+    @Test
     void rejectsNonTextDialogueEntries() throws IOException {
         Path file = write("""
                 npcs:
