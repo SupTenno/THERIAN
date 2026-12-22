@@ -67,7 +67,7 @@ public final class ProfileStorage implements ProfileRepository {
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
         Properties data = new Properties();
-        try (InputStream input = Files.newInputStream(file)) {
+        try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             data.load(input);
         }
 
@@ -174,7 +174,7 @@ public final class ProfileStorage implements ProfileRepository {
                     // Never replace the primary if refreshing its backup fails.
                     backupTemporary = Files.createTempFile(directory,
                             profile.playerId() + ".", ".properties.bak.tmp");
-                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
                     moveReplace(backupTemporary, backup);
                 }
             } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
@@ -213,7 +213,7 @@ public final class ProfileStorage implements ProfileRepository {
     private void restoreBackup(Path backup, Path target) throws IOException {
         Path temporary = Files.createTempFile(directory, target.getFileName().toString(), ".restore.tmp");
         try {
-            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
             moveReplace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
