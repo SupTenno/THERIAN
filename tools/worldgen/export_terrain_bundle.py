@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, label
 
 MAGIC = b"THERIAN1"
 FORMAT_VERSION = 1
@@ -137,6 +137,42 @@ def validate_river_lake_water_transitions(
         "river_lake_disconnected_pairs": disconnected_count,
         "river_lake_max_surface_step": max_level_difference,
         "river_lake_water_columns_connected": disconnected_count == 0,
+    }
+
+
+def validate_lake_surface_levels(lake: np.ndarray, water: np.ndarray) -> dict:
+    """Require one exported water level per four-connected lake component."""
+    if (lake.ndim != 2 or water.ndim != 2 or lake.shape != water.shape
+            or not lake.size):
+        raise ValueError("Lake surface inputs must be matching non-empty 2D arrays")
+    if lake.dtype.kind != "b":
+        raise ValueError("Lake mask must use a boolean dtype")
+    if water.dtype.kind not in "iu":
+        raise ValueError("Lake water levels must use an integer dtype")
+
+    structure = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=np.uint8)
+    labels, component_count = label(lake, structure=structure)
+    if component_count == 0:
+        return {
+            "lake_surface_components": 0,
+            "lake_surface_nonflat_components": 0,
+            "lake_surface_max_internal_step": 0,
+            "lake_surfaces_level": True,
+        }
+
+    levels = water[lake].astype(np.int64)
+    component_ids = labels[lake]
+    minimum = np.full(component_count + 1, np.iinfo(np.int64).max, dtype=np.int64)
+    maximum = np.full(component_count + 1, np.iinfo(np.int64).min, dtype=np.int64)
+    np.minimum.at(minimum, component_ids, levels)
+    np.maximum.at(maximum, component_ids, levels)
+    steps = maximum[1:] - minimum[1:]
+    nonflat = int(np.count_nonzero(steps != 0))
+    return {
+        "lake_surface_components": int(component_count),
+        "lake_surface_nonflat_components": nonflat,
+        "lake_surface_max_internal_step": int(steps.max(initial=0)),
+        "lake_surfaces_level": nonflat == 0,
     }
 
 
@@ -313,6 +349,10 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     if np.any(water[wet] < int16_min) or np.any(water[wet] > int16_max):
         raise ValueError("Water elevation cannot be represented as int16")
 
+    lake_surface_qa = validate_lake_surface_levels(lake, water)
+    if not lake_surface_qa["lake_surfaces_level"]:
+        raise ValueError("A connected lake component contains multiple water surface levels")
+
     river_lake_transition_qa = validate_river_lake_water_transitions(
         river, lake, ground, water
     )
@@ -345,6 +385,7 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         "land": land, "river": river, "lake": lake, "trees": trees,
         "height": height, "filled": filled,
         "river_lake_transition_qa": river_lake_transition_qa,
+        "lake_surface_qa": lake_surface_qa,
         "shoreline_qa": shoreline_qa,
     }
 
@@ -478,6 +519,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         "river_cells": int(masks["river"].sum()),
         "lake_cells": int(masks["lake"].sum()),
         **masks["river_lake_transition_qa"],
+        **masks["lake_surface_qa"],
         **masks["shoreline_qa"],
         "tree_candidates": int(masks["trees"].sum()),
         "runtime_safe_tree_candidates": runtime_safe_tree_candidates,
