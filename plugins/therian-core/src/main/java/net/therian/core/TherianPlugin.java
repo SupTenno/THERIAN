@@ -85,6 +85,11 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills, skillMenus), this);
         getServer().getPluginManager().registerEvents(mentors, this);
         getServer().getPluginManager().registerEvents(trainingCoordinator, this);
+        // A plugin reload can leave players online; recover them as well as
+        // handling subsequent PlayerJoinEvent callbacks.
+        for (org.bukkit.entity.Player onlinePlayer : getServer().getOnlinePlayers()) {
+            trainingCoordinator.recover(onlinePlayer);
+        }
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
