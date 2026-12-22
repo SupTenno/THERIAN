@@ -18,6 +18,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.util.RayTraceResult;
@@ -40,7 +42,7 @@ public final class SkillCombatService implements Listener {
     private final SkillCooldowns cooldowns = new SkillCooldowns();
     private final NamespacedKey protectedEntityKey;
     private DamageAttempt activeDamageAttempt;
-    private final Map<UUID, Wolf> summonedWolves = new HashMap<>();
+    private final SummonRegistry<Wolf> summonedWolves = new SummonRegistry<>();
     private final Map<UUID, Player> pendingCasts = new ConcurrentHashMap<>();
 
     public SkillCombatService(Plugin plugin, ProfileService profiles) {
@@ -105,7 +107,7 @@ public final class SkillCombatService implements Listener {
     public void onSummonedWolfDeath(EntityDeathEvent event) {
         if (!(event.getEntity() instanceof Wolf wolf)) return;
         // Remove only the exact entity tracked as a summoned companion.
-        summonedWolves.entrySet().removeIf(entry -> entry.getValue() == wolf);
+        summonedWolves.removeEntity(wolf);
     }
 
     @EventHandler
@@ -113,8 +115,17 @@ public final class SkillCombatService implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         cooldowns.clearPrefix(playerId + ":");
         pendingCasts.remove(playerId, event.getPlayer());
-        Wolf wolf = summonedWolves.remove(playerId);
-        if (wolf != null && wolf.isValid()) wolf.remove();
+        removeSummon(playerId);
+    }
+
+    @EventHandler
+    public void onOwnerDeath(PlayerDeathEvent event) {
+        removeSummon(event.getEntity().getUniqueId());
+    }
+
+    @EventHandler
+    public void onOwnerWorldChange(PlayerChangedWorldEvent event) {
+        removeSummon(event.getPlayer().getUniqueId());
     }
 
     /**
@@ -123,7 +134,7 @@ public final class SkillCombatService implements Listener {
      * task alone could otherwise leave a summoned wolf saved in the world.
      */
     public void shutdown() {
-        for (Wolf wolf : summonedWolves.values()) {
+        for (Wolf wolf : summonedWolves.all()) {
             if (wolf.isValid()) wolf.remove();
         }
         summonedWolves.clear();
@@ -146,7 +157,7 @@ public final class SkillCombatService implements Listener {
             wolf.setPersistent(false);
             wolf.customName(Component.text("Призванный волк"));
             wolf.setCustomNameVisible(true);
-            summonedWolves.put(playerId, wolf);
+            summonedWolves.replace(playerId, wolf);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (summonedWolves.get(playerId) != wolf) return;
@@ -198,6 +209,13 @@ public final class SkillCombatService implements Listener {
 
         cooldowns.start(key, COOLDOWN_NANOS);
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
+    }
+
+    private void removeSummon(UUID playerId) {
+        Wolf wolf = summonedWolves.remove(playerId);
+        if (wolf != null && wolf.isValid()) {
+            wolf.remove();
+        }
     }
 
     private boolean isAllowedTarget(LivingEntity entity) {
