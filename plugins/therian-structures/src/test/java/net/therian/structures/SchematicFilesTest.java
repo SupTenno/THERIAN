@@ -119,6 +119,25 @@ class SchematicFilesTest {
     }
 
     @Test
+    void rejectsSymbolicLinkAncestorsForResolveAndOpen() throws IOException {
+        Path actual = Files.createDirectory(tempDirectory.resolve("actual-root"));
+        Path schematic = Files.writeString(actual.resolve("house.schem"), "schematic");
+        Path alias = tempDirectory.resolve("linked-parent");
+        try {
+            Files.createSymbolicLink(alias, actual);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            assumeTrue(false, "Symbolic links are unavailable in this test environment.");
+            return;
+        }
+
+        assertThrows(IOException.class, () ->
+                SchematicFiles.resolve(alias.toFile(), alias.resolve("house.schem").toFile()));
+        assertThrows(IOException.class, () ->
+                SchematicFiles.open(alias.resolve("house.schem").toFile()));
+        assertEquals("schematic", Files.readString(schematic));
+    }
+
+    @Test
     void resolvesOnlyRegularFilesDirectlyInsideTheSchematicDirectory() throws IOException {
         Path directory = Files.createDirectory(tempDirectory.resolve("schematics"));
         Path inside = Files.writeString(directory.resolve("house.schem"), "schematic");
