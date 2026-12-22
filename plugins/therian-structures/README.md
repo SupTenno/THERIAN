@@ -45,6 +45,8 @@ must schedule bounded work and persist progress separately.
 Air is included in the paste: the selected volume is cleared so interior spaces do
 not retain terrain blocks. Always test in a disposable world or take a backup.
 
+Clipboard entities are deliberately excluded from both the manual paste command and the settlement placement runtime; only block states are placed. Mobs, item frames and armor stands in a `.schem` file are not spawned.
+
 ## Размещение плана поселения
 
 Первый runtime-проход поддерживает JSON-план schema_version 1, который создаёт
