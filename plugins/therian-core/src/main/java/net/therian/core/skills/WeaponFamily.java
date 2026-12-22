@@ -5,7 +5,7 @@ import org.bukkit.Material;
 /** Weapon proficiency families. No family is locked behind a class or mentor. */
 public enum WeaponFamily {
     SWORD("therian:sword"), AXE("therian:axe"), MACE("therian:mace"), BOW("therian:bow"),
-    CROSSBOW("therian:crossbow"), TRIDENT("therian:trident"), STAFF("therian:staff");
+    CROSSBOW("therian:crossbow"), TRIDENT("therian:trident"), SPEAR("therian:spear"), STAFF("therian:staff");
 
     private final String id;
     WeaponFamily(String id) { this.id = id; }
@@ -15,6 +15,7 @@ public enum WeaponFamily {
         String name = material.name();
         if (name.endsWith("_SWORD")) return SWORD;
         if (name.endsWith("_AXE")) return AXE;
+        if (name.endsWith("_SPEAR")) return SPEAR;
         if (material == Material.MACE) return MACE;
         if (material == Material.BOW) return BOW;
         if (material == Material.CROSSBOW) return CROSSBOW;
