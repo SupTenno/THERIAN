@@ -18,6 +18,7 @@ import re
 import secrets
 import shutil
 import stat
+import struct
 import sys
 import tempfile
 import unicodedata
@@ -1697,7 +1698,7 @@ def _read_manifest(
         raise
     except (
         UnicodeDecodeError, json.JSONDecodeError, OSError, RuntimeError,
-        RecursionError, EOFError, zipfile.BadZipFile, zlib.error,
+        RecursionError, EOFError, zipfile.BadZipFile, zlib.error, struct.error,
     ) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict):
@@ -1897,7 +1898,7 @@ def _open_zip_archive(
         descriptor = -1
         try:
             archive = zipfile.ZipFile(stream, "r")
-        except (zipfile.BadZipFile, ValueError, OSError, EOFError) as exc:
+        except (zipfile.BadZipFile, ValueError, OSError, EOFError, struct.error) as exc:
             raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
 
         try:
@@ -1943,7 +1944,7 @@ def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
         return manifest
     except (
         zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError,
-        OSError, zlib.error,
+        OSError, zlib.error, struct.error,
     ) as exc:
         raise BackupError(f"Не удалось проверить содержимое ZIP-архива: {exc}") from exc
 
