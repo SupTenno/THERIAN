@@ -86,3 +86,20 @@ Core source review:
 - plugin descriptor и command declaration согласованы.
 
 Это статический просмотр исходников. Java compilation, JUnit, plugin enable и команда на Paper 1.21.11 не подтверждены, так как Actions jobs по-прежнему не получили runner.
+
+## Последняя проверка PR #178
+
+После добавления push triggers для `integration/core-worldgen-staging` и `integration/platform-architecture-baseline` повторно проверен HEAD `75d90299a33390e1fd41b02983fd7efe0a5bebed`.
+
+GitHub создал:
+- surface-first terrain QA: run `51161508230`;
+- repository quality: run `51161508215`;
+- WorldGen + Paper runtime: run `51161508307`.
+
+Все три завершились `failure`; jobs вернули `steps: null`, а скачивание логов вернуло `BlobNotFound`. Это повторно подтверждает, что команды workflow не дали диагностического результата. Нельзя приписывать failure Python, Gradle или Paper.
+
+Последняя проверка workflow-файлов после записи подтвердила:
+- worldgen test command присутствует в repository-quality;
+- push filters включают обе интеграционные ветки;
+- surface-first PR больше не ограничен одним base branch и поддерживает workflow_dispatch;
+- worldgen runtime имеет нужные push targets.
