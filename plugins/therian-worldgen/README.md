@@ -124,6 +124,10 @@ compatibility, complete representative ocean/river/lake water columns, a safely
 placed tree (trunk and matching foliage),
 and shoreline validation for dry land adjacent to ocean, rivers and lakes.
 The exporter rejects any shoreline bank below its neighboring water surface and
+It also verifies that the supplied `depression_depth` raster equals
+`max(filled_height - height, 0)` within a small floating-point tolerance, so
+the depression signal cannot silently disagree with the terrain used for
+drainage and lake extraction.
 records per-water-body boundary counts and minimum bank clearances in bundle
 metadata. The runtime acceptance pipeline requires zero submerged dry-bank
 pairs. It also rejects a connected lake component
