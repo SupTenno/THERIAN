@@ -80,7 +80,7 @@ and a 9x9 grid distributed across the complete source raster. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
 The command reports the number of checked points/chunks, total elapsed time,
-average first-load chunk time and the slowest first-load chunk time.
+average and maximum time spent accessing each distinct chunk during the check. These timings are diagnostic only: chunks already loaded by server startup or earlier operations are warm and are not a cold-generation benchmark.
 
 GitHub Actions runs this acceptance check on a temporary Paper 1.21.11 server
 and publishes the stopped test-world save plus server log as the
