@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Collect a minimal, privacy-conscious host report for THERIAN support.
+
+The collector does not read server configs, plugin data, environment variables,
+logs, local interface addresses, account names or world contents. If an operator
+explicitly requests a TCP probe, only that supplied target host and port are
+included in the report.
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import json
+import os
+import platform
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+
+class DiagnosticsError(Exception):
+    """Expected diagnostic collection error."""
+
+
+def _java_version() -> dict[str, Any]:
+    try:
+        result = subprocess.run(
+            ["java", "-version"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except FileNotFoundError:
+        return {"available": False, "version_lines": []}
+    except (OSError, subprocess.TimeoutExpired):
+        return {"available": None, "version_lines": []}
+
+    output = (result.stderr or result.stdout or "").splitlines()
+    # Java version output is informational; retain only a few short lines.
+    lines = [line.strip()[:200] for line in output[:3] if line.strip()]
+    return {"available": result.returncode == 0, "version_lines": lines}
+
+
+def _tcp_probe(host: str, port: int, timeout: float = 2.0) -> dict[str, Any]:
+    """Check one explicitly selected TCP endpoint; this is not a Paper health check."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return {"state": "reachable"}
+    except (socket.timeout, TimeoutError):
+        return {"state": "timeout"}
+    except OSError:
+        return {"state": "unreachable"}
+
+
+def collect_report(
+    server_dir: Path | None = None,
+    probe_host: str | None = None,
+    probe_port: int | None = None,
+) -> dict[str, Any]:
+    if (probe_host is None) != (probe_port is None):
+        raise DiagnosticsError("Для TCP-проверки нужно одновременно указать --probe-host и --probe-port.")
+    if probe_host is not None:
+        try:
+            ipaddress.ip_address(probe_host)
+        except ValueError as exc:
+            raise DiagnosticsError(
+                "Для TCP-проверки укажите буквальный IPv4- или IPv6-адрес; DNS-имена не поддерживаются."
+            ) from exc
+        if probe_port is None or not 1 <= probe_port <= 65535:
+            raise DiagnosticsError("Порт TCP-проверки должен быть в диапазоне 1–65535.")
+    report: dict[str, Any] = {
+        "schema_version": 1,
+        "collected_utc": datetime.now(timezone.utc).isoformat(),
+        "host": {
+            "system": platform.system(),
+            "release": platform.release(),
+            "machine": platform.machine(),
+            "python_version": platform.python_version(),
+            "logical_cpu_count": os.cpu_count(),
+            "java": _java_version(),
+        },
+    }
+
+    if probe_host is not None and probe_port is not None:
+        report["tcp_probe"] = {
+            "host": probe_host,
+            "port": probe_port,
+            "timeout_seconds": 2.0,
+            **_tcp_probe(probe_host, probe_port),
+        }
+
+    if server_dir is not None:
+        candidate = server_dir.expanduser()
+        try:
+            candidate_info = candidate.lstat()
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось проверить каталог сервера: {exc}") from exc
+        if not stat.S_ISDIR(candidate_info.st_mode):
+            raise DiagnosticsError("Каталог сервера должен быть обычным каталогом, не ссылкой.")
+        candidate_identity = (candidate_info.st_dev, candidate_info.st_ino)
+        try:
+            resolved = candidate.resolve(strict=True)
+            resolved_info = resolved.lstat()
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось открыть каталог сервера: {exc}") from exc
+        if (
+            not stat.S_ISDIR(resolved_info.st_mode)
+            or (resolved_info.st_dev, resolved_info.st_ino) != candidate_identity
+        ):
+            raise DiagnosticsError("Каталог сервера был заменён во время проверки пути.")
+        try:
+            usage = shutil.disk_usage(resolved)
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось получить сведения о дисковом пространстве: {exc}") from exc
+        report["server_storage"] = {
+            "directory_accessible": True,
+            "readable": os.access(resolved, os.R_OK),
+            "writable": os.access(resolved, os.W_OK),
+            "disk_total_bytes": usage.total,
+            "disk_used_bytes": usage.used,
+            "disk_free_bytes": usage.free,
+        }
+
+        plugins_dir = resolved / "plugins"
+        plugin_jars: list[dict[str, Any]] = []
+        try:
+            plugins_info = plugins_dir.lstat()
+        except FileNotFoundError:
+            plugins_info = None
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось проверить каталог plugins: {exc}") from exc
+
+        if plugins_info is not None:
+            if not stat.S_ISDIR(plugins_info.st_mode):
+                raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой.")
+            plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
+            try:
+                for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
+                    if jar.suffix.lower() != ".jar":
+                        continue
+                    try:
+                        jar_info = jar.lstat()
+                    except OSError as exc:
+                        raise DiagnosticsError(
+                            f"Не удалось проверить запись в каталоге plugins: {jar.name}: {exc}"
+                        ) from exc
+                    if not stat.S_ISREG(jar_info.st_mode):
+                        raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {jar.name}")
+                    plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
+                current_plugins_info = plugins_dir.lstat()
+            except OSError as exc:
+                raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
+            if (
+                not stat.S_ISDIR(current_plugins_info.st_mode)
+                or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
+            ):
+                raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
+        try:
+            current_server_info = resolved.lstat()
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось повторно проверить каталог сервера: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_server_info.st_mode)
+            or (current_server_info.st_dev, current_server_info.st_ino) != candidate_identity
+        ):
+            raise DiagnosticsError("Каталог сервера был заменён во время сбора диагностики.")
+        report["plugin_inventory"] = {
+            "jar_count": len(plugin_jars),
+            "jars": plugin_jars,
+        }
+    return report
+
+
+def write_report(report: dict[str, Any], output: Path) -> Path:
+    output = output.expanduser()
+    if output.exists() or output.is_symlink():
+        raise DiagnosticsError(f"Файл отчёта уже существует: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    fd = os.open(output, flags, stat.S_IRUSR | stat.S_IWUSR)
+    created_identity = None
+    try:
+        created_identity = os.fstat(fd)
+        stream = os.fdopen(fd, "w", encoding="utf-8")
+        fd = -1  # Ownership transferred to the file object.
+        with stream:
+            json.dump(report, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+    except Exception:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if created_identity is not None:
+            try:
+                current_identity = output.lstat()
+            except OSError:
+                pass
+            else:
+                if (
+                    stat.S_ISREG(current_identity.st_mode)
+                    and current_identity.st_dev == created_identity.st_dev
+                    and current_identity.st_ino == created_identity.st_ino
+                ):
+                    try:
+                        output.unlink()
+                    except OSError:
+                        pass
+        raise
+    return output
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Собрать безопасный диагностический отчёт THERIAN.")
+    parser.add_argument("--server-dir", type=Path, help="Каталог экземпляра сервера для проверки доступности и места на диске.")
+    parser.add_argument("--probe-host", help="Адрес для одной явной TCP-проверки; без сканирования.")
+    parser.add_argument("--probe-port", type=int, help="Порт TCP-проверки (1–65535).")
+    parser.add_argument("--output", type=Path, help="Записать JSON в новый файл; существующий файл не перезаписывается.")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        report = collect_report(args.server_dir, args.probe_host, args.probe_port)
+        if args.output:
+            path = write_report(report, args.output)
+            print(f"Диагностический отчёт сохранён: {path}")
+        else:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        return 0
+    except (DiagnosticsError, OSError) as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
