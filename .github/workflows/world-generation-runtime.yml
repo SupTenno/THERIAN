@@ -126,8 +126,16 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
+          plan_path = Path("build/settlements/riverside-village-plan.json")
+          assert 0 < plan_path.stat().st_size <= 2 * 1024 * 1024, "settlement plan exceeds the runtime JSON size limit"
+          plan = json.loads(plan_path.read_text())
           qa = plan["qa"]
+          road_cells = {
+              (point[0], point[1])
+              for placement in plan["placements"]
+              for point in placement["road_connection"]
+          }
+          assert len(road_cells) <= 25_000, "settlement road network exceeds the runtime cell limit"
           assert plan["schema_version"] == 2
           assert all(len(item["road_connection"]) == len(item["road_elevations"]) for item in plan["placements"])
           assert all(not item["bridge_cells"] for item in plan["placements"]), "unsupported bridge route was exported"
