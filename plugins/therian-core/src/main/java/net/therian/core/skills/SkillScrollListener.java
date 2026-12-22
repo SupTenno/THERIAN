@@ -82,16 +82,22 @@ public final class SkillScrollListener implements Listener {
                             currentProfile, skill, true, currentProfile.learnedSkills()))
                     .whenComplete((updated, saveError) -> {
                         reservation.state.complete(saveError == null);
+                        if (saveError != null) {
+                            // Log the persistence outcome before scheduling any Bukkit work.
+                            if (isSkillLearningRejected(saveError)) {
+                                logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
+                            } else {
+                                logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
+                            }
+                        }
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
                             if (saveError != null) {
                                 refundScroll(current == player ? current : null,
                                         reservation.location, reservation.item);
                                 if (isSkillLearningRejected(saveError)) {
-                                    logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
                                     if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
                                 } else {
-                                    logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
                                     if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
                                 }
                             } else if (current == player) {
