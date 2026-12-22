@@ -64,10 +64,15 @@ public final class SkillScrollListener implements Listener {
                 transactions.release(playerId);
                 return;
             }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
+            if (error != null || profile == null) {
+                online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
+                logger.warning("Could not read profile for scroll use: "
+                        + (error == null ? "empty profile" : error.getMessage()));
+                transactions.release(playerId);
+                return;
+            }
+            if (!SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
                 online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
-                if (error != null) logger.warning("Could not read profile for scroll use: " + error.getMessage());
                 transactions.release(playerId);
                 return;
             }
