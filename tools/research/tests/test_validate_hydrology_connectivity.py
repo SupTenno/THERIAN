@@ -82,6 +82,27 @@ class HydrologyConnectivityTests(unittest.TestCase):
         result = analyze(collection(feature("R1", [[10, 10], [20, 20]])))
         self.assertTrue(any("not approved" in warning for warning in result["warnings"]))
 
+
+    def test_endpoint_touching_line_interior_is_not_exact_junction(self):
+        result = analyze(collection(
+            feature("R1", [[10, 10], [20, 20]]),
+            feature("R2", [[15, 15], [15, 25]]),
+        ))
+        self.assertEqual(0, result["summary"]["exact_junctions"])
+        self.assertTrue(any(
+            item["river_id"] == "R2" and item["near_river_id"] == "R1"
+            and item["distance"] == 0
+            for item in result["near_endpoint_candidates"]
+        ))
+
+    def test_cycle_in_endpoint_graph_is_reported(self):
+        result = analyze(collection(
+            feature("R1", [[10, 10], [20, 20]]),
+            feature("R2", [[20, 20], [30, 10]]),
+            feature("R3", [[30, 10], [10, 10]]),
+        ))
+        self.assertEqual(1, result["summary"]["cycles"])
+
     def test_repository_hydrology_candidates_have_one_exact_junction(self):
         import json
         path = ROOT / "world" / "maps" / "hydrology-candidates-v0.1.geojson"
@@ -96,6 +117,8 @@ class HydrologyConnectivityTests(unittest.TestCase):
         junction = result["junctions"][0]
         self.assertEqual([981.0, 589.0], junction["coordinate"])
         self.assertEqual(2, junction["degree"])
+        self.assertEqual(3, result["summary"]["near_endpoint_candidates"])
+        self.assertEqual(0, result["summary"]["cycles"])
 
 if __name__ == "__main__":
     unittest.main()
