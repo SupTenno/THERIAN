@@ -74,12 +74,14 @@ public final class TherianPlugin extends JavaPlugin {
         SkillScrollListener scrollListener = new SkillScrollListener(
                 this, profiles, skills, scrolls, trainingCoordinator);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
+        ProfileListener profileListener = new ProfileListener(this, profiles);
 
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
         SkillMenuService skillMenus = new SkillMenuService(this, profiles, skills);
         MainMenuService mainMenus = new MainMenuService(profileMenus, skillMenus);
 
-        getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
+        getServer().getPluginManager().registerEvents(profileListener, this);
+        getServer().getPluginManager().registerEvents(masteryListener, this);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(mainMenus), this);
         getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
         getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills, skillMenus), this);
@@ -88,11 +90,12 @@ public final class TherianPlugin extends JavaPlugin {
         // A plugin reload can leave players online; recover them as well as
         // handling subsequent PlayerJoinEvent callbacks.
         for (org.bukkit.entity.Player onlinePlayer : getServer().getOnlinePlayers()) {
+            profileListener.load(onlinePlayer);
+            masteryListener.load(onlinePlayer);
             trainingCoordinator.recover(onlinePlayer);
         }
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
-        getServer().getPluginManager().registerEvents(masteryListener, this);
 
         PluginCommand command = getCommand("therian");
         if (command == null) {
