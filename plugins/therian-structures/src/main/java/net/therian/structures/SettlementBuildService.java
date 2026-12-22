@@ -78,11 +78,12 @@ final class SettlementBuildService {
             // A matching checkpoint means earlier placements may already have
             // changed the surface. Validate only buildings after the in-progress
             // building; that one is safely re-pasted and verified on resume.
-            int firstTerrainCheckIndex = progress.started ? progress.nextBuilding + 1 : 0;
+            int firstTerrainCheckIndex = progress.started && progress.buildingInProgress
+                    ? progress.nextBuilding + 1 : progress.nextBuilding;
             List<PreparedBuilding> buildings = prepareBuildings(world, plan, firstTerrainCheckIndex);
             validateRoads(world, plan);
 
-            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false);
+            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false, false);
             sender.sendMessage(ChatColor.GREEN + "План проверен: " + buildings.size()
                     + " зданий, " + plan.roads.size() + " дорожных блоков. Начинаю размещение.");
             plugin.getLogger().info("Starting settlement " + plan.siteId + " in world " + world.getName()
@@ -98,9 +99,10 @@ final class SettlementBuildService {
                     try {
                         if (buildingIndex < buildings.size()) {
                             PreparedBuilding building = buildings.get(buildingIndex);
+                            saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false, true);
                             pasteAndVerify(world, building);
                             buildingIndex++;
-                            saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false);
+                            saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false, false);
                             sender.sendMessage(ChatColor.GRAY + "Постройки: " + buildingIndex + "/" + buildings.size());
                             return;
                         }
@@ -109,10 +111,10 @@ final class SettlementBuildService {
                         for (; roadIndex < end; roadIndex++) {
                             placeRoadBlock(world, plan.roads.get(roadIndex));
                         }
-                        saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false);
+                        saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false, false);
                         if (roadIndex < plan.roads.size()) return;
 
-                        saveProgress(hash, world.getUID(), buildingIndex, roadIndex, true);
+                        saveProgress(hash, world.getUID(), buildingIndex, roadIndex, true, false);
                         sender.sendMessage(ChatColor.GREEN + "Поселение размещено: " + buildings.size()
                                 + " зданий, " + plan.roads.size() + " дорожных блоков.");
                         plugin.getLogger().info("Settlement build complete: site=" + plan.siteId
@@ -426,18 +428,21 @@ final class SettlementBuildService {
             throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml.");
         }
         if (storedHash.equals(hash) && storedWorld.equals(worldId.toString())) {
-            return new Progress(yaml.getInt("next_building", 0), yaml.getInt("next_road", 0), complete, true);
+            return new Progress(yaml.getInt("next_building", 0), yaml.getInt("next_road", 0), complete, true,
+                    yaml.getBoolean("building_in_progress", false));
         }
-        return new Progress(0, 0, false, false);
+        return new Progress(0, 0, false, false, false);
     }
 
-    private void saveProgress(String hash, UUID worldId, int nextBuilding, int nextRoad, boolean complete) throws IOException {
+    private void saveProgress(String hash, UUID worldId, int nextBuilding, int nextRoad,
+                              boolean complete, boolean buildingInProgress) throws IOException {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.set("plan_sha256", hash);
         yaml.set("world_uuid", worldId.toString());
         yaml.set("next_building", nextBuilding);
         yaml.set("next_road", nextRoad);
         yaml.set("complete", complete);
+        yaml.set("building_in_progress", buildingInProgress);
         File target = progressFile();
         File temporary = new File(plugin.getDataFolder(), "settlement-progress.yml.tmp");
         yaml.save(temporary);
@@ -501,5 +506,6 @@ final class SettlementBuildService {
     private record PreparedBuilding(Building source, String fileName, Clipboard clipboard,
                                     BlockVector3 targetOrigin, BlockVector3 targetMin,
                                     BlockVector3 targetMax, long expectedNonAir) {}
-    private record Progress(int nextBuilding, int nextRoad, boolean complete, boolean started) {}
+    private record Progress(int nextBuilding, int nextRoad, boolean complete, boolean started,
+                            boolean buildingInProgress) {}
 }
