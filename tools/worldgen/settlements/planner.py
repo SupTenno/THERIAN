@@ -228,8 +228,8 @@ def _route_to_public_square(
             continue
         route_found = True
         # The router is a separate component. Validate its complete result here:
-        # endpoints, coordinate types, terrain coverage, 4-neighbour continuity,
-        # no loops, no reserved cells, and no unsupported bridge markers.
+        # endpoints, coordinate types, terrain coverage/buildability,
+        # 4-neighbour continuity, grade, water-run length and exact bridge markers.
         if not _route_matches_contract(
             route, start, goal, terrain, route_blocked, rules,
         ):
