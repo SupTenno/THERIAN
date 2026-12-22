@@ -35,4 +35,4 @@ Summary: 8 polygons, 1 within outline, 7 intersect/cross the outline, 0 fully di
 - This does not prove political borders, terrain suitability, ownership or legal boundaries.
 - No coordinates or source geometries were modified.
 
-Tool: `tools/research/validate_regions_land_containment.py`, with 7 tests including the repository atlas integration test.
+Tool: `tools/research/validate_regions_land_containment.py`, with 9 tests including repository atlas integration and invalid-ring cases. Region exterior rings are rejected when open, self-intersecting or containing zero-length edges.
