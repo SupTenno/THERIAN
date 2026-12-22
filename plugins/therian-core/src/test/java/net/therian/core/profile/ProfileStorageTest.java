@@ -183,6 +183,17 @@ class ProfileStorageTest {
     }
 
     @Test
+    void rejectsOversizedProfileFileBeforeLoadingProperties() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(playerId + ".properties"),
+                "x".repeat(1024 * 1024 + 1));
+
+        assertThrows(IOException.class,
+                () -> new ProfileStorage(directory).load(playerId, "Player"));
+    }
+
+    @Test
     void rejectsUnsupportedSchema() throws IOException {
         UUID playerId = UUID.randomUUID();
         Files.createDirectories(directory);
