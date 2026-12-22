@@ -37,42 +37,43 @@ public final class ProfileStorage implements ProfileRepository {
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
         try (var pathLock = StoragePathLocks.acquire(directory)) {
-        validateDirectory(false);
-        if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
-            return PlayerProfile.create(playerId, playerName);
-        }
+            validateDirectory(false);
+            if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
+                return PlayerProfile.create(playerId, playerName);
+            }
 
-        Path primary = profilePath(playerId);
-        Path backup = backupPath(playerId);
-        validateRegularFileIfPresent(primary);
-        validateRegularFileIfPresent(backup);
+            Path primary = profilePath(playerId);
+            Path backup = backupPath(playerId);
+            validateRegularFileIfPresent(primary);
+            validateRegularFileIfPresent(backup);
 
-        if (Files.exists(primary, LinkOption.NOFOLLOW_LINKS)) {
-            try {
-                return readProfile(primary, playerId, playerName);
-            } catch (UnsupportedProfileSchemaException exception) {
-                throw exception;
-            } catch (IOException primaryFailure) {
-                if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) throw primaryFailure;
+            if (Files.exists(primary, LinkOption.NOFOLLOW_LINKS)) {
                 try {
-                    PlayerProfile recovered = readProfile(backup, playerId, playerName);
-                    restoreBackup(backup, primary);
-                    return recovered;
-                } catch (IOException backupFailure) {
-                    primaryFailure.addSuppressed(backupFailure);
-                    throw new IOException("Primary and backup profiles are unreadable for " + playerId,
-                            primaryFailure);
+                    return readProfile(primary, playerId, playerName);
+                } catch (UnsupportedProfileSchemaException exception) {
+                    throw exception;
+                } catch (IOException primaryFailure) {
+                    if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) throw primaryFailure;
+                    try {
+                        PlayerProfile recovered = readProfile(backup, playerId, playerName);
+                        restoreBackup(backup, primary);
+                        return recovered;
+                    } catch (IOException backupFailure) {
+                        primaryFailure.addSuppressed(backupFailure);
+                        throw new IOException("Primary and backup profiles are unreadable for " + playerId,
+                                primaryFailure);
+                    }
                 }
             }
-        }
 
-        if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
-            PlayerProfile recovered = readProfile(backup, playerId, playerName);
-            restoreBackup(backup, primary);
-            return recovered;
-        }
-        return PlayerProfile.create(playerId, playerName);
-    
+            if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
+                PlayerProfile recovered = readProfile(backup, playerId, playerName);
+                restoreBackup(backup, primary);
+                return recovered;
+            }
+            return PlayerProfile.create(playerId, playerName);
+        
+            
         }}
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
@@ -128,86 +129,87 @@ public final class ProfileStorage implements ProfileRepository {
     @Override
     public void save(PlayerProfile profile) throws IOException {
         try (var pathLock = StoragePathLocks.acquire(directory)) {
-        if (profile == null) throw new IllegalArgumentException("profile cannot be null");
-        validateDirectory(true);
-        Path target = profilePath(profile.playerId());
-        Path backup = backupPath(profile.playerId());
-        validateRegularFileIfPresent(target);
-        validateRegularFileIfPresent(backup);
+            if (profile == null) throw new IllegalArgumentException("profile cannot be null");
+            validateDirectory(true);
+            Path target = profilePath(profile.playerId());
+            Path backup = backupPath(profile.playerId());
+            validateRegularFileIfPresent(target);
+            validateRegularFileIfPresent(backup);
 
-        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
-        Path backupTemporary = null;
+            Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
+            Path backupTemporary = null;
 
-        Properties data = new Properties();
-        data.setProperty("schema", Integer.toString(SCHEMA_VERSION));
-        data.setProperty("uuid", profile.playerId().toString());
-        data.setProperty("name", profile.playerName());
-        data.setProperty("level", Integer.toString(profile.level()));
-        data.setProperty("experience", Long.toString(profile.experience()));
-        data.setProperty("strength", Integer.toString(profile.strength()));
-        data.setProperty("vitality", Integer.toString(profile.vitality()));
-        data.setProperty("agility", Integer.toString(profile.agility()));
-        data.setProperty("intelligence", Integer.toString(profile.intelligence()));
-        data.setProperty("skills", profile.learnedSkills().stream().sorted()
-                .collect(java.util.stream.Collectors.joining(",")));
-        data.setProperty("weapon_mastery", profile.weaponMastery().entrySet().stream()
-                .sorted(Map.Entry.comparingByKey())
-                .map(entry -> entry.getKey() + "=" + entry.getValue())
-                .collect(java.util.stream.Collectors.joining(",")));
+            Properties data = new Properties();
+            data.setProperty("schema", Integer.toString(SCHEMA_VERSION));
+            data.setProperty("uuid", profile.playerId().toString());
+            data.setProperty("name", profile.playerName());
+            data.setProperty("level", Integer.toString(profile.level()));
+            data.setProperty("experience", Long.toString(profile.experience()));
+            data.setProperty("strength", Integer.toString(profile.strength()));
+            data.setProperty("vitality", Integer.toString(profile.vitality()));
+            data.setProperty("agility", Integer.toString(profile.agility()));
+            data.setProperty("intelligence", Integer.toString(profile.intelligence()));
+            data.setProperty("skills", profile.learnedSkills().stream().sorted()
+                    .collect(java.util.stream.Collectors.joining(",")));
+            data.setProperty("weapon_mastery", profile.weaponMastery().entrySet().stream()
+                    .sorted(Map.Entry.comparingByKey())
+                    .map(entry -> entry.getKey() + "=" + entry.getValue())
+                    .collect(java.util.stream.Collectors.joining(",")));
 
-        try {
-            try (FileChannel channel = FileChannel.open(
-                    temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
-                    LinkOption.NOFOLLOW_LINKS)) {
-                OutputStream output = Channels.newOutputStream(channel);
-                data.store(output, "THERIAN player profile");
-                output.flush();
-                channel.force(true);
-            }
+            try {
+                try (FileChannel channel = FileChannel.open(
+                        temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
+                        LinkOption.NOFOLLOW_LINKS)) {
+                    OutputStream output = Channels.newOutputStream(channel);
+                    data.store(output, "THERIAN player profile");
+                    output.flush();
+                    channel.force(true);
+                }
 
-            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-                boolean primaryIsValid;
-                try {
-                    readProfile(target, profile.playerId(), profile.playerName());
-                    primaryIsValid = true;
-                } catch (UnsupportedProfileSchemaException exception) {
-                    throw new IOException("Refusing to overwrite a profile with an unsupported schema: "
-                            + profile.playerId(), exception);
-                } catch (IOException primaryFailure) {
-                    primaryIsValid = false;
-                    if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
-                        throw new IOException("Refusing to overwrite a damaged profile without a backup: "
-                                + profile.playerId(), primaryFailure);
-                    }
+                if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                    boolean primaryIsValid;
                     try {
-                        readProfile(backup, profile.playerId(), profile.playerName());
-                    } catch (IOException backupFailure) {
-                        primaryFailure.addSuppressed(backupFailure);
-                        throw new IOException("Refusing to overwrite a damaged profile because its backup "
-                                + "is also unreadable: " + profile.playerId(), primaryFailure);
+                        readProfile(target, profile.playerId(), profile.playerName());
+                        primaryIsValid = true;
+                    } catch (UnsupportedProfileSchemaException exception) {
+                        throw new IOException("Refusing to overwrite a profile with an unsupported schema: "
+                                + profile.playerId(), exception);
+                    } catch (IOException primaryFailure) {
+                        primaryIsValid = false;
+                        if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
+                            throw new IOException("Refusing to overwrite a damaged profile without a backup: "
+                                    + profile.playerId(), primaryFailure);
+                        }
+                        try {
+                            readProfile(backup, profile.playerId(), profile.playerName());
+                        } catch (IOException backupFailure) {
+                            primaryFailure.addSuppressed(backupFailure);
+                            throw new IOException("Refusing to overwrite a damaged profile because its backup "
+                                    + "is also unreadable: " + profile.playerId(), primaryFailure);
+                        }
                     }
+
+                    if (primaryIsValid) {
+                        // Never replace the primary if refreshing its backup fails.
+                        backupTemporary = Files.createTempFile(directory,
+                                profile.playerId() + ".", ".properties.bak.tmp");
+                        Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING,
+                                LinkOption.NOFOLLOW_LINKS);
+                        forceFile(backupTemporary);
+                        moveReplace(backupTemporary, backup);
+                    }
+                } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
+                    // Preserve and validate the backup before creating a missing primary.
+                    readProfile(backup, profile.playerId(), profile.playerName());
                 }
 
-                if (primaryIsValid) {
-                    // Never replace the primary if refreshing its backup fails.
-                    backupTemporary = Files.createTempFile(directory,
-                            profile.playerId() + ".", ".properties.bak.tmp");
-                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING,
-                            LinkOption.NOFOLLOW_LINKS);
-                    forceFile(backupTemporary);
-                    moveReplace(backupTemporary, backup);
-                }
-            } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
-                // Preserve and validate the backup before creating a missing primary.
-                readProfile(backup, profile.playerId(), profile.playerName());
+                moveReplace(temporary, target);
+            } finally {
+                cleanupTemporary(temporary);
+                cleanupTemporary(backupTemporary);
             }
-
-            moveReplace(temporary, target);
-        } finally {
-            cleanupTemporary(temporary);
-            cleanupTemporary(backupTemporary);
-        }
-    
+        
+            
         }}
 
     private void restoreBackup(Path backup, Path target) throws IOException {
