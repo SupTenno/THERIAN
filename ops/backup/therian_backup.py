@@ -36,6 +36,16 @@ class BackupError(Exception):
     """Expected operational error safe to show to an operator."""
 
 
+def _require_path_identity(info: os.stat_result, description: str) -> tuple[int, int]:
+    """Require a usable inode/file index before path-based identity comparisons."""
+    inode = getattr(info, "st_ino", 0)
+    if not inode:
+        raise BackupError(
+            f"Файловая система не предоставляет устойчивый идентификатор объекта: {description}."
+        )
+    return (info.st_dev, inode)
+
+
 def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
@@ -467,7 +477,7 @@ def _iter_source_tree(
         raise BackupError(f"Не удалось проверить корневой каталог сервера: {exc}") from exc
     if _is_link_or_reparse_point(root_info) or not stat.S_ISDIR(root_info.st_mode):
         raise BackupError("Корневой путь сервера должен быть обычным каталогом, не ссылкой или reparse point.")
-    directory_identities[""] = (root_info.st_dev, root_info.st_ino)
+    directory_identities[""] = _require_path_identity(root_info, "корневой каталог сервера")
 
     for root, dirs, filenames in os.walk(source, topdown=True, onerror=on_walk_error, followlinks=False):
         root_path = Path(root)
@@ -483,7 +493,7 @@ def _iter_source_tree(
                 raise BackupError(f"Не удалось проверить каталог {relative}: {exc}") from exc
             if _is_link_or_reparse_point(info) or not stat.S_ISDIR(info.st_mode):
                 raise BackupError(f"Ожидался обычный каталог без ссылок и reparse points: {relative}")
-            directory_identities[relative] = (info.st_dev, info.st_ino)
+            directory_identities[relative] = _require_path_identity(info, f"каталог {relative}")
             directories.append((candidate, relative))
             kept_dirs.append(name)
         dirs[:] = kept_dirs
@@ -501,9 +511,9 @@ def _iter_source_tree(
             if relative == MANIFEST_NAME:
                 raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
             files.append((candidate, relative))
+            file_identity = _require_path_identity(info, f"файл {relative}")
             file_identities[relative] = (
-                info.st_dev,
-                info.st_ino,
+                *file_identity,
                 info.st_size,
                 info.st_mtime_ns,
                 info.st_ctime_ns,
@@ -1005,7 +1015,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         raise BackupError(f"Не удалось проверить каталог исходного сервера: {exc}") from exc
     if _is_link_or_reparse_point(source_info) or not stat.S_ISDIR(source_info.st_mode):
         raise BackupError("Каталог исходного сервера должен быть обычным каталогом, не ссылкой или reparse point.")
-    source_identity = (source_info.st_dev, source_info.st_ino)
+    source_identity = _require_path_identity(source_info, "исходный каталог сервера")
     try:
         source = source.resolve(strict=True)
         resolved_source_info = source.lstat()
@@ -1108,7 +1118,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     publication_durable = os.name != "posix"
     try:
         temp_info = os.fstat(fd)
-        temp_identity = (temp_info.st_dev, temp_info.st_ino)
+        temp_identity = _require_path_identity(temp_info, "временный ZIP-архив")
         temp_stream = os.fdopen(fd, "w+b")
         fd = -1
         try:
@@ -1676,7 +1686,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             staging_info = staging.lstat()
             if _is_link_or_reparse_point(staging_info) or not stat.S_ISDIR(staging_info.st_mode):
                 raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
-            staging_identity = (staging_info.st_dev, staging_info.st_ino)
+            staging_identity = _require_path_identity(staging_info, "временный каталог восстановления")
             # Recheck the owned root and every existing parent component before path operations.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 _verify_staging_path(staging, staging_identity, relative)
@@ -1834,7 +1844,8 @@ def _file_identity(path: Path) -> tuple[int, int, int, int, int]:
     info = path.stat(follow_symlinks=False)
     if _is_link_or_reparse_point(info) or not stat.S_ISREG(info.st_mode):
         raise BackupError(f"Ожидался обычный файл архива без ссылок и reparse points: {path.name}")
-    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+    identity = _require_path_identity(info, f"ZIP-файл {path.name}")
+    return (*identity, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
 def _file_identity_at(
@@ -1848,9 +1859,9 @@ def _file_identity_at(
         ) from exc
     if _is_link_or_reparse_point(info) or not stat.S_ISREG(info.st_mode):
         raise BackupError(f"Ожидался обычный ZIP-файл без ссылок: {name}")
+    identity = _require_path_identity(info, f"ZIP-файл {name}")
     return (
-        info.st_dev,
-        info.st_ino,
+        *identity,
         info.st_size,
         info.st_mtime_ns,
         info.st_ctime_ns,
@@ -1868,7 +1879,7 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
         raise BackupError(f"Не удалось проверить каталог резервных копий: {exc}") from exc
     if _is_link_or_reparse_point(directory_info) or not stat.S_ISDIR(directory_info.st_mode):
         raise BackupError("Каталог резервных копий должен быть обычным каталогом, не ссылкой или reparse point.")
-    directory_identity = (directory_info.st_dev, directory_info.st_ino)
+    directory_identity = _require_path_identity(directory_info, "каталог резервных копий")
     try:
         directory = directory.resolve(strict=True)
         resolved_info = directory.lstat()
