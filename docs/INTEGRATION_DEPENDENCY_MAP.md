@@ -286,3 +286,19 @@ PR #108 изменяет только четыре файла: ProfileMenuServic
 
 PR #112 меняет только `TherianCommand`, helper и его тест; не пересекается по файлам с PR #108. Это отдельные последовательные кандидаты на базе PR #98, а не самостоятельные интеграции в settlement branch. После записи файлы и список PR повторно прочитаны. PR Draft, mergeable на момент первой проверки. CI run `51133617944` (build-and-smoke-test) был queued без runner; выполнение Gradle/JUnit/Paper пока не подтверждено.
 
+
+
+## Follow-up: изоляция callbacks обучения навыкам после reconnect — PR #118
+
+Создан отдельный Draft PR #118: `fix/skill-callback-session-isolation` → `fix/mentor-shutdown-thread-guard`, base PR #98 HEAD `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`.
+
+При проверке `MentorListener` обнаружено, что успешный callback безусловно вызывал `closeInventory()` для текущего игрока по UUID. Если исходный игрок отключился и вошёл снова, callback старой сессии мог закрыть новое окно уже переподключившегося игрока. При ошибке сохранения mentor/scroll callbacks также отправляли новому подключению сообщение о возврате ресурса, хотя возврат происходил в исходную сессию или в исходную точку мира.
+
+Исправление в PR #118:
+- добавлен Bukkit-независимый `SkillCallbackSessionGuard`, сравнивающий object identity исходной и текущей Player session;
+- MentorListener закрывает окно и отправляет результат только исходной сессии;
+- MentorListener и SkillScrollListener не отправляют сообщения о возврате новой сессии; ресурс возвращается исходному Player либо в записанную исходную локацию;
+- добавлены три unit tests: исходная сессия, reconnect с новым объектом и null cases.
+
+PR #118 меняет ровно четыре файла (два listener, helper и тест), не пересекается по файлам с PR #108/#112 и не меняет PR #98, main или integration. Все четыре файла перечитаны после записи; список changed files сверён с ожидаемым. PR остаётся Draft. Первоначальный ответ create PR показывал mergeable=false, повторное чтение PR подтвердило mergeable=true. На commit `1b41141547a0b1a66944fd0aecb945cc8c509902` workflow runs не обнаружены: тесты не исполнялись, Paper runtime не проверен.
+
