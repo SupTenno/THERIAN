@@ -4,6 +4,8 @@ import net.therian.core.command.TherianCommand;
 import net.therian.core.profile.ProfileListener;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.profile.ProfileStorage;
+import net.therian.core.ui.MainMenuListener;
+import net.therian.core.ui.MainMenuService;
 import net.therian.core.ui.ProfileMenuListener;
 import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.command.PluginCommand;
@@ -47,12 +49,14 @@ public final class TherianPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
+        MainMenuService mainMenus = new MainMenuService(profileMenus);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(), this);
+        getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
         PluginCommand command = getCommand("therian");
         if (command == null) {
             throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
         }
-        TherianCommand handler = new TherianCommand(this, profiles, profileMenus);
+        TherianCommand handler = new TherianCommand(this, profiles, profileMenus, mainMenus);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
 
