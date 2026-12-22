@@ -511,6 +511,8 @@ class ProfileServiceTest {
             assertThrows(IllegalStateException.class, service::close);
             assertTrue(queued.isCompletedExceptionally(),
                     "A task removed from the executor queue must not leave its future pending");
+            assertThrows(IllegalStateException.class, service::close,
+                    "A repeated close must report that the original final-save task was cancelled");
         } finally {
             allowLoadToFinish.countDown();
         }
