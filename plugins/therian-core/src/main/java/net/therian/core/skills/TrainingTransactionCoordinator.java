@@ -311,8 +311,16 @@ public final class TrainingTransactionCoordinator implements Listener {
             });
             case RESERVED -> resolveReserved(record, playerName);
             case REFUND_PENDING -> resolveRefundPending(record, playerName);
-            case PROFILE_COMMITTED -> transition(record, TrainingTransactionState.SETTLED,
-                    "recovery completed previously committed profile transaction").thenApply(ignored -> true);
+            case PROFILE_COMMITTED -> profiles.readPersisted(record.playerId(), playerName)
+                    .thenCompose(profile -> profile.learnedSkills().contains(record.skillId())
+                            ? transition(record, TrainingTransactionState.SETTLED,
+                                    "recovery verified committed skill is still persisted").thenApply(ignored -> true)
+                            : transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
+                                    "committed skill is missing from the persisted profile; automatic refund is unsafe")
+                                    .thenApply(ignored -> false))
+                    .exceptionallyCompose(error -> transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
+                            "could not verify committed skill during recovery: "
+                                    + unwrap(error).getClass().getSimpleName()).thenApply(ignored -> false));
             case RECOVERY_REQUIRED -> CompletableFuture.completedFuture(false);
             case SETTLED, ABORTED -> CompletableFuture.completedFuture(true);
         };
