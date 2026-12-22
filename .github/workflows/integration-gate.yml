@@ -17,10 +17,29 @@ on:
       - "*.gradle.kts"
       - "settings.gradle.kts"
       - "build.gradle.kts"
-      - ".github/workflows/integration-gate.yml"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - ".github/workflows/**"
   pull_request:
-    branches:
-      - integration/repository-stabilization
+    paths:
+      - "plugins/**"
+      - "ops/**"
+      - "docs/**"
+      - "README.md"
+      - "tools/worldgen/**"
+      - "tools/ci/**"
+      - "world-generation/structures/**"
+      - "world-generation/settlements/**"
+      - "world/maps/**"
+      - "resource-pack/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - "*.gradle.kts"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/**"
   workflow_dispatch:
 
 permissions:
