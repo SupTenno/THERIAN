@@ -20,6 +20,8 @@ public record TrainingInventorySnapshot(List<Integer> slots, String serializedIt
     private static final int FORMAT_VERSION = 1;
     private static final int MAX_SLOTS = 256;
     private static final int MAX_SERIALIZED_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_ITEM_BASE64_CHARS = ((MAX_SERIALIZED_BYTES + 2) / 3) * 4;
+    private static final int MAX_SNAPSHOT_BASE64_CHARS = MAX_ITEM_BASE64_CHARS + 2_048;
 
     public TrainingInventorySnapshot {
         if (slots == null || slots.isEmpty() || slots.size() > MAX_SLOTS) {
@@ -35,6 +37,9 @@ public record TrainingInventorySnapshot(List<Integer> slots, String serializedIt
         }
         if (serializedItemsBase64 == null || serializedItemsBase64.isBlank()) {
             throw new IllegalArgumentException("Serialized item data is required");
+        }
+        if (serializedItemsBase64.length() > MAX_ITEM_BASE64_CHARS) {
+            throw new IllegalArgumentException("Serialized item data is too large");
         }
         byte[] bytes;
         try {
@@ -84,6 +89,9 @@ public record TrainingInventorySnapshot(List<Integer> slots, String serializedIt
     public static TrainingInventorySnapshot decode(String encoded) {
         if (encoded == null || encoded.isBlank()) {
             throw new IllegalArgumentException("Encoded inventory snapshot is required");
+        }
+        if (encoded.length() > MAX_SNAPSHOT_BASE64_CHARS) {
+            throw new IllegalArgumentException("Encoded inventory snapshot is too large");
         }
         try {
             byte[] bytes = Base64.getDecoder().decode(encoded);
