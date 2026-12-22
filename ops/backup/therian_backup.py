@@ -294,7 +294,27 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    files, directories = _iter_source_tree(source, exclude)
+    files, directories, directory_identities = _iter_source_tree(source, exclude)
+
+    def verify_source_directories() -> None:
+        for relative, expected_identity in directory_identities.items():
+            directory_path = source if not relative else source.joinpath(*Path(relative).parts)
+            try:
+                current_info = directory_path.lstat()
+            except OSError as exc:
+                raise BackupError(
+                    f"Не удалось повторно проверить каталог исходного сервера "
+                    f"{relative or '.'}: {exc}"
+                ) from exc
+            if (
+                not stat.S_ISDIR(current_info.st_mode)
+                or (current_info.st_dev, current_info.st_ino) != expected_identity
+            ):
+                raise BackupError(
+                    f"Каталог исходного сервера был заменён во время резервного копирования: "
+                    f"{relative or '.'}"
+                )
+
     if not files and not directories:
         raise BackupError("В исходном каталоге не найдено данных для резервного копирования.")
 
@@ -316,6 +336,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for directory_path, relative in directories:
+                verify_source_directories()
                 metadata = _metadata(directory_path)
                 entry = zipfile.ZipInfo(relative + "/")
                 entry.create_system = 3
@@ -323,6 +344,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 archive.writestr(entry, b"")
                 manifest["directories"].append({"path": relative, **metadata})
             for file_path, relative in files:
+                verify_source_directories()
                 source_stream, opened_info = _open_source_file(file_path)
                 with source_stream:
                     metadata = _source_metadata(opened_info)
@@ -351,6 +373,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             )
         # Verify the completed temporary archive before making it visible.
         verify_archive(temp_path)
+        verify_source_directories()
         try:
             current_source_info = source.lstat()
         except OSError as exc:
