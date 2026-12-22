@@ -46,5 +46,9 @@ jobs:
         with:
           gradle-version: "8.14.3"
           cache-disabled: true
+      - name: Validate the shared platform build graph
+        run: |
+          python tools/ci/validate_platform_build.py
+          python -m unittest discover -s tools/ci -p "test_validate_platform_build.py" -v
       - name: Build and test every first-party plugin
         run: gradle --no-daemon verifyAll
