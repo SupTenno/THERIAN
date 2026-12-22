@@ -15,6 +15,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import unicodedata
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -367,17 +368,17 @@ def _register_portable_path(
     portable_names: set[str],
     portable_components: dict[str, str],
 ) -> None:
-    """Reject case-insensitive collisions in full paths and every path prefix."""
+    """Reject case/Unicode-normalization collisions in paths and prefixes."""
     parts = value.split("/")
     for index in range(1, len(parts) + 1):
         prefix = "/".join(parts[:index])
-        folded = prefix.casefold()
+        folded = unicodedata.normalize("NFC", prefix).casefold()
         previous = portable_components.get(folded)
         if previous is not None and previous != prefix:
             raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
         portable_components[folded] = prefix
 
-    portable_key = value.casefold()
+    portable_key = unicodedata.normalize("NFC", value).casefold()
     if portable_key in portable_names:
         raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
     portable_names.add(portable_key)
