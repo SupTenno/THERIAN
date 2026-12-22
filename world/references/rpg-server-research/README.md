@@ -205,3 +205,5 @@
 - `58-lake-candidate-extraction-and-tests.md` — выделение depression-based lake candidates и пять регрессионных сценариев.
 
 - `59-region-weight-normalization-and-fallback.md` — нормализация региональных весов, nearest-region fallback и проверки входных массивов.
+
+- `60-tree-candidate-layer-extraction-and-tests.md` — детерминированная маска деревьев, ограничения по высоте/склону/воде и тесты.
