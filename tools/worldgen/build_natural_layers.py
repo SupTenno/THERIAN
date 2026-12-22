@@ -100,6 +100,30 @@ def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarra
     return acc
 
 
+
+def normalize_region_weights(weights: np.ndarray, region_ids: np.ndarray,
+                            land: np.ndarray) -> np.ndarray:
+    """Normalize per-cell region weights and fall back to nearest region on underflow."""
+    if weights.ndim != 3 or weights.shape[1:] != land.shape:
+        raise ValueError("Region weights must have shape (regions, height, width)")
+    if region_ids.shape != land.shape:
+        raise ValueError("Region IDs and land mask must have identical shapes")
+    if weights.shape[0] < 1:
+        raise ValueError("At least one region weight layer is required")
+    if np.any(land & ((region_ids < 0) | (region_ids >= weights.shape[0]))):
+        raise ValueError("Land cells must reference an existing region ID")
+    result = np.asarray(weights, dtype=np.float32).copy()
+    result[:, ~land] = 0.0
+    totals = result.sum(axis=0)
+    valid = land & np.isfinite(totals) & (totals > 1e-6)
+    result[:, valid] /= totals[valid]
+    fallback = land & ~valid
+    rows, cols = np.nonzero(fallback)
+    result[:, fallback] = 0.0
+    result[region_ids[rows, cols], rows, cols] = 1.0
+    return result
+
+
 def region_map(atlas: dict, land: np.ndarray):
     masks=[]
     for rid, name, biome in REGIONS:
@@ -113,9 +137,7 @@ def region_map(atlas: dict, land: np.ndarray):
     covered=np.any(np.stack(masks,axis=0),axis=0)
     # Feather region borders over 28 blocks to avoid hard biome seams.
     weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
-    weights[:,~land]=0
-    weights_sum=weights.sum(axis=0)
-    weights[:,land] /= np.maximum(weights_sum[land],1e-6)
+    weights=normalize_region_weights(weights,ids,land)
     return ids, weights, covered
 
 
