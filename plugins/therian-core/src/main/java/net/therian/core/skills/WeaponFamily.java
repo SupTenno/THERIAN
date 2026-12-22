@@ -12,6 +12,7 @@ public enum WeaponFamily {
     public String id() { return id; }
 
     public static WeaponFamily from(Material material) {
+        if (material == null) return null;
         String name = material.name();
         if (name.endsWith("_SWORD")) return SWORD;
         if (name.endsWith("_AXE")) return AXE;
