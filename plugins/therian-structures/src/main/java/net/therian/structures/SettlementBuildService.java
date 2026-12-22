@@ -160,6 +160,9 @@ final class SettlementBuildService {
 
     private List<PreparedBuilding> prepareBuildings(World world, SettlementPlan plan, int firstTerrainCheckIndex) throws IOException, WorldEditException {
         List<PreparedBuilding> prepared = new ArrayList<>();
+        // This cache is deliberately scoped to one build request: repeated placements
+        // reuse an immutable-in-practice clipboard without retaining files across builds.
+        LinkedHashMap<String, LoadedSchematic> loadedSchematics = new LinkedHashMap<>();
         for (int index = 0; index < plan.buildings.size(); index++) {
             Building building = plan.buildings.get(index);
             if (!SAFE_ID.matcher(building.schematicId).matches()) {
@@ -172,21 +175,36 @@ final class SettlementBuildService {
             if (file.length() <= 0 || file.length() > MAX_FILE_BYTES) {
                 throw new IllegalArgumentException("Недопустимый размер схемы " + file.getName());
             }
-            ClipboardFormat format = ClipboardFormats.findByFile(file);
-            if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
-            Clipboard clipboard;
-            try (FileInputStream input = new FileInputStream(file);
-                 ClipboardReader reader = format.getReader(input)) {
-                clipboard = reader.read();
+            LoadedSchematic loaded = loadedSchematics.get(building.schematicId);
+            if (loaded == null) {
+                ClipboardFormat format = ClipboardFormats.findByFile(file);
+                if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
+
+                Clipboard clipboard;
+                try (FileInputStream input = new FileInputStream(file);
+                     ClipboardReader reader = format.getReader(input)) {
+                    clipboard = reader.read();
+                }
+                var loadedRegion = clipboard.getRegion();
+                long volume = loadedRegion.getVolume();
+                if (volume <= 0 || volume > MAX_VOLUME) {
+                    throw new IllegalArgumentException("Схема " + file.getName() + " превышает лимит объёма.");
+                }
+
+                long nonAir = 0;
+                for (BlockVector3 point : loadedRegion) {
+                    if (!"minecraft:air".equals(clipboard.getBlock(point).getBlockType().getId())) nonAir++;
+                }
+                loaded = new LoadedSchematic(file.getName(), clipboard, nonAir);
+                loadedSchematics.put(building.schematicId, loaded);
             }
+
+            Clipboard clipboard = loaded.clipboard;
             var region = clipboard.getRegion();
-            long volume = region.getVolume();
-            if (volume <= 0 || volume > MAX_VOLUME) {
-                throw new IllegalArgumentException("Схема " + file.getName() + " превышает лимит объёма.");
-            }
             if (region.getWidth() != building.width || region.getLength() != building.length) {
-                throw new IllegalArgumentException("Размеры " + file.getName() + " не совпадают с footprint плана.");
+                throw new IllegalArgumentException("Размеры " + loaded.fileName
+                        + " не совпадают с footprint плана.");
             }
 
             BlockVector3 min = region.getMinimumPoint();
@@ -204,20 +222,16 @@ final class SettlementBuildService {
             if (!fitsInt(targetOriginX) || !fitsInt(targetOriginY) || !fitsInt(targetOriginZ)
                     || !fitsInt(targetMinX) || !fitsInt(targetMinY) || !fitsInt(targetMinZ)
                     || !fitsInt(targetMaxX) || !fitsInt(targetMaxY) || !fitsInt(targetMaxZ)) {
-                throw new IllegalArgumentException("Координаты схемы выходят за диапазон Minecraft int: " + file.getName());
+                throw new IllegalArgumentException("Координаты схемы выходят за диапазон Minecraft int: " + loaded.fileName);
             }
             BlockVector3 targetOrigin = BlockVector3.at((int) targetOriginX, (int) targetOriginY, (int) targetOriginZ);
             BlockVector3 targetMin = BlockVector3.at((int) targetMinX, (int) targetMinY, (int) targetMinZ);
             BlockVector3 targetMax = BlockVector3.at((int) targetMaxX, (int) targetMaxY, (int) targetMaxZ);
-            validateBounds(world, targetMin, targetMax, file.getName());
+            validateBounds(world, targetMin, targetMax, loaded.fileName);
             if (index >= firstTerrainCheckIndex) validateBuildingTerrain(world, building);
 
-            long nonAir = 0;
-            for (BlockVector3 point : region) {
-                if (!"minecraft:air".equals(clipboard.getBlock(point).getBlockType().getId())) nonAir++;
-            }
-            prepared.add(new PreparedBuilding(building, file.getName(), clipboard, targetOrigin,
-                    targetMin, targetMax, nonAir));
+            prepared.add(new PreparedBuilding(building, loaded.fileName, clipboard, targetOrigin,
+                    targetMin, targetMax, loaded.expectedNonAir));
         }
         return prepared;
     }
@@ -600,7 +614,7 @@ final class SettlementBuildService {
         return (int) number;
     }
 
-    private record Building(String schematicId, int x, int y, int z, int width, int length) {}
+    private record LoadedSchematic(String fileName, Clipboard clipboard, long expectedNonAir) {}\n    private record Building(String schematicId, int x, int y, int z, int width, int length) {}
     private record RoadPoint(int x, int z, int surfaceY, boolean bridge) {}
     private record SettlementPlan(String siteId, String type, List<Building> buildings, List<RoadPoint> roads) {}
     private record PreparedBuilding(Building source, String fileName, Clipboard clipboard,
