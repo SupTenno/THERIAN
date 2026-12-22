@@ -1,6 +1,10 @@
+import sys
 import unittest
+from pathlib import Path
 
-from tools.research.validate_trade_connectivity import analyze
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools" / "research"))
+from validate_trade_connectivity import analyze
 
 
 def network(node_ids, edges, node_status="approved", route_status="approved"):
@@ -95,6 +99,15 @@ class TradeConnectivityTests(unittest.TestCase):
                                  [edge("TRADE-1", "SET-A", "SET-B"),
                                   edge("TRADE-1", "SET-A", "SET-B")]))
         self.assertTrue(any("duplicate edge id" in item for item in result["errors"]))
+
+    def test_self_loop_is_rejected(self):
+        result = analyze(network(["SET-A"], [edge("TRADE-1", "SET-A", "SET-A")]))
+        self.assertTrue(any("self-loop" in item for item in result["errors"]))
+
+    def test_unknown_edge_status_is_rejected(self):
+        result = analyze(network(["SET-A", "SET-B"],
+                                 [edge("TRADE-1", "SET-A", "SET-B", status="enabled")]))
+        self.assertTrue(any("unknown edge status" in item for item in result["errors"]))
 
 
 if __name__ == "__main__":
