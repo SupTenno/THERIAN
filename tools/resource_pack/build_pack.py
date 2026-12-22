@@ -7,7 +7,9 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -18,6 +20,8 @@ SAFE_PATH = re.compile(r"^[a-z0-9._/-]+$")
 
 
 def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
+    if pack_root.is_symlink() or not pack_root.is_dir():
+        raise ValueError("Resource-pack root must be an existing, non-symlink directory")
     metadata_path = pack_root / "pack.mcmeta"
     if not metadata_path.is_file() or metadata_path.is_symlink():
         raise ValueError("Missing or unsafe resource-pack/pack.mcmeta")
@@ -70,44 +74,87 @@ def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
     return files
 
 
+def _sha1_file(path: Path) -> str:
+    digest = hashlib.sha1()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _write_atomic_text(path: Path, content: str) -> None:
+    if path.is_symlink():
+        raise ValueError(f"Refusing to replace a symbolic link: {path}")
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+    )
+    temporary_path = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="ascii", newline="\n") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, path)
+    finally:
+        if temporary_path.exists():
+            temporary_path.unlink()
+
+
 def build_pack(pack_root: Path, output_path: Path) -> tuple[Path, str, int]:
+    if pack_root.is_symlink():
+        raise ValueError("Resource-pack root must not be a symbolic link")
     files = collect_pack_files(pack_root)
-    output_path = output_path.resolve()
-    resolved_pack_root = pack_root.resolve()
-    build_root = (resolved_pack_root / "build").resolve()
+    resolved_pack_root = pack_root.resolve(strict=True)
+
+    requested_output = Path(output_path).expanduser()
+    if requested_output.is_symlink():
+        raise ValueError("Output path must not be a symbolic link")
+    output_path = requested_output.resolve()
+    if output_path.exists() and not output_path.is_file():
+        raise ValueError("Output path exists and is not a regular file")
+
+    build_directory = resolved_pack_root / "build"
+    if build_directory.is_symlink():
+        raise ValueError("resource-pack/build must not be a symbolic link")
+    build_root = build_directory.resolve()
     if output_path.is_relative_to(resolved_pack_root) and not output_path.is_relative_to(build_root):
         raise ValueError("Output inside resource-pack must stay under resource-pack/build")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = output_path.with_name(output_path.name + ".tmp")
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{output_path.name}.", suffix=".tmp", dir=output_path.parent
+    )
+    temporary_path = Path(temporary_name)
     try:
-        with zipfile.ZipFile(
-            temporary_path,
-            mode="w",
-            compression=zipfile.ZIP_DEFLATED,
-            compresslevel=9,
-        ) as archive:
-            for source, archive_name in files:
-                info = zipfile.ZipInfo(archive_name, date_time=(1980, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o100644 << 16
-                archive.writestr(info, source.read_bytes(), compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+        with os.fdopen(descriptor, "w+b") as temporary_stream:
+            with zipfile.ZipFile(
+                temporary_stream,
+                mode="w",
+                compression=zipfile.ZIP_DEFLATED,
+                compresslevel=9,
+            ) as archive:
+                for source, archive_name in files:
+                    if source.is_symlink() or not source.is_file():
+                        raise ValueError(f"Resource changed to an unsafe file during build: {source}")
+                    info = zipfile.ZipInfo(archive_name, date_time=(1980, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.create_system = 3
+                    info.external_attr = 0o100644 << 16
+                    info.file_size = source.stat().st_size
+                    with source.open("rb") as source_stream:
+                        with archive.open(
+                            info, mode="w", force_zip64=info.file_size > zipfile.ZIP64_LIMIT
+                        ) as archive_stream:
+                            shutil.copyfileobj(source_stream, archive_stream, length=1024 * 1024)
         os.replace(temporary_path, output_path)
     finally:
         if temporary_path.exists():
             temporary_path.unlink()
 
-    digest = hashlib.sha1(output_path.read_bytes()).hexdigest()
+    digest = _sha1_file(output_path)
     checksum_path = output_path.with_suffix(output_path.suffix + ".sha1")
-    checksum_temp = checksum_path.with_name(checksum_path.name + ".tmp")
-    try:
-        checksum_temp.write_text(f"{digest}  {output_path.name}\n", encoding="ascii")
-        os.replace(checksum_temp, checksum_path)
-    finally:
-        if checksum_temp.exists():
-            checksum_temp.unlink()
+    _write_atomic_text(checksum_path, f"{digest}  {output_path.name}\n")
     return output_path, digest, len(files) - 1
-
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
