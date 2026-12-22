@@ -179,6 +179,8 @@ def region_map(atlas: dict, land: np.ndarray, feather_sigma: float = 18.0,
             feature["geometry"]["coordinates"][0],
             size=(land.shape[1], land.shape[0]),
         ))
+        if not np.any(masks[-1] & land):
+            raise ValueError(f"Atlas region {rid} does not cover any land cells in the raster")
     # Region interiors win; uncovered land is assigned to the nearest polygon.
     distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
     ids=np.argmin(distances,axis=0).astype(np.uint8)
