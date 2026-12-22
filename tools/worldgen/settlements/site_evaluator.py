@@ -21,6 +21,7 @@ class TerrainCell:
     river: bool = False
     flood_risk: bool = False
     buildable: bool = True
+    water_surface_height: int | None = None
 
 
 @dataclass(frozen=True)
