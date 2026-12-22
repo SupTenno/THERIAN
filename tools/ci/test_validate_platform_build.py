@@ -19,9 +19,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             encoding="utf-8",
         )
         (root / "settings.gradle.kts").write_text(
-            'includeBuild("plugins/therian-core")\n'
-            'includeBuild("plugins/therian-worldgen")\n'
-            'includeBuild("plugins/therian-structures")\n',
+            'rootProject.name = "therian-platform"\n',
             encoding="utf-8",
         )
         for module, aliases in (
