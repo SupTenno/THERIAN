@@ -122,6 +122,24 @@ class TrainingTransactionJournalTest {
         assertThrows(IOException.class, () -> journal.findUnresolved(prepared.playerId()));
     }
 
+    @Test
+    void rejectsMismatchedTrainingSourceAndResourceKind() {
+        assertThrows(IllegalArgumentException.class, () -> new TrainingTransactionRecord(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "therian:shadow_bolt",
+                TrainingTransactionRecord.Source.MENTOR,
+                TrainingTransactionRecord.ResourceKind.SKILL_SCROLL,
+                1,
+                100L,
+                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                TrainingTransactionState.PREPARED,
+                "before",
+                "after",
+                "invalid pairing"
+        ));
+    }
+
     private static TrainingTransactionRecord record(UUID transactionId, UUID playerId, long createdAt) {
         return new TrainingTransactionRecord(
                 transactionId,
