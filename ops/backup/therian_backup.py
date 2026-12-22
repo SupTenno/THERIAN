@@ -1182,8 +1182,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             if "root_metadata" in manifest:
                 _verify_staging_identity(staging, staging_identity)
                 _apply_metadata(staging, manifest["root_metadata"])
-        if staging is None:
+        if staging is None or staging_identity is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
+        # Revalidate after metadata changes and immediately before publication.
+        _verify_staging_identity(staging, staging_identity)
         # The no-replace primitive closes the race between checking the target
         # and publishing staging. A plain POSIX rename could replace an empty
         # directory created by another process in that interval.
