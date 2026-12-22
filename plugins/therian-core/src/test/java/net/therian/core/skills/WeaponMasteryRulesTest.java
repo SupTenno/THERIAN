@@ -1,5 +1,7 @@
 package net.therian.core.skills;
 
+import org.bukkit.GameMode;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,5 +43,13 @@ class WeaponMasteryRulesTest {
     }
     @Test void positiveFiniteFinalDamageAwardsMastery() {
         assertTrue(WeaponMasteryRules.isSuccessfulHit(false, 0.5));
+    }
+
+    @Test void onlySurvivalAndAdventurePlayersCanEarnWeaponMastery() {
+        assertTrue(WeaponMasteryRules.canEarnMastery(GameMode.SURVIVAL));
+        assertTrue(WeaponMasteryRules.canEarnMastery(GameMode.ADVENTURE));
+        assertFalse(WeaponMasteryRules.canEarnMastery(GameMode.CREATIVE));
+        assertFalse(WeaponMasteryRules.canEarnMastery(GameMode.SPECTATOR));
+        assertFalse(WeaponMasteryRules.canEarnMastery(null));
     }
 }
