@@ -60,4 +60,7 @@
 - 10-geography-settlement-economy-contract.md — контракт связи поселений с географией, ресурсами и торговыми маршрутами; сохраняет проектные статусы и границы ответственности подсистем.
 - 11-trade-network-resilience-model.md — модель торговой сети: узлы, рёбра, контракты, поставки, отказоустойчивость, альтернативные маршруты, события и тестовые сценарии.
 - 12-world-settlement-trade-consistency-audit.md — сверка реестра поселений, концептуального макета, географии и торговых требований; фиксирует расхождения и блокеры данных.
+- `schemas/trade-network-draft.schema.json` — JSON Schema чернового торгового графа с обязательной provenance и запретом смешения локальных и игровых координат.
+- `tools/research/validate_trade_network.py` — стандартно-библиотечный валидатор ID, ссылок, статусов и gate для active-рёбер.
+- `tools/research/fixtures/trade-network-valid.synthetic.json` и `trade-network-invalid.synthetic.json` — синтетические контрольные примеры; не данные мира.
 
