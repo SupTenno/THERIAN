@@ -150,7 +150,7 @@ public final class SkillCombatService implements Listener {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
-        cooldowns.put(key, now + COOLDOWN_MILLIS);
+        cooldowns.put(key, now + COOLDOWN_NANOS);
         try (SkillDamageContext.Scope ignored = SkillDamageContext.begin(player.getUniqueId())) {
             target.damage(damage, player);
         }
