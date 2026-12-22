@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from math import hypot, isfinite
 from typing import Mapping
 
+import numpy as np
+from scipy.spatial import cKDTree
+
 from .site_evaluator import TerrainCell
 
 
@@ -60,6 +63,8 @@ def evaluate_site_candidate(
     center: tuple[int, int],
     terrain: Mapping[tuple[int, int], TerrainCell],
     rules: SiteSelectionRules = SiteSelectionRules(),
+    *,
+    _water_tree: cKDTree | None = None,
 ) -> SiteCandidate | None:
     """Return a scored candidate or None when the site is unsuitable/incomplete."""
     _validate_rules(rules)
@@ -101,12 +106,15 @@ def evaluate_site_candidate(
     if flood_ratio > rules.max_flood_risk_ratio:
         return None
 
-    wet = [cell for cell in complete if cell.water or cell.river]
-    if wet:
-        water_distance = min(
-            hypot(cell.x - water.x, cell.z - water.z)
-            for cell in land for water in wet
-        )
+    water_tree = _water_tree
+    if water_tree is None:
+        wet = [cell for cell in terrain.values() if cell.water or cell.river]
+        if wet:
+            water_tree = cKDTree(np.asarray([(cell.x, cell.z) for cell in wet], dtype=np.float64))
+    if water_tree is not None:
+        land_points = np.asarray([(cell.x, cell.z) for cell in land], dtype=np.float64)
+        distances, _ = water_tree.query(land_points, k=1)
+        water_distance = float(np.min(distances))
     else:
         water_distance = float("inf")
 
@@ -167,10 +175,15 @@ def rank_site_candidates(
     if min_spacing < 0 or limit < 1:
         raise ValueError("min_spacing cannot be negative and limit must be positive")
 
+    wet = [cell for cell in terrain.values() if cell.water or cell.river]
+    water_tree = (
+        cKDTree(np.asarray([(cell.x, cell.z) for cell in wet], dtype=np.float64))
+        if wet else None
+    )
     candidates: list[SiteCandidate] = []
     for x in range(min_x + rules.radius, max_x - rules.radius, rules.candidate_step):
         for z in range(min_z + rules.radius, max_z - rules.radius, rules.candidate_step):
-            candidate = evaluate_site_candidate((x, z), terrain, rules)
+            candidate = evaluate_site_candidate((x, z), terrain, rules, _water_tree=water_tree)
             if candidate is not None:
                 candidates.append(candidate)
 
