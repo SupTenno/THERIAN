@@ -195,3 +195,8 @@ coordinate limits. If the nearest upper boundary cannot fit in an integer,
 the verifier selects the lower boundary; it also omits an unrepresentable
 left-side sample at `Integer.MIN_VALUE` rather than wrapping to the opposite
 end of the coordinate range.
+
+The Java checksum-sidecar reader accepts only one matching SHA-256 filename
+line and rejects sidecars larger than 256 bytes before parsing. Regression
+tests cover oversized files and appended lines, in addition to missing,
+malformed, mismatched-filename and symbolic-link sidecars.
