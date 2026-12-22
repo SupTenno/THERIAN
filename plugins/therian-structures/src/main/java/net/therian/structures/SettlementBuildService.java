@@ -334,6 +334,12 @@ final class SettlementBuildService {
                 if (x != elevationX || z != elevationZ) {
                     throw new IllegalArgumentException("Координаты road_elevations не совпадают с road_connection.");
                 }
+                if (index > 0) {
+                    JsonArray previousCoords = route.get(index - 1).getAsJsonArray();
+                    int distance = Math.abs(x - previousCoords.get(0).getAsInt())
+                            + Math.abs(z - previousCoords.get(1).getAsInt());
+                    if (distance != 1) throw new IllegalArgumentException("Дорожный маршрут должен состоять из соседних клеток.");
+                }
                 RoadPoint point = new RoadPoint(x, z, surfaceY, false);
                 RoadPoint previous = roads.putIfAbsent(key(x, z), point);
                 if (previous != null && previous.surfaceY != surfaceY) {
