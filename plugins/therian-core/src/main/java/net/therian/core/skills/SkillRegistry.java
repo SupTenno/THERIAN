@@ -22,8 +22,20 @@ public final class SkillRegistry {
     }
 
     public void register(SkillDefinition definition) {
-        if (skills.putIfAbsent(definition.id(), definition) != null)
+        if (definition == null) {
+            throw new IllegalArgumentException("Skill definition cannot be null");
+        }
+        if (skills.containsKey(definition.id())) {
             throw new IllegalArgumentException("Duplicate skill ID: " + definition.id());
+        }
+        for (String prerequisite : definition.prerequisites()) {
+            if (!skills.containsKey(prerequisite)) {
+                throw new IllegalArgumentException("Unknown prerequisite " + prerequisite
+                        + " for skill " + definition.id()
+                        + ". Register prerequisite skills before dependent skills.");
+            }
+        }
+        skills.put(definition.id(), definition);
     }
 
     public SkillDefinition get(String id) { return skills.get(id); }
