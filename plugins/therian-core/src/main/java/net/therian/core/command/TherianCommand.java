@@ -8,20 +8,26 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Logger;
 
 public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final JavaPlugin plugin;
     private final ProfileService profiles;
+    private final BukkitScheduler scheduler;
+    private final Logger logger;
 
     public TherianCommand(JavaPlugin plugin, ProfileService profiles) {
         this.plugin = plugin;
         this.profiles = profiles;
+        this.scheduler = plugin.getServer().getScheduler();
+        this.logger = plugin.getLogger();
     }
 
     @Override
@@ -87,7 +93,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 runForOnlinePlayer(playerId, online -> {
                     if (error != null) {
                         online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
-                        plugin.getLogger().severe("Ошибка профиля " + playerId + ": " + rootMessage(error));
+                        logger.severe("Ошибка профиля " + playerId + ": " + rootMessage(error));
                         return;
                     }
                     sendProfile(online, profile);
@@ -100,7 +106,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 runForOnlinePlayer(playerId, online -> {
                     if (error != null) {
                         online.sendMessage(Component.text("Не удалось начислить опыт."));
-                        plugin.getLogger().severe("Ошибка начисления опыта " + playerId + ": " + rootMessage(error));
+                        logger.severe("Ошибка начисления опыта " + playerId + ": " + rootMessage(error));
                         return;
                     }
                     online.sendMessage(Component.text("Начислено " + amount + " опыта."));
@@ -110,21 +116,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     }
 
     private void runForOnlinePlayer(UUID playerId, java.util.function.Consumer<Player> action) {
-        if (!plugin.isEnabled()) {
-            return;
-        }
         try {
-            plugin.getServer().getScheduler().runTask(plugin, () -> {
+            scheduler.runTask(plugin, () -> {
                 Player online = Bukkit.getPlayer(playerId);
                 if (online != null) {
                     action.accept(online);
                 }
             });
         } catch (RuntimeException exception) {
-            if (plugin.isEnabled()) {
-                plugin.getLogger().warning("Не удалось отправить ответ игроку " + playerId
-                        + ": " + rootMessage(exception));
-            }
+            logger.warning("Не удалось отправить ответ игроку " + playerId
+                    + ": " + rootMessage(exception));
         }
     }
 
