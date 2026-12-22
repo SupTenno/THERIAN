@@ -53,7 +53,7 @@ The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. The latest runs for the current branch head `895d10f75d77a973f1333b75de81cf9bd344cac9` (PR runs `51066842351` and `51066842232`) terminate before runner allocation: both jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. The latest code-bearing runs for head `895d10f75d77a973f1333b75de81cf9bd344cac9` (PR runs `51066842351` and `51066842232`; the following branch commit only updates this acceptance document) terminate before runner allocation: both jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
 
 ## Remaining manual acceptance
 
