@@ -58,58 +58,58 @@ public final class SkillScrollListener implements Listener {
                 logger.warning("Could not read profile for scroll use: " + error.getMessage());
             }
             runOnServer(() -> {
-            Player online = Bukkit.getPlayer(playerId);
-            if (online == null || online != player) {
-                pending.remove(playerId);
-                return;
-            }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
-                online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
+                Player online = Bukkit.getPlayer(playerId);
+                if (online == null || online != player) {
+                    pending.remove(playerId);
+                    return;
+                }
+                if (error != null || profile == null
+                        || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
+                    online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
 
-                pending.remove(playerId);
-                return;
-            }
+                    pending.remove(playerId);
+                    return;
+                }
 
-            // Reserve one matching PDC-tagged scroll before asynchronous persistence.
-            ItemStack reserved = removeOneScroll(online, id);
-            if (reserved == null) {
-                online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
-                pending.remove(playerId);
-                return;
-            }
-            ScrollReservation reservation = new ScrollReservation(online.getLocation().clone(), reserved);
-            reservations.put(playerId, reservation);
-            profiles.learnSkill(playerId, online.getName(), id, currentProfile ->
-                    SkillLearningRules.canLearnFromScroll(
-                            currentProfile, skill, true, currentProfile.learnedSkills()))
-                    .whenComplete((updated, saveError) -> {
-                        reservation.state.complete(saveError == null);
-                        if (saveError != null) {
-                            // Log the persistence outcome before scheduling any Bukkit work.
-                            if (isSkillLearningRejected(saveError)) {
-                                logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
-                            } else {
-                                logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
-                            }
-                        }
-                        runOnServer(() -> {
-                            Player current = Bukkit.getPlayer(playerId);
+                // Reserve one matching PDC-tagged scroll before asynchronous persistence.
+                ItemStack reserved = removeOneScroll(online, id);
+                if (reserved == null) {
+                    online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
+                    pending.remove(playerId);
+                    return;
+                }
+                ScrollReservation reservation = new ScrollReservation(online.getLocation().clone(), reserved);
+                reservations.put(playerId, reservation);
+                profiles.learnSkill(playerId, online.getName(), id, currentProfile ->
+                        SkillLearningRules.canLearnFromScroll(
+                                currentProfile, skill, true, currentProfile.learnedSkills()))
+                        .whenComplete((updated, saveError) -> {
+                            reservation.state.complete(saveError == null);
                             if (saveError != null) {
-                                refundScroll(current,
-                                        reservation.location, reservation.item);
+                                // Log the persistence outcome before scheduling any Bukkit work.
                                 if (isSkillLearningRejected(saveError)) {
-                                    if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
+                                    logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
                                 } else {
-                                    if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                    logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
                                 }
-                            } else if (current == player) {
-                                current.sendMessage(Component.text("Вы изучили: " + id));
                             }
-                            reservations.remove(playerId, reservation);
-                            pending.remove(playerId);
+                            runOnServer(() -> {
+                                Player current = Bukkit.getPlayer(playerId);
+                                if (saveError != null) {
+                                    refundScroll(current,
+                                            reservation.location, reservation.item);
+                                    if (isSkillLearningRejected(saveError)) {
+                                        if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
+                                    } else {
+                                        if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                    }
+                                } else if (current == player) {
+                                    current.sendMessage(Component.text("Вы изучили: " + id));
+                                }
+                                reservations.remove(playerId, reservation);
+                                pending.remove(playerId);
+                            });
                         });
-                    });
             });
         });;
     }
