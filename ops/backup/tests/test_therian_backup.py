@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+import stat
 import sys
 import tempfile
 import unittest
@@ -27,6 +29,13 @@ class TherianBackupTests(unittest.TestCase):
         (self.source / "world" / "level.dat").write_bytes(b"world-state")
         (self.source / "plugins").mkdir()
         (self.source / "plugins" / "config.yml").write_text("enabled: true\n", encoding="utf-8")
+        (self.source / "plugins" / "empty-data").mkdir()
+        self.expected_empty_mtime = 1_700_000_000_123_456_789
+        os.utime(self.source / "plugins" / "empty-data", ns=(self.expected_empty_mtime, self.expected_empty_mtime))
+        self.expected_file_mtime = 1_700_000_100_123_456_789
+        os.utime(self.source / "plugins" / "config.yml", ns=(self.expected_file_mtime, self.expected_file_mtime))
+        if os.name == "posix":
+            os.chmod(self.source / "plugins" / "config.yml", 0o640)
         (self.source / "logs").mkdir()
         (self.source / "logs" / "latest.log").write_text("transient", encoding="utf-8")
         self.archive = self.root / "backups" / "server.zip"
@@ -44,6 +53,7 @@ class TherianBackupTests(unittest.TestCase):
     def test_creates_manifest_and_excludes_transient_logs(self):
         manifest = self.make_backup()
         self.assertEqual(manifest["file_count"], 2)
+        self.assertEqual(manifest["directory_count"], 3)
         self.assertTrue(self.archive.exists())
         with zipfile.ZipFile(self.archive) as zf:
             self.assertIn(MANIFEST_NAME, zf.namelist())
@@ -74,7 +84,13 @@ class TherianBackupTests(unittest.TestCase):
         target = self.root / "restored"
         restore_backup(self.archive, target)
         self.assertEqual((target / "world" / "level.dat").read_bytes(), b"world-state")
-        self.assertEqual((target / "plugins" / "config.yml").read_text(encoding="utf-8"), "enabled: true\n")
+        restored_file = target / "plugins" / "config.yml"
+        self.assertEqual(restored_file.read_text(encoding="utf-8"), "enabled: true\n")
+        self.assertTrue((target / "plugins" / "empty-data").is_dir())
+        self.assertEqual((target / "plugins" / "empty-data").stat().st_mtime_ns, self.expected_empty_mtime)
+        self.assertEqual(restored_file.stat().st_mtime_ns, self.expected_file_mtime)
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(restored_file.stat().st_mode), 0o640)
         self.assertFalse((target / "logs").exists())
 
     def test_restore_refuses_existing_destination(self):
@@ -119,11 +135,13 @@ class TherianBackupTests(unittest.TestCase):
     def test_rejects_path_traversal(self):
         self.make_backup()
         bad_manifest = {
-            "schema_version": 1,
+            "schema_version": 2,
             "created_utc": "2026-12-22T00:00:00+00:00",
             "source_directory_name": "server",
             "file_count": 1,
-            "files": [{"path": "../escape.txt", "size": 1, "sha256": "0" * 64}],
+            "directory_count": 0,
+            "directories": [],
+            "files": [{"path": "../escape.txt", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1}],
         }
         bad_archive = self.root / "bad.zip"
         with zipfile.ZipFile(bad_archive, "w") as zf:
@@ -142,11 +160,13 @@ class TherianBackupTests(unittest.TestCase):
 
     def test_rejects_windows_reserved_device_path(self):
         bad_manifest = {
-            "schema_version": 1,
+            "schema_version": 2,
             "created_utc": "2026-12-22T00:00:00+00:00",
             "source_directory_name": "server",
             "file_count": 1,
-            "files": [{"path": "plugins/NUL.txt", "size": 1, "sha256": "0" * 64}],
+            "directory_count": 0,
+            "directories": [],
+            "files": [{"path": "plugins/NUL.txt", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1}],
         }
         bad_archive = self.root / "windows-device.zip"
         with zipfile.ZipFile(bad_archive, "w") as zf:
