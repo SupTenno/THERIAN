@@ -33,7 +33,10 @@ resource-pack/
 │       └── sounds/
 ├── docs/
 │   ├── art-guidelines.md
-│   └── ui-guidelines.md
+│   ├── ui-guidelines.md
+│   ├── visual-style-guide.md
+│   ├── interface-roadmap.md
+│   └── asset-register.md
 ├── source/
 └── build/
 ```
@@ -56,7 +59,7 @@ Resource pack меняет визуальные ресурсы клиента, �
 
 ## Сборка
 
-Структура подготовлена, но пакет для игроков ещё не готов. Файл `pack.mcmeta` уже создан под Minecraft Java 1.21.11: resource pack format 75.0, диапазон `min_format`/`max_format` — строго [75, 0]. Он проверен по официальным release notes Minecraft и актуальной схеме метаданных после изменения 1.21.9.
+Структура подготовлена, но пакет для игроков ещё не готов. В `docs/visual-style-guide.md` закреплены проектная палитра и правила оформления UI; `docs/asset-register.md` фиксирует происхождение и состояние ресурсов. Файл `pack.mcmeta` уже создан под Minecraft Java 1.21.11: resource pack format 75.0, диапазон `min_format`/`max_format` — строго [75, 0]. Он проверен по официальным release notes Minecraft и актуальной схеме метаданных после изменения 1.21.9.
 
 Перед первой публикацией нужно:
 1. добавить реальные текстуры, модели, шрифты, звуки и языковые файлы;

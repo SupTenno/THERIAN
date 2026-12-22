@@ -2,6 +2,7 @@ package net.therian.core.command;
 
 import net.kyori.adventure.text.Component;
 import net.therian.core.profile.ProfileService;
+import net.therian.core.ui.MainMenuService;
 import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -21,13 +22,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final JavaPlugin plugin;
     private final ProfileService profiles;
     private final ProfileMenuService profileMenus;
+    private final MainMenuService mainMenus;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
-    public TherianCommand(JavaPlugin plugin, ProfileService profiles, ProfileMenuService profileMenus) {
+    public TherianCommand(JavaPlugin plugin, ProfileService profiles, ProfileMenuService profileMenus,
+                          MainMenuService mainMenus) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.profileMenus = profileMenus;
+        this.mainMenus = mainMenus;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -37,7 +41,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp>"));
+            sender.sendMessage(Component.text("Использование: /therian <menu|profile|xp>"));
             return true;
         }
 
@@ -55,7 +59,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Эта команда доступна только игроку."));
                 return true;
             }
-            profileMenus.open(player);
+            mainMenus.open(player);
             return true;
         }
 
@@ -83,7 +87,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        sender.sendMessage(Component.text("Использование: /therian <profile|xp>"));
+        sender.sendMessage(Component.text("Использование: /therian <menu|profile|xp>"));
         return true;
     }
 
