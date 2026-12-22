@@ -136,6 +136,14 @@ Example input format:
 }
 ```
 
+Validate an exported plan against schema v3, the coordinate contract and the exact NPZ fingerprint:
+
+```bash
+python tools/worldgen/settlements/validate_settlement_plan.py --plan build/settlement-plan.json --layers build/natural-layers/therian-natural-layers.npz --target-world-key continent_01
+```
+
+The validator is a preflight only. It does not authorize or perform Paper block placement.
+
 Run planner tests:
 
 ```bash
