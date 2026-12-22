@@ -358,6 +358,7 @@ def collect_report(
         if _is_link_or_reparse_point(candidate_info) or not stat.S_ISDIR(candidate_info.st_mode):
             raise DiagnosticsError("Каталог сервера должен быть обычным каталогом, не ссылкой или reparse point.")
         candidate_identity = (candidate_info.st_dev, candidate_info.st_ino)
+        candidate_directory_mtime_ns = candidate_info.st_mtime_ns
         try:
             resolved = candidate.resolve(strict=True)
             resolved_info = resolved.lstat()
@@ -517,8 +518,9 @@ def collect_report(
             _is_link_or_reparse_point(current_server_info)
             or not stat.S_ISDIR(current_server_info.st_mode)
             or (current_server_info.st_dev, current_server_info.st_ino) != candidate_identity
+            or current_server_info.st_mtime_ns != candidate_directory_mtime_ns
         ):
-            raise DiagnosticsError("Каталог сервера был заменён во время сбора диагностики.")
+            raise DiagnosticsError("Каталог сервера был заменён или изменён во время сбора диагностики.")
         report["plugin_inventory"] = {
             "jar_count": len(plugin_jars),
             "jars": plugin_jars,
