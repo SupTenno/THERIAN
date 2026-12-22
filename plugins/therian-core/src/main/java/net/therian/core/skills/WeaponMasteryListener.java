@@ -90,6 +90,10 @@ public final class WeaponMasteryListener implements Listener {
         int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
 
+        // A capped family still applies its damage bonus, but must not enqueue
+        // redundant profile writes on every subsequent hit.
+        if (current >= 100 || event.getFinalDamage() <= 0.0) return;
+
         String throttleKey = id + ":" + family.id();
         long now = System.currentTimeMillis();
         if (now - lastGain.getOrDefault(throttleKey, 0L) < 1000L) return;

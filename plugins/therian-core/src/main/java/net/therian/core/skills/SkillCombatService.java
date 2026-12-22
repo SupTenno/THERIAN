@@ -1,6 +1,8 @@
 package net.therian.core.skills;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.items.EquipmentService;
+import net.therian.core.items.EquipmentService.CharacterStats;
 import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
@@ -25,13 +27,19 @@ public final class SkillCombatService implements Listener {
     private static final long COOLDOWN_MILLIS = 5_000L;
     private final Plugin plugin;
     private final ProfileService profiles;
+    private final EquipmentService equipment;
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<String, Long> cooldowns = new HashMap<>();
+    private final Map<UUID, Wolf> activeSummons = new HashMap<>();
 
-    public SkillCombatService(Plugin plugin, ProfileService profiles) {
+    public SkillCombatService(Plugin plugin, ProfileService profiles, EquipmentService equipment) {
+        if (plugin == null || profiles == null || equipment == null) {
+            throw new IllegalArgumentException("Plugin, profile service and equipment service are required");
+        }
         this.plugin = plugin;
         this.profiles = profiles;
+        this.equipment = equipment;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -70,24 +78,51 @@ public final class SkillCombatService implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        String prefix = event.getPlayer().getUniqueId() + ":";
+        UUID playerId = event.getPlayer().getUniqueId();
+        String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+        removeSummon(playerId);
+    }
+
+    /** Removes temporary summons while the plugin is being disabled or reloaded. */
+    public void close() {
+        for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
+            removeSummon(playerId);
+        }
+        cooldowns.clear();
+    }
+
+    private void removeSummon(UUID playerId) {
+        Wolf wolf = activeSummons.remove(playerId);
+        if (wolf != null && wolf.isValid()) {
+            wolf.remove();
+        }
     }
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
+        CharacterStats stats = equipment.effectiveStats(player, profile);
         long now = System.currentTimeMillis();
         String key = key(player.getUniqueId(), skill.id());
         if (cooldowns.getOrDefault(key, 0L) > now) return;
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
-            cooldowns.put(key, now + COOLDOWN_MILLIS);
+            Wolf existing = activeSummons.get(player.getUniqueId());
+            if (existing != null && existing.isValid()) {
+                player.sendMessage(Component.text("Ваш духовный спутник уже рядом."));
+                return;
+            }
+            activeSummons.remove(player.getUniqueId());
+
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
             wolf.setOwner(player);
             wolf.customName(Component.text("Призванный волк"));
             wolf.setCustomNameVisible(true);
+            activeSummons.put(player.getUniqueId(), wolf);
+            cooldowns.put(key, now + COOLDOWN_MILLIS);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (wolf.isValid()) wolf.remove();
+                activeSummons.remove(player.getUniqueId(), wolf);
             }, 20L * 30L);
             return;
         }
@@ -102,10 +137,10 @@ public final class SkillCombatService implements Listener {
         }
 
         double damage = switch (skill.id()) {
-            case "therian:warrior/power_strike" -> 6.0 + profile.strength() * 0.15;
-            case "therian:archer/aimed_shot" -> 7.0 + profile.agility() * 0.12;
-            case "therian:assassin/quick_cut" -> 5.0 + profile.agility() * 0.18;
-            case "therian:mage/arcane_bolt" -> 6.0 + profile.intelligence() * 0.16;
+            case "therian:warrior/power_strike" -> 6.0 + stats.strength() * 0.15;
+            case "therian:archer/aimed_shot" -> 7.0 + stats.agility() * 0.12;
+            case "therian:assassin/quick_cut" -> 5.0 + stats.agility() * 0.18;
+            case "therian:mage/arcane_bolt" -> 6.0 + stats.intelligence() * 0.16;
             default -> 0.0;
         };
         if (damage <= 0) {

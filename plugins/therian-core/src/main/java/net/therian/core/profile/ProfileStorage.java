@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
@@ -19,25 +20,31 @@ import java.util.UUID;
  * All methods must run off the Paper server thread.
  */
 public final class ProfileStorage implements ProfileRepository {
-    private static final int SCHEMA_VERSION = 2;
+    private static final int SCHEMA_VERSION = 3;
     private final Path directory;
 
     public ProfileStorage(Path directory) {
-        this.directory = directory;
+        if (directory == null) {
+            throw new IllegalArgumentException("directory cannot be null");
+        }
+        this.directory = directory.toAbsolutePath().normalize();
     }
 
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
         Path primary = profilePath(playerId);
         Path backup = backupPath(playerId);
+        validateDirectory();
+        validateProfileFile(primary);
+        validateProfileFile(backup);
 
-        if (Files.exists(primary)) {
+        if (Files.exists(primary, LinkOption.NOFOLLOW_LINKS)) {
             try {
                 return readProfile(primary, playerId, playerName);
             } catch (UnsupportedProfileSchemaException exception) {
                 throw exception;
             } catch (IOException primaryFailure) {
-                if (!Files.exists(backup)) throw primaryFailure;
+                if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) throw primaryFailure;
                 try {
                     PlayerProfile recovered = readProfile(backup, playerId, playerName);
                     restoreBackup(backup, primary);
@@ -50,7 +57,7 @@ public final class ProfileStorage implements ProfileRepository {
             }
         }
 
-        if (Files.exists(backup)) {
+        if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
             PlayerProfile recovered = readProfile(backup, playerId, playerName);
             restoreBackup(backup, primary);
             return recovered;
@@ -60,7 +67,7 @@ public final class ProfileStorage implements ProfileRepository {
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
         Properties data = new Properties();
-        try (InputStream input = Files.newInputStream(file)) {
+        try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             data.load(input);
         }
 
@@ -84,8 +91,9 @@ public final class ProfileStorage implements ProfileRepository {
             Set<String> skills = schema >= 2 ? parseSkills(data.getProperty("skills", "")) : Set.of();
             Map<String, Integer> mastery = schema >= 2
                     ? parseMastery(data.getProperty("weapon_mastery", "")) : Map.of();
+            int points = schema >= 3 ? Integer.parseInt(required(data, "unspent_attribute_points")) : 0;
 
-            // Schema v1 profiles are migrated in memory; the next successful save writes v2.
+            // Schemas v1/v2 migrate in memory; the next successful save writes v3.
             return new PlayerProfile(
                     storedId,
                     playerName,
@@ -95,6 +103,7 @@ public final class ProfileStorage implements ProfileRepository {
                     Integer.parseInt(required(data, "vitality")),
                     Integer.parseInt(required(data, "agility")),
                     Integer.parseInt(required(data, "intelligence")),
+                    points,
                     skills,
                     mastery
             );
@@ -105,10 +114,14 @@ public final class ProfileStorage implements ProfileRepository {
 
     @Override
     public void save(PlayerProfile profile) throws IOException {
+        validateDirectory();
         Files.createDirectories(directory);
+        validateDirectory();
         Path target = profilePath(profile.playerId());
-        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backup = backupPath(profile.playerId());
+        validateProfileFile(target);
+        validateProfileFile(backup);
+        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backupTemporary = null;
 
         Properties data = new Properties();
@@ -121,6 +134,7 @@ public final class ProfileStorage implements ProfileRepository {
         data.setProperty("vitality", Integer.toString(profile.vitality()));
         data.setProperty("agility", Integer.toString(profile.agility()));
         data.setProperty("intelligence", Integer.toString(profile.intelligence()));
+        data.setProperty("unspent_attribute_points", Integer.toString(profile.unspentAttributePoints()));
         data.setProperty("skills", profile.learnedSkills().stream().sorted()
                 .collect(java.util.stream.Collectors.joining(",")));
         data.setProperty("weapon_mastery", profile.weaponMastery().entrySet().stream()
@@ -133,7 +147,7 @@ public final class ProfileStorage implements ProfileRepository {
                 data.store(output, "THERIAN player profile");
             }
 
-            if (Files.exists(target)) {
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                 boolean primaryIsValid;
                 try {
                     readProfile(target, profile.playerId(), profile.playerName());
@@ -143,7 +157,7 @@ public final class ProfileStorage implements ProfileRepository {
                             + profile.playerId(), exception);
                 } catch (IOException primaryFailure) {
                     primaryIsValid = false;
-                    if (!Files.exists(backup)) {
+                    if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
                         throw new IOException("Refusing to overwrite a damaged profile without a backup: "
                                 + profile.playerId(), primaryFailure);
                     }
@@ -160,10 +174,10 @@ public final class ProfileStorage implements ProfileRepository {
                     // Never replace the primary if refreshing its backup fails.
                     backupTemporary = Files.createTempFile(directory,
                             profile.playerId() + ".", ".properties.bak.tmp");
-                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    copyRegularFileWithoutFollowingLinks(target, backupTemporary);
                     moveReplace(backupTemporary, backup);
                 }
-            } else if (Files.exists(backup)) {
+            } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
                 // Preserve and validate the backup before creating a missing primary.
                 readProfile(backup, profile.playerId(), profile.playerName());
             }
@@ -175,10 +189,39 @@ public final class ProfileStorage implements ProfileRepository {
         }
     }
 
+
+
+    private static void copyRegularFileWithoutFollowingLinks(Path source, Path target) throws IOException {
+        try (InputStream input = Files.newInputStream(source, LinkOption.NOFOLLOW_LINKS);
+             OutputStream output = Files.newOutputStream(target)) {
+            input.transferTo(output);
+        }
+    }
+
+    private void validateDirectory() throws IOException {
+        if (Files.isSymbolicLink(directory)) {
+            throw new IOException("Profile storage directory must not be a symbolic link");
+        }
+        if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Profile storage path is not a directory");
+        }
+    }
+
+    private static void validateProfileFile(Path file) throws IOException {
+        if (Files.isSymbolicLink(file)) {
+            throw new IOException("Profile files must not be symbolic links: " + file.getFileName());
+        }
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Profile path is not a regular file: " + file.getFileName());
+        }
+    }
+
     private void restoreBackup(Path backup, Path target) throws IOException {
         Path temporary = Files.createTempFile(directory, target.getFileName().toString(), ".restore.tmp");
         try {
-            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            copyRegularFileWithoutFollowingLinks(backup, temporary);
             moveReplace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);

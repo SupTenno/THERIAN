@@ -1,5 +1,6 @@
 package net.therian.core.profile;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -72,7 +73,7 @@ class ProfileStorageTest {
         Path primary = directory.resolve(playerId + ".properties");
         Path backup = directory.resolve(playerId + ".properties.bak");
         String backupBefore = Files.readString(backup);
-        String unsupported = Files.readString(primary).replace("schema=2", "schema=99");
+        String unsupported = Files.readString(primary).replace("schema=3", "schema=99");
         Files.writeString(primary, unsupported);
 
         assertThrows(IOException.class,
@@ -169,6 +170,46 @@ class ProfileStorageTest {
         assertEquals(25, storage.load(playerId, "Adventurer").experience());
     }
 
+
+    @Test
+    void migratesSchemaV2AndPreservesSkillsAndMastery() throws IOException {
+        UUID id = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(id + ".properties"),
+                "schema=2\n" + "uuid=" + id + "\n" + "name=OldName\n"
+                + "level=2\n" + "experience=10\n" + "strength=7\n"
+                + "vitality=8\n" + "agility=9\n" + "intelligence=10\n"
+                + "skills=therian:warrior/power_strike\n" + "weapon_mastery=therian:sword=12\n");
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile loaded = storage.load(id, "CurrentName");
+        assertEquals(0, loaded.unspentAttributePoints());
+        assertTrue(loaded.learnedSkills().contains("therian:warrior/power_strike"));
+        assertEquals(12, loaded.weaponMastery().get("therian:sword"));
+        storage.save(loaded);
+        assertTrue(Files.readString(directory.resolve(id + ".properties")).contains("unspent_attribute_points=0"));
+    }
+
+
+    @Test
+    void migratesSchemaV1WithDefaultSkillsMasteryAndAttributePoints() throws IOException {
+        UUID id = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(id + ".properties"),
+                "schema=1\n" + "uuid=" + id + "\n" + "name=Legacy\n"
+                        + "level=3\n" + "experience=20\n" + "strength=11\n"
+                        + "vitality=12\n" + "agility=13\n" + "intelligence=14\n");
+
+        PlayerProfile loaded = new ProfileStorage(directory).load(id, "Legacy");
+
+        assertEquals(11, loaded.strength());
+        assertEquals(12, loaded.vitality());
+        assertEquals(13, loaded.agility());
+        assertEquals(14, loaded.intelligence());
+        assertEquals(0, loaded.unspentAttributePoints());
+        assertTrue(loaded.learnedSkills().isEmpty());
+        assertTrue(loaded.weaponMastery().isEmpty());
+    }
+
     @Test
     void rejectsUnsupportedSchema() throws IOException {
         UUID playerId = UUID.randomUUID();
@@ -178,5 +219,64 @@ class ProfileStorageTest {
 
         assertThrows(IOException.class,
                 () -> new ProfileStorage(directory).load(playerId, "Player"));
+    }
+
+
+    private static void createSymbolicLinkOrSkip(Path link, Path target) throws IOException {
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | SecurityException exception) {
+            Assumptions.abort("Symbolic links are not supported by this test environment: "
+                    + exception.getMessage());
+        } catch (IOException exception) {
+            Assumptions.abort("Could not create a symbolic link in this test environment: "
+                    + exception.getMessage());
+        }
+    }
+
+    @Test
+    void rejectsSymbolicLinksForPrimaryAndBackupFiles() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "Adventurer");
+        storage.save(original);
+
+        Path primary = directory.resolve(playerId + ".properties");
+        Path backup = directory.resolve(playerId + ".properties.bak");
+        Path external = directory.getParent().resolve("external-" + playerId + ".properties");
+        Files.copy(primary, external);
+        try {
+            Files.delete(primary);
+            Files.delete(backup);
+            createSymbolicLinkOrSkip(primary, external);
+
+            assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+            assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+
+            Files.delete(primary);
+            createSymbolicLinkOrSkip(backup, external);
+
+            assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+            assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+        } finally {
+            Files.deleteIfExists(primary);
+            Files.deleteIfExists(backup);
+            Files.deleteIfExists(external);
+        }
+    }
+
+    @Test
+    void rejectsSymbolicLinkStorageDirectory() throws IOException {
+        Path realDirectory = directory.resolve("real");
+        Files.createDirectories(realDirectory);
+        Path linkedDirectory = directory.resolve("linked");
+        createSymbolicLinkOrSkip(linkedDirectory, realDirectory);
+
+        ProfileStorage storage = new ProfileStorage(linkedDirectory);
+        UUID playerId = UUID.randomUUID();
+
+        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+        assertThrows(IOException.class,
+                () -> storage.save(PlayerProfile.create(playerId, "Adventurer")));
     }
 }

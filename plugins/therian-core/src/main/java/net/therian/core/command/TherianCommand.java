@@ -1,7 +1,6 @@
 package net.therian.core.command;
 
 import net.kyori.adventure.text.Component;
-import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.skills.MentorListener;
 import net.therian.core.skills.SkillCombatService;
@@ -10,6 +9,7 @@ import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillSource;
 import net.therian.core.skills.TrainingDiscipline;
+import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -17,7 +17,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
@@ -33,17 +32,20 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final SkillCombatService combat;
     private final MentorListener mentors;
     private final SkillScrollFactory scrolls;
+    private final ProfileMenuService profileMenus;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
     public TherianCommand(JavaPlugin plugin, ProfileService profiles, SkillRegistry skills,
-                          SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls) {
+                          SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls,
+                          ProfileMenuService profileMenus) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.skills = skills;
         this.combat = combat;
         this.mentors = mentors;
         this.scrolls = scrolls;
+        this.profileMenus = profileMenus;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -53,16 +55,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|xp|cast|mentor|scroll>"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp|points|cast|mentor|scroll>"));
             return true;
         }
 
-        if (args[0].equalsIgnoreCase("profile")) {
+        if (args[0].equalsIgnoreCase("profile") || args[0].equalsIgnoreCase("menu")) {
             if (!(sender instanceof Player player)) {
                 sender.sendMessage(Component.text("Эта команда доступна только игроку."));
                 return true;
             }
-            showProfile(player);
+            profileMenus.open(player);
             return true;
         }
 
@@ -87,6 +89,33 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("points")) {
+            if (!sender.hasPermission("therian.admin")) {
+                sender.sendMessage(Component.text("Недостаточно прав."));
+                return true;
+            }
+            if (args.length != 4 || !args[1].equalsIgnoreCase("give")) {
+                sender.sendMessage(Component.text(
+                        "Использование: /therian points give <игрок> <количество>"));
+                return true;
+            }
+            Player target = Bukkit.getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage(Component.text("Игрок должен находиться на сервере."));
+                return true;
+            }
+            int amount;
+            try {
+                amount = Integer.parseInt(args[3]);
+                if (amount < 1 || amount > 1000) throw new NumberFormatException();
+            } catch (NumberFormatException exception) {
+                sender.sendMessage(Component.text("Количество очков должно быть от 1 до 1000."));
+                return true;
+            }
+            grantAttributePoints(sender, target, amount);
+            return true;
+        }
+
         if (args[0].equalsIgnoreCase("cast")) {
             if (!(sender instanceof Player player) || args.length != 2) {
                 sender.sendMessage(Component.text("Использование: /therian cast <skill-id>"));
@@ -102,8 +131,10 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Недостаточно прав."));
                 return true;
             }
-            if (!(sender instanceof Player player) || args.length != 3 || !args[1].equalsIgnoreCase("create")) {
-                sender.sendMessage(Component.text("Использование: /therian mentor create <warrior|archer|assassin|mage|summoner>"));
+            if (!(sender instanceof Player player) || args.length != 3
+                    || !args[1].equalsIgnoreCase("create")) {
+                sender.sendMessage(Component.text(
+                        "Использование: /therian mentor create <warrior|archer|assassin|mage|summoner>"));
                 return true;
             }
             try {
@@ -145,31 +176,49 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("profile", "xp", "cast", "mentor", "scroll").stream()
+            return List.of("profile", "menu", "xp", "points", "cast", "mentor", "scroll").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
-                    .filter(value -> !List.of("xp", "mentor", "scroll").contains(value)
+                    .filter(value -> !List.of("xp", "points", "mentor", "scroll").contains(value)
                             || sender.hasPermission("therian.admin"))
                     .toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("points")
+                && sender.hasPermission("therian.admin")) {
+            return List.of("give").stream()
+                    .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("points")
+                && args[1].equalsIgnoreCase("give") && sender.hasPermission("therian.admin")) {
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                    .filter(value -> value.toLowerCase(Locale.ROOT)
+                            .startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cast")) {
             return skills.all().stream().map(SkillDefinition::id)
                     .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("mentor") && sender.hasPermission("therian.admin")) {
-            return List.of("create").stream().filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            return List.of("create").stream()
+                    .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("mentor") && args[1].equalsIgnoreCase("create")) {
-            return java.util.Arrays.stream(TrainingDiscipline.values()).map(value -> value.name().toLowerCase(Locale.ROOT))
+        if (args.length == 3 && args[0].equalsIgnoreCase("mentor")
+                && args[1].equalsIgnoreCase("create") && sender.hasPermission("therian.admin")) {
+            return java.util.Arrays.stream(TrainingDiscipline.values())
+                    .map(value -> value.name().toLowerCase(Locale.ROOT))
                     .filter(value -> value.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("scroll") && sender.hasPermission("therian.admin")) {
-            return List.of("give").stream().filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+            return List.of("give").stream()
+                    .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("scroll")
+                && args[1].equalsIgnoreCase("give") && sender.hasPermission("therian.admin")) {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)
-                    .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
+                    .filter(value -> value.toLowerCase(Locale.ROOT)
+                            .startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 4 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")) {
+        if (args.length == 4 && args[0].equalsIgnoreCase("scroll")
+                && args[1].equalsIgnoreCase("give") && sender.hasPermission("therian.admin")) {
             return skills.all().stream().filter(skill -> skill.source() == SkillSource.SCROLL)
                     .map(SkillDefinition::id)
                     .filter(value -> value.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
@@ -177,17 +226,25 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         return List.of();
     }
 
-    private void showProfile(Player player) {
-        UUID id = player.getUniqueId();
-        profiles.snapshot(id, player.getName()).whenComplete((profile, error) ->
-                runForOnlinePlayer(id, online -> {
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
-                        logger.severe("Ошибка профиля " + id + ": " + rootMessage(error));
-                        return;
-                    }
-                    sendProfile(online, profile);
-                }));
+    private void grantAttributePoints(CommandSender sender, Player target, int amount) {
+        UUID id = target.getUniqueId();
+        String name = target.getName();
+        profiles.grantAttributePoints(id, name, amount).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.severe("Ошибка начисления очков характеристик " + id + ": " + rootMessage(error));
+                runForSender(sender, () ->
+                        sender.sendMessage(Component.text("Не удалось начислить очки характеристик.")));
+                runForOnlinePlayer(id, online ->
+                        online.sendMessage(Component.text("Не удалось обновить профиль.")));
+                return;
+            }
+            runForSender(sender, () -> sender.sendMessage(Component.text(
+                    "Игроку " + name + " начислено " + amount + " очков характеристик.")));
+            runForOnlinePlayer(id, online -> {
+                online.sendMessage(Component.text("Получено очков характеристик: " + amount + "."));
+                profileMenus.open(online);
+            });
+        });
     }
 
     private void grantExperience(UUID id, String name, long amount) {
@@ -199,8 +256,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                         return;
                     }
                     online.sendMessage(Component.text("Начислено " + amount + " опыта."));
-                    sendProfile(online, profile);
+                    profileMenus.open(online);
                 }));
+    }
+
+    private void runForSender(CommandSender sender, Runnable action) {
+        try {
+            scheduler.runTask(plugin, action);
+        } catch (RuntimeException exception) {
+            logger.warning("Не удалось отправить ответ отправителю команды: " + rootMessage(exception));
+        }
     }
 
     private void runForOnlinePlayer(UUID id, java.util.function.Consumer<Player> action) {
@@ -212,17 +277,6 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         } catch (RuntimeException exception) {
             logger.warning("Не удалось отправить ответ игроку " + id + ": " + rootMessage(exception));
         }
-    }
-
-    private void sendProfile(Player player, PlayerProfile profile) {
-        player.sendMessage(Component.text("=== Профиль THERIAN ==="));
-        player.sendMessage(Component.text(profile.playerName() + " | Уровень " + profile.level()));
-        player.sendMessage(Component.text("Опыт: " + profile.experience() + " / "
-                + profile.experienceRequiredForNextLevel()));
-        player.sendMessage(Component.text("Сила: " + profile.strength() + " | Живучесть: " + profile.vitality()));
-        player.sendMessage(Component.text("Ловкость: " + profile.agility() + " | Интеллект: " + profile.intelligence()));
-        player.sendMessage(Component.text("Изучено умений: " + profile.learnedSkills().size()));
-        player.sendMessage(Component.text("Мастерство оружия: " + profile.weaponMastery()));
     }
 
     private static String rootMessage(Throwable throwable) {

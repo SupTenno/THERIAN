@@ -28,6 +28,7 @@ public final class ProfileService implements AutoCloseable {
     private final Map<UUID, Integer> pendingOperations = new HashMap<>();
     private final Object lifecycleLock = new Object();
     private boolean closing;
+    private Future<?> shutdownTask;
 
     public ProfileService(ProfileRepository storage) {
         this(storage, Duration.ofSeconds(30));
@@ -159,6 +160,56 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
+    public CompletableFuture<PlayerProfile> grantAttributePoints(
+            UUID playerId, String playerName, int amount) {
+        if (playerId == null || playerName == null || playerName.isBlank() || amount <= 0) {
+            return failed(new IllegalArgumentException("Invalid attribute point grant"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) {
+                return failed(new IllegalStateException("Profile service is shutting down"));
+            }
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile updated = currentProfile(playerId, playerName).grantAttributePoints(amount);
+                    storage.save(updated);
+                    cache.put(playerId, updated);
+                    return updated;
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not grant attribute points for profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            });
+        }
+    }
+
+    public CompletableFuture<PlayerProfile> allocateAttributePoint(
+            UUID playerId, String playerName, CharacterAttribute attribute) {
+        if (playerId == null || playerName == null || playerName.isBlank() || attribute == null) {
+            return failed(new IllegalArgumentException("Invalid attribute allocation"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) {
+                return failed(new IllegalStateException("Profile service is shutting down"));
+            }
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile updated = currentProfile(playerId, playerName).allocateAttributePoint(attribute);
+                    storage.save(updated);
+                    cache.put(playerId, updated);
+                    return updated;
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not allocate attribute point for profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            });
+        }
+    }
+
     public CompletableFuture<PlayerProfile> learnSkill(UUID playerId, String playerName, String skillId) {
         if (playerId == null || playerName == null || playerName.isBlank()
                 || skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
@@ -193,7 +244,14 @@ public final class ProfileService implements AutoCloseable {
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
-                    PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
+                    PlayerProfile current = currentProfile(playerId, playerName);
+                    PlayerProfile updated = current.addWeaponMastery(weaponId, amount);
+                    // An unchanged cached profile needs no write. A profile loaded
+                    // from disk still needs to be published into the cache and its
+                    // current player name persisted, even when mastery is capped.
+                    if (updated == current && cache.get(playerId) == current) {
+                        return current;
+                    }
                     storage.save(updated);
                     cache.put(playerId, updated);
                     return updated;
@@ -317,7 +375,7 @@ public final class ProfileService implements AutoCloseable {
     private Future<?> beginShutdown() {
         synchronized (lifecycleLock) {
             if (closing) {
-                return null;
+                return shutdownTask;
             }
             closing = true;
             var finalSave = executor.submit(() -> {
@@ -339,6 +397,7 @@ public final class ProfileService implements AutoCloseable {
                     throw saveFailure;
                 }
             });
+            shutdownTask = finalSave;
             executor.shutdown();
             return finalSave;
         }

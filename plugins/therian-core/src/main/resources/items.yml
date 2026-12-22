@@ -1,0 +1,4 @@
+# Server-owned THERIAN item catalogue.
+# Item IDs are permanent identifiers; do not reuse an ID for a different item.
+# The catalogue is intentionally empty until item balance and content are approved.
+items: {}
