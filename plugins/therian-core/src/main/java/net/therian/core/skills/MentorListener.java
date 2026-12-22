@@ -76,10 +76,11 @@ public final class MentorListener implements Listener {
             ItemStack icon = new ItemStack(Material.ENCHANTED_BOOK);
             var meta = icon.getItemMeta();
             meta.displayName(Component.text(skill.id()));
-            meta.lore(java.util.List.of(
-                    Component.text("Уровень: " + skill.requiredLevel()),
-                    Component.text("Изумруды: " + PRICE_EMERALDS),
-                    Component.text("Нажмите, чтобы изучить")));
+            java.util.List<Component> lore = new java.util.ArrayList<>();
+            SkillRequirementLore.lines(skill).stream().map(Component::text).forEach(lore::add);
+            lore.add(Component.text("Изумруды: " + PRICE_EMERALDS));
+            lore.add(Component.text("Нажмите, чтобы изучить"));
+            meta.lore(lore);
             icon.setItemMeta(meta);
             inventory.setItem(slot, icon);
             holder.add(slot++, skill.id());
@@ -219,10 +220,14 @@ public final class MentorListener implements Listener {
         return remaining == 0;
     }
 
-    private static void refundEmeralds(Player player, Location location) {
+    private void refundEmeralds(Player player, Location location) {
         ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
         if (player == null) {
-            if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, refund);
+            if (location.getWorld() == null) {
+                logger.severe("Cannot refund mentor emeralds: original world is unavailable.");
+                return;
+            }
+            location.getWorld().dropItemNaturally(location, refund);
             return;
         }
         var overflow = player.getInventory().addItem(refund);
