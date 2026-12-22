@@ -94,3 +94,16 @@
 5. Реализовать operations только с выбранным snapshot/remote storage backend и проверить восстановление на изолированном staging.
 6. Включить GitHub rulesets административным владельцем репозитория.
 
+
+
+## Новая end-to-end проверка WorldGen → Settlements → Paper
+
+В интеграционной ветке добавлен runtime путь для одного и того же набора данных:
+- NPZ → canonical exporter → THERIAN1 bundle;
+- тот же NPZ → canonical terrain adapter → settlement planner;
+- plan хранит SHA-256 исходных NPZ и exact bundle;
+- Paper WorldGen логирует SHA-256 загруженного файла;
+- Structures принимает только canonical schema ID/version и проверяет размеры schematics, terrain heights, roads, world border и каждый вставленный блок;
+- после размещения workflow проверяет checkpoint SHA, количество зданий/дорог и сохранённые region files.
+
+Это делает проверку воспроизводимой и привязывает план к бинарному bundle. Фактический результат ещё не подтверждён: последние workflow runs не дали доступного runner/step log, поэтому реальный Paper запуск и визуальная проверка остаются pending.
