@@ -82,6 +82,66 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(OSError):
             original_fstat(created["fd"])
 
+    def test_open_source_file_preserves_primary_error_when_descriptor_close_fails(self):
+        source_file = self.source / "plugins" / "config.yml"
+        original_open = os.open
+        original_close = os.close
+        captured = {}
+
+        def capture_open(name, flags, *args, **kwargs):
+            descriptor = original_open(name, flags, *args, **kwargs)
+            if name == source_file:
+                captured["fd"] = descriptor
+            return descriptor
+
+        def close_then_raise(descriptor):
+            original_close(descriptor)
+            raise OSError("secondary close failure")
+
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            with patch(
+                "therian_backup.os.fdopen",
+                side_effect=BackupError("primary stream conversion failure"),
+            ):
+                with patch("therian_backup.os.close", side_effect=close_then_raise):
+                    with self.assertRaisesRegex(
+                        BackupError, "primary stream conversion failure"
+                    ):
+                        _open_source_file(source_file)
+
+        with self.assertRaises(OSError):
+            os.fstat(captured["fd"])
+
+    def test_open_zip_archive_preserves_primary_error_when_descriptor_close_fails(self):
+        self.make_backup()
+        original_open = os.open
+        original_close = os.close
+        captured = {}
+
+        def capture_open(name, flags, *args, **kwargs):
+            descriptor = original_open(name, flags, *args, **kwargs)
+            if name == self.archive:
+                captured["fd"] = descriptor
+            return descriptor
+
+        def close_then_raise(descriptor):
+            original_close(descriptor)
+            raise OSError("secondary close failure")
+
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            with patch(
+                "therian_backup.os.fdopen",
+                side_effect=BackupError("primary ZIP stream conversion failure"),
+            ):
+                with patch("therian_backup.os.close", side_effect=close_then_raise):
+                    with self.assertRaisesRegex(
+                        BackupError, "primary ZIP stream conversion failure"
+                    ):
+                        verify_archive(self.archive)
+
+        with self.assertRaises(OSError):
+            os.fstat(captured["fd"])
+
     def test_path_identity_rejects_unavailable_file_index(self):
         with self.assertRaisesRegex(
             BackupError, "не предоставляет устойчивый идентификатор"
