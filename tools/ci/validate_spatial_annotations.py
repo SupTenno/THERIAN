@@ -209,6 +209,9 @@ def main() -> int:
 
         if annotation == "slope_aware_trade_route_option":
             coordinates = geometry.get("coordinates", [])
+            if not isinstance(coordinates, list):
+                errors.append(f"{props.get('id')}: route coordinates must be an array")
+                continue
             parsed_coordinates = []
             for point in coordinates:
                 parsed = rounded_xz(point)
@@ -242,8 +245,10 @@ def main() -> int:
         if source_props.get("type") != "trade_route" or source_props.get("status") not in {"proposed", "approved"}:
             continue
         source_id = source_props.get("id")
-        source_coordinates = source_feature.get("geometry", {}).get("coordinates", [])
-        if not source_id or len(source_coordinates) < 2:
+        source_geometry = source_feature.get("geometry")
+        source_coordinates = source_geometry.get("coordinates") if isinstance(source_geometry, dict) else None
+        if (not source_id or not isinstance(source_coordinates, list)
+                or len(source_coordinates) < 2):
             errors.append(f"{source_id or '<unnamed route>'}: source route has no ID or valid endpoints")
             continue
         if source_id in expected_routes:
