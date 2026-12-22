@@ -8,7 +8,7 @@
 ## Снимок состояния
 
 - 87 веток; все возвращённые refs имеют `protected: false`.
-- 65 открытых Pull Request; все 65 находятся в Draft.
+- 66 открытых Pull Request; все 66 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -41,9 +41,9 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #16 | `integration/settlement-planner` → `feature/settlement-placement-runtime` | Runtime размещение поселений |
 | #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Выбранный runtime placement candidate, портирован в integration; исходный PR остаётся Draft |
 | #69 | `feature/settlement-placement-runtime` → `fix/settlement-placement-ledger` | Дополнительный ledger для альтернативной реализации PR #16 |
-| #71 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback` | Альтернативные входы дорог к общественной площади
+| #71 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback` | Альтернативные входы дорог к общественной площади |
 | #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
-| #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика
+| #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика |
 | #40 | `feature/settlement-runtime-placement` → `fix/settlement-progress-validation-current` | Проверка checkpoint/resume |
 | #43 | `integration/settlement-planner` → `perf/settlement-water-distance-index` | Оптимизация поля расстояния до воды |
 | #48 | `integration/worldgen-shared-architecture` → `fix/worldgen-coordinate-contract` | Координатный контракт |
@@ -55,11 +55,13 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #64 | `fix/settlement-footprint-loop-overflow` → `perf/settlement-schematic-cache` | Кэш clipboard в рамках одного build |
 | #65 | `perf/settlement-schematic-cache` → `fix/disable-schematic-entity-paste` | Запрет копирования непроверенных entities |
 | #67 | `fix/disable-schematic-entity-paste` → `fix/manual-paste-coordinate-overflow` | Защита координат ручной вставки |
-| #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем
+| #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем |
+| #73 | `fix/schematic-validator-file-safety` → `fix/schematic-decompression-limits` | Ограничение распакованного объёма схем |
+| #74 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-pin-atomic-publish` | Атомарная публикация WorldGen bundle pins |
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
 
-**Порядок приёмки:** #7 → #10/#12/#13 → #14 → #17 и единая координатная/входная валидация (#48/#51) → planner performance (#43) → placement runtime (#16 или #22 после сравнения) → checkpoint/road/coordinate fixes (#40/#53/#56). Нельзя одновременно принимать две реализации placement.
+**Порядок приёмки:** #7 → #10/#12/#13 → #14 → #17 и единая координатная/входная валидация (#48/#51) → planner performance (#43) → placement runtime (#22 выбран как первый кандидат; #16 остаётся альтернативой) → checkpoint/road/coordinate fixes (#40/#53/#56). Нельзя одновременно принимать две реализации placement.
 
 ### 3. Core, RPG, NPC и интерфейсы
 
@@ -105,7 +107,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #26 | `ui/connected-rpg-screens` → `feature/resource-pack-build-pipeline` | Сборка Resource Pack |
 | #28 | `server/paper-rpg-1.21.11` → `ops/server-operations-foundation` | Offline backup/diagnostics foundation |
 | #33 | `server/paper-rpg-1.21.11` → `ops/deployment-and-rollback-runbook` | Развёртывание и rollback |
-| #54 | `ops/server-operations-foundation` → `ops/backup-stream-ownership-fix-v3` | Закрытие ZIP stream ownership |
 | #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Исправления безопасности экипировки в цепочке навыков |
 | #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика
