@@ -399,6 +399,10 @@ final class SettlementBuildService {
         JsonObject center = object(root, "center");
         int centerX = integer(center, "x");
         int centerZ = integer(center, "z");
+        int siteRadius = integer(root, "site_radius");
+        if (siteRadius < 12) {
+            throw new IllegalArgumentException("site_radius должен быть не меньше 12 блоков.");
+        }
         JsonObject publicSquare = object(root, "public_square");
         if (integer(publicSquare, "x") != centerX || integer(publicSquare, "z") != centerZ
                 || integer(publicSquare, "clear_radius") != SettlementRoadContract.PLAZA_RADIUS) {
@@ -430,6 +434,9 @@ final class SettlementBuildService {
                     integer(item, "z"), integer(item, "width"), integer(item, "length")
             );
             if (building.width < 1 || building.length < 1) throw new IllegalArgumentException("Некорректный footprint.");
+            SettlementRoadContract.validateFootprintWithinSiteRadius(
+                    building.x, building.z, building.width, building.length,
+                    centerX, centerZ, siteRadius);
             JsonObject terrain = object(item, "terrain");
             int minGroundY = integer(terrain, "min_height");
             int maxGroundY = integer(terrain, "max_height");
@@ -494,7 +501,7 @@ final class SettlementBuildService {
                 }
             }
             SettlementRoadContract.validateRoute(
-                    building.x, building.z, building.length, centerX, centerZ, routePoints);
+                    building.x, building.z, building.length, centerX, centerZ, siteRadius, routePoints);
             JsonArray bridgeCells = array(item, "bridge_cells");
             if (!bridgeCells.isEmpty()) {
                 throw new IllegalArgumentException("План требует мост, но мостовые опоры и настил ещё не реализованы. Перестройте маршрут по суше.");
