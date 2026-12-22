@@ -271,3 +271,18 @@ PR #108 переносит stale-session/view guard на текущую Core/ski
 
 PR #108 изменяет только четыре файла: ProfileMenuService, новый guard, его тест и Core README. Он пересекается с PR #100 по ProfileMenuService и guard; **не интегрировать #100 и #108 одновременно**. Для этой задачи предпочтителен #108 как более полный вариант, но только после проверки текущего PR #98 base и успешного CI. Оба PR остаются Draft, ни один не принят.
 
+### PR #112 — защита асинхронных ответов административных команд
+
+Создан отдельный Draft PR #112: `fix/command-callback-session-guard` → `fix/mentor-shutdown-thread-guard`, базовый Core PR #98 HEAD `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`.
+
+Причина: в `TherianCommand` результаты `/therian xp` и `/therian points give` возвращались через UUID lookup без проверки исходного Player object. Если игрок отключился и вошёл снова до завершения сохранения, callback мог отправить старому действию ответ новому сеансу и открыть GUI без запроса нового игрока.
+
+Исправление:
+- захватывается исходный Player для XP и target Player для начисления очков;
+- GUI/сообщения доставляются только если `Bukkit.getPlayer(UUID)` — тот же объект Player;
+- ответ отправителю-командодателю проверяет текущую сессию Player и `plugin.isEnabled()`;
+- проверки Bukkit выполняются только внутри задачи scheduler на основном потоке;
+- добавлен независимый от Bukkit `CommandCallbackGuard` и unit test на тот же/новый/null объект.
+
+PR #112 меняет только `TherianCommand`, helper и его тест; не пересекается по файлам с PR #108. Это отдельные последовательные кандидаты на базе PR #98, а не самостоятельные интеграции в settlement branch. После записи файлы и список PR повторно прочитаны. PR Draft, mergeable на момент первой проверки. CI run `51133617944` (build-and-smoke-test) был queued без runner; выполнение Gradle/JUnit/Paper пока не подтверждено.
+
