@@ -95,10 +95,10 @@ class ItemCatalogLoaderTest {
         Path link = temporaryDirectory.resolve("linked-items.yml");
         try {
             Files.createSymbolicLink(link, target.getFileName());
-        } catch (UnsupportedOperationException | SecurityException exception) {
-            return;
+            assertThrows(IOException.class, () -> ItemCatalogLoader.load(link));
+        } catch (UnsupportedOperationException | SecurityException ignored) {
+            // Symlink creation is not available in every test environment.
         }
-        assertThrows(IOException.class, () -> ItemCatalogLoader.load(link));
 
         Path allowedRoot = Files.createDirectory(temporaryDirectory.resolve("allowed"));
         assertThrows(IOException.class, () -> ItemCatalogLoader.load(target, allowedRoot));
