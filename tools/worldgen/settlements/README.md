@@ -34,6 +34,20 @@ Run tests from repository root:
 python -m unittest tools.worldgen.settlements.tests.test_site_evaluator -v
 ```
 
+## Terrain-aware road routing
+
+`road_router.py` adds deterministic four-neighbour A* routing over the same
+in-memory `TerrainCell` values. Missing terrain and blocked building footprints
+are impassable; steep adjacent height steps are rejected; short water/river runs
+can be returned as bridge cells when bridge policy allows them. The output is a
+coordinate path and bridge-cell list, not a Minecraft road or bridge schematic.
+
+Run tests:
+
+```bash
+python -m unittest tools.worldgen.settlements.tests.test_road_router -v
+```
+
 ## Known limitations
 
 - No production terrain-bundle adapter: waiting for the canonical World Generation Core contract.
