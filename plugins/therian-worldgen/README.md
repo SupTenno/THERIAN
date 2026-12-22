@@ -69,7 +69,9 @@ they preserve the intermediate chunk blocks in an in-memory test fixture,
 recreate the generator from the same bundle, resume bedrock generation, and
 compare the final block map with an uninterrupted generation pass. This tests
 the plugin's stage-resume behavior, but does not replace a real Paper restart
-and region-file persistence test.
+and region-file persistence test. A separate concurrency test invokes all
+three custom generation callbacks on the same generator instance from four
+workers with isolated chunk buffers and compares their complete outputs.
 
 ## Configure a dedicated world
 
