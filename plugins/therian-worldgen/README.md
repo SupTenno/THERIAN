@@ -47,7 +47,7 @@ while the server is running.
 
 The exported bundle must contain at least one ocean column, river, lake and
 runtime-safe tree candidate because `/therianworldgen verify` checks all four
-feature types. The exporter rejects a missing lake before writing the bundle.
+feature types. The exporter rejects a missing lake before writing the bundle. Lake cells must also meet the same 2.5-block depression-depth threshold used by natural-layer extraction.
 
 The bundle must provide at least eight vertical blocks between `minY` and
 exclusive `maxY`. Every terrain surface must remain at least five blocks above
