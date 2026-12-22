@@ -141,7 +141,7 @@ final class StructuresCommand implements CommandExecutor {
                     continue;
                 }
                 validated++;
-            } catch (IOException | RuntimeException ex) {
+            } catch (IOException | WorldEditException | RuntimeException ex) {
                 plugin.getLogger().warning("Invalid schematic " + file.getName() + ": " + ex.getMessage());
                 sender.sendMessage(ChatColor.RED + "Не удалось прочитать: " + file.getName());
                 failed = true;
