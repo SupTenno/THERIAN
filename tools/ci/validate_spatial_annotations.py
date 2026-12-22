@@ -8,13 +8,14 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_npz_archive, validate_source_fingerprint
+from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/natural-layers/spatial-annotations.geojson"
 LAYERS = ROOT / "build/natural-layers/therian-natural-layers.npz"
 HEIGHTMAP = ROOT / "build/surface-first/therian-surface-first-heightmap-16bit.png"
 ATLAS = ROOT / "world/maps/world-atlas-v0.2.geojson"
+OUTLINE = ROOT / "world/maps/continent-outline-v0.3.geojson"
 SIZE = 1200
 REGION_IDS = (
     "REG-NORTH-FORESTS",
@@ -98,12 +99,19 @@ def validate_route_completeness(expected_routes, route_checks, features) -> list
 
 
 def main() -> int:
-    if not OUTPUT.is_file() or not LAYERS.is_file() or not ATLAS.is_file() or not HEIGHTMAP.is_file():
+    if not OUTPUT.is_file() or not LAYERS.is_file() or not ATLAS.is_file() or not HEIGHTMAP.is_file() or not OUTLINE.is_file():
         print("Spatial annotations or source layers are missing")
         return 1
 
     with np.load(LAYERS, allow_pickle=False) as data:
         raster_metadata, archive_errors = validate_npz_archive(data, ("land", "region_id"))
+        generation_manifest, manifest_errors = generation_manifest_from_archive(data)
+        archive_errors.extend(manifest_errors)
+        if generation_manifest is not None:
+            archive_errors.extend(validate_generation_manifest(
+                generation_manifest,
+                {"heightmap": HEIGHTMAP, "outline": OUTLINE, "atlas": ATLAS},
+            ))
         if archive_errors:
             print("Invalid natural-layer NPZ: " + "; ".join(archive_errors))
             return 1
@@ -120,6 +128,9 @@ def main() -> int:
         return 1
     if metadata.get("raster_grid") != canonical_metadata():
         print("Spatial annotation raster-grid metadata does not match the shared contract")
+        return 1
+    if metadata.get("generation_manifest") != generation_manifest:
+        print("Spatial annotation generation manifest does not match natural-layer archive")
         return 1
     if metadata.get("source_heightmap_sha256") != sha256_file(HEIGHTMAP):
         print("Spatial annotation source heightmap fingerprint does not match current input")
