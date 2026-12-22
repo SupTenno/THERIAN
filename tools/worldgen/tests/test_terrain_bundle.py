@@ -83,6 +83,12 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contained by land"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_tree_without_species(self):
+        layers = sample_layers()
+        layers["tree_species"][20, 20] = 0
+        with self.assertRaisesRegex(ValueError, "tree candidate.*species"):
+            build_cells(layers)
+
 
 if __name__ == "__main__":
     unittest.main()
