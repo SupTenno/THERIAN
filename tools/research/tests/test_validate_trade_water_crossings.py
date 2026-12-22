@@ -1,7 +1,7 @@
 import unittest
 import json
 from pathlib import Path
-from tools.research.validate_trade_water_crossings import audit_trade_water_crossings
+from tools.research.validate_trade_water_crossings import audit_trade_water_crossings, validate_bridge_span_endpoints
 
 def feature(fid, kind, coords, status="proposed", geom="LineString"):
     return {"type":"Feature","properties":{"id":fid,"type":kind,"status":status},"geometry":{"type":geom,"coordinates":coords}}
@@ -223,6 +223,38 @@ class TradeWaterCrossingTests(unittest.TestCase):
         report=audit_trade_water_crossings(atlas,0)
         self.assertIsNone(report["crossings"][0]["bridge_id"])
         self.assertEqual(1,report["summary"]["unbridged"])
+
+
+    def test_bridge_span_endpoints_on_both_banks_are_valid(self):
+        land=[[True,True,False,True,True] for _ in range(5)]
+        result=validate_bridge_span_endpoints(
+            {"type":"LineString","coordinates":[[1,2],[3,2]]},land
+        )
+        self.assertTrue(result["valid"])
+        self.assertTrue(all(item["on_land"] for item in result["endpoints"]))
+
+    def test_bridge_span_endpoint_in_water_is_invalid(self):
+        land=[[True,True,False,True,True] for _ in range(5)]
+        result=validate_bridge_span_endpoints(
+            {"type":"LineString","coordinates":[[1,2],[2,2]]},land
+        )
+        self.assertFalse(result["valid"])
+        self.assertFalse(result["endpoints"][1]["on_land"])
+
+    def test_bridge_span_endpoint_outside_land_mask_is_invalid(self):
+        land=[[True]*5 for _ in range(5)]
+        result=validate_bridge_span_endpoints(
+            {"type":"LineString","coordinates":[[1,2],[8,2]]},land
+        )
+        self.assertFalse(result["valid"])
+        self.assertFalse(result["endpoints"][1]["in_bounds"])
+
+    def test_bridge_span_endpoint_validator_rejects_ragged_land_mask(self):
+        with self.assertRaisesRegex(ValueError,"rectangular 2D list"):
+            validate_bridge_span_endpoints(
+                {"type":"LineString","coordinates":[[0,0],[1,1]]},
+                [[True,True],[True]]
+            )
 
 if __name__ == "__main__":
     unittest.main()
