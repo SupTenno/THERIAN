@@ -122,9 +122,33 @@ Run all settlement tests from the repository root:
 python -m unittest discover -s tools/worldgen/settlements/tests -v
 ```
 
+The planner CLI requires the matching `THERIAN1` bundle as well as the
+natural-layer NPZ. It reads `terrain.bundle.json`, verifies the binary header,
+bundle SHA-256 and source-layer SHA-256, and takes the world origin from that
+manifest; origin flags are not accepted as independent defaults. The input file
+must declare `coordinate_contract_version: 1` and
+`coordinate_system: "MINECRAFT_BLOCK_XZ"`. Site centers and bounds are world
+block coordinates, while raster cells remain `LOCAL_XZ` inside the adapter.
+
+Example:
+
+```bash
+python -m tools.worldgen.settlements.planner \
+  --input world-generation/settlements/examples/riverside-village-site.json \
+  --layers build/natural-layers/therian-natural-layers.npz \
+  --bundle build/worldgen/terrain.bundle \
+  --output build/settlements/riverside-village-plan.json
+```
+
+The generated schema-v2 plan carries the coordinate contract version, world
+coordinate system, terrain origin and resolution, origin status and source bundle
+fingerprint. The Paper runtime checks those values against the matching
+THERIANWorldGen world marker before placing any blocks.
+
 The main WorldGen runtime workflow installs the pinned project requirements,
 runs this test directory, and executes the planner against the generated canonical
-natural-layer raster before building and starting the Paper test server.
+natural-layer raster and matching terrain bundle before building and starting the
+Paper test server.
 
 The bounds must cover the full settlement radius, every building footprint,
 road corridors and the configured water-distance halo. Do not treat a cropped
