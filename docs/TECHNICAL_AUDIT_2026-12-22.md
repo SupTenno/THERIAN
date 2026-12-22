@@ -227,7 +227,7 @@ Acceptance workflow теперь проверяет:
 
 ## Follow-up: защита устаревших callbacks распределения характеристик — 22.12.2026
 
-Создан отдельный Draft PR #108 на актуальном HEAD PR #98: `fix/profile-attribute-callback-view-guard` @ `e124db6f68879f04ddc6c976f3960ec53fe253a1`.
+Создан отдельный Draft PR #108 на актуальном HEAD PR #98: `fix/profile-attribute-callback-view-guard` @ `8c441785f79393d189586e22d97b3cf0784a6b8d` (последний commit также добавляет проверки null для expected/current Player и Inventory).
 
 Изменение в `ProfileMenuService.allocateAttribute()`:
 - отклоняет вызов, если исходное окно не является ProfileMenu;
