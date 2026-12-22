@@ -22,12 +22,9 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 final class StructuresCommand implements CommandExecutor {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
@@ -133,13 +130,22 @@ final class StructuresCommand implements CommandExecutor {
     }
 
     private void list(CommandSender sender) {
-        File[] files = plugin.getSchematicsDirectory().listFiles((dir, name) -> name.endsWith(".schem"));
-        if (files == null || files.length == 0) {
-            sender.sendMessage(ChatColor.YELLOW + "Схем пока нет. Поместите .schem в plugins/THERIANStructures/schematics.");
+        final List<File> files;
+        try {
+            files = SchematicFiles.list(plugin.getSchematicsDirectory());
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not list schematics: " + exception.getMessage());
+            sender.sendMessage(ChatColor.RED + "Не удалось прочитать каталог схем.");
             return;
         }
-        List<String> ids = Arrays.stream(files).map(f -> f.getName().substring(0, f.getName().length() - 6))
-                .sorted(Comparator.naturalOrder()).collect(Collectors.toList());
+        if (files.isEmpty()) {
+            sender.sendMessage(ChatColor.YELLOW + "Подходящих схем нет. Поместите обычные .schem-файлы размером до 32 MiB в plugins/THERIANStructures/schematics.");
+            return;
+        }
+        List<String> ids = files.stream()
+                .map(file -> file.getName().substring(0, file.getName().length() - 6))
+                .sorted()
+                .toList();
         sender.sendMessage(ChatColor.GREEN + "Доступные схемы (" + ids.size() + "): " + String.join(", ", ids));
     }
 
