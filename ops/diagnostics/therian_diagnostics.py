@@ -88,6 +88,178 @@ def _tcp_probe(host: str, port: int, timeout: float = 2.0) -> dict[str, Any]:
         return {"state": "unreachable"}
 
 
+def _plugin_inventory_from_directory_descriptors(
+    server_dir: Path, server_identity: tuple[int, int]
+) -> list[dict[str, Any]]:
+    """Inventory JAR metadata using held directory descriptors on POSIX."""
+    if (
+        not getattr(os, "O_DIRECTORY", 0)
+        or not getattr(os, "O_NOFOLLOW", 0)
+        or os.open not in os.supports_dir_fd
+        or os.stat not in os.supports_dir_fd
+        or os.stat not in os.supports_follow_symlinks
+        or os.scandir not in os.supports_fd
+    ):
+        raise DiagnosticsError(
+            "Эта POSIX-система не поддерживает безопасную инвентаризацию plugins "
+            "через directory descriptors."
+        )
+
+    directory_flags = (
+        os.O_RDONLY
+        | os.O_DIRECTORY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    server_fd = -1
+    plugins_fd = -1
+    try:
+        try:
+            server_fd = os.open(server_dir, directory_flags)
+        except OSError as exc:
+            raise DiagnosticsError(
+                f"Не удалось безопасно открыть каталог сервера для инвентаризации: {exc}"
+            ) from exc
+        server_info = os.fstat(server_fd)
+        if (
+            _is_link_or_reparse_point(server_info)
+            or not stat.S_ISDIR(server_info.st_mode)
+            or (server_info.st_dev, server_info.st_ino) != server_identity
+        ):
+            raise DiagnosticsError(
+                "Каталог сервера был заменён перед инвентаризацией plugins."
+            )
+
+        try:
+            plugins_info = os.stat(
+                "plugins", dir_fd=server_fd, follow_symlinks=False
+            )
+        except FileNotFoundError:
+            try:
+                os.stat("plugins", dir_fd=server_fd, follow_symlinks=False)
+            except FileNotFoundError:
+                return []
+            except OSError as exc:
+                raise DiagnosticsError(
+                    f"Не удалось повторно проверить отсутствие каталога plugins: {exc}"
+                ) from exc
+            raise DiagnosticsError(
+                "Каталог plugins появился во время инвентаризации."
+            )
+        except OSError as exc:
+            raise DiagnosticsError(
+                f"Не удалось проверить каталог plugins: {exc}"
+            ) from exc
+
+        if _is_link_or_reparse_point(plugins_info) or not stat.S_ISDIR(plugins_info.st_mode):
+            raise DiagnosticsError(
+                "Путь plugins должен быть обычным каталогом, не ссылкой или reparse point."
+            )
+        plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
+        try:
+            plugins_fd = os.open("plugins", directory_flags, dir_fd=server_fd)
+        except OSError as exc:
+            raise DiagnosticsError(
+                f"Не удалось безопасно открыть каталог plugins: {exc}"
+            ) from exc
+        opened_plugins_info = os.fstat(plugins_fd)
+        if (
+            _is_link_or_reparse_point(opened_plugins_info)
+            or not stat.S_ISDIR(opened_plugins_info.st_mode)
+            or (opened_plugins_info.st_dev, opened_plugins_info.st_ino) != plugins_identity
+        ):
+            raise DiagnosticsError(
+                "Каталог plugins был заменён при открытии для инвентаризации."
+            )
+
+        initial_directory_state = (
+            opened_plugins_info.st_dev,
+            opened_plugins_info.st_ino,
+            opened_plugins_info.st_mtime_ns,
+            opened_plugins_info.st_ctime_ns,
+        )
+        try:
+            with os.scandir(plugins_fd) as entries:
+                jar_names = sorted(
+                    (entry.name for entry in entries if Path(entry.name).suffix.lower() == ".jar"),
+                    key=str.casefold,
+                )
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
+
+        snapshots: dict[str, tuple[int, int, int, int, int]] = {}
+        jars: list[dict[str, Any]] = []
+        for name in jar_names:
+            try:
+                info = os.stat(name, dir_fd=plugins_fd, follow_symlinks=False)
+            except OSError as exc:
+                raise DiagnosticsError(
+                    f"Не удалось проверить запись в каталоге plugins: {name}: {exc}"
+                ) from exc
+            if _is_link_or_reparse_point(info) or not stat.S_ISREG(info.st_mode):
+                raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {name}")
+            snapshots[name] = (
+                info.st_dev,
+                info.st_ino,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
+            )
+            jars.append({"name": name, "size_bytes": info.st_size})
+
+        for name, expected_identity in snapshots.items():
+            try:
+                current = os.stat(name, dir_fd=plugins_fd, follow_symlinks=False)
+            except OSError as exc:
+                raise DiagnosticsError(
+                    f"Не удалось повторно проверить JAR во время инвентаризации: {name}: {exc}"
+                ) from exc
+            current_identity = (
+                current.st_dev,
+                current.st_ino,
+                current.st_size,
+                current.st_mtime_ns,
+                current.st_ctime_ns,
+            )
+            if (
+                _is_link_or_reparse_point(current)
+                or not stat.S_ISREG(current.st_mode)
+                or current_identity != expected_identity
+            ):
+                raise DiagnosticsError(f"JAR изменился во время инвентаризации: {name}")
+
+        final_plugins_info = os.fstat(plugins_fd)
+        final_directory_state = (
+            final_plugins_info.st_dev,
+            final_plugins_info.st_ino,
+            final_plugins_info.st_mtime_ns,
+            final_plugins_info.st_ctime_ns,
+        )
+        if (
+            _is_link_or_reparse_point(final_plugins_info)
+            or not stat.S_ISDIR(final_plugins_info.st_mode)
+            or final_directory_state != initial_directory_state
+        ):
+            raise DiagnosticsError(
+                "Каталог plugins изменился во время инвентаризации."
+            )
+        final_server_info = os.fstat(server_fd)
+        if (
+            _is_link_or_reparse_point(final_server_info)
+            or not stat.S_ISDIR(final_server_info.st_mode)
+            or (final_server_info.st_dev, final_server_info.st_ino) != server_identity
+        ):
+            raise DiagnosticsError(
+                "Каталог сервера изменился во время инвентаризации plugins."
+            )
+        return jars
+    finally:
+        if plugins_fd >= 0:
+            os.close(plugins_fd)
+        if server_fd >= 0:
+            os.close(server_fd)
+
+
 def collect_report(
     server_dir: Path | None = None,
     probe_host: str | None = None,
@@ -159,88 +331,91 @@ def collect_report(
             "disk_free_bytes": usage.free,
         }
 
-        plugins_dir = resolved / "plugins"
-        _reject_reparse_path_components(plugins_dir, "Путь каталога plugins")
-        plugin_jars: list[dict[str, Any]] = []
-        plugin_file_snapshots: list[tuple[Path, tuple[int, int, int, int, int]]] = []
-        try:
-            plugins_info = plugins_dir.lstat()
-        except FileNotFoundError:
-            plugins_info = None
-        except OSError as exc:
-            raise DiagnosticsError(f"Не удалось проверить каталог plugins: {exc}") from exc
-
-        if plugins_info is not None:
-            if _is_link_or_reparse_point(plugins_info) or not stat.S_ISDIR(plugins_info.st_mode):
-                raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой или reparse point.")
-            plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
-            try:
-                for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
-                    if jar.suffix.lower() != ".jar":
-                        continue
-                    try:
-                        jar_info = jar.lstat()
-                    except OSError as exc:
-                        raise DiagnosticsError(
-                            f"Не удалось проверить запись в каталоге plugins: {jar.name}: {exc}"
-                        ) from exc
-                    if _is_link_or_reparse_point(jar_info) or not stat.S_ISREG(jar_info.st_mode):
-                        raise DiagnosticsError(
-                            f"Неподдерживаемая запись в каталоге plugins: {jar.name}"
-                        )
-                    plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
-                    plugin_file_snapshots.append((
-                        jar,
-                        (
-                            jar_info.st_dev,
-                            jar_info.st_ino,
-                            jar_info.st_size,
-                            jar_info.st_mtime_ns,
-                            jar_info.st_ctime_ns,
-                        ),
-                    ))
-                for jar, expected_identity in plugin_file_snapshots:
-                    try:
-                        current_jar_info = jar.lstat()
-                    except OSError as exc:
-                        raise DiagnosticsError(
-                            f"Не удалось повторно проверить JAR во время инвентаризации: {jar.name}: {exc}"
-                        ) from exc
-                    current_identity = (
-                        current_jar_info.st_dev,
-                        current_jar_info.st_ino,
-                        current_jar_info.st_size,
-                        current_jar_info.st_mtime_ns,
-                        current_jar_info.st_ctime_ns,
-                    )
-                    if (
-                        _is_link_or_reparse_point(current_jar_info)
-                        or not stat.S_ISREG(current_jar_info.st_mode)
-                        or current_identity != expected_identity
-                    ):
-                        raise DiagnosticsError(f"JAR изменился во время инвентаризации: {jar.name}")
-                current_plugins_info = plugins_dir.lstat()
-            except OSError as exc:
-                raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
-            if (
-                _is_link_or_reparse_point(current_plugins_info)
-                or not stat.S_ISDIR(current_plugins_info.st_mode)
-                or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
-            ):
-                raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
+        if os.name == "posix":
+            plugin_jars = _plugin_inventory_from_directory_descriptors(
+                resolved, candidate_identity
+            )
         else:
-            # A missing directory is part of the inventory snapshot too. Detect
-            # creation during collection rather than silently reporting zero JARs.
+            plugins_dir = resolved / "plugins"
+            _reject_reparse_path_components(plugins_dir, "Путь каталога plugins")
+            plugin_jars: list[dict[str, Any]] = []
+            plugin_file_snapshots: list[tuple[Path, tuple[int, int, int, int, int]]] = []
             try:
-                plugins_dir.lstat()
+                plugins_info = plugins_dir.lstat()
             except FileNotFoundError:
-                pass
+                plugins_info = None
             except OSError as exc:
-                raise DiagnosticsError(
-                    f"Не удалось повторно проверить отсутствие каталога plugins: {exc}"
-                ) from exc
+                raise DiagnosticsError(f"Не удалось проверить каталог plugins: {exc}") from exc
+
+            if plugins_info is not None:
+                if _is_link_or_reparse_point(plugins_info) or not stat.S_ISDIR(plugins_info.st_mode):
+                    raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой или reparse point.")
+                plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
+                try:
+                    for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
+                        if jar.suffix.lower() != ".jar":
+                            continue
+                        try:
+                            jar_info = jar.lstat()
+                        except OSError as exc:
+                            raise DiagnosticsError(
+                                f"Не удалось проверить запись в каталоге plugins: {jar.name}: {exc}"
+                            ) from exc
+                        if _is_link_or_reparse_point(jar_info) or not stat.S_ISREG(jar_info.st_mode):
+                            raise DiagnosticsError(
+                                f"Неподдерживаемая запись в каталоге plugins: {jar.name}"
+                            )
+                        plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
+                        plugin_file_snapshots.append((
+                            jar,
+                            (
+                                jar_info.st_dev,
+                                jar_info.st_ino,
+                                jar_info.st_size,
+                                jar_info.st_mtime_ns,
+                                jar_info.st_ctime_ns,
+                            ),
+                        ))
+                    for jar, expected_identity in plugin_file_snapshots:
+                        try:
+                            current_jar_info = jar.lstat()
+                        except OSError as exc:
+                            raise DiagnosticsError(
+                                f"Не удалось повторно проверить JAR во время инвентаризации: {jar.name}: {exc}"
+                            ) from exc
+                        current_identity = (
+                            current_jar_info.st_dev,
+                            current_jar_info.st_ino,
+                            current_jar_info.st_size,
+                            current_jar_info.st_mtime_ns,
+                            current_jar_info.st_ctime_ns,
+                        )
+                        if (
+                            _is_link_or_reparse_point(current_jar_info)
+                            or not stat.S_ISREG(current_jar_info.st_mode)
+                            or current_identity != expected_identity
+                        ):
+                            raise DiagnosticsError(f"JAR изменился во время инвентаризации: {jar.name}")
+                    current_plugins_info = plugins_dir.lstat()
+                except OSError as exc:
+                    raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
+                if (
+                    _is_link_or_reparse_point(current_plugins_info)
+                    or not stat.S_ISDIR(current_plugins_info.st_mode)
+                    or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
+                ):
+                    raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
             else:
-                raise DiagnosticsError("Каталог plugins появился во время инвентаризации.")
+                try:
+                    plugins_dir.lstat()
+                except FileNotFoundError:
+                    pass
+                except OSError as exc:
+                    raise DiagnosticsError(
+                        f"Не удалось повторно проверить отсутствие каталога plugins: {exc}"
+                    ) from exc
+                else:
+                    raise DiagnosticsError("Каталог plugins появился во время инвентаризации.")
         try:
             current_server_info = resolved.lstat()
         except OSError as exc:
