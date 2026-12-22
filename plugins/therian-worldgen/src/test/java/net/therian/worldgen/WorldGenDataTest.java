@@ -61,6 +61,18 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsVerticalRangeThatOverflowsIntSubtraction() throws IOException {
+        Path file = directory.resolve("vertical-overflow.bundle");
+        try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
+            out.write("THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.writeInt(16); out.writeInt(16);
+            out.writeInt(0); out.writeInt(Integer.MIN_VALUE); out.writeInt(Integer.MAX_VALUE);
+            out.writeInt(0); out.writeInt(0); out.writeInt(5); out.writeInt(5);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
     void clampsOutOfRangeGroundCoordinatesWithoutIntegerOverflow() throws IOException {
         Path file = directory.resolve("offset-edge.bundle");
         try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
