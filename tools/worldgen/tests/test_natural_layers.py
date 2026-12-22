@@ -49,6 +49,8 @@ class NaturalLayerRegionTests(unittest.TestCase):
             normalize_region_weights(invalid, nearest, land)
         with self.assertRaisesRegex(ValueError, "shapes must match"):
             normalize_region_weights(weights, np.zeros((1, 2)), land)
+        with self.assertRaisesRegex(ValueError, "integer dtype"):
+            normalize_region_weights(weights, np.zeros((2, 2), dtype=np.float32), land)
 
     def test_weighted_region_transition_is_deterministic_and_uses_both_regions(self):
         land = np.ones((64, 64), dtype=bool)
@@ -72,6 +74,8 @@ class NaturalLayerRegionTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "at least one region weight"):
             blend_region_ids(weights, land)
+        with self.assertRaisesRegex(ValueError, "finite and positive"):
+            blend_region_ids(np.ones((2, 3, 3), dtype=np.float32), land, noise_sigma=float("nan"))
 
 class NaturalLayerHydrologyTests(unittest.TestCase):
     def test_coastal_land_mask_does_not_wrap_across_raster_edges(self):
