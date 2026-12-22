@@ -63,47 +63,40 @@ public final class ProfileService implements AutoCloseable {
      * have succeeded. Callers must wait for this future before using the profile.
      */
     public CompletableFuture<PlayerProfile> load(UUID playerId, String playerName) {
+        if (playerId == null || playerName == null || playerName.isBlank()) {
+            return failed(new IllegalArgumentException("playerId and playerName are required"));
+        }
         if (closing.get()) {
             return failed(new IllegalStateException("Profile service is shutting down"));
         }
         if (state(playerId) != ProfileState.READY) {
             states.put(playerId, ProfileState.LOADING);
         }
-        CompletableFuture<PlayerProfile> future = supplyAsync(() -> {
+        return supplyAsync(() -> {
             try {
                 PlayerProfile profile = cache.get(playerId);
                 if (profile == null) {
-                    try {
-                        profile = storage.load(playerId, playerName);
-                    } catch (IOException | RuntimeException exception) {
-                        throw failure("Could not load profile " + playerId, exception);
-                    }
+                    profile = storage.load(playerId, playerName);
                 } else {
                     profile = profile.withName(playerName);
                 }
 
-                try {
-                    storage.save(profile);
-                } catch (IOException exception) {
-                    throw failure("Could not save profile " + playerId, exception);
-                }
+                storage.save(profile);
                 cache.put(playerId, profile);
                 states.put(playerId, ProfileState.READY);
                 return profile;
-            } catch (RuntimeException exception) {
-                states.put(playerId, ProfileState.FAILED);
-                throw exception;
+            } catch (IOException | RuntimeException exception) {
+                states.put(playerId, cache.containsKey(playerId)
+                        ? ProfileState.READY : ProfileState.FAILED);
+                throw failure("Could not load profile " + playerId, exception);
             }
         });
-        future.whenComplete((profile, error) -> {
-            if (error != null) {
-                states.put(playerId, ProfileState.FAILED);
-            }
-        });
-        return future;
     }
 
     public CompletableFuture<PlayerProfile> addExperience(UUID playerId, String playerName, long amount) {
+        if (playerId == null || playerName == null || playerName.isBlank()) {
+            return failed(new IllegalArgumentException("playerId and playerName are required"));
+        }
         if (amount <= 0) {
             return failed(new IllegalArgumentException("Experience amount must be positive"));
         }
@@ -113,7 +106,7 @@ public final class ProfileService implements AutoCloseable {
         if (state(playerId) != ProfileState.READY) {
             states.put(playerId, ProfileState.LOADING);
         }
-        CompletableFuture<PlayerProfile> future = supplyAsync(() -> {
+        return supplyAsync(() -> {
             try {
                 PlayerProfile current = cache.get(playerId);
                 if (current == null) {
@@ -127,16 +120,11 @@ public final class ProfileService implements AutoCloseable {
                 states.put(playerId, ProfileState.READY);
                 return updated;
             } catch (IOException | RuntimeException exception) {
-                states.put(playerId, ProfileState.FAILED);
+                states.put(playerId, cache.containsKey(playerId)
+                        ? ProfileState.READY : ProfileState.FAILED);
                 throw failure("Could not update profile " + playerId, exception);
             }
         });
-        future.whenComplete((profile, error) -> {
-            if (error != null) {
-                states.put(playerId, ProfileState.FAILED);
-            }
-        });
-        return future;
     }
 
     /**
@@ -145,13 +133,16 @@ public final class ProfileService implements AutoCloseable {
      * queued loads/updates for the same service.
      */
     public CompletableFuture<Void> unload(UUID playerId) {
+        if (playerId == null) {
+            return failed(new IllegalArgumentException("playerId cannot be null"));
+        }
         if (closing.get()) {
             return CompletableFuture.completedFuture(null);
         }
         if (state(playerId) == ProfileState.READY) {
             states.put(playerId, ProfileState.LOADING);
         }
-        CompletableFuture<Void> future = runAsync(() -> {
+        return runAsync(() -> {
             PlayerProfile profile = cache.remove(playerId);
             if (profile == null) {
                 states.put(playerId, ProfileState.NOT_LOADED);
@@ -160,18 +151,12 @@ public final class ProfileService implements AutoCloseable {
             try {
                 storage.save(profile);
                 states.put(playerId, ProfileState.NOT_LOADED);
-            } catch (IOException exception) {
+            } catch (IOException | RuntimeException exception) {
                 cache.put(playerId, profile);
                 states.put(playerId, ProfileState.READY);
                 throw failure("Could not save profile while unloading " + playerId, exception);
             }
         });
-        future.whenComplete((unused, error) -> {
-            if (error != null && state(playerId) == ProfileState.LOADING) {
-                states.put(playerId, ProfileState.READY);
-            }
-        });
-        return future;
     }
 
     /**
