@@ -1048,6 +1048,60 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "renameat2 is Linux-specific")
+    def test_restore_publication_reports_filesystem_without_noreplace_support(self):
+        import errno
+        import therian_backup
+
+        class FailedRenameAt2:
+            argtypes = None
+            restype = None
+
+            def __call__(self, *_args):
+                return -1
+
+        staging = self.root / "staging-unsupported-filesystem"
+        staging.mkdir()
+        payload = staging / "payload.txt"
+        payload.write_text("complete", encoding="utf-8")
+        destination = self.root / "destination-unsupported-filesystem"
+        fake_libc = type("FakeLibC", (), {})()
+        fake_libc.renameat2 = FailedRenameAt2()
+
+        with patch("therian_backup.ctypes.CDLL", return_value=fake_libc):
+            with patch("therian_backup.ctypes.get_errno", return_value=errno.EOPNOTSUPP):
+                with self.assertRaisesRegex(BackupError, "не поддерживает атомарную"):
+                    therian_backup._publish_directory_noreplace(staging, destination)
+
+        self.assertEqual(payload.read_text(encoding="utf-8"), "complete")
+        self.assertFalse(destination.exists())
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "renameat2 is Linux-specific")
+    def test_restore_publication_maps_existing_destination_to_file_exists(self):
+        import errno
+        import therian_backup
+
+        class FailedRenameAt2:
+            argtypes = None
+            restype = None
+
+            def __call__(self, *_args):
+                return -1
+
+        staging = self.root / "staging-existing-destination"
+        staging.mkdir()
+        destination = self.root / "existing-destination"
+        fake_libc = type("FakeLibC", (), {})()
+        fake_libc.renameat2 = FailedRenameAt2()
+
+        with patch("therian_backup.ctypes.CDLL", return_value=fake_libc):
+            with patch("therian_backup.ctypes.get_errno", return_value=errno.EEXIST):
+                with self.assertRaises(FileExistsError):
+                    therian_backup._publish_directory_noreplace(staging, destination)
+
+        self.assertTrue(staging.is_dir())
+        self.assertFalse(destination.exists())
+
     def test_restore_publication_fails_closed_on_unsupported_platform(self):
         import therian_backup
 
