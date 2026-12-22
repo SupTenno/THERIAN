@@ -63,7 +63,12 @@ creation. A crash during the temporary write cannot leave a partially written
 final pin, and concurrent initializers cannot silently replace each other's
 digest. The pin also prevents a restart from combining chunks generated from
 different bundles. The world filesystem must support hard-link creation; if it
-does not, WorldGen fails closed instead of creating an unsafe pin. If the bundle
+does not, WorldGen fails closed instead of creating an unsafe pin.
+
+World folder names are validated as a single direct-child path component before
+any directory is created. Absolute paths, blank names, nested paths and
+parent-directory traversal are rejected.
+ If the bundle
 digest changes, the plugin refuses to provide the generator for that world. Use
 a new world folder for a different terrain bundle; do not delete or rewrite the
 pin for a world that already contains generated chunks. Include the pin file in
