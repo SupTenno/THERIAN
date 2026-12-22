@@ -11,7 +11,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood, read_heightmap, region_map, validate_river_thresholds
+from build_natural_layers import coastal_land_mask, priority_flood, read_heightmap, region_map, trace_rivers, validate_river_thresholds
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -83,6 +83,77 @@ class HydrologyTests(unittest.TestCase):
         self.assertEqual(order.size, int(land.sum()))
         self.assertTrue(np.all(rank.flat[parent.flat[children]] < rank.flat[children]))
         self.assertTrue(np.all(filled[land] >= elevation[land]))
+
+
+class RiverTracingTests(unittest.TestCase):
+    @staticmethod
+    def edge_set(features: list[dict]) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+        return [
+            (tuple(first), tuple(second))
+            for feature in features
+            for first, second in zip(
+                feature["geometry"]["coordinates"],
+                feature["geometry"]["coordinates"][1:],
+            )
+        ]
+
+    def test_single_river_chain_is_emitted_once(self) -> None:
+        land = np.zeros((4, 12), dtype=bool)
+        land[1, 1:11] = True
+        accumulation = np.zeros(land.shape, dtype=np.uint32)
+        accumulation[1, 1:11] = np.arange(1, 11, dtype=np.uint32)
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        for x in range(1, 10):
+            parent[1, x] = 1 * land.shape[1] + x + 1
+
+        stream, features = trace_rivers(accumulation, parent, land, 1, 8)
+
+        self.assertEqual(int(stream.sum()), 10)
+        self.assertEqual(len(features), 1)
+        self.assertEqual(
+            features[0]["geometry"]["coordinates"],
+            [[x, 1] for x in range(1, 11)],
+        )
+        edges = self.edge_set(features)
+        self.assertEqual(len(edges), 9)
+        self.assertEqual(len(set(edges)), len(edges))
+
+    def test_confluence_splits_network_without_duplicate_downstream_edges(self) -> None:
+        land = np.zeros((5, 12), dtype=bool)
+        cells = [(1, 1), (1, 3), (3, 3), (4, 3), (5, 3), (6, 3), (7, 3), (8, 3), (9, 3)]
+        for x, z in cells:
+            land[z, x] = True
+        accumulation = land.astype(np.uint32)
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        links = {
+            (1, 1): (3, 3),
+            (1, 3): (3, 3),
+            (3, 3): (4, 3),
+            (4, 3): (5, 3),
+            (5, 3): (6, 3),
+            (6, 3): (7, 3),
+            (7, 3): (8, 3),
+            (8, 3): (9, 3),
+        }
+        for (x, z), (px, pz) in links.items():
+            parent[z, x] = pz * land.shape[1] + px
+
+        _, features = trace_rivers(accumulation, parent, land, 1, 5)
+
+        edges = self.edge_set(features)
+        expected = {
+            ((1, 1), (3, 3)),
+            ((1, 3), (3, 3)),
+            ((3, 3), (4, 3)),
+            ((4, 3), (5, 3)),
+            ((5, 3), (6, 3)),
+            ((6, 3), (7, 3)),
+            ((7, 3), (8, 3)),
+            ((8, 3), (9, 3)),
+        }
+        self.assertEqual(len(features), 3)
+        self.assertEqual(set(edges), expected)
+        self.assertEqual(len(edges), len(expected))
 
 
 class RegionMappingTests(unittest.TestCase):
