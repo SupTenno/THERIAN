@@ -20,7 +20,8 @@ python tools/worldgen/export_terrain_bundle.py
 The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
 sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
 candidate and feature counts. The Paper plugin verifies the sidecar before loading
-the bundle; do not copy the bundle without its matching checksum file. The sidecar\nis limited to 256 bytes and read through one non-symlink file descriptor.
+the bundle; do not copy the bundle without its matching checksum file.
+The sidecar is limited to 256 bytes and read through one non-symlink file descriptor.
 
 ## Build the plugin
 
