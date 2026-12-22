@@ -247,3 +247,11 @@ Windows restore останется недоступным до реализац�
 - После предварительного обхода и сброса прав staging-root повторно сверяется через удерживаемый parent fd до первого удаления содержимого. Если во время preflight корень переименован и на его месте появился другой каталог или обычный файл, исходное дерево не очищается через оставшийся fd, а подмена остаётся нетронутой.
 - Поздняя подмена symlink удаляется только как запись через `os.unlink(..., dir_fd=parent_fd)`; target не открывается. Существующие regression tests для replacement directory/file/symlink перечитаны вместе с новыми тестами финальной root-race и отказа preflight.
 - Run `51140010397` для этого code HEAD завершился failure на Ubuntu и Windows; оба job-step endpoint вернули пустые списки. Checkout, compile и unittest не подтверждены как запущенные. Это не результат выполнения тестов.
+
+
+## ZIP input path validation — code HEAD `cff76bfef7420b2f9c6e6a57e38d7aadf3847bcc`
+
+- `_open_zip_archive()` теперь до `os.open()` отклоняет не-regular objects и требует ненулевой file identity от `lstat()`. После открытия identity повторно проверяется через `fstat()`. Если файловая система не предоставляет file index, архив не открывается и проверка завершается fail-closed.
+- В open flags добавлен `O_NONBLOCK`, чтобы подмена имени FIFO между предварительной проверкой и `open()` не могла зависнуть на блокирующем чтении; после открытия всё равно требуется regular file.
+- Добавлены тесты `test_open_zip_archive_rejects_fifo_before_open` и `test_open_zip_archive_rejects_unavailable_file_index_before_open`.
+- Статическая инвентаризация: 197 методов — 140 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого тестового модуля нет. Фактическое выполнение не подтверждено.
