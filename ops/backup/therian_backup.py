@@ -738,19 +738,51 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     if keep < 1:
         raise BackupError("Параметр --keep должен быть не меньше 1.")
     directory = directory.expanduser()
-    if directory.is_symlink():
-        raise BackupError("Каталог резервных копий не должен быть символической ссылкой.")
-    directory = directory.resolve(strict=True)
-    if not directory.is_dir():
-        raise BackupError("Путь резервных копий должен быть каталогом.")
+    try:
+        directory_info = directory.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить каталог резервных копий: {exc}") from exc
+    if not stat.S_ISDIR(directory_info.st_mode):
+        raise BackupError("Каталог резервных копий должен быть обычным каталогом, не ссылкой.")
+    directory_identity = (directory_info.st_dev, directory_info.st_ino)
+    try:
+        directory = directory.resolve(strict=True)
+        resolved_info = directory.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось открыть каталог резервных копий: {exc}") from exc
+    if (
+        not stat.S_ISDIR(resolved_info.st_mode)
+        or (resolved_info.st_dev, resolved_info.st_ino) != directory_identity
+    ):
+        raise BackupError("Каталог резервных копий был заменён во время проверки пути.")
+
+    def verify_backup_directory() -> None:
+        try:
+            current_info = directory.lstat()
+        except OSError as exc:
+            raise BackupError(f"Каталог резервных копий стал недоступен: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_info.st_mode)
+            or (current_info.st_dev, current_info.st_ino) != directory_identity
+        ):
+            raise BackupError("Каталог резервных копий был заменён во время ротации.")
+
     verified: list[tuple[datetime, Path, tuple[int, int, int, int, int]]] = []
     skipped: list[str] = []
-    for candidate in sorted(directory.iterdir(), key=lambda item: item.name):
+    verify_backup_directory()
+    try:
+        candidates = sorted(directory.iterdir(), key=lambda item: item.name)
+    except OSError as exc:
+        raise BackupError(f"Не удалось прочитать каталог резервных копий: {exc}") from exc
+    verify_backup_directory()
+    for candidate in candidates:
+        verify_backup_directory()
         if candidate.suffix.lower() != ".zip":
             continue
         try:
             identity_before = _file_identity(candidate)
             manifest = verify_archive(candidate)
+            verify_backup_directory()
             identity_after = _file_identity(candidate)
             if identity_before != identity_after:
                 raise BackupError("Архив изменился во время проверки.")
@@ -764,12 +796,14 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     if apply:
         for _, candidate, expected_identity in obsolete:
             try:
+                verify_backup_directory()
                 # Recheck identity and archive contents immediately before deletion.
                 if _file_identity(candidate) != expected_identity:
                     raise BackupError("Архив был заменён после составления плана ротации.")
                 verify_archive(candidate)
                 if _file_identity(candidate) != expected_identity:
                     raise BackupError("Архив был заменён во время повторной проверки.")
+                verify_backup_directory()
                 candidate.unlink()
                 removed.append(candidate.name)
             except (BackupError, OSError):
