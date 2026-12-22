@@ -75,6 +75,10 @@ jobs:
           manifest = json.loads(Path("build/structures/manifest.json").read_text())
           assert len(manifest["assets"]) == 15
           assert len({item["id"] for item in manifest["assets"]}) == 15
+          assert all(
+              item["dimensions"][0] * item["dimensions"][1] * item["dimensions"][2] <= 8000
+              for item in manifest["assets"]
+          ), "A generated schematic exceeds the synchronous Paper paste cap"
           print(f"Validated {len(manifest['assets'])} generated structure assets")
           PY
       - name: Publish generated THERIAN structure schematics
@@ -141,6 +145,24 @@ jobs:
           assert qa["placed"] > 0
           assert qa["placed"] <= qa["requested"]
           assert all(not placement["bridge_cells"] for placement in plan["placements"])
+          road_cells = {
+              tuple(point)
+              for placement in plan["placements"]
+              for point in placement["road_connection"]
+          }
+          assert len(road_cells) <= 25_000
+          cx, cz = plan["center"]["x"], plan["center"]["z"]
+          for placement in plan["placements"]:
+              route = placement["road_connection"]
+              elevations = placement["road_elevations"]
+              assert len(route) == len(elevations)
+              assert all(elevation[:2] == point for point, elevation in zip(route, elevations))
+              assert all(max(abs(x - cx), abs(z - cz)) > 9 for x, z in route[:-1])
+              assert placement["terrain"]["min_height"] == placement["terrain"]["max_height"] == placement["y"]
+              assert all(
+                  abs(a[2] - b[2]) <= 1
+                  for a, b in zip(elevations, elevations[1:])
+              )
           assert qa["all_footprints_inside_terrain"] is True
           assert qa["all_footprints_inside_site_radius"] is True
           assert qa["all_placements_non_overlapping"] is True
