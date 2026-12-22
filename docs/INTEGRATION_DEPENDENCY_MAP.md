@@ -7,8 +7,8 @@
 
 ## Снимок состояния
 
-- 73 ветки; все возвращённые refs имеют `protected: false`.
-- 53 открытых Pull Request; все 53 находятся в Draft.
+- 83 ветки; все возвращённые refs имеют `protected: false`.
+- 62 открытых Pull Request; все 62 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -46,6 +46,12 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #51 | `integration/worldgen-shared-architecture` → `fix/settlement-planner-sample-validation` | Проверка входных terrain samples |
 | #53 | `fix/settlement-progress-validation-current` → `fix/settlement-runtime-road-endpoints` | Проверка соединения дорог со входами и площадью |
 | #56 | `fix/settlement-progress-validation-current` → `fix/settlement-planner-integer-coordinates` | Запрет дробных/boolean координат |
+| #61 | `fix/settlement-progress-validation-current` → `fix/settlement-block-state-verification` | Проверка block states после вставки схем |
+| #62 | `fix/settlement-block-state-verification` → `fix/settlement-footprint-loop-overflow` | Защита циклов footprint от переполнения |
+| #64 | `fix/settlement-footprint-loop-overflow` → `perf/settlement-schematic-cache` | Кэш clipboard в рамках одного build |
+| #65 | `perf/settlement-schematic-cache` → `fix/disable-schematic-entity-paste` | Запрет копирования непроверенных entities |
+| #67 | `fix/disable-schematic-entity-paste` → `fix/manual-paste-coordinate-overflow` | Защита координат ручной вставки |
+| #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
 
