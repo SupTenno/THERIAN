@@ -12,10 +12,12 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 public final class SkillMenuListener implements Listener {
     private final MainMenuService mainMenus;
     private final SkillRegistry skills;
+    private final SkillMenuService skillMenus;
 
-    public SkillMenuListener(MainMenuService mainMenus, SkillRegistry skills) {
+    public SkillMenuListener(MainMenuService mainMenus, SkillRegistry skills, SkillMenuService skillMenus) {
         this.mainMenus = mainMenus;
         this.skills = skills;
+        this.skillMenus = skillMenus;
     }
 
     @EventHandler
@@ -33,6 +35,15 @@ public final class SkillMenuListener implements Listener {
             return;
         }
         if (!(event.getWhoClicked() instanceof Player player)) return;
+        if (event.getRawSlot() == 47 && holder.page() > 0) {
+            // Rebuild from a fresh profile snapshot so the catalogue status stays current.
+            skillMenus.open(player, holder.page() - 1);
+            return;
+        }
+        if (event.getRawSlot() == 51 && holder.page() + 1 < holder.pageCount()) {
+            skillMenus.open(player, holder.page() + 1);
+            return;
+        }
         int slot = event.getRawSlot();
         String skillId = holder.skillAt(slot);
         if (skillId == null) return;
