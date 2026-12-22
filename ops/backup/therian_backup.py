@@ -2270,6 +2270,25 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 and stat.S_ISDIR(published_info.st_mode)
                 and (published_info.st_dev, published_info.st_ino) == staging_identity
             ):
+                parent_path_matches = True
+                if destination_parent_fd >= 0 and destination_parent_identity is not None:
+                    try:
+                        current_parent_info = parent.lstat()
+                    except OSError:
+                        parent_path_matches = False
+                    else:
+                        parent_path_matches = (
+                            not _is_link_or_reparse_point(current_parent_info)
+                            and stat.S_ISDIR(current_parent_info.st_mode)
+                            and (current_parent_info.st_dev, current_parent_info.st_ino)
+                            == destination_parent_identity
+                        )
+                if not parent_path_matches:
+                    raise BackupError(
+                        "Восстановление опубликовано в исходном открытом каталоге, "
+                        "но путь родительского каталога изменён. Найдите опубликованный "
+                        "каталог в исходном расположении родителя и проверьте его вручную."
+                    ) from original_error
                 raise BackupError(
                     f"Восстановление уже опубликовано: {destination}. "
                     f"После публикации поступило прерывание или ошибка: {original_error}"
