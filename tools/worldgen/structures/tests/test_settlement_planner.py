@@ -18,6 +18,10 @@ class SettlementPlannerTests(unittest.TestCase):
   self.assertTrue(a["qa"]["roads_avoid_own_buildings"])
   self.assertTrue(a["qa"]["roads_avoid_unbuildable_terrain"])
   self.assertTrue(all(p["road_connection"] for p in a["placements"]))
+  for placement in a["placements"]:
+   self.assertEqual(placement["paste_origin"]["x"],placement["x"]-placement["width"]//2)
+   self.assertEqual(placement["paste_origin"]["z"],placement["z"]-placement["length"]//2)
+   self.assertEqual(placement["paste_origin"]["y"],placement["y"])
  def test_rejects_steep_terrain(self):
   s=self.site()
   for p in s["terrain_samples"]: p["slope"]=0.9
