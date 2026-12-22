@@ -99,6 +99,41 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(len(leftovers), 1)
         original_unlink(leftovers[0])
 
+    def test_backup_detects_nested_directory_replacement_during_tree_walk(self):
+        import therian_backup
+
+        world = self.source / "world"
+        external = self.root / "external-world"
+        external.mkdir()
+        (external / "outside.dat").write_bytes(b"outside")
+        moved_world = self.source / "world-original"
+        original_walk = therian_backup.os.walk
+
+        def replace_world_after_root_yield(top, *args, **kwargs):
+            iterator = original_walk(top, *args, **kwargs)
+            first = next(iterator)
+            yield first
+            if Path(first[0]) == self.source:
+                world.rename(moved_world)
+                try:
+                    world.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            yield from iterator
+
+        with patch("therian_backup.os.walk", side_effect=replace_world_after_root_yield):
+            with self.assertRaisesRegex(BackupError, "Каталог был заменён во время обхода"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+        self.assertTrue(moved_world.is_dir())
+        self.assertTrue(world.is_symlink())
+        self.assertFalse(
+            any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp"))
+            if self.archive.parent.exists()
+            else False
+        )
+
     def test_backup_aborts_if_source_directory_is_replaced_before_publication(self):
         import therian_backup
 
