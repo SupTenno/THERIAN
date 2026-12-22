@@ -105,7 +105,8 @@ final class SettlementPlacementLedger {
         Path temporary = Files.createTempFile(directory, ".placement-ledger-", ".tmp");
         try {
             try (FileChannel channel = FileChannel.open(temporary,
-                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
+                    LinkOption.NOFOLLOW_LINKS)) {
                 writeFully(channel, encode(new Entry(worldId, siteId, planSha256, Status.COMPLETED)));
                 channel.force(true);
             }
