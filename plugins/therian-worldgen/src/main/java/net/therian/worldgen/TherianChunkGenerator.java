@@ -125,7 +125,6 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
-        pinWorld(worldInfo.getName());
         return data.seaLevel() + data.groundAt(x, z) + 1;
     }
 
@@ -136,7 +135,6 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public boolean canSpawn(@NotNull World world, int x, int z) {
-        pinWorld(world.getName());
         int flags = data.flagsAt(x, z);
         return (flags & WorldGenData.FLAG_LAND) != 0
                 && (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) == 0;
@@ -144,7 +142,6 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
-        pinWorld(world.getName());
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
     }
