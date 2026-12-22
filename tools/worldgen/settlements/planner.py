@@ -277,7 +277,7 @@ def plan_settlement(
                 )
                 for building in placed for other in placed
             ),
-            "all_placements_flood_screened": all(
+            "all_placements_flood_screened": bool(placed) and all(
                 p["terrain"]["flood_status"] == FloodStatus.SCREENED.value for p in placed
             ),
             "requires_flood_review": any(
