@@ -95,7 +95,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
     for route in routes:
         for river in rivers:
             for point in crossings(route["geometry"], river["geometry"]):
-                nearest = min((distance(point,b["point"][:2]),b) for b in bridges if len(b["point"]) >= 2) if any(len(b["point"]) >= 2 for b in bridges) else (None,None)
+                nearest = min(((distance(point,b["point"][:2]),b) for b in bridges if len(b["point"]) >= 2), key=lambda pair: pair[0]) if any(len(b["point"]) >= 2 for b in bridges) else (None,None)
                 matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
                 entry = {"route_id":route["id"],"river_id":river["id"],"intersection":[round(point[0],3),round(point[1],3)],"bridge_id":matched["id"] if matched else None,"route_status":route["status"],"river_status":river["status"]}
                 report["crossings"].append(entry)
@@ -105,7 +105,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
                 elif matched.get("status") not in {"approved","implemented"}:
                     report["warnings"].append(f"{route['id']} / {river['id']} crossing uses {matched['id']} with non-approved status {matched.get('status')!r}")
                 if route.get("status") in {"approved","implemented"} and river.get("status") in {"approved","implemented"} and (not matched or matched.get("status") not in {"approved","implemented"}):
-                    report["warnings"].append(f"approved route/riv er crossing is not supported by an approved bridge")
+                    report["warnings"].append(f"approved route/river crossing is not supported by an approved bridge")
     report["summary"]["crossings"] = len(report["crossings"])
     return report
 
