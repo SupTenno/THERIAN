@@ -1,0 +1,872 @@
+#!/usr/bin/env python3
+"""Safe offline backup, verification and restore for a stopped THERIAN server.
+
+Only Python's standard library is used. A backup is not a live-world snapshot:
+the operator must stop Paper before creating it.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import sys
+import tempfile
+import unicodedata
+import zipfile
+import zlib
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+MANIFEST_NAME = "THERIAN_BACKUP_MANIFEST.json"
+SCHEMA_VERSION = 2
+MAX_MANIFEST_BYTES = 64 * 1024 * 1024
+DEFAULT_EXCLUDED_DIRS = {".git", "cache", "logs", "crash-reports", "backups"}
+
+
+class BackupError(Exception):
+    """Expected operational error safe to show to an operator."""
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _format_utc_timestamp(value: datetime) -> str:
+    """Return a canonical UTC ISO timestamp ending in Z."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("UTC timestamp must be timezone-aware")
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def _parse_utc_timestamp(value: Any) -> datetime:
+    """Parse current canonical UTC timestamps and legacy UTC +00:00 timestamps."""
+    if not isinstance(value, str):
+        raise BackupError("Некорректное поле created_utc в manifest.")
+    if not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)",
+        value,
+    ):
+        raise BackupError("Поле created_utc должно иметь строгий формат UTC ISO 8601 (Z или legacy +00:00).")
+    if value.endswith("Z"):
+        normalized = value[:-1] + "+00:00"
+    else:
+        # Earlier schema v1/v2 backups used datetime.isoformat() with this suffix.
+        normalized = value
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except (ValueError, OverflowError) as exc:
+        raise BackupError("Некорректное поле created_utc в manifest.") from exc
+    if parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise BackupError("Поле created_utc должно обозначать UTC-время.")
+    return parsed.astimezone(timezone.utc)
+
+
+def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
+    """Open one regular source file without following a final-component symlink."""
+    try:
+        path_info = path.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить исходный файл: {path.name}: {exc}") from exc
+    if stat.S_ISLNK(path_info.st_mode) or not stat.S_ISREG(path_info.st_mode):
+        raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
+
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise BackupError(f"Не удалось безопасно открыть исходный файл {path.name}: {exc}") from exc
+    try:
+        opened_info = os.fstat(descriptor)
+        if not stat.S_ISREG(opened_info.st_mode):
+            raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
+        if (
+            path_info.st_dev != opened_info.st_dev
+            or (path_info.st_ino and opened_info.st_ino and path_info.st_ino != opened_info.st_ino)
+        ):
+            raise BackupError(f"Исходный файл изменился во время открытия: {path.name}")
+        stream = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        return stream, opened_info
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _source_metadata(info: os.stat_result) -> dict[str, int]:
+    return {"mode": stat.S_IMODE(info.st_mode) & 0o777, "mtime_ns": info.st_mtime_ns}
+
+
+def _hash_stream(stream: Any, output: Any | None = None, max_bytes: int | None = None) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    size = 0
+    while chunk := stream.read(1024 * 1024):
+        next_size = size + len(chunk)
+        if max_bytes is not None and next_size > max_bytes:
+            raise BackupError(
+                f"Распакованное содержимое превышает размер из manifest: "
+                f"{next_size} > {max_bytes} байт."
+            )
+        size = next_size
+        digest.update(chunk)
+        if output is not None:
+            output.write(chunk)
+    return size, digest.hexdigest()
+
+
+def _is_excluded(relative: str, patterns: list[str]) -> bool:
+    path = PurePosixPath(relative)
+    # Only omit transient directories at the server root; nested plugin caches may be durable data.
+    if path.parts and path.parts[0] in DEFAULT_EXCLUDED_DIRS:
+        return True
+    return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
+
+
+def _safe_relative_path(value: str) -> PurePosixPath:
+    if not isinstance(value, str) or not value or "\\" in value:
+        raise BackupError(f"Недопустимый путь в архиве: {value!r}")
+    raw_parts = value.split("/")
+    if any(part in ("", ".", "..") for part in raw_parts):
+        raise BackupError(f"Небезопасный относительный путь: {value!r}")
+    path = PurePosixPath(value)
+    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        raise BackupError(f"Небезопасный относительный путь: {value!r}")
+    reserved_windows_names = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
+        f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10)
+    } | {f"{prefix}{number}" for prefix in ("COM", "LPT") for number in ("¹", "²", "³")}
+    invalid_windows_characters = set('<>:"|?*')
+    for part in raw_parts:
+        device_name = part.split(".", 1)[0].rstrip(" .").upper()
+        has_control_character = any(ord(character) < 32 for character in part)
+        has_invalid_character = any(character in invalid_windows_characters for character in part)
+        if (
+            has_control_character
+            or has_invalid_character
+            or part.endswith((".", " "))
+            or device_name in reserved_windows_names
+        ):
+            raise BackupError(f"Недопустимый для Windows путь: {value!r}")
+    if value == MANIFEST_NAME:
+        raise BackupError("Имя manifest зарезервировано")
+    return path
+
+
+def _iter_source_tree(
+    source: Path, exclude: list[str]
+) -> tuple[
+    list[tuple[Path, str]],
+    list[tuple[Path, str]],
+    dict[str, tuple[int, int]],
+]:
+    files: list[tuple[Path, str]] = []
+    directories: list[tuple[Path, str]] = []
+    directory_identities: dict[str, tuple[int, int]] = {}
+
+    def on_walk_error(error: OSError) -> None:
+        raise BackupError(f"Не удалось прочитать каталог при резервном копировании: {error}") from error
+
+    try:
+        root_info = source.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить корневой каталог сервера: {exc}") from exc
+    if not stat.S_ISDIR(root_info.st_mode):
+        raise BackupError("Корневой путь сервера должен быть обычным каталогом.")
+    directory_identities[""] = (root_info.st_dev, root_info.st_ino)
+
+    for root, dirs, filenames in os.walk(source, topdown=True, onerror=on_walk_error, followlinks=False):
+        root_path = Path(root)
+        kept_dirs: list[str] = []
+        for name in sorted(dirs):
+            candidate = root_path / name
+            relative = candidate.relative_to(source).as_posix()
+            if _is_excluded(relative, exclude):
+                continue
+            try:
+                info = candidate.lstat()
+            except OSError as exc:
+                raise BackupError(f"Не удалось проверить каталог {relative}: {exc}") from exc
+            if not stat.S_ISDIR(info.st_mode):
+                raise BackupError(f"Ожидался обычный каталог, символические ссылки запрещены: {relative}")
+            directory_identities[relative] = (info.st_dev, info.st_ino)
+            directories.append((candidate, relative))
+            kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in sorted(filenames):
+            candidate = root_path / name
+            relative = candidate.relative_to(source).as_posix()
+            if _is_excluded(relative, exclude):
+                continue
+            try:
+                info = candidate.lstat()
+            except OSError as exc:
+                raise BackupError(f"Не удалось проверить исходный файл {relative}: {exc}") from exc
+            if not stat.S_ISREG(info.st_mode):
+                raise BackupError(f"Поддерживаются только обычные файлы: {relative}")
+            if relative == MANIFEST_NAME:
+                raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
+            files.append((candidate, relative))
+
+    # Verify that every directory visited during traversal is still the same
+    # ordinary directory. This detects replacements observed during os.walk.
+    for relative, expected_identity in directory_identities.items():
+        directory_path = source if not relative else source.joinpath(*Path(relative).parts)
+        try:
+            current_info = directory_path.lstat()
+        except OSError as exc:
+            raise BackupError(f"Каталог изменился во время обхода: {relative or '.'}: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_info.st_mode)
+            or (current_info.st_dev, current_info.st_ino) != expected_identity
+        ):
+            raise BackupError(f"Каталог был заменён во время обхода: {relative or '.'}")
+
+    return (
+        sorted(files, key=lambda item: item[1]),
+        sorted(directories, key=lambda item: item[1]),
+        directory_identities,
+    )
+
+
+def _metadata(path: Path) -> dict[str, int]:
+    info = path.stat(follow_symlinks=False)
+    return {"mode": stat.S_IMODE(info.st_mode) & 0o777, "mtime_ns": info.st_mtime_ns}
+
+
+def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
+    if os.name == "posix":
+        os.chmod(path, metadata["mode"])
+    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
+
+
+def _cleanup_staging(path: Path) -> bool:
+    """Best-effort cleanup; report whether the staging path is actually gone."""
+    if not path.exists():
+        return True
+    if os.name == "posix":
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
+        for root, dirs, _ in os.walk(path, topdown=True, followlinks=False):
+            for name in dirs:
+                candidate = Path(root) / name
+                if not candidate.is_symlink():
+                    try:
+                        os.chmod(candidate, 0o700)
+                    except OSError:
+                        continue
+    try:
+        shutil.rmtree(path)
+    except OSError:
+        pass
+    return not os.path.lexists(path)
+
+
+def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
+    if not server_stopped:
+        raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
+    source = source.expanduser()
+    try:
+        source_info = source.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить каталог исходного сервера: {exc}") from exc
+    if not stat.S_ISDIR(source_info.st_mode):
+        raise BackupError("Каталог исходного сервера должен быть обычным каталогом, не ссылкой.")
+    source_identity = (source_info.st_dev, source_info.st_ino)
+    try:
+        source = source.resolve(strict=True)
+        resolved_source_info = source.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось открыть каталог исходного сервера: {exc}") from exc
+    if (
+        not stat.S_ISDIR(resolved_source_info.st_mode)
+        or (resolved_source_info.st_dev, resolved_source_info.st_ino) != source_identity
+    ):
+        raise BackupError("Каталог исходного сервера был заменён во время проверки пути.")
+    output = output.expanduser()
+    # Reject the final symlink before resolve(), which would otherwise follow it.
+    if output.is_symlink():
+        raise BackupError("Путь выходного архива не должен быть символической ссылкой.")
+    output = output.resolve()
+    if output == source or source in output.parents:
+        raise BackupError("Архив должен находиться вне каталога исходного сервера.")
+    if output.exists():
+        raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    files, directories, directory_identities = _iter_source_tree(source, exclude)
+
+    def verify_source_directories(relative: str | None = None) -> None:
+        if relative is None:
+            identities_to_check = directory_identities.items()
+        else:
+            parts = Path(relative).parts
+            ancestors = [""]
+            for index in range(1, len(parts) + 1):
+                candidate = Path(*parts[:index]).as_posix()
+                if candidate in directory_identities:
+                    ancestors.append(candidate)
+            identities_to_check = (
+                (item, directory_identities[item])
+                for item in ancestors
+            )
+        for directory_relative, expected_identity in identities_to_check:
+            directory_path = (
+                source if not directory_relative
+                else source.joinpath(*Path(directory_relative).parts)
+            )
+            try:
+                current_info = directory_path.lstat()
+            except OSError as exc:
+                raise BackupError(
+                    f"Не удалось повторно проверить каталог исходного сервера "
+                    f"{directory_relative or '.'}: {exc}"
+                ) from exc
+            if (
+                not stat.S_ISDIR(current_info.st_mode)
+                or (current_info.st_dev, current_info.st_ino) != expected_identity
+            ):
+                raise BackupError(
+                    f"Каталог исходного сервера был заменён во время резервного копирования: "
+                    f"{directory_relative or '.'}"
+                )
+
+    if not files and not directories:
+        raise BackupError("В исходном каталоге не найдено данных для резервного копирования.")
+
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "created_utc": _format_utc_timestamp(datetime.now(timezone.utc)),
+        "source_directory_name": source.name,
+        "root_metadata": _metadata(source),
+        "file_count": len(files),
+        "directory_count": len(directories),
+        "directories": [],
+        "files": [],
+    }
+
+    fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
+    os.close(fd)
+    temp_path = Path(temp_name)
+    published = False
+    try:
+        with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for directory_path, relative in directories:
+                verify_source_directories(relative)
+                metadata = _metadata(directory_path)
+                entry = zipfile.ZipInfo(relative + "/")
+                entry.create_system = 3
+                entry.external_attr = (stat.S_IFDIR | metadata["mode"]) << 16
+                archive.writestr(entry, b"")
+                manifest["directories"].append({"path": relative, **metadata})
+            for file_path, relative in files:
+                verify_source_directories(relative)
+                source_stream, opened_info = _open_source_file(file_path)
+                with source_stream:
+                    metadata = _source_metadata(opened_info)
+                    entry = zipfile.ZipInfo(relative)
+                    entry.create_system = 3
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    entry.file_size = opened_info.st_size
+                    entry.external_attr = (stat.S_IFREG | metadata["mode"]) << 16
+                    with archive.open(entry, "w") as archive_stream:
+                        size, digest = _hash_stream(source_stream, archive_stream)
+                    final_info = os.fstat(source_stream.fileno())
+                    stable_before = (
+                        opened_info.st_dev, opened_info.st_ino, opened_info.st_size,
+                        opened_info.st_mtime_ns, opened_info.st_ctime_ns,
+                    )
+                    stable_after = (
+                        final_info.st_dev, final_info.st_ino, final_info.st_size,
+                        final_info.st_mtime_ns, final_info.st_ctime_ns,
+                    )
+                    if stable_before != stable_after or size != opened_info.st_size:
+                        raise BackupError(f"Исходный файл изменился во время резервного копирования: {relative}")
+                manifest["files"].append({"path": relative, "size": size, "sha256": digest, **metadata})
+            archive.writestr(
+                MANIFEST_NAME,
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            )
+        # Verify the completed temporary archive before making it visible.
+        verify_archive(temp_path)
+        verify_source_directories()
+        try:
+            current_source_info = source.lstat()
+        except OSError as exc:
+            raise BackupError(f"Не удалось повторно проверить каталог исходного сервера: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_source_info.st_mode)
+            or (current_source_info.st_dev, current_source_info.st_ino) != source_identity
+        ):
+            raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
+        os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
+        # Hard-link publication is exclusive and will not overwrite a concurrent output.
+        try:
+            os.link(temp_path, output)
+        except FileExistsError:
+            raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
+        published = True
+        try:
+            temp_path.unlink()
+        except OSError as exc:
+            raise BackupError(
+                f"Резервная копия создана и проверена: {output}. "
+                f"Не удалось удалить временный файл {temp_path.name}: {exc}"
+            ) from exc
+    except Exception:
+        if not published:
+            temp_path.unlink(missing_ok=True)
+        raise
+    return manifest
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise BackupError(f"Manifest содержит повторяющийся ключ: {key}")
+        result[key] = value
+    return result
+
+
+def _read_manifest(
+    archive: zipfile.ZipFile,
+) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo], dict[str, zipfile.ZipInfo | None]]:
+    infos = archive.infolist()
+    names = [info.filename for info in infos]
+    if len(names) != len(set(names)):
+        raise BackupError("Архив содержит повторяющиеся имена файлов.")
+    if MANIFEST_NAME not in names:
+        raise BackupError("В архиве отсутствует manifest.")
+    entries = {info.filename: info for info in infos}
+    manifest_info = entries[MANIFEST_NAME]
+    manifest_mode = (manifest_info.external_attr >> 16) & 0xFFFF
+    manifest_type = stat.S_IFMT(manifest_mode)
+    if (
+        manifest_info.is_dir()
+        or stat.S_ISLNK(manifest_mode)
+        or manifest_type not in (0, stat.S_IFREG)
+    ):
+        raise BackupError("Manifest должен быть обычным файлом.")
+    if manifest_info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise BackupError("Manifest использует неподдерживаемый метод сжатия ZIP.")
+    if manifest_info.file_size > MAX_MANIFEST_BYTES:
+        raise BackupError("Manifest превышает допустимый размер.")
+    try:
+        manifest = json.loads(
+            archive.read(manifest_info).decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_json_keys,
+        )
+    except (
+        UnicodeDecodeError, json.JSONDecodeError, OSError, RuntimeError, RecursionError, zlib.error,
+    ) as exc:
+        raise BackupError(f"Manifest повреждён: {exc}") from exc
+    if not isinstance(manifest, dict):
+        raise BackupError("Неподдерживаемая версия manifest.")
+    _parse_utc_timestamp(manifest.get("created_utc"))
+    schema_version = manifest.get("schema_version")
+    if (
+        not isinstance(schema_version, int)
+        or isinstance(schema_version, bool)
+        or schema_version not in (1, SCHEMA_VERSION)
+    ):
+        raise BackupError("Неподдерживаемая версия manifest.")
+    if schema_version == 2:
+        _validate_metadata(manifest.get("root_metadata", {}), "<root>")
+    else:
+        manifest.setdefault("directories", [])
+        manifest.setdefault("directory_count", 0)
+
+    files = manifest.get("files")
+    directories = manifest.get("directories")
+    if (
+        not isinstance(files, list)
+        or not isinstance(manifest.get("file_count"), int)
+        or isinstance(manifest.get("file_count"), bool)
+        or manifest.get("file_count") != len(files)
+        or not isinstance(directories, list)
+        or not isinstance(manifest.get("directory_count"), int)
+        or isinstance(manifest.get("directory_count"), bool)
+        or manifest.get("directory_count") != len(directories)
+    ):
+        raise BackupError("Некорректные списки файлов или каталогов в manifest.")
+
+    expected_files: dict[str, zipfile.ZipInfo] = {}
+    expected_directories: dict[str, zipfile.ZipInfo | None] = {}
+    portable_names: set[str] = set()
+    portable_components: dict[str, str] = {}
+    for item in directories:
+        if not isinstance(item, dict):
+            raise BackupError("Некорректная запись каталога в manifest.")
+        key = _safe_relative_path(item.get("path")).as_posix()
+        archive_name = key + "/"
+        _register_portable_path(key, portable_names, portable_components)
+        if key in expected_directories or key in expected_files or archive_name not in entries:
+            raise BackupError(f"Каталог отсутствует или повторяется в архиве: {key}")
+        info = entries[archive_name]
+        mode = (info.external_attr >> 16) & 0xFFFF
+        file_type = stat.S_IFMT(mode)
+        if (
+            info.compress_type != zipfile.ZIP_STORED
+            or not info.is_dir()
+            or info.file_size != 0
+            or stat.S_ISLNK(mode)
+            or file_type not in (0, stat.S_IFDIR)
+        ):
+            raise BackupError(f"Неподдерживаемый тип каталога в архиве: {key}")
+        if schema_version == 2:
+            _validate_metadata(item, key)
+        expected_directories[key] = info
+
+    for item in files:
+        if not isinstance(item, dict):
+            raise BackupError("Некорректная запись файла в manifest.")
+        key = _safe_relative_path(item.get("path")).as_posix()
+        _register_portable_path(key, portable_names, portable_components)
+        if key in expected_files or key in expected_directories or key not in entries:
+            raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
+        info = entries[key]
+        mode = (info.external_attr >> 16) & 0xFFFF
+        file_type = stat.S_IFMT(mode)
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise BackupError(f"Неподдерживаемый метод сжатия ZIP: {key}")
+        if stat.S_ISLNK(mode) or info.is_dir() or file_type not in (0, stat.S_IFREG):
+            raise BackupError(f"Неподдерживаемый тип записи в архиве: {key}")
+        if not isinstance(item.get("size"), int) or isinstance(item.get("size"), bool) or item["size"] < 0:
+            raise BackupError(f"Некорректный размер файла: {key}")
+        if info.file_size != item["size"]:
+            raise BackupError(f"Размер в ZIP и manifest не совпадает: {key}")
+        digest = item.get("sha256")
+        if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
+            raise BackupError(f"Некорректная SHA-256 запись: {key}")
+        if schema_version == 2:
+            _validate_metadata(item, key)
+        expected_files[key] = info
+
+    if schema_version == 1:
+        inferred_directories: set[str] = set()
+        for key in expected_files:
+            parent = PurePosixPath(key).parent
+            while parent != PurePosixPath("."):
+                inferred_directories.add(parent.as_posix())
+                parent = parent.parent
+        expected_directories = {key: None for key in inferred_directories}
+        conflicting_paths = set(expected_directories).intersection(expected_files)
+        if conflicting_paths:
+            conflict = sorted(conflicting_paths)[0]
+            raise BackupError(f"Файл одновременно используется как каталог: {conflict}")
+        expected_entries = set(expected_files) | {MANIFEST_NAME}
+    else:
+        all_directories = set(expected_directories)
+        for key in [*expected_directories, *expected_files]:
+            parent = PurePosixPath(key).parent
+            while parent != PurePosixPath("."):
+                if parent.as_posix() not in all_directories:
+                    raise BackupError(f"В manifest отсутствует родительский каталог: {parent.as_posix()}")
+                parent = parent.parent
+        expected_entries = set(expected_files) | {key + "/" for key in expected_directories} | {MANIFEST_NAME}
+
+    if set(entries) != expected_entries:
+        raise BackupError("Архив содержит файлы или каталоги, не описанные в manifest.")
+    return manifest, expected_files, expected_directories
+
+
+def _register_portable_path(value: str, portable_names: set[str], portable_components: dict[str, str]) -> None:
+    """Reject case/Unicode-normalization collisions in paths and prefixes."""
+    parts = value.split("/")
+    for index in range(1, len(parts) + 1):
+        prefix = "/".join(parts[:index])
+        folded = unicodedata.normalize("NFC", prefix).casefold()
+        previous = portable_components.get(folded)
+        if previous is not None and previous != prefix:
+            raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
+        portable_components[folded] = prefix
+    portable_key = unicodedata.normalize("NFC", value).casefold()
+    if portable_key in portable_names:
+        raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
+    portable_names.add(portable_key)
+
+
+def _validate_metadata(item: dict[str, Any], key: str) -> None:
+    if not isinstance(item, dict):
+        raise BackupError(f"Некорректные метаданные: {key}")
+    mode = item.get("mode")
+    mtime_ns = item.get("mtime_ns")
+    if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode <= 0o777:
+        raise BackupError(f"Некорректные права доступа: {key}")
+    if (
+        not isinstance(mtime_ns, int)
+        or isinstance(mtime_ns, bool)
+        or not -(2**63) <= mtime_ns <= (2**63 - 1)
+    ):
+        raise BackupError(f"Некорректная временная метка: {key}")
+
+
+def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
+    """Open one regular archive file without following a final-component symlink."""
+    archive_path = archive_path.expanduser()
+    try:
+        path_info = archive_path.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить путь архива: {exc}") from exc
+    if stat.S_ISLNK(path_info.st_mode):
+        raise BackupError("Архив не должен быть символической ссылкой.")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(archive_path, flags)
+    except OSError as exc:
+        raise BackupError(f"Не удалось безопасно открыть архив: {exc}") from exc
+    try:
+        opened_info = os.fstat(descriptor)
+        if not stat.S_ISREG(opened_info.st_mode):
+            raise BackupError("Путь архива должен указывать на обычный файл.")
+        # O_NOFOLLOW is not available everywhere; compare the pre-open path identity
+        # with the opened descriptor to detect a final-component replacement.
+        if path_info.st_dev != opened_info.st_dev or path_info.st_ino != opened_info.st_ino:
+            raise BackupError("Файл архива изменился во время открытия.")
+        stream = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        try:
+            return zipfile.ZipFile(stream, "r")
+        except (zipfile.BadZipFile, ValueError) as exc:
+            stream.close()
+            raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
+        except Exception:
+            stream.close()
+            raise
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
+    try:
+        # Reading every listed member to EOF checks ZIP CRC; the declared size
+        # is enforced before accepting the decompressed payload.
+        manifest, expected, _ = _read_manifest(archive)
+        manifest_items = {item["path"]: item for item in manifest["files"]}
+        for relative, info in expected.items():
+            item = manifest_items[relative]
+            with archive.open(info, "r") as stream:
+                size, digest = _hash_stream(stream, max_bytes=item["size"])
+            if size != item["size"]:
+                raise BackupError(f"Размер не совпадает: {relative}")
+            if digest != item["sha256"].lower():
+                raise BackupError(f"SHA-256 не совпадает: {relative}")
+        return manifest
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, zlib.error) as exc:
+        raise BackupError(f"Не удалось проверить содержимое ZIP-архива: {exc}") from exc
+
+
+def verify_archive(archive_path: Path) -> dict[str, Any]:
+    with _open_zip_archive(archive_path) as archive:
+        return _verify_open_archive(archive)
+
+
+def restore_backup(archive_path: Path, destination: Path) -> Path:
+    raw_destination = destination.expanduser()
+    if raw_destination.name in ("", ".", ".."):
+        raise BackupError("Укажите имя нового каталога для восстановления.")
+    if raw_destination.exists() or raw_destination.is_symlink():
+        raise BackupError(f"Каталог назначения уже существует или является ссылкой: {raw_destination}")
+    parent = raw_destination.parent.resolve()
+    destination = parent / raw_destination.name
+    if destination.exists() or destination.is_symlink():
+        raise BackupError(f"Каталог назначения уже существует или является ссылкой: {destination}")
+    parent.mkdir(parents=True, exist_ok=True)
+    staging: Path | None = None
+    try:
+        # Verification and extraction share one open descriptor, so replacing
+        # the archive path after validation cannot substitute different bytes.
+        with _open_zip_archive(archive_path) as archive:
+            manifest = _verify_open_archive(archive)
+            _, expected_files, expected_directories = _read_manifest(archive)
+            directory_items = {item["path"]: item for item in manifest["directories"]}
+            file_items = {item["path"]: item for item in manifest["files"]}
+            required_bytes = sum(item["size"] for item in file_items.values())
+            free_bytes = shutil.disk_usage(parent).free
+            safety_margin = min(64 * 1024 * 1024, max(1024 * 1024, required_bytes // 20))
+            if required_bytes + safety_margin > free_bytes:
+                raise BackupError(
+                    f"Недостаточно свободного места для восстановления: "
+                    f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
+                )
+            staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
+            # Create directories first, including empty ones.
+            for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
+                safe_path = _safe_relative_path(relative)
+                staging.joinpath(*safe_path.parts).mkdir(parents=True, exist_ok=True)
+            for relative, info in expected_files.items():
+                safe_path = _safe_relative_path(relative)
+                target = staging.joinpath(*safe_path.parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                item = file_items[relative]
+                with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
+                    size, digest = _hash_stream(source_stream, target_stream, max_bytes=item["size"])
+                if size != item["size"] or digest != item["sha256"].lower():
+                    raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
+                if "mode" in item and "mtime_ns" in item:
+                    _apply_metadata(target, item)
+            # Apply directory metadata last so child creation does not alter directory mtimes.
+            for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
+                item = directory_items.get(relative)
+                if item is not None:
+                    _apply_metadata(staging.joinpath(*_safe_relative_path(relative).parts), item)
+            if "root_metadata" in manifest:
+                _apply_metadata(staging, manifest["root_metadata"])
+        if staging is None:
+            raise BackupError("Не удалось подготовить временный каталог восстановления.")
+        # Recheck before publishing; staging is on the same filesystem, so rename is atomic.
+        if destination.exists() or destination.is_symlink():
+            raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
+        os.rename(staging, destination)
+    except Exception as original_error:
+        if staging is not None and not _cleanup_staging(staging):
+            raise BackupError(
+                f"Восстановление не завершено; временный каталог не удалось удалить: "
+                f"{staging}. Исходная ошибка: {original_error}"
+            ) from original_error
+        raise
+    return destination
+
+
+def _file_identity(path: Path) -> tuple[int, int, int, int, int]:
+    info = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode):
+        raise BackupError(f"Ожидался обычный файл архива: {path.name}")
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
+    if keep < 1:
+        raise BackupError("Параметр --keep должен быть не меньше 1.")
+    directory = directory.expanduser()
+    try:
+        directory_info = directory.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить каталог резервных копий: {exc}") from exc
+    if not stat.S_ISDIR(directory_info.st_mode):
+        raise BackupError("Каталог резервных копий должен быть обычным каталогом, не ссылкой.")
+    directory_identity = (directory_info.st_dev, directory_info.st_ino)
+    try:
+        directory = directory.resolve(strict=True)
+        resolved_info = directory.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось открыть каталог резервных копий: {exc}") from exc
+    if (
+        not stat.S_ISDIR(resolved_info.st_mode)
+        or (resolved_info.st_dev, resolved_info.st_ino) != directory_identity
+    ):
+        raise BackupError("Каталог резервных копий был заменён во время проверки пути.")
+
+    def verify_backup_directory() -> None:
+        try:
+            current_info = directory.lstat()
+        except OSError as exc:
+            raise BackupError(f"Каталог резервных копий стал недоступен: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_info.st_mode)
+            or (current_info.st_dev, current_info.st_ino) != directory_identity
+        ):
+            raise BackupError("Каталог резервных копий был заменён во время ротации.")
+
+    verified: list[tuple[datetime, Path, tuple[int, int, int, int, int]]] = []
+    skipped: list[str] = []
+    verify_backup_directory()
+    try:
+        candidates = sorted(directory.iterdir(), key=lambda item: item.name)
+    except OSError as exc:
+        raise BackupError(f"Не удалось прочитать каталог резервных копий: {exc}") from exc
+    verify_backup_directory()
+    for candidate in candidates:
+        verify_backup_directory()
+        if candidate.suffix.lower() != ".zip":
+            continue
+        try:
+            identity_before = _file_identity(candidate)
+            manifest = verify_archive(candidate)
+            verify_backup_directory()
+            identity_after = _file_identity(candidate)
+            if identity_before != identity_after:
+                raise BackupError("Архив изменился во время проверки.")
+            created = _parse_utc_timestamp(manifest["created_utc"])
+            verified.append((created, candidate, identity_after))
+        except (BackupError, OSError, KeyError, TypeError, ValueError):
+            skipped.append(candidate.name)
+    verified.sort(key=lambda item: (item[0], item[1].name), reverse=True)
+    obsolete = verified[keep:]
+    removed: list[str] = []
+    if apply:
+        for _, candidate, expected_identity in obsolete:
+            try:
+                verify_backup_directory()
+                # Recheck identity and archive contents immediately before deletion.
+                if _file_identity(candidate) != expected_identity:
+                    raise BackupError("Архив был заменён после составления плана ротации.")
+                verify_archive(candidate)
+                if _file_identity(candidate) != expected_identity:
+                    raise BackupError("Архив был заменён во время повторной проверки.")
+                verify_backup_directory()
+                candidate.unlink()
+                removed.append(candidate.name)
+            except (BackupError, OSError):
+                skipped.append(candidate.name)
+    return {
+        "verified_count": len(verified),
+        "kept": [path.name for _, path, _ in verified[:keep]],
+        "would_remove": [path.name for _, path, _ in obsolete],
+        "removed": removed,
+        "skipped": skipped,
+        "applied": apply,
+    }
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Резервное копирование остановленного сервера THERIAN.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    backup = commands.add_parser("backup", help="Создать offline backup.")
+    backup.add_argument("--source", type=Path, required=True)
+    backup.add_argument("--output", type=Path, required=True)
+    backup.add_argument("--server-stopped", action="store_true", help="Подтвердить, что Paper полностью остановлен.")
+    backup.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="Дополнительный glob исключения (можно повторять).")
+    verify = commands.add_parser("verify", help="Проверить ZIP, manifest и SHA-256.")
+    verify.add_argument("--archive", type=Path, required=True)
+    restore = commands.add_parser("restore", help="Восстановить архив в новый каталог.")
+    restore.add_argument("--archive", type=Path, required=True)
+    restore.add_argument("--destination", type=Path, required=True)
+    prune = commands.add_parser("prune", help="Показать или удалить старые проверенные архивы.")
+    prune.add_argument("--directory", type=Path, required=True)
+    prune.add_argument("--keep", type=int, required=True, help="Сколько последних проверенных архивов сохранить.")
+    prune.add_argument("--apply", action="store_true", help="Фактически удалить старые проверенные архивы; без флага только показать план.")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == "backup":
+            manifest = create_backup(args.source, args.output, args.exclude, args.server_stopped)
+            print(f"Резервная копия создана: {args.output}")
+            print(f"Файлов: {manifest['file_count']}; схема manifest: {manifest['schema_version']}")
+        elif args.command == "verify":
+            manifest = verify_archive(args.archive)
+            print(f"Проверка пройдена: {args.archive}")
+            print(f"Файлов: {manifest['file_count']}; создано (UTC): {manifest['created_utc']}")
+        elif args.command == "restore":
+            target = restore_backup(args.archive, args.destination)
+            print(f"Восстановление завершено: {target}")
+        elif args.command == "prune":
+            result = prune_backups(args.directory, args.keep, args.apply)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+    except (BackupError, OSError, zipfile.BadZipFile) as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
