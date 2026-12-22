@@ -56,7 +56,7 @@ final class StructuresCommand implements CommandExecutor {
             return true;
         }
         if (!plugin.getServer().getPluginManager().isPluginEnabled("WorldEdit")) {
-            sender.sendMessage(ChatColor.RED + "Для вставки требуется серверный плагин WorldEdit 7.4.6 или новее.");
+            sender.sendMessage(ChatColor.RED + "Для вставки требуется серверный плагин WorldEdit 7.3.19.");
             return true;
         }
         String id = args[1].toLowerCase(Locale.ROOT);
