@@ -759,6 +759,35 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(sum(path.exists() for path in archives), 1)
         self.assertTrue((backup_dir / "broken.zip").exists())
 
+    def test_prune_skips_archive_replaced_during_verification(self):
+        backup_dir = self.root / "retention-race"
+        backup_dir.mkdir()
+        archives = [backup_dir / f"backup-{index}.zip" for index in range(2)]
+        for archive in archives:
+            create_backup(self.source, archive, [], server_stopped=True)
+            time.sleep(0.02)
+
+        replacement = backup_dir / "replacement.zip"
+        replacement.write_bytes(b"do not delete replacement")
+        original_verify = verify_archive
+        replaced = False
+
+        def verify_then_replace(candidate):
+            nonlocal replaced
+            manifest = original_verify(candidate)
+            if candidate == archives[0] and not replaced:
+                os.replace(replacement, candidate)
+                replaced = True
+            return manifest
+
+        with patch("therian_backup.verify_archive", side_effect=verify_then_replace):
+            result = prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(replaced)
+        self.assertEqual(result["removed"], [])
+        self.assertIn(archives[0].name, result["skipped"])
+        self.assertEqual(archives[0].read_bytes(), b"do not delete replacement")
+
     def test_prune_requires_at_least_one_backup_to_keep(self):
         backup_dir = self.root / "retention"
         backup_dir.mkdir()
