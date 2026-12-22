@@ -986,3 +986,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 В `validate_trade_water_crossings.py` добавлена поддержка bridge geometry `LineString` как предполагаемого пролёта при сохранении legacy `Point` marker. Сопоставление выполняется по минимальному расстоянию от пересечения route/river до сегментов span. Вырожденная LineString без ненулевых сегментов отклоняется. Дополнительные route_id/river_id refs продолжают ограничивать matching. В отчёте указывается bridge_geometry_type.
 
 Добавлены 5 тестов: span covers crossing, nearby-but-not-covering, mismatched refs, legacy Point, degenerate span; assertions проверяют geometry type. Четыре синтетических проверки расстояния локально выполнены; обнаружена и исправлена ошибка, при которой нулевая LineString трактовалась как точка. После исправления четыре сценария повторно дали ожидаемые результаты. Полный unittest suite/Actions не подтверждён. В atlas v0.2 все мосты остаются Point/proposed. Отчёт 65.
+
+
+## 89. Bridge bank endpoint validation (22.12.2026)
+
+Добавлена `validate_bridge_span_endpoints(geometry, land_mask)`: проверяет LineString span, finite coordinates, rectangular 2D land mask, bounds и принадлежность обеих endpoint cells суше. Helper независим от atlas audit: текущий atlas не содержит утверждённой raster mask/transform в контракте валидатора.
+
+Добавлены 4 теста: оба конца на суше, конец в воде, конец вне маски, ragged mask. Четыре синтетических сценария локально выполнены — ожидаемые результаты получены. Файл исходника и тестов перечитан из GitHub. Полный unittest suite/Actions не подтверждён. Текущие atlas bridge markers остаются Point/proposed. Отчёт 66.
