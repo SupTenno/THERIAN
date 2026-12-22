@@ -85,6 +85,26 @@ def analyze(data: Any = None, source_id: str | None = None,
     def distance(a: tuple[float, float], b: tuple[float, float]) -> float:
         return math.hypot(a[0] - b[0], a[1] - b[1])
 
+    def orientation(a, b, c) -> float:
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    def on_segment(a, b, point, epsilon=1e-9) -> bool:
+        return (min(a[0], b[0]) - epsilon <= point[0] <= max(a[0], b[0]) + epsilon and
+                min(a[1], b[1]) - epsilon <= point[1] <= max(a[1], b[1]) + epsilon)
+
+    def intersects(a, b, c, d) -> bool:
+        o1, o2 = orientation(a, b, c), orientation(a, b, d)
+        o3, o4 = orientation(c, d, a), orientation(c, d, b)
+        eps = 1e-9
+        if ((o1 > eps and o2 < -eps) or (o1 < -eps and o2 > eps)) and (
+            (o3 > eps and o4 < -eps) or (o3 < -eps and o4 > eps)
+        ):
+            return True
+        return ((abs(o1) <= eps and on_segment(a, b, c)) or
+                (abs(o2) <= eps and on_segment(a, b, d)) or
+                (abs(o3) <= eps and on_segment(c, d, a)) or
+                (abs(o4) <= eps and on_segment(c, d, b)))
+
     coordinate_tolerance = data.get("junction_coordinate_tolerance", 1.0)
     if (isinstance(coordinate_tolerance, bool) or
         not isinstance(coordinate_tolerance, (int, float)) or
@@ -121,8 +141,24 @@ def analyze(data: Any = None, source_id: str | None = None,
                     )
                     invalid_segments.add(segment_id)
                 else:
-                    first = (float(coordinates[0][0]), float(coordinates[0][1]))
-                    last = (float(coordinates[-1][0]), float(coordinates[-1][1]))
+                    points = [(float(point[0]), float(point[1])) for point in coordinates]
+                    first, last = points[0], points[-1]
+                    if any(distance(points[i], points[i + 1]) <= 1e-9 for i in range(len(points) - 1)):
+                        result["errors"].append(f"route segment {segment_id}: consecutive duplicate coordinates create a zero-length segment")
+                        invalid_segments.add(segment_id)
+                    crossing = None
+                    for i in range(len(points) - 1):
+                        for j in range(i + 2, len(points) - 1):
+                            if intersects(points[i], points[i + 1], points[j], points[j + 1]):
+                                crossing = (i, j)
+                                break
+                        if crossing is not None:
+                            break
+                    if crossing is not None:
+                        result["errors"].append(
+                            f"route segment {segment_id}: self-intersection between line parts {crossing[0]} and {crossing[1]}"
+                        )
+                        invalid_segments.add(segment_id)
                     start_pos = local_point(junctions[start_junction].get("local_position"))
                     end_pos = local_point(junctions[end_junction].get("local_position"))
                     if start_pos is None or end_pos is None:
