@@ -515,24 +515,62 @@ def _cleanup_staging(
             | getattr(os, "O_DIRECTORY", 0)
             | getattr(os, "O_NOFOLLOW", 0)
         )
-        if getattr(os, "O_DIRECTORY", 0) and getattr(os, "O_NOFOLLOW", 0):
+        if (
+            getattr(os, "O_DIRECTORY", 0)
+            and getattr(os, "O_NOFOLLOW", 0)
+            and os.open in os.supports_dir_fd
+            and os.stat in os.supports_dir_fd
+            and os.stat in os.supports_follow_symlinks
+            and os.chmod in os.supports_dir_fd
+            and os.chmod in os.supports_follow_symlinks
+        ):
+            parent_fd = -1
+            directory_fd = -1
             try:
-                directory_fd = os.open(path, open_flags)
-            except OSError:
-                directory_fd = -1
-            if directory_fd >= 0:
-                try:
-                    opened_info = os.fstat(directory_fd)
+                # The staging root itself may already have mode 000. Open its
+                # parent first, then chmod the owned entry relative to that
+                # descriptor without following a swapped symlink.
+                parent_fd = os.open(path.parent, open_flags)
+                current_info = os.stat(
+                    path.name, dir_fd=parent_fd, follow_symlinks=False
+                )
+                expected = expected_identity or (
+                    initial_info.st_dev, initial_info.st_ino
+                )
+                if (
+                    not _is_link_or_reparse_point(current_info)
+                    and stat.S_ISDIR(current_info.st_mode)
+                    and (current_info.st_dev, current_info.st_ino) == expected
+                ):
+                    os.chmod(
+                        path.name, 0o700, dir_fd=parent_fd,
+                        follow_symlinks=False,
+                    )
+                    after_chmod = os.stat(
+                        path.name, dir_fd=parent_fd, follow_symlinks=False
+                    )
                     if (
-                        stat.S_ISDIR(opened_info.st_mode)
-                        and (opened_info.st_dev, opened_info.st_ino)
-                        == (initial_info.st_dev, initial_info.st_ino)
+                        not _is_link_or_reparse_point(after_chmod)
+                        and stat.S_ISDIR(after_chmod.st_mode)
+                        and (after_chmod.st_dev, after_chmod.st_ino) == expected
                     ):
-                        _make_staging_tree_writable(directory_fd)
-                except OSError:
-                    pass
-                finally:
+                        directory_fd = os.open(
+                            path.name, open_flags, dir_fd=parent_fd
+                        )
+                        opened_info = os.fstat(directory_fd)
+                        if (
+                            not _is_link_or_reparse_point(opened_info)
+                            and stat.S_ISDIR(opened_info.st_mode)
+                            and (opened_info.st_dev, opened_info.st_ino) == expected
+                        ):
+                            _make_staging_tree_writable(directory_fd)
+            except OSError:
+                pass
+            finally:
+                if directory_fd >= 0:
                     os.close(directory_fd)
+                if parent_fd >= 0:
+                    os.close(parent_fd)
     # Do not let cleanup delete a different directory that replaced staging
     # while permissions were being relaxed. A late symlink is unlinked as an
     # entry; a different ordinary directory is left untouched for inspection.
