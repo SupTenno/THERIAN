@@ -243,9 +243,10 @@ def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
     os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
 
 
-def _cleanup_staging(path: Path) -> None:
+def _cleanup_staging(path: Path) -> bool:
+    """Best-effort cleanup; report whether the staging path is actually gone."""
     if not path.exists():
-        return
+        return True
     if os.name == "posix":
         try:
             os.chmod(path, 0o700)
@@ -259,7 +260,11 @@ def _cleanup_staging(path: Path) -> None:
                         os.chmod(candidate, 0o700)
                     except OSError:
                         continue
-    shutil.rmtree(path, ignore_errors=True)
+    try:
+        shutil.rmtree(path)
+    except OSError:
+        pass
+    return not os.path.lexists(path)
 
 
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
@@ -720,9 +725,12 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
         os.rename(staging, destination)
-    except Exception:
-        if staging is not None:
-            _cleanup_staging(staging)
+    except Exception as original_error:
+        if staging is not None and not _cleanup_staging(staging):
+            raise BackupError(
+                f"Восстановление не завершено; временный каталог не удалось удалить: "
+                f"{staging}. Исходная ошибка: {original_error}"
+            ) from original_error
         raise
     return destination
 
