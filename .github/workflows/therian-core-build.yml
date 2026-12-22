@@ -102,18 +102,18 @@ jobs:
 
           root = pathlib.Path.cwd()
           (root / "paper.jar").write_bytes(jar)
-          (root / "eula.txt").write_text("eula=true\\n", encoding="utf-8")
+          (root / "eula.txt").write_text("eula=true\n", encoding="utf-8")
           (root / "server.properties").write_text(
-              "level-name=world\\n"
-              "server-ip=127.0.0.1\\n"
-              "server-port=25565\\n"
-              "online-mode=false\\n"
-              "max-players=1\\n"
-              "view-distance=2\\n"
-              "simulation-distance=2\\n"
-              "spawn-protection=0\\n"
-              "max-tick-time=60000\\n"
-              "motd=THERIAN isolated CI smoke test\\n",
+              "level-name=world\n"
+              "server-ip=127.0.0.1\n"
+              "server-port=25565\n"
+              "online-mode=false\n"
+              "max-players=1\n"
+              "view-distance=2\n"
+              "simulation-distance=2\n"
+              "spawn-protection=0\n"
+              "max-tick-time=60000\n"
+              "motd=THERIAN isolated CI smoke test\n",
               encoding="utf-8",
           )
           print(
@@ -155,16 +155,16 @@ jobs:
             exit 1
           fi
 
-          printf 'therian\\n' >&3
+          printf 'therian\n' >&3
           sleep 2
-          printf 'stop\\n' >&3
+          printf 'stop\n' >&3
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
 
           grep -F "THERIAN Core 0.1.0-SNAPSHOT загружен." paper-smoke-test.log
           grep -F "THERIAN Core 0.1.0-SNAPSHOT — Paper 1.21.11" paper-smoke-test.log
-          grep -E "This server is running Paper version 1\\.21\\.11-" paper-smoke-test.log
+          grep -E "This server is running Paper version 1\.21\.11-" paper-smoke-test.log
       - name: Upload plugin JAR and smoke-test log (optional)
         if: always()
         continue-on-error: true
