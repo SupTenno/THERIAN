@@ -97,6 +97,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
             with np.load(path) as source:
                 layers = {name: source[name].copy() for name in source.files}
             layers["tree_mask"][6, 6] = True
+            layers["tree_species"][6, 6] = 1
             np.savez_compressed(path, **layers)
             cells = load_canonical_terrain_cells(
                 path, origin_x=1200, origin_z=-400,
