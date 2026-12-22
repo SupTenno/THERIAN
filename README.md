@@ -83,3 +83,5 @@ gradle --no-daemon clean build
 - `58-spatial-annotation-finite-coordinate-validation.md` — проверка конечности X/Z координат и типов массивов маршрутов; три synthetic tests.
 
 - `59-natural-layer-river-threshold-validation.md` — проверка положительных и упорядоченных порогов накопления рек; четыре synthetic tests.
+
+- `60-priority-flood-drainage-accumulation-contracts.md` — контракты входных растров Priority-Flood и целостности parent/order при накоплении стока; десять synthetic tests.
