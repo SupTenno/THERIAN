@@ -535,3 +535,10 @@ PR #160 основан на `integration/core-progression-ui-current` (точн�
 ### CI rerun for wired coordinator HEAD — 22.12.2026, 19:33 UTC
 
 Для PR #160 HEAD `f99d4677d61c303ed6a6ea29c99b27fbb13725bd` обнаружен Core workflow run `51149969570`. Job `157967595432` завершился `failure`, поле steps равно null; получение job logs снова вернуло `BlobNotFound`. CI не даёт сведений о компиляции или тестах. Текущий PR metadata: `mergeable=true`, Draft, 19 файлов, 2,495 additions и 124 deletions. Статические проверки ключевых файлов повторены после wiring: brace delta 0, повторяющихся imports нет, прежние прямые ручные remove/refund методы из mentor/scroll listeners отсутствуют.
+
+
+## Follow-up: read-only recovery inspection command — 22.12.2026, 19:34 UTC
+
+В PR #160 добавлен `TrainingTransactionCoordinator.inspect(UUID)`, возвращающий unresolved journal records без изменения состояния. В `TherianCommand` подключена административная команда `/therian recovery <player-uuid>`: проверяет `therian.admin`, валидирует UUID, асинхронно читает журнал и выводит transaction ID, state, source, skill, timestamp и last reason. Это только диагностика; force-refund/state transition не реализованы и не должны добавляться без отдельного audit trail и процедур подтверждения.
+
+Последний PR #160 HEAD: `e6b3030793a1a7ca7952e529063d182811e116fd`. Compare с PR #36 base: 29 commits ahead, 0 behind; 20 файлов, 2,555 additions, 127 deletions. GitHub metadata: mergeable=true, Draft. Для текущего HEAD workflow run `51150293548` завершился failure; job `157968710112` вернул `steps=null`, logs снова недоступны (`BlobNotFound`). Это не доказывает ошибку компиляции и не подтверждает запуск Gradle/JUnit.
