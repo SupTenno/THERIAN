@@ -694,7 +694,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
         raise DiagnosticsError(
             "Каталог публикации диагностического отчёта должен быть обычным каталогом."
         )
-    output_parent_identity = (output_parent_info.st_dev, output_parent_info.st_ino)
+    output_parent_identity = _require_path_identity(output_parent_info, "каталог публикации диагностического отчёта")
 
     fd, temp_name = tempfile.mkstemp(
         prefix=f".{output.name}.", suffix=".tmp", dir=output.parent
