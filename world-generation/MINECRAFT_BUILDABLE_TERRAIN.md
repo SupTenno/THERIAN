@@ -122,6 +122,8 @@ The current prototype has useful components, but it is not yet a complete Minecr
 - the Paper ChunkGenerator currently fills terrain and places simple surface trees;
 - cave, decoration, and structure generation are currently disabled;
 - a separate candidate-only footprint analyzer now exists, but its GeoJSON output is not part of the terrain bundle and is not consumed by the Paper plugin;
+- an isolated Paper 1.21.11 runtime smoke test passes for spawn, ocean, river and lake samples; this is not a full-world or visual acceptance test;
+- tree canopies are restricted to chunk-local positions with a two-block margin, which can leave sparse strips along chunk borders and needs visual review or a cross-chunk-safe placement design;
 - the generator does not yet create roads, bridges, settlements, caves, dungeons, or other finished structures;
 - the current local 1200 × 1200 raster is one regional prototype, not the seven-continent world;
 - an in-game accepted world has not yet been demonstrated.
