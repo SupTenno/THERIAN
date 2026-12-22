@@ -60,17 +60,13 @@ final class TerrainBundleIntegrity {
             }
 
             ByteBuffer buffer = ByteBuffer.allocate(MAX_CHECKSUM_BYTES + 1);
-            while (buffer.hasRemaining()) {
-                int read = channel.read(buffer);
-                if (read < 0) {
-                    break;
-                }
-            }
+            int bytesRead = TerrainBundleChannelIo.readUntilEofOrFull(
+                    channel, buffer, "Terrain bundle SHA-256 sidecar");
 
-            if (buffer.position() > MAX_CHECKSUM_BYTES || channel.size() != buffer.position()) {
+            if (bytesRead > MAX_CHECKSUM_BYTES || channel.size() != bytesRead) {
                 throw new IOException("Terrain bundle SHA-256 sidecar changed or exceeded its size limit");
             }
-            return Arrays.copyOf(buffer.array(), buffer.position());
+            return Arrays.copyOf(buffer.array(), bytesRead);
         }
     }
 }
