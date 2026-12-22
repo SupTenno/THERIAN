@@ -19,7 +19,7 @@ from build_natural_layers import (
     priority_flood,
     trace_rivers,
 )
-from build_spatial_annotations import astar_land, sample_line
+from build_spatial_annotations import assess_site_access, astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
 
@@ -344,6 +344,54 @@ class HydrologyTests(unittest.TestCase):
         water = np.zeros(shape, dtype=bool)
         with self.assertRaisesRegex(ValueError, "must be finite"):
             build_settlement_suitability(height, land, slope, water, water)
+
+
+    def test_site_access_finds_path_to_existing_settlement(self) -> None:
+        walkable = np.ones((12, 12), dtype=bool)
+        slope = np.zeros((12, 12), dtype=np.float32)
+        candidates = [{"id": "SITE-01", "coordinates": [1, 1]}]
+        settlements = [{"id": "SET-01", "coordinates": [9, 9]}]
+
+        result = assess_site_access(candidates, settlements, walkable, slope)
+
+        self.assertEqual(result[0]["status"], "connected_to_existing_settlement")
+        self.assertEqual(result[0]["reachable_settlement_id"], "SET-01")
+        self.assertEqual(result[0]["path"][0], [1, 1])
+        self.assertEqual(result[0]["path"][-1], [9, 9])
+        self.assertGreater(result[0]["path_length_cells"], 0)
+
+    def test_site_access_does_not_assume_bridge_across_water(self) -> None:
+        walkable = np.ones((12, 12), dtype=bool)
+        walkable[:, 5] = False
+        slope = np.zeros((12, 12), dtype=np.float32)
+        candidates = [{"id": "SITE-01", "coordinates": [2, 5]}]
+        settlements = [{"id": "SET-01", "coordinates": [9, 5]}]
+
+        result = assess_site_access(candidates, settlements, walkable, slope)
+
+        self.assertEqual(result[0]["status"], "no_land_only_path_to_existing_settlement")
+        self.assertIsNone(result[0]["reachable_settlement_id"])
+
+    def test_site_access_does_not_snap_candidate_endpoint(self) -> None:
+        walkable = np.ones((8, 8), dtype=bool)
+        walkable[2, 2] = False
+        slope = np.zeros((8, 8), dtype=np.float32)
+        candidates = [{"id": "SITE-01", "coordinates": [2, 2]}]
+        settlements = [{"id": "SET-01", "coordinates": [6, 6]}]
+
+        result = assess_site_access(candidates, settlements, walkable, slope)
+
+        self.assertEqual(result[0]["status"], "candidate_endpoint_not_walkable")
+        self.assertIsNone(result[0]["reachable_settlement_id"])
+
+    def test_site_access_reports_no_existing_settlements(self) -> None:
+        walkable = np.ones((8, 8), dtype=bool)
+        slope = np.zeros((8, 8), dtype=np.float32)
+        candidates = [{"id": "SITE-01", "coordinates": [2, 2]}]
+
+        result = assess_site_access(candidates, [], walkable, slope)
+
+        self.assertEqual(result[0]["status"], "no_land_only_path_to_existing_settlement")
 
 
 class PathfindingTests(unittest.TestCase):
