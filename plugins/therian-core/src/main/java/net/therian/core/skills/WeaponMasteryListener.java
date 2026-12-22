@@ -85,7 +85,9 @@ public final class WeaponMasteryListener implements Listener {
 
         if (family == null) return;
         UUID id = player.getUniqueId();
-        long session = sessions.getOrDefault(id, -1L);
+        // Do not apply bonuses or award progress until this connection's profile snapshot is ready.
+        if (!sessions.containsKey(id) || !mastery.containsKey(id)) return;
+        long session = sessions.get(id);
         Map<String, Integer> values = mastery.get(id);
         int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
