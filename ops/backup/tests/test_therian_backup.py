@@ -921,6 +921,34 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    def test_restore_reports_published_destination_if_interrupted_after_rename(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "restore-interrupted-after-publication"
+        original_publish = therian_backup._publish_directory_noreplace
+
+        def publish_then_interrupt(staging, destination):
+            original_publish(staging, destination)
+            raise KeyboardInterrupt("simulated publication interrupt")
+
+        with patch(
+            "therian_backup._publish_directory_noreplace",
+            side_effect=publish_then_interrupt,
+        ):
+            with self.assertRaisesRegex(BackupError, "Восстановление уже опубликовано") as raised:
+                restore_backup(self.archive, target)
+
+        self.assertIn("simulated publication interrupt", str(raised.exception))
+        self.assertEqual(
+            (target / "world" / "level.dat").read_bytes(),
+            b"world-state",
+        )
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
