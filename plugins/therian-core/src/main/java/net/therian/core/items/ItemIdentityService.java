@@ -29,9 +29,17 @@ public final class ItemIdentityService {
             throw new IllegalArgumentException("Unknown THERIAN item ID: " + id);
         }
 
-        ItemStack item = new ItemStack(definition.material());
+        ItemStack item = ItemStack.of(definition.material());
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Component.text(definition.displayName()));
+        if (definition.equipmentSlot() != EquipmentSlot.MAIN_HAND
+                && definition.equipmentSlot() != EquipmentSlot.OFF_HAND) {
+            var equippable = meta.getEquippable();
+            equippable.setSlot(toBukkitSlot(definition.equipmentSlot()));
+            equippable.setEquipOnInteract(true);
+            equippable.setSwappable(true);
+            meta.setEquippable(equippable);
+        }
         meta.getPersistentDataContainer().set(itemIdKey, PersistentDataType.STRING, definition.id());
         item.setItemMeta(meta);
         return item;
@@ -47,6 +55,17 @@ public final class ItemIdentityService {
         ItemDefinition definition = registry.get(id);
         if (definition == null || item.getType() != definition.material()) return null;
         return definition;
+    }
+
+    private static org.bukkit.inventory.EquipmentSlot toBukkitSlot(EquipmentSlot slot) {
+        return switch (slot) {
+            case HEAD -> org.bukkit.inventory.EquipmentSlot.HEAD;
+            case CHEST -> org.bukkit.inventory.EquipmentSlot.CHEST;
+            case LEGS -> org.bukkit.inventory.EquipmentSlot.LEGS;
+            case FEET -> org.bukkit.inventory.EquipmentSlot.FEET;
+            case MAIN_HAND -> org.bukkit.inventory.EquipmentSlot.HAND;
+            case OFF_HAND -> org.bukkit.inventory.EquipmentSlot.OFF_HAND;
+        };
     }
 
     public String readId(ItemStack item) {
