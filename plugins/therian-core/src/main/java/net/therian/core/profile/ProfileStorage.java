@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
@@ -23,21 +24,27 @@ public final class ProfileStorage implements ProfileRepository {
     private final Path directory;
 
     public ProfileStorage(Path directory) {
-        this.directory = directory;
+        if (directory == null) {
+            throw new IllegalArgumentException("directory cannot be null");
+        }
+        this.directory = directory.toAbsolutePath().normalize();
     }
 
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
         Path primary = profilePath(playerId);
         Path backup = backupPath(playerId);
+        validateDirectory();
+        validateProfileFile(primary);
+        validateProfileFile(backup);
 
-        if (Files.exists(primary)) {
+        if (Files.exists(primary, LinkOption.NOFOLLOW_LINKS)) {
             try {
                 return readProfile(primary, playerId, playerName);
             } catch (UnsupportedProfileSchemaException exception) {
                 throw exception;
             } catch (IOException primaryFailure) {
-                if (!Files.exists(backup)) throw primaryFailure;
+                if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) throw primaryFailure;
                 try {
                     PlayerProfile recovered = readProfile(backup, playerId, playerName);
                     restoreBackup(backup, primary);
@@ -50,7 +57,7 @@ public final class ProfileStorage implements ProfileRepository {
             }
         }
 
-        if (Files.exists(backup)) {
+        if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
             PlayerProfile recovered = readProfile(backup, playerId, playerName);
             restoreBackup(backup, primary);
             return recovered;
@@ -107,10 +114,14 @@ public final class ProfileStorage implements ProfileRepository {
 
     @Override
     public void save(PlayerProfile profile) throws IOException {
+        validateDirectory();
         Files.createDirectories(directory);
+        validateDirectory();
         Path target = profilePath(profile.playerId());
-        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backup = backupPath(profile.playerId());
+        validateProfileFile(target);
+        validateProfileFile(backup);
+        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backupTemporary = null;
 
         Properties data = new Properties();
@@ -136,7 +147,7 @@ public final class ProfileStorage implements ProfileRepository {
                 data.store(output, "THERIAN player profile");
             }
 
-            if (Files.exists(target)) {
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                 boolean primaryIsValid;
                 try {
                     readProfile(target, profile.playerId(), profile.playerName());
@@ -146,7 +157,7 @@ public final class ProfileStorage implements ProfileRepository {
                             + profile.playerId(), exception);
                 } catch (IOException primaryFailure) {
                     primaryIsValid = false;
-                    if (!Files.exists(backup)) {
+                    if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
                         throw new IOException("Refusing to overwrite a damaged profile without a backup: "
                                 + profile.playerId(), primaryFailure);
                     }
@@ -166,7 +177,7 @@ public final class ProfileStorage implements ProfileRepository {
                     Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
                     moveReplace(backupTemporary, backup);
                 }
-            } else if (Files.exists(backup)) {
+            } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
                 // Preserve and validate the backup before creating a missing primary.
                 readProfile(backup, profile.playerId(), profile.playerName());
             }
@@ -175,6 +186,27 @@ public final class ProfileStorage implements ProfileRepository {
         } finally {
             Files.deleteIfExists(temporary);
             if (backupTemporary != null) Files.deleteIfExists(backupTemporary);
+        }
+    }
+
+
+    private void validateDirectory() throws IOException {
+        if (Files.isSymbolicLink(directory)) {
+            throw new IOException("Profile storage directory must not be a symbolic link");
+        }
+        if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Profile storage path is not a directory");
+        }
+    }
+
+    private static void validateProfileFile(Path file) throws IOException {
+        if (Files.isSymbolicLink(file)) {
+            throw new IOException("Profile files must not be symbolic links: " + file.getFileName());
+        }
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Profile path is not a regular file: " + file.getFileName());
         }
     }
 
