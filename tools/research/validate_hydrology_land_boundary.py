@@ -129,8 +129,8 @@ def analyze(rivers_data: Any, outline_data: Any):
                 "boundary_vertices":sum(s=="boundary" for s in states),
                 "outside_vertices":sum(s=="outside" for s in states),
                 "boundary_crossings":crossings,"outside_segment_indices":outside_segments,
-                "classification":"boundary_crossing" if crossings else
-                    ("fully_inside" if all(s!="outside" for s in states) else "outside_without_detected_crossing")}
+                "classification":"boundary_crossing" if (any(s=="outside" for s in states) or outside_segments) else
+                    "fully_inside"}
         result["rivers"].append(item)
     result["summary"]["rivers"] = len(result["rivers"])
     result["summary"]["fully_inside"] = sum(x["classification"]=="fully_inside" for x in result["rivers"])
