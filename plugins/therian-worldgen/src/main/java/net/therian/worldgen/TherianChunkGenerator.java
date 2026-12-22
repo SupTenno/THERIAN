@@ -57,7 +57,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
             for (int x = 0; x < 16; x++) {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
-                int groundY = clamp(data.seaLevel() + data.groundAt(worldX, worldZ), minY + 1, maxY - 1);
+                int groundY = groundY(worldX, worldZ, minY, maxY);
                 int flags = data.flagsAt(worldX, worldZ);
                 boolean wet = (flags & WorldGenData.FLAG_WATER) != 0;
                 int biome = data.biomeAt(worldX, worldZ);
