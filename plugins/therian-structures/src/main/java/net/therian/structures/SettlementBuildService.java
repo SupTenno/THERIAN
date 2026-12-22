@@ -317,6 +317,7 @@ final class SettlementBuildService {
             buildings.add(building);
             JsonArray route = array(item, "road_connection");
             JsonArray elevations = array(item, "road_elevations");
+            if (route.isEmpty()) throw new IllegalArgumentException("У постройки отсутствует соединение с дорожной сетью.");
             if (route.size() != elevations.size()) {
                 throw new IllegalArgumentException("road_elevations должен содержать отметку для каждой точки маршрута.");
             }
