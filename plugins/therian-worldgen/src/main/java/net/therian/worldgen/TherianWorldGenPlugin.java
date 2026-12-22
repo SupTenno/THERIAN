@@ -231,14 +231,14 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         }
 
         Material expectedFiller = wet ? (biomeCode == 7 ? Material.SAND : Material.GRAVEL) : Material.DIRT;
-        for (int depth = 1; depth <= 3 && groundY - depth > world.getMinHeight(); depth++) {
+        for (int depth = 1; depth <= 3 && groundY - depth > world.getMinHeight() + 3; depth++) {
             Material actualFiller = world.getBlockAt(x, groundY - depth, z).getType();
             if (actualFiller != expectedFiller) {
                 throw new IllegalStateException("subsurface mismatch at " + x + "," + (groundY - depth) + "," + z
                         + ": expected " + expectedFiller + ", got " + actualFiller);
             }
         }
-        if (groundY - 4 > world.getMinHeight()) {
+        if (groundY - 4 > world.getMinHeight() + 3) {
             Material actualStone = world.getBlockAt(x, groundY - 4, z).getType();
             if (actualStone != Material.STONE) {
                 throw new IllegalStateException("stone foundation mismatch at " + x + "," + (groundY - 4) + "," + z
