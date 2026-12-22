@@ -36,12 +36,8 @@ public final class ProfileMenuListener implements Listener {
 
     @EventHandler
     public void onInventoryDrag(InventoryDragEvent event) {
-        if (!(event.getView().getTopInventory().getHolder(false) instanceof ProfileMenuHolder)) {
-            return;
-        }
-
-        int topSize = event.getView().getTopInventory().getSize();
-        if (event.getRawSlots().stream().anyMatch(slot -> slot < topSize)) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof ProfileMenuHolder) {
+            // Match click handling: no player-inventory rearrangement while this menu is open.
             event.setCancelled(true);
         }
     }
