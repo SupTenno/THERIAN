@@ -1,0 +1,3 @@
+# Server-owned NPC catalogue. IDs are permanent; do not reuse them.
+# Each NPC has a display name and 1-8 plain-text dialogue lines.
+npcs: {}
