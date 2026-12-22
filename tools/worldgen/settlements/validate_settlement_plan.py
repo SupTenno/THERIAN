@@ -48,6 +48,8 @@ def validate_plan(
     expected_target_world_key: str | None = None,
 ) -> list[str]:
     errors: list[str] = []
+    if not isinstance(plan, Mapping):
+        return ["settlement plan root must be an object"]
     if plan.get("schema_version") != PLAN_SCHEMA_VERSION:
         errors.append(f"schema_version must be {PLAN_SCHEMA_VERSION}")
     if plan.get("plan_status") != "candidate_only":
@@ -113,6 +115,19 @@ def validate_plan(
             errors.append("settlement center is outside source raster")
         if not (min_x <= world_x < max_x and min_z <= world_z < max_z):
             errors.append("settlement center is outside requested source window")
+
+    public_square = plan.get("public_square")
+    public_square_world = plan.get("public_square_world")
+    if not (isinstance(public_square, Mapping)
+            and _is_int(public_square.get("x")) and _is_int(public_square.get("z"))):
+        errors.append("public_square must contain integer LOCAL_XZ coordinates")
+    elif not (isinstance(public_square_world, Mapping)
+              and _is_int(public_square_world.get("x")) and _is_int(public_square_world.get("z"))):
+        errors.append("public_square_world must contain integer MINECRAFT_BLOCK_XZ coordinates")
+    elif [public_square_world["x"], public_square_world["z"]] != [
+        public_square["x"] + origin_x, public_square["z"] + origin_z
+    ]:
+        errors.append("public_square_world does not match public_square plus source origin")
 
     target_key = plan.get("target_world_key")
     if target_key is not None and (not isinstance(target_key, str) or not target_key.strip()):
@@ -202,9 +217,19 @@ def validate_plan(
         unknown = 0
         at_risk = 0
         flood = plan.get("flood_risk_assessment")
-        if isinstance(flood, Mapping):
+        if not isinstance(flood, Mapping):
+            errors.append("flood_risk_assessment must be an object")
+        else:
+            for key in ("unknown_cells", "at_risk_cells", "screened_cells"):
+                value = flood.get(key)
+                if not _is_int(value) or value < 0:
+                    errors.append(f"flood_risk_assessment.{key} must be a non-negative integer")
             unknown = flood.get("unknown_cells", 0)
             at_risk = flood.get("at_risk_cells", 0)
+            if flood.get("status") not in ("unknown", "screened", "at_risk"):
+                errors.append("flood_risk_assessment.status is invalid")
+        if (not _is_int(unknown) or not _is_int(at_risk)):
+            unknown, at_risk = 0, 0
         if (unknown > 0 or at_risk > 0) and qa.get("requires_flood_review") is not True:
             errors.append("unknown or at-risk terrain must require flood review")
     return errors
