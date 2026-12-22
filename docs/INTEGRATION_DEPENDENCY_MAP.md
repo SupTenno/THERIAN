@@ -59,7 +59,8 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем |
 | #73 | `fix/schematic-validator-file-safety` → `fix/schematic-decompression-limits` | Ограничение распакованного объёма схем |
 | #79 | `fix/schematic-decompression-limits` → `fix/settlement-road-contract-runtime-stack` | Восстановление проверки road endpoint в runtime placement |
-| #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets
+| #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets |
+| #84 | `fix/schematic-list-valid-paths` → `feat/settlement-alternate-plaza-entries-v2` | Альтернативные входы площади в v2 planner |
 | #77 | `fix/worldgen-pin-atomic-publish-current` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
