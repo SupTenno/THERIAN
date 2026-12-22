@@ -175,3 +175,40 @@ Acceptance workflow теперь проверяет:
 - Последний documentation push: run `51118624860` завершился `failure`; jobs `worldgen-python`, `operations-tests`, `repository-quality` и `gradle-build` также имеют `steps=[]`.
 - Gradle, Python tests и Paper 1.21.11 runtime не исполнялись. Нельзя считать эти изменения протестированными до появления runner и реальных логов.
 
+## Core/Profile и GUI — дополнительная проверка 22.12.2026, 18:10 UTC
+
+### Текущее состояние integration
+
+Повторно прочитан HEAD `integration/repository-stabilization`: `684f48a88b80ef7f9b13b2d902586082f481dcbd`. В интеграционной ветке `ProfileStorage` использует schema v1; файл `ProfileMenuService` отсутствует. Новая progression chain из PR #19 не интегрирована.
+
+### PR #19 — schema v3 / ProfileStorage
+
+Проверены исходники `ProfileStorage`, `TherianPlugin`, `ProfileService`, `ItemCatalogLoader` и тесты `ProfileStorageTest`.
+
+- Миграция v1/v2 → v3 читает старые профили, сохраняя навыки и mastery; новые attribute points для старых схем инициализируются нулём.
+- Сериализация storage operations и bounded shutdown присутствуют в PR #19; это следует сохранить при переносе.
+- `TherianPlugin.onEnable()` проверяет каждый компонент настроенного пути от plugin data directory до storage directory, нормализует его и сравнивает real path.
+- Дополнительный gap в самом `ProfileStorage`: `validateDirectory()` проверяет только `Files.isSymbolicLink(directory)`, не проходя цепочку родителей. Это defense-in-depth недостаток публичного storage-класса. Существующий тест проверяет ссылку на конечный storage directory, но не symlink в родительском компоненте. Исправить в source/integration copy и добавить regression tests для цепочки родителей; проверить отдельно primary и backup.
+- `ItemCatalogLoader` проверяет нормализованный путь, каждый компонент относительно allowed root, no-follow открытие файла и real-path containment. Не заменять эту проверку упрощённой проверкой только конечного файла.
+
+### PR #100 — stale GUI callbacks
+
+Проверены полный `ProfileMenuService` и `ProfileMenuRequestGuardTest`.
+
+- `open()`: сохраняет исходный верхний Inventory и проверяет identity Player + Inventory перед открытием.
+- `close()`: закрывает только исходный Inventory в исходной Player session.
+- `allocateAttribute()`: проверяет Player identity, но не захватывает исходный Inventory. Если игрок успевает закрыть/заменить профильное окно и открыть другое профильное окно до завершения операции, callback всё ещё может заменить его содержимое результатом старого запроса. Добавить захват Inventory и проверку `isSameSessionAndView` перед UI refresh; отдельно решить, какие chat notifications допустимы после смены окна.
+- Тесты guard проверяют identity той же сессии, rejoin, смену Inventory и null. Они не проверяют, что `allocateAttribute()` действительно применяет guard; нужен service-level regression test или извлечённый чистый decision helper.
+
+### Состояние веток
+
+- PR #19 head: `e251ee489f15cd5eff5cc28f0fd264fe4b7d4a4c`; base: `integration/core-skills-foundation` @ `e486d183e72ee5a3238a6666838247203db07616`.
+- PR #98 head: `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`.
+- PR #100 head: `f475b9db2fae8d7600248020c794a33615fcec3b`; его base указывает на более старый PR #98 commit `c2440ff13ad01c3577d3c405927c10355bbe0353`.
+- Compare integration HEAD ↔ PR #19 head: diverged (254/508); автоматический merge или массовый cherry-pick запрещён до отдельной карты файлов/контрактов.
+- Compare current PR #98 head ↔ PR #100 head: diverged (4/12); PR #100 требуется синхронизировать с текущей базой до интеграции.
+
+### CI evidence
+
+На PR #19 head check runs `51083073842` / `51083073836`; на PR #100 head — `51114532763` / `51114532628`. Проверка job steps для всех четырёх check-run IDs вернула пустые массивы. Следовательно, сборка и runtime не запускались; статус failure нельзя трактовать как исходниковый failure или как успешную проверку.
+
