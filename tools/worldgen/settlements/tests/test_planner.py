@@ -37,8 +37,10 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertFalse(result["qa"]["requires_flood_review"])
 
     def test_bundle_v1_unknown_flood_status_prevents_placement(self):
-        terrain = flat_window()
-        terrain[(0, 0)] = TerrainCell(0, 0, 70, "code:1")
+        terrain = {
+            point: TerrainCell(cell.x, cell.z, cell.height, cell.biome)
+            for point, cell in flat_window().items()
+        }
         site = {
             "id": "test_village", "type": "hamlet",
             "center": {"x": 0, "z": 0}, "seed": 17,
@@ -50,8 +52,10 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertGreater(result["flood_risk_assessment"]["unknown_cells"], 0)
 
     def test_explicit_unknown_flood_override_is_recorded(self):
-        terrain = flat_window()
-        terrain[(0, 0)] = TerrainCell(0, 0, 70, "code:1")
+        terrain = {
+            point: TerrainCell(cell.x, cell.z, cell.height, cell.biome)
+            for point, cell in flat_window().items()
+        }
         site = {
             "id": "test_village", "type": "hamlet",
             "center": {"x": 0, "z": 0}, "seed": 17,
