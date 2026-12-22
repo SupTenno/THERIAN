@@ -21,6 +21,11 @@ class RestoreDrillTests(unittest.TestCase):
             self.assertEqual(values["online-mode"], "true")
             self.assertEqual(values["enable-rcon"], "false")
             self.assertEqual(values["enable-query"], "false")
+            self.assertEqual(values["enable-status"], "false")
+            self.assertEqual(values["management-server-enabled"], "false")
+            self.assertEqual(values["management-server-host"], "127.0.0.1")
+            self.assertEqual(values["management-server-port"], "0")
+            self.assertEqual(values["accept-transfers"], "false")
 
     def test_rejects_invalid_staging_port(self):
         with tempfile.TemporaryDirectory() as temp:
