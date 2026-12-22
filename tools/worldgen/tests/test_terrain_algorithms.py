@@ -438,5 +438,35 @@ class AdventurersQuarterValidatorRobustnessTests(unittest.TestCase):
         self.assertTrue(any("x_min must be a finite number" in error for error in errors))
 
 
+class WorldAtlasValidatorRobustnessTests(unittest.TestCase):
+    def test_non_object_root_is_reported(self):
+        from validate_world_atlas import validate
+        errors, _ = validate([])
+        self.assertEqual(errors, ["Root must be a JSON object"])
+
+    def test_non_object_feature_and_properties_are_reported(self):
+        from validate_world_atlas import validate
+        errors, _ = validate({"type": "FeatureCollection", "features": ["bad", {
+            "properties": [], "geometry": {"type": "Point", "coordinates": [1, 2]}
+        }]})
+        self.assertTrue(any("Feature 0: must be an object" in error for error in errors))
+        self.assertTrue(any("properties must be an object" in error for error in errors))
+
+    def test_boolean_and_non_finite_coordinates_are_not_accepted(self):
+        from validate_world_atlas import validate
+        errors, _ = validate({"type": "FeatureCollection", "features": [{
+            "type": "Feature", "properties": {"id": "bad-point"},
+            "geometry": {"type": "Point", "coordinates": [True, float("nan")]}
+        }]})
+        self.assertTrue(any("no valid finite coordinate pairs" in error for error in errors))
+
+    def test_invalid_geometry_is_reported_instead_of_crashing(self):
+        from validate_world_atlas import validate
+        errors, _ = validate({"type": "FeatureCollection", "features": [{
+            "type": "Feature", "properties": {"id": "broken"}, "geometry": None
+        }]})
+        self.assertTrue(any("broken: geometry must be an object" in error for error in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
