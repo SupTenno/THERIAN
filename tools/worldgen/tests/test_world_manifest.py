@@ -6,6 +6,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from build_world_manifest import ARTIFACTS, build_manifest, validate_manifest
@@ -15,6 +17,14 @@ SCHEMA_PATH = Path(__file__).resolve().parents[3] / "world-generation/schema/wor
 
 
 class WorldManifestTests(unittest.TestCase):
+    def test_published_world_schemas_are_valid_draft_2020_12_schemas(self) -> None:
+        for schema_name in (
+            "world-manifest-1.0.0.schema.json",
+            "world-geography-1.0.0.schema.json",
+        ):
+            schema = json.loads((SCHEMA_PATH.parent / schema_name).read_text(encoding="utf-8"))
+            Draft202012Validator.check_schema(schema)
+
     def create_artifacts(self, root: Path) -> None:
         for relative in ARTIFACTS.values():
             path = root / relative
