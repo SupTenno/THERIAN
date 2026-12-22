@@ -101,3 +101,12 @@ Workflow run `51065438504` завершился `failure`. Job `validate` (`1576
 ## 13. Ужесточение валидатора и тесты (22.12.2026)
 
 Валидатор усилен: добавлены проверки формата стабильных ID, типа узла, provenance для всех типов сущностей, корректного типа ссылок и confidence связей; boolean больше не принимается как координата. Добавлен `tools/research/tests/test_validate_trade_network.py` с 12 unit-тестами. Локальный прогон на собранной копии текущих файлов: `python -m unittest discover -s tools/research/tests -v` — 12 тестов прошли; положительный синтетический fixture принят (0 ошибок), отрицательный отклонён (4 ошибки). Это проверка валидатора и тестов, а не данных реального мира и не Paper runtime.
+
+
+## 14. Статическая проверка GeoJSON (22.12.2026)
+
+Добавлены `tools/research/validate_geojson_layer.py` и синтетические unit-тесты `tools/research/tests/test_validate_geojson_layer.py`. Проверки охватывают FeatureCollection, явную систему LOCAL_XZ_1200 (включая legacy `crs`), стабильные уникальные ID, статусы, геометрию Point/LineString/MultiLineString/Polygon/MultiPolygon, границы координат, закрытие полигонов и обязательную provenance для checked/approved/implemented. Для proposed/candidate данные с неполной provenance остаются предупреждением, а не автоматическим отказом и тем более не повышают статус.
+
+Ручная проверка текущих GitHub-версий слоёв через структурный разбор JSON: atlas v0.1 — 22 features, все proposed; atlas v0.2 — 26 features, все proposed; hydrology candidates v0.1 — 7 features, все proposed_algorithmic. В этих трёх слоях не обнаружены повторные ID, невалидные ID, координаты за пределами 0..1200 или незамкнутые кольца Polygon. У hydrology candidates отсутствует корневой status и часть описательных полей; валидатор специально трактует их как предупреждения для чернового алгоритмического слоя. Эти результаты не подтверждают правильность гидрологии, рельефа или игровую проходимость.
+
+README обновлён. Unit-тесты GeoJSON пока добавлены, но их локальный запуск в этом сеансе не подтверждён; не выдавать их за пройденные.
