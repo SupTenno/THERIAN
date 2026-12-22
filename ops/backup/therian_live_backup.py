@@ -132,6 +132,7 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
     barrier_started = False
     snapshot_created = False
     errors: list[str] = []
+    primary_error: Exception | None = None
     try:
         _rcon_command(rcon, "save-off")
         quiesced = True
@@ -151,6 +152,8 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
         if not snapshot_path.is_dir() or snapshot_path.is_symlink():
             raise LiveBackupError("Snapshot provider did not create a normal directory at snapshot_path")
         snapshot_created = True
+    except Exception as exc:
+        primary_error = exc
     finally:
         if barrier_started:
             try:
@@ -163,13 +166,14 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
             except Exception as exc:
                 errors.append(f"Could not re-enable Paper autosave: {exc}")
 
-    if errors:
+    if primary_error is not None or errors:
         if snapshot_path.exists() and not snapshot_path.is_symlink():
             try:
                 _run_command(remove_command, timeout=int(snapshot_config.get("timeout_seconds", 180)))
             except Exception as cleanup_error:
                 errors.append(f"Could not remove incomplete snapshot: {cleanup_error}")
-        raise LiveBackupError("; ".join(errors))
+        details = ([str(primary_error)] if primary_error is not None else []) + errors
+        raise LiveBackupError("; ".join(details)) from primary_error
     if not snapshot_created:
         if snapshot_path.exists() and not snapshot_path.is_symlink():
             _run_command(remove_command, timeout=int(snapshot_config.get("timeout_seconds", 180)))
