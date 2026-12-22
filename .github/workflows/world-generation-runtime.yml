@@ -112,15 +112,15 @@ jobs:
               raise SystemExit(f"Paper SHA-256 mismatch: expected {expected}, got {actual}")
           root = pathlib.Path.cwd()
           (root / "paper.jar").write_bytes(jar)
-          (root / "eula.txt").write_text("eula=true\\n", encoding="utf-8")
+          (root / "eula.txt").write_text("eula=true\n", encoding="utf-8")
           (root / "server.properties").write_text(
-              "level-name=therian\\nserver-port=25566\\nserver-ip=127.0.0.1\\n"
-              "online-mode=false\\nmax-players=1\\nview-distance=2\\n"
-              "simulation-distance=2\\nspawn-protection=0\\nmax-tick-time=60000\\n",
+              "level-name=therian\nserver-port=25566\nserver-ip=127.0.0.1\n"
+              "online-mode=false\nmax-players=1\nview-distance=2\n"
+              "simulation-distance=2\nspawn-protection=0\nmax-tick-time=60000\n",
               encoding="utf-8",
           )
           (root / "bukkit.yml").write_text(
-              "worlds:\\n  therian:\\n    generator: THERIANWorldGen\\n",
+              "worlds:\n  therian:\n    generator: THERIANWorldGen\n",
               encoding="utf-8",
           )
           print(f"Prepared Paper {version} build {stable.get('id')} ({actual})")
@@ -145,7 +145,7 @@ jobs:
             sleep 2
           done
           if [ "$ready" != true ]; then cat paper-worldgen.log; echo "Paper startup timeout"; exit 1; fi
-          printf 'therianworldgen verify\\n' >&3
+          printf 'therianworldgen verify\n' >&3
           verified=false
           for attempt in $(seq 1 30); do
             if grep -Fq "Worldgen verification passed" paper-worldgen.log; then verified=true; break; fi
@@ -153,7 +153,7 @@ jobs:
             sleep 2
           done
           if [ "$verified" != true ]; then cat paper-worldgen.log; echo "Worldgen verification timeout"; exit 1; fi
-          printf 'stop\\n' >&3
+          printf 'stop\n' >&3
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
