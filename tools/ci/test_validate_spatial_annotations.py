@@ -76,5 +76,35 @@ class SourceLayerValidationTests(unittest.TestCase):
             MODULE.load_source_layers(self.path)
 
 
+class AnnotationDocumentStructureTests(unittest.TestCase):
+    def test_accepts_minimal_well_formed_document(self) -> None:
+        document = {"metadata": {"route_checks": []}, "features": []}
+
+        self.assertIsNone(MODULE.validate_annotation_document(document))
+
+    def test_rejects_non_object_root(self) -> None:
+        self.assertIn("root must be a JSON object", MODULE.validate_annotation_document([]))
+
+    def test_rejects_non_object_metadata(self) -> None:
+        document = {"metadata": [], "features": []}
+
+        self.assertIn("metadata must be a JSON object", MODULE.validate_annotation_document(document))
+
+    def test_rejects_non_array_features(self) -> None:
+        document = {"metadata": {}, "features": {}}
+
+        self.assertIn("features must be an array", MODULE.validate_annotation_document(document))
+
+    def test_rejects_malformed_feature_properties(self) -> None:
+        document = {"metadata": {}, "features": [{"properties": []}]}
+
+        self.assertIn("properties must be an object", MODULE.validate_annotation_document(document))
+
+    def test_rejects_malformed_route_checks(self) -> None:
+        document = {"metadata": {"route_checks": [None]}, "features": []}
+
+        self.assertIn("route_checks must be an array of objects", MODULE.validate_annotation_document(document))
+
+
 if __name__ == "__main__":
     unittest.main()
