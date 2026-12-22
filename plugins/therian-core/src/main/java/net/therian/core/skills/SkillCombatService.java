@@ -194,7 +194,7 @@ public final class SkillCombatService implements Listener {
             case "therian:mage/arcane_bolt" -> 6.0 + profile.intelligence() * 0.16;
             default -> 0.0;
         };
-        if (damage <= 0) {
+        if (!Double.isFinite(damage) || damage <= 0) {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
