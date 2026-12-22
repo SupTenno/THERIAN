@@ -235,9 +235,9 @@ public final class MentorListener implements Listener {
                                     current == null ? null : current.getOpenInventory().getTopInventory())) {
                                 current.closeInventory();
                             }
-                        });
+                        }, () -> logger.severe("Could not dispatch mentor completion; reservation retained for shutdown recovery for " + playerId)));
                     });
-        }));
+        }, () -> pending.remove(playerId)));
     }
 
     static boolean isExplicitMentorClick(ClickType clickType) {
@@ -283,12 +283,21 @@ public final class MentorListener implements Listener {
         return false;
     }
 
-    private void runOnServer(Runnable task) {
+    private void runOnServer(Runnable task, Runnable onRejected) {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule mentor completion: " + exception.getMessage());
+            try {
+                onRejected.run();
+            } catch (RuntimeException rejectionFailure) {
+                logger.severe("Could not record rejected mentor callback: " + rejectionFailure.getMessage());
+            }
         }
+    }
+
+    private void runOnServer(Runnable task) {
+        runOnServer(task, () -> { });
     }
 
     private static boolean removeEmeralds(Player player, int amount) {
