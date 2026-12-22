@@ -34,6 +34,7 @@ final class WorldGenData {
     private final int oceanSample;
     private final int riverSample;
     private final int lakeSample;
+    private final int treeSample;
 
     private WorldGenData(int width, int height, int seaLevel, int minY, int maxY,
                          int originX, int originZ, int spawnX, int spawnZ,
@@ -56,6 +57,7 @@ final class WorldGenData {
         this.oceanSample = findSample((byte) (FLAG_WATER), (byte) (FLAG_LAND));
         this.riverSample = findSample(FLAG_RIVER, (byte) 0);
         this.lakeSample = findSample(FLAG_LAKE, (byte) 0);
+        this.treeSample = findTreeSample();
     }
 
     static WorldGenData load(Path path) throws IOException {
@@ -178,6 +180,19 @@ final class WorldGenData {
         return -1;
     }
 
+    private int findTreeSample() {
+        for (int i = 0; i < flags.length; i++) {
+            int mask = Byte.toUnsignedInt(flags[i]);
+            if ((mask & FLAG_TREE) == 0 || (mask & FLAG_WATER) != 0) continue;
+            int localX = i % width;
+            int localZ = i / width;
+            int chunkX = Math.floorMod(originX + localX, 16);
+            int chunkZ = Math.floorMod(originZ + localZ, 16);
+            if (TherianChunkGenerator.treeCanopyFitsChunk(chunkX, chunkZ)) return i;
+        }
+        return -1;
+    }
+
     private int index(int worldX, int worldZ) {
         long x = (long) worldX - originX;
         long z = (long) worldZ - originZ;
@@ -210,6 +225,7 @@ final class WorldGenData {
     int oceanSample() { return oceanSample; }
     int riverSample() { return riverSample; }
     int lakeSample() { return lakeSample; }
+    int treeSample() { return treeSample; }
     int sampleX(int index) { return index < 0 ? Integer.MIN_VALUE : originX + index % width; }
     int sampleZ(int index) { return index < 0 ? Integer.MIN_VALUE : originZ + index / width; }
 }
