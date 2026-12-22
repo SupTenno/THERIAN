@@ -48,19 +48,21 @@ public final class SkillScrollListener implements Listener {
                         pending.remove(player.getUniqueId());
                         return;
                     }
-                    // Consume one scroll before committing the profile mutation; restore it on a failed save.
                     ItemStack hand = player.getInventory().getItemInMainHand();
                     if (!id.equals(scrolls.read(hand))) { pending.remove(player.getUniqueId()); return; }
-                    if (hand.getAmount() == 1) player.getInventory().setItemInMainHand(null);
-                    else hand.setAmount(hand.getAmount() - 1);
-
                     profiles.learnSkill(player.getUniqueId(), player.getName(), id).whenComplete((updated, saveError) ->
                             Bukkit.getScheduler().runTask(plugin, () -> {
                                 if (saveError != null) {
-                                    player.getInventory().addItem(scrolls.create(id));
-                                    player.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                    player.sendMessage(Component.text("Ошибка сохранения. Свиток не списан."));
                                     plugin.getLogger().severe("Scroll learning save failed: " + saveError.getMessage());
-                                } else player.sendMessage(Component.text("Вы изучили: " + id));
+                                } else {
+                                    ItemStack current = player.getInventory().getItemInMainHand();
+                                    if (id.equals(scrolls.read(current))) {
+                                        if (current.getAmount() == 1) player.getInventory().setItemInMainHand(null);
+                                        else current.setAmount(current.getAmount() - 1);
+                                    }
+                                    player.sendMessage(Component.text("Вы изучили: " + id));
+                                }
                                 pending.remove(player.getUniqueId());
                             }));
                 }));
