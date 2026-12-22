@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import heapq
+import io
 import json
 from pathlib import Path
 
@@ -18,15 +19,15 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 from region_contract import REGION_SPECS, region_features_by_id
 from atomic_output import atomic_write, atomic_write_text
-from provenance import file_sha256
+from provenance import sha256_bytes
 
 SIZE = 1200
 REGIONS = REGION_SPECS
 NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
 
-def read_heightmap(path: Path) -> np.ndarray:
-    encoded = np.asarray(Image.open(path))
+def read_heightmap_bytes(content: bytes) -> np.ndarray:
+    encoded = np.asarray(Image.open(io.BytesIO(content)))
     if encoded.shape != (SIZE, SIZE) or encoded.dtype != np.uint16:
         raise ValueError("Heightmap must be 1200x1200 uint16 PNG")
     return -100.0 + encoded.astype(np.float32) / 65535.0 * 250.0
@@ -186,9 +187,15 @@ def main():
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
     args=ap.parse_args()
-    height=read_heightmap(args.heightmap)
-    outline=json.loads(args.outline.read_text(encoding="utf-8"))
-    atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
+    heightmap_bytes=args.heightmap.read_bytes()
+    outline_bytes=args.outline.read_bytes()
+    atlas_bytes=args.atlas.read_bytes()
+    source_heightmap_hash=sha256_bytes(heightmap_bytes)
+    source_outline_hash=sha256_bytes(outline_bytes)
+    source_atlas_hash=sha256_bytes(atlas_bytes)
+    height=read_heightmap_bytes(heightmap_bytes)
+    outline=json.loads(outline_bytes)
+    atlas=json.loads(atlas_bytes)
     region_features_by_id(atlas)
     land=raster_polygon(outline["geometry"]["coordinates"][0])
     if not np.any(land): raise ValueError("Empty continent mask")
@@ -255,9 +262,9 @@ def main():
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
         biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species,
-        source_heightmap_sha256=np.asarray(file_sha256(args.heightmap)),
-        source_outline_sha256=np.asarray(file_sha256(args.outline)),
-        source_atlas_sha256=np.asarray(file_sha256(args.atlas)))
+        source_heightmap_sha256=np.asarray(source_heightmap_hash),
+        source_outline_sha256=np.asarray(source_outline_hash),
+        source_atlas_sha256=np.asarray(source_atlas_hash))
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
