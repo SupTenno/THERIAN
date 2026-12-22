@@ -91,7 +91,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
             rivers.append(item)
         elif props.get("type") in BRIDGE_TYPES and geom.get("type") == "Point":
             bridges.append({**item, "point": geom.get("coordinates",[])})
-    report = {"crossings": [], "warnings": [], "summary": {"routes":len(routes),"rivers":len(rivers),"bridges":len(bridges),"crossings":0,"unbridged":0}}
+    report = {"crossings": [], "warnings": [], "bridge_dependencies": [], "shared_bridge_dependencies": [], "summary": {"routes":len(routes),"rivers":len(rivers),"bridges":len(bridges),"crossings":0,"unbridged":0,"shared_bridge_count":0}}
     for route in routes:
         for river in rivers:
             for point in crossings(route["geometry"], river["geometry"]):
@@ -107,6 +107,32 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
                 if route.get("status") in {"approved","implemented"} and river.get("status") in {"approved","implemented"} and (not matched or matched.get("status") not in {"approved","implemented"}):
                     report["warnings"].append(f"approved route/river crossing is not supported by an approved bridge")
     report["summary"]["crossings"] = len(report["crossings"])
+    bridge_index = {bridge["id"]: bridge for bridge in bridges}
+    usage: dict[str, dict[str, Any]] = {}
+    for crossing in report["crossings"]:
+        bridge_id = crossing.get("bridge_id")
+        if bridge_id is None:
+            continue
+        dependency = usage.setdefault(bridge_id, {
+            "bridge_id": bridge_id,
+            "bridge_status": bridge_index[bridge_id].get("status"),
+            "route_ids": set(),
+            "river_ids": set(),
+            "crossing_count": 0,
+            "is_confirmed": bridge_index[bridge_id].get("status") in {"approved", "implemented"},
+        })
+        dependency["route_ids"].add(crossing["route_id"])
+        dependency["river_ids"].add(crossing["river_id"])
+        dependency["crossing_count"] += 1
+    for dependency in usage.values():
+        dependency["route_ids"] = sorted(dependency["route_ids"])
+        dependency["river_ids"] = sorted(dependency["river_ids"])
+        report["bridge_dependencies"].append(dependency)
+        if len(dependency["route_ids"]) > 1:
+            report["shared_bridge_dependencies"].append(dependency)
+    report["bridge_dependencies"].sort(key=lambda item: item["bridge_id"])
+    report["shared_bridge_dependencies"].sort(key=lambda item: item["bridge_id"])
+    report["summary"]["shared_bridge_count"] = len(report["shared_bridge_dependencies"])
     return report
 
 
