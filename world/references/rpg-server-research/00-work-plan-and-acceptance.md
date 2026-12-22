@@ -703,3 +703,18 @@ A* проверяет land у стартовой, конечной и каждо
 Slope влияет на cost, но hard maximum отсутствует. CI показал ROUTE-02 revised max slope 0.2998, однако лимит не утверждён. Land sample share 76.47% у ROUTE-03 относится к исходной conceptual route; A* derived candidate проверяет land cells. В report отсутствует отдельная revised land share и structured failure reason.
 
 Исходник не менялся; фактический corner-cutting на существующих путях не установлен.
+
+
+## 58. Геометрическая сверка route–river–bridge (22.12.2026)
+
+Проверен atlas v0.2 из ветки `world/surface-first-rebuild`, SHA файла `9cd3b31ac9a8010ad62fbee3e987a223e2ec9740`. Добавлен `40-atlas-route-river-bridge-geometry-audit.md`.
+
+Найдено четыре уникальных пересечения:
+- ROUTE-01 / RIVER-01: (497.50, 573.50);
+- ROUTE-02 / RIVER-02: (805, 565);
+- ROUTE-03 / RIVER-03: (600, 800);
+- ROUTE-03 / RIVER-04: (474.07, 792.59).
+
+Из четырёх мостов только BRIDGE-04 совпадает с реальным пересечением route/river. BRIDGE-01 близок к ROUTE-01 (0.43), но отстоит от RIVER-01 на 24.31. BRIDGE-02 на ROUTE-01, но до заявленной RIVER-04 — 87.73. BRIDGE-03 на конце ROUTE-03, но до заявленной RIVER-02 — 214.01. ROUTE-02/RIVER-02 и ROUTE-03/RIVER-04 не имеют близких bridge markers.
+
+Исходный GeoJSON не менялся; все объекты остаются proposed. Нельзя автоматически перемещать/удалять мосты без подтверждения замысла и гидрологии.
