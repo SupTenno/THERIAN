@@ -67,6 +67,7 @@ public final class ProfileMenuService {
 
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        long requestId = navigation.begin(playerId);
         profiles.allocateAttributePoint(playerId, playerName, attribute)
                 .whenComplete((profile, error) ->
                     runOnMainThread(playerId, online -> {
@@ -80,13 +81,13 @@ public final class ProfileMenuService {
                                 plugin.getLogger().log(Level.SEVERE,
                                         "Attribute allocation failed for " + playerId, error);
                             }
-                            if (isProfileMenuOpen(online)) {
+                            if (navigation.isCurrent(playerId, requestId) && isProfileMenuOpen(online)) {
                                 open(online);
                             }
                             return;
                         }
                         online.sendMessage(Component.text("Очко распределено: " + attributeName(attribute) + "."));
-                        if (isProfileMenuOpen(online)) {
+                        if (navigation.isCurrent(playerId, requestId) && isProfileMenuOpen(online)) {
                             online.openInventory(createInventory(profile));
                         }
                     }));
