@@ -81,6 +81,38 @@ class PlacementPlanFilesTest {
     }
 
     @Test
+    void refusesToReadPlanInsideSymlinkedParentDirectory() throws IOException {
+        Path realParent = Files.createDirectory(temporaryDirectory.resolve("real-plan-parent"));
+        Files.writeString(realParent.resolve("village.json"), "{}");
+        Path linkedParent = temporaryDirectory.resolve("linked-plan-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, realParent);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            assumeTrue(false, "Directory symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class,
+                () -> PlacementPlanFiles.read(linkedParent.resolve("village.json"), 1024));
+    }
+
+    @Test
+    void resolverRejectsSymlinkedDirectoryBeforeResolvingChild() throws IOException {
+        Path realDirectory = Files.createDirectory(temporaryDirectory.resolve("real-schematics"));
+        Files.writeString(realDirectory.resolve("house.schem"), "schematic");
+        Path linkedDirectory = temporaryDirectory.resolve("linked-schematics");
+        try {
+            Files.createSymbolicLink(linkedDirectory, realDirectory);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            assumeTrue(false, "Directory symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class,
+                () -> PlacementPlanFiles.resolveRegularChild(linkedDirectory, "house.schem"));
+    }
+
+    @Test
     void boundedReaderConsumesOnlyOneOverflowProbeByte() {
         byte[] data = new byte[32_768];
         class CountingChannel implements ReadableByteChannel {
