@@ -153,10 +153,16 @@ public final class MentorListener implements Listener {
                 transactions.release(playerId);
                 return;
             }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
+            if (error != null || profile == null) {
+                online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
+                logger.warning("Could not read profile for mentor training: "
+                        + (error == null ? "empty profile" : error.getMessage()));
+                transactions.release(playerId);
+                return;
+            }
+            if (!SkillLearningRules.canLearnFromMentor(
+                    profile, skill, holder.discipline(), profile.learnedSkills())) {
                 online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
-                if (error != null) logger.warning("Could not read profile for mentor training: " + error.getMessage());
                 transactions.release(playerId);
                 return;
             }
