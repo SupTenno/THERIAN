@@ -6,6 +6,7 @@ origin/scale or convert local coordinates to block coordinates.
 from __future__ import annotations
 
 from typing import Any
+import math
 
 GRID_ID = "LOCAL_XZ_1200"
 GRID_WIDTH = 1200
@@ -55,7 +56,7 @@ def local_xz_to_cell(x: Any, z: Any) -> tuple[int, int]:
     for name, value in (("x", x), ("z", z)):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{name} must be a finite number")
-        if not __import__("math").isfinite(value):
+        if not math.isfinite(value):
             raise ValueError(f"{name} must be a finite number")
     column, row = int(round(x)), int(round(z))
     if not (MIN_INDEX <= column <= MAX_INDEX_X and MIN_INDEX <= row <= MAX_INDEX_Z):
