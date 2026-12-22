@@ -7,7 +7,10 @@ import hashlib
 import os
 import tempfile
 import unittest
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from therian_backup import create_backup, restore_backup, verify_archive
 
