@@ -27,6 +27,7 @@ import java.util.UUID;
  */
 public final class TrainingTransactionJournal {
     private static final String FILE_SUFFIX = ".training.properties";
+    private static final long MAX_JOURNAL_FILE_BYTES = 12L * 1024 * 1024;
     private final Path directory;
 
     public TrainingTransactionJournal(Path directory) {
@@ -78,7 +79,7 @@ public final class TrainingTransactionJournal {
         if (transactionId == null) throw new IllegalArgumentException("transactionId cannot be null");
         Path target = path(transactionId);
         if (Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
-        if (!Files.isRegularFile(target)) {
+        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Training transaction path is not a regular file: " + transactionId);
         }
         TrainingTransactionRecord record = readFile(target);
@@ -189,6 +190,13 @@ public final class TrainingTransactionJournal {
     }
 
     private static TrainingTransactionRecord readFile(Path file) throws IOException {
+        if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Training transaction path is not a regular file: " + file);
+        }
+        long fileSize = Files.size(file);
+        if (fileSize <= 0 || fileSize > MAX_JOURNAL_FILE_BYTES) {
+            throw new IOException("Training transaction file has an invalid size: " + file);
+        }
         Properties data = new Properties();
         try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             data.load(input);
