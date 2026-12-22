@@ -63,5 +63,7 @@
 - `schemas/trade-network-draft.schema.json` — JSON Schema чернового торгового графа с обязательной provenance и запретом смешения локальных и игровых координат.
 - `tools/research/validate_trade_network.py` — стандартно-библиотечный валидатор ID, ссылок, статусов и gate для active-рёбер.
 - `tools/research/fixtures/trade-network-valid.synthetic.json` и `trade-network-invalid.synthetic.json` — синтетические контрольные примеры; не данные мира.
-- `tools/research/tests/test_validate_trade_network.py` — 12 unit-тестов для допустимых/недопустимых ссылок, статусов, ID, координат и provenance.
+- `tools/research/tests/test_validate_trade_network.py` — unit-тесты торгового графа.
+- `tools/research/validate_geojson_layer.py` — статический валидатор GeoJSON: ID, типы/статусы, координаты LOCAL_XZ_1200, геометрия, provenance и запрет преждевременного утверждения.
+- `tools/research/tests/test_validate_geojson_layer.py` — синтетические тесты географического слоя.
 
