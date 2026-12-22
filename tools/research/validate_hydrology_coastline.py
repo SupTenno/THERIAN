@@ -103,6 +103,22 @@ def analyze(hydrology: Any, outline: Any, near_coast_tolerance: float = 2.0):
     if outline.get("status") not in ("draft", "proposed", "approved"):
         result["warnings"].append("outline has no recognized lifecycle status")
 
+    for index, p in enumerate(ring):
+        if not (0 <= p[0] <= 1200 and 0 <= p[1] <= 1200):
+            result["errors"].append(f"outline.geometry: coordinate {index} outside LOCAL_XZ_1200")
+    edge_count = len(ring) - 1
+    for i in range(edge_count):
+        for j in range(i + 1, edge_count):
+            if j == i + 1 or (i == 0 and j == edge_count - 1):
+                continue
+            hit = segment_intersection(ring[i], ring[i + 1], ring[j], ring[j + 1])
+            if hit is not None:
+                result["errors"].append(
+                    f"outline.geometry: non-adjacent boundary segments {i} and {j} intersect"
+                )
+    if result["errors"]:
+        return result
+
     seen = set()
     for index, feature in enumerate(hydrology["features"]):
         if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
