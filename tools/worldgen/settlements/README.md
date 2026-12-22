@@ -63,8 +63,9 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 and delegates cell encoding to `tools.worldgen.export_terrain_bundle.build_cells`.
 It therefore reuses the existing ground/water/river/biome flags, sea-level offset,
 and LOCAL_XZ + world-origin convention rather than inventing another interchange
-format. It only builds an in-memory view for the settlement evaluator; it does not
-write or modify the canonical bundle.
+format. It requires a bounded world-coordinate window (max X/Z exclusive) and
+materializes only that region as Python cells; it does not create a full-raster
+dictionary or write/modify the canonical bundle.
 
 Important limits of bundle v1:
 - The bundle does not contain a flood-risk field; adapter cells are marked
