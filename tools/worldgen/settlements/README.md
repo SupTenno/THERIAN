@@ -104,7 +104,7 @@ It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints are constrained to the configured site radius.
-It returns a schema-version-2 JSON placement plan, including terrain QA,
+It returns a schema-version-3 JSON placement plan, including terrain QA,
 bridge-cell markers and a tri-state flood assessment. Unknown flood status
 blocks placement by default.
 It does not instantiate schematics or modify a Minecraft world.
