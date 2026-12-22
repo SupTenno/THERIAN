@@ -85,6 +85,48 @@ class DirectedTradeFlowTests(unittest.TestCase):
         self.assertTrue(any("source_id must be a string" in item for item in source_result["errors"]))
         self.assertTrue(any("target_id must be a string" in item for item in target_result["errors"]))
 
+    def test_two_edge_disjoint_paths_are_detected(self):
+        data = network(["A", "B", "C", "D"], [
+            edge("TRADE-AB", "A", "B", route="ROUTE-1"),
+            edge("TRADE-BD", "B", "D", route="ROUTE-2"),
+            edge("TRADE-AC", "A", "C", route="ROUTE-3"),
+            edge("TRADE-CD", "C", "D", route="ROUTE-4"),
+        ])
+        result = analyze(data, "A", "D")
+        self.assertEqual(2, result["edge_disjoint_path_count"])
+        self.assertEqual(2, len(result["minimum_cut_edge_ids"]))
+        self.assertEqual([], result["shared_route_refs_in_minimum_cut"])
+
+    def test_shared_bottleneck_limits_independent_paths(self):
+        data = network(["A", "X", "B", "C", "D"], [
+            edge("TRADE-AX", "A", "X"),
+            edge("TRADE-XB", "X", "B", route="ROUTE-2"),
+            edge("TRADE-BD", "B", "D", route="ROUTE-3"),
+            edge("TRADE-XC", "X", "C", route="ROUTE-4"),
+            edge("TRADE-CD", "C", "D", route="ROUTE-5"),
+        ])
+        result = analyze(data, "A", "D")
+        self.assertEqual(1, result["edge_disjoint_path_count"])
+        self.assertEqual(["TRADE-AX"], result["minimum_cut_edge_ids"])
+
+    def test_distinct_trade_edges_can_share_one_route_dependency(self):
+        data = network(["A", "B", "C", "D"], [
+            edge("TRADE-AB", "A", "B", route="ROUTE-1"),
+            edge("TRADE-BD", "B", "D", route="ROUTE-2"),
+            edge("TRADE-AC", "A", "C", route="ROUTE-1"),
+            edge("TRADE-CD", "C", "D", route="ROUTE-3"),
+        ])
+        result = analyze(data, "A", "D")
+        self.assertEqual(2, result["edge_disjoint_path_count"])
+        self.assertEqual(["ROUTE-1"], result["shared_route_refs_in_minimum_cut"])
+
+    def test_unreachable_target_has_zero_edge_disjoint_paths(self):
+        data = network(["A", "B"], [])
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertEqual(0, result["edge_disjoint_path_count"])
+        self.assertEqual([], result["minimum_cut_edge_ids"])
+
     def test_missing_optional_input_is_warning(self):
         result = analyze()
         self.assertTrue(result["warnings"])
