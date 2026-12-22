@@ -38,6 +38,16 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void nearestChunkBoundaryHandlesPositiveAndNegativeCoordinates() {
+        assertEquals(0, TherianWorldGenPlugin.nearestChunkBoundary(0));
+        assertEquals(0, TherianWorldGenPlugin.nearestChunkBoundary(8));
+        assertEquals(16, TherianWorldGenPlugin.nearestChunkBoundary(9));
+        assertEquals(0, TherianWorldGenPlugin.nearestChunkBoundary(-1));
+        assertEquals(-16, TherianWorldGenPlugin.nearestChunkBoundary(-8));
+        assertEquals(-16, TherianWorldGenPlugin.nearestChunkBoundary(-9));
+    }
+
+    @Test
     void surfaceAndBiomeMappingsMatchTerrainCodes() {
         assertEquals(Material.GRAVEL, TherianChunkGenerator.surfaceMaterial(0, true));
         assertEquals(Material.SAND, TherianChunkGenerator.surfaceMaterial(7, true));
