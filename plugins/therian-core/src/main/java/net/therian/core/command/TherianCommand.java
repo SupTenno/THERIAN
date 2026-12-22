@@ -267,7 +267,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             scheduler.runTask(plugin, () -> {
                 if (!plugin.isEnabled()) return;
                 if (sender instanceof Player player
-                        && Bukkit.getPlayer(player.getUniqueId()) != player) {
+                        && !CommandCallbackGuard.isCurrentSession(player, Bukkit.getPlayer(player.getUniqueId()))) {
                     return;
                 }
                 action.run();
@@ -283,7 +283,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             scheduler.runTask(plugin, () -> {
                 if (!plugin.isEnabled()) return;
                 Player online = Bukkit.getPlayer(id);
-                if (online == expectedPlayer) {
+                if (CommandCallbackGuard.isCurrentSession(expectedPlayer, online)) {
                     action.accept(online);
                 }
             });
