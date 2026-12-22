@@ -392,6 +392,73 @@ def diagonal_flow_connectors(stream: np.ndarray, parent: np.ndarray,
     return connectors
 
 
+def validate_river_channel_connectivity(stream: np.ndarray,
+                                          parent: np.ndarray,
+                                          river_mask: np.ndarray,
+                                          lakes: np.ndarray,
+                                          land: np.ndarray) -> dict:
+    """Check that every non-lake D8 flow edge is connected by block faces."""
+    arrays = (stream, parent, river_mask, lakes, land)
+    if any(array.ndim != 2 for array in arrays) or any(
+        array.shape != stream.shape for array in arrays
+    ) or not stream.size:
+        raise ValueError("River connectivity inputs must be matching non-empty 2D arrays")
+    if any(array.dtype.kind != "b" for array in (stream, river_mask, lakes, land)):
+        raise ValueError("River masks and land mask must use boolean dtypes")
+    if parent.dtype.kind not in "iu":
+        raise ValueError("River parent map must use an integer dtype")
+
+    h, w = stream.shape
+    masks_valid = bool(
+        np.all(stream <= land)
+        and np.all(river_mask <= land)
+        and not np.any(river_mask & lakes)
+        and np.all(stream <= (river_mask | lakes))
+    )
+    parent_links_valid = True
+    edge_violations = 0
+    checked_edges = 0
+    diagonal_edges = 0
+    lake_transitions = 0
+    for z, x in zip(*np.nonzero(stream)):
+        parent_index = int(parent[z, x])
+        if parent_index < 0:
+            if parent_index != -1:
+                parent_links_valid = False
+            continue
+        if parent_index >= h * w:
+            parent_links_valid = False
+            continue
+        pz, px = divmod(parent_index, w)
+        if not land[pz, px] or not stream[pz, px]:
+            parent_links_valid = False
+            continue
+        dx, dz = px - x, pz - z
+        if max(abs(dx), abs(dz)) != 1:
+            parent_links_valid = False
+            continue
+        if lakes[z, x] or lakes[pz, px]:
+            lake_transitions += 1
+            continue
+        checked_edges += 1
+        if not river_mask[z, x] or not river_mask[pz, px]:
+            edge_violations += 1
+        elif abs(dx) == 1 and abs(dz) == 1:
+            diagonal_edges += 1
+            if not (river_mask[z, px] or river_mask[pz, x]):
+                edge_violations += 1
+
+    return {
+        "river_channel_masks_valid": masks_valid,
+        "river_parent_links_valid": parent_links_valid,
+        "river_channel_edges_face_connected": masks_valid and parent_links_valid and edge_violations == 0,
+        "river_channel_edges_checked": checked_edges,
+        "river_diagonal_edges_checked": diagonal_edges,
+        "river_lake_transition_edges": lake_transitions,
+        "river_channel_edge_violations": edge_violations,
+    }
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
@@ -431,6 +498,9 @@ def main():
     river_connectors=diagonal_flow_connectors(stream,parent,land & ~lakes,height)
     river_mask |= river_connectors
     river_mask &= ~lakes
+    river_channel_qa=validate_river_channel_connectivity(
+        stream,parent,river_mask,lakes,land
+    )
     region_ids,weights,covered=region_map(atlas,land)
     # Elevation/shore modifiers preserve regional identity while introducing
     # natural alpine and coastal sub-biomes rather than abrupt polygon bands.
@@ -536,6 +606,7 @@ def main():
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         **accumulation_qa,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
+        **river_channel_qa,
         "diagonal_river_connectors":int(river_connectors.sum()),
         "river_segments":len(river_features),
         "river_outlet_segments":len(outlet_features),
