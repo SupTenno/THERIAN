@@ -1,0 +1,176 @@
+package net.therian.worldgen;
+
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+final class WorldGenData {
+    static final byte FLAG_LAND = 1;
+    static final byte FLAG_WATER = 2;
+    static final byte FLAG_RIVER = 4;
+    static final byte FLAG_LAKE = 8;
+    static final byte FLAG_TREE = 16;
+    static final short NO_WATER = Short.MIN_VALUE;
+    private static final byte[] MAGIC = "THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+    private static final int MAX_CELLS = 16_000_000;
+
+    private final int width;
+    private final int height;
+    private final int seaLevel;
+    private final int minY;
+    private final int maxY;
+    private final int originX;
+    private final int originZ;
+    private final int spawnX;
+    private final int spawnZ;
+    private final short[] ground;
+    private final short[] water;
+    private final byte[] biome;
+    private final byte[] flags;
+    private final byte[] treeSpecies;
+    private final int oceanSample;
+    private final int riverSample;
+    private final int lakeSample;
+
+    private WorldGenData(int width, int height, int seaLevel, int minY, int maxY,
+                         int originX, int originZ, int spawnX, int spawnZ,
+                         short[] ground, short[] water, byte[] biome, byte[] flags,
+                         byte[] treeSpecies) {
+        this.width = width;
+        this.height = height;
+        this.seaLevel = seaLevel;
+        this.minY = minY;
+        this.maxY = maxY;
+        this.originX = originX;
+        this.originZ = originZ;
+        this.spawnX = spawnX;
+        this.spawnZ = spawnZ;
+        this.ground = ground;
+        this.water = water;
+        this.biome = biome;
+        this.flags = flags;
+        this.treeSpecies = treeSpecies;
+        this.oceanSample = findSample((byte) (FLAG_WATER), (byte) (FLAG_LAND));
+        this.riverSample = findSample(FLAG_RIVER, (byte) 0);
+        this.lakeSample = findSample(FLAG_LAKE, (byte) 0);
+    }
+
+    static WorldGenData load(Path path) throws IOException {
+        try (DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(path)))) {
+            byte[] magic = input.readNBytes(MAGIC.length);
+            if (!Arrays.equals(magic, MAGIC)) {
+                throw new IOException("Invalid THERIAN terrain bundle signature");
+            }
+            int width = input.readInt();
+            int height = input.readInt();
+            int seaLevel = input.readInt();
+            int minY = input.readInt();
+            int maxY = input.readInt();
+            int originX = input.readInt();
+            int originZ = input.readInt();
+            int spawnX = input.readInt();
+            int spawnZ = input.readInt();
+            long cellCount = (long) width * height;
+            if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
+                throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
+            }
+            if (minY >= seaLevel || seaLevel >= maxY || maxY - minY > 1024) {
+                throw new IOException("Invalid terrain bundle vertical range");
+            }
+            if (spawnX < 0 || spawnZ < 0 || spawnX >= width || spawnZ >= height) {
+                throw new IOException("Spawn candidate is outside the terrain raster");
+            }
+
+            int size = (int) cellCount;
+            short[] ground = new short[size];
+            short[] water = new short[size];
+            byte[] biome = new byte[size];
+            byte[] flags = new byte[size];
+            byte[] species = new byte[size];
+            for (int i = 0; i < size; i++) {
+                ground[i] = input.readShort();
+                water[i] = input.readShort();
+                biome[i] = input.readByte();
+                flags[i] = input.readByte();
+                species[i] = input.readByte();
+                input.readByte(); // reserved for compatible future formats
+                int mask = Byte.toUnsignedInt(flags[i]);
+                boolean hasWater = (mask & FLAG_WATER) != 0;
+                if (hasWater != (water[i] != NO_WATER)) {
+                    throw new IOException("Water flag/surface mismatch at cell " + i);
+                }
+                if ((mask & FLAG_TREE) != 0 && hasWater) {
+                    throw new IOException("Tree candidate overlaps water at cell " + i);
+                }
+                if ((mask & (FLAG_RIVER | FLAG_LAKE)) != 0 && (mask & FLAG_LAND) == 0) {
+                    throw new IOException("Freshwater feature is outside land at cell " + i);
+                }
+                if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
+                    throw new IOException("Unknown biome or tree code at cell " + i);
+                }
+                int groundY = seaLevel + ground[i];
+                if (groundY <= minY || groundY >= maxY - 1) {
+                    throw new IOException("Ground outside world height at cell " + i);
+                }
+                if (hasWater) {
+                    int waterY = seaLevel + water[i];
+                    if (waterY <= groundY || waterY >= maxY) {
+                        throw new IOException("Invalid water column at cell " + i);
+                    }
+                }
+            }
+            if (input.read() != -1) {
+                throw new IOException("Terrain bundle contains unexpected trailing data");
+            }
+            int spawnIndex = spawnZ * width + spawnX;
+            int spawnFlags = Byte.toUnsignedInt(flags[spawnIndex]);
+            if ((spawnFlags & FLAG_LAND) == 0 || (spawnFlags & (FLAG_WATER | FLAG_TREE)) != 0) {
+                throw new IOException("Spawn candidate is not dry, tree-free land");
+            }
+            return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
+                    spawnX, spawnZ, ground, water, biome, flags, species);
+        }
+    }
+
+    private int findSample(byte required, byte forbidden) {
+        for (int i = 0; i < flags.length; i++) {
+            int value = Byte.toUnsignedInt(flags[i]);
+            if ((value & Byte.toUnsignedInt(required)) == Byte.toUnsignedInt(required)
+                    && (value & Byte.toUnsignedInt(forbidden)) == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private int index(int worldX, int worldZ) {
+        int x = worldX - originX;
+        int z = worldZ - originZ;
+        return x < 0 || z < 0 || x >= width || z >= height ? -1 : z * width + x;
+    }
+
+    int groundAt(int x, int z) { int i = index(x, z); return i < 0 ? -40 : ground[i]; }
+    int waterAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : water[i]; }
+    int biomeAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : Byte.toUnsignedInt(biome[i]); }
+    int flagsAt(int x, int z) { int i = index(x, z); return i < 0 ? FLAG_WATER : Byte.toUnsignedInt(flags[i]); }
+    int treeSpeciesAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : Byte.toUnsignedInt(treeSpecies[i]); }
+    boolean inside(int x, int z) { return index(x, z) >= 0; }
+    int worldSpawnX() { return originX + spawnX; }
+    int worldSpawnZ() { return originZ + spawnZ; }
+    int spawnGroundY() { return seaLevel + ground[spawnZ * width + spawnX]; }
+    int seaLevel() { return seaLevel; }
+    int minY() { return minY; }
+    int maxY() { return maxY; }
+    int width() { return width; }
+    int height() { return height; }
+    int originX() { return originX; }
+    int originZ() { return originZ; }
+    int oceanSample() { return oceanSample; }
+    int riverSample() { return riverSample; }
+    int lakeSample() { return lakeSample; }
+    int sampleX(int index) { return index < 0 ? Integer.MIN_VALUE : originX + index % width; }
+    int sampleZ(int index) { return index < 0 ? Integer.MIN_VALUE : originZ + index / width; }
+}
