@@ -235,6 +235,8 @@ jobs:
           done
           if [ "$ready" != true ]; then cat paper-worldgen.log; echo "Paper startup timeout"; exit 1; fi
           if ! grep -Fq "Loaded THERIAN structure service" paper-worldgen.log; then cat paper-worldgen.log; echo "THERIANStructures did not enable"; exit 1; fi
+          expected_bundle_sha=$(python -c 'import json; from pathlib import Path; print(json.loads(Path("${{ github.workspace }}/build/settlements/riverside-village-plan.json").read_text())["terrain_source"]["bundle_sha256"])')
+          if ! grep -Fq "terrain.bundle sha256=$expected_bundle_sha" paper-worldgen.log; then cat paper-worldgen.log; echo "Paper did not load the exact terrain bundle used by the planner"; exit 1; fi
           printf 'therianstructures validate\n' >&3
           structures_validated=false
           for attempt in $(seq 1 30); do
@@ -301,6 +303,7 @@ jobs:
           assert verified_buildings == plan["qa"]["placed"], (verified_buildings, plan["qa"]["placed"])
           print(json.dumps({
               "plan_sha256": expected_hash,
+              "terrain_bundle_sha256": plan["terrain_source"]["bundle_sha256"],
               "verified_buildings": verified_buildings,
               "verified_road_cells": len(expected_roads),
               "saved_region_files": len(regions),
