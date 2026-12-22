@@ -8,7 +8,7 @@
 ## Снимок состояния
 
 - 91 ветка; все возвращённые refs имеют `protected: false`.
-- 68 открытых Pull Request; все 68 находятся в Draft.
+- 69 открытых Pull Request; все 69 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -88,6 +88,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #68 | `fix/summon-persistence-and-expiry` → `fix/projectile-mastery-source-item` | Mastery из фактического projectile launch item |
 | #72 | `fix/projectile-mastery-source-item` → `fix/skill-cooldown-after-accepted-damage` | Cooldown списывается только при принятом уроне |
 | #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до начисления mastery |
+| #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Показывать полные требования навыка в меню наставника |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
@@ -123,7 +124,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/close-backup-zip-stream-current`
 - `fix/deployment-portable-paths`
 - `fix/deployment-runbook-links`
-- `fix/mentor-requirement-preview`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
 - `fix/skill-menu-slot-layout`
