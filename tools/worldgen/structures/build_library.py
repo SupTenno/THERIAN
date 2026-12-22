@@ -106,7 +106,7 @@ def make_build(spec):
         else:
             b.fill(2,y+1,l//2,2,y+2,l-3,"minecraft:oak_planks")
     # Room function blocks.
-    b.set(2,2,2,"minecraft:lantern[hanging=false]")
+    b.set(w-3,2,3,"minecraft:lantern[hanging=false]")
     b.set(w-3,2,l-3,"minecraft:barrel[facing=up,open=false]")
     if kind in {"house","townhouse"}:
         b.set(w-3,2,2,"minecraft:crafting_table")
