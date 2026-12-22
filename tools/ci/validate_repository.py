@@ -40,8 +40,15 @@ def validate_markdown_links() -> list[str]:
             target_text = unquote(parsed.path)
             target = (ROOT / target_text.lstrip("/")) if target_text.startswith("/") else (source.parent / target_text)
             target = target.resolve()
+            line = text.count("\n", 0, match.start()) + 1
+            try:
+                target.relative_to(ROOT)
+            except ValueError:
+                errors.append(
+                    f"{source.relative_to(ROOT)}:{line}: local link escapes repository: {raw}"
+                )
+                continue
             if not target.exists():
-                line = text.count("\n", 0, match.start()) + 1
                 errors.append(
                     f"{source.relative_to(ROOT)}:{line}: broken local link: {raw}"
                 )
