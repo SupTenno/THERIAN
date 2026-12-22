@@ -201,3 +201,5 @@
 - `56-natural-layers-ci-coverage-audit.md` — алгоритмы natural layers, пробелы тестирования и включение worldgen suite в CI.
 
 - `57-drainage-and-river-tracing-regression-tests.md` — новые синтетические регрессионные тесты накопления стока и трассировки рек.
+
+- `58-lake-candidate-extraction-and-tests.md` — выделение depression-based lake candidates и пять регрессионных сценариев.
