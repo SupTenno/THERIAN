@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
-from tools.worldgen.raster_contract import validate_npz_archive
+from tools.worldgen.raster_contract import canonical_metadata, validate_npz_archive
 from scipy.special import expit
 
 SIZE=1200
@@ -296,7 +296,7 @@ def main():
                 "construction":False,
             },"geometry":{"type":"LineString","coordinates":result["path"]}})
         result.pop("path",None)
-    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
+    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","raster_grid":canonical_metadata(),"source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n",encoding="utf-8")
     print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value)))
