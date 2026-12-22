@@ -65,7 +65,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## Общая сборка плагинов
 
-Требуются Java 21 и Gradle 8.14.3. Из корня репозитория:
+Требуется Java 21. Gradle Wrapper 8.14.3 уже находится в репозитории. Из корня:
 
 ```bash
 ./gradlew --no-daemon verifyAll
@@ -75,11 +75,10 @@ Gradle Wrapper автоматически использует проверен�
 
 ## Сборка THERIAN Core
 
-Требуется Java 21 и Gradle 8.14.3:
+Требуется Java 21. Из корня репозитория:
 
 ```bash
-cd plugins/therian-core
-gradle --no-daemon clean test build
+./gradlew --no-daemon -p plugins/therian-core clean test build
 ```
 
 Результат появится в `plugins/therian-core/build/libs/`. Сборка и unit-тесты не заменяют запуск на Paper 1.21.11. Для него в GitHub Actions предусмотрен отдельный smoke test. Не устанавливать непроверенные сборки на основной сервер.
