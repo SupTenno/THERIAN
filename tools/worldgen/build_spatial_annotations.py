@@ -68,6 +68,11 @@ def validate_spatial_provenance(layers: dict, heightmap_sha256: str, atlas_sha25
             raise ValueError(f"Natural layers do not match current input: {key}")
 
 
+def ordered_region_features(region_features: dict) -> list[dict]:
+    """Return the five natural-region features in the shared stable ID order."""
+    return [region_features[rid] for rid in REGION_IDS]
+
+
 def polygon_centroid(ring):
     pts=ring[:-1] if ring[0]==ring[-1] else ring
     a=cx=cz=0.0
@@ -165,6 +170,7 @@ def main():
     settle_score[~habitable]=0
     features=[]
     region_features = region_features_by_id(atlas)
+    regions = ordered_region_features(region_features)
     region_index_by_id={rid:index for index,rid in enumerate(REGION_IDS)}
     for rid in REGION_IDS:
         reg = region_features[rid]
