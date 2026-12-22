@@ -67,3 +67,6 @@
 - `tools/research/validate_geojson_layer.py` — статический валидатор GeoJSON: ID, типы/статусы, координаты LOCAL_XZ_1200, геометрия, provenance и запрет преждевременного утверждения.
 - `tools/research/tests/test_validate_geojson_layer.py` — синтетические тесты географического слоя.
 
+
+- `tools/research/validate_map_relationships.py` — межслойный аудит геометрии: положение поселений относительно контура суши, пересечения речных линий с берегом, привязка концов маршрутов к точечным объектам и сравнение версий атласа.
+- `tools/research/tests/test_validate_map_relationships.py` — синтетические тесты геометрических отношений; предупреждения не повышают статус черновых объектов.
