@@ -551,16 +551,15 @@ final class SettlementBuildService {
         if (!Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
             return new Progress(0, 0, false, false, false);
         }
-        if (!file.isFile() || Files.isSymbolicLink(file.toPath())
-                || file.length() <= 0 || file.length() > 16 * 1024L) {
-            throw new IllegalStateException("Файл settlement-progress.yml пуст, слишком велик или является символической ссылкой. Автоматическое продолжение запрещено.");
-        }
-
         YamlConfiguration yaml = new YamlConfiguration();
-        try {
-            yaml.load(file);
+        try (var input = SchematicFiles.open(file, 16 * 1024L)) {
+            byte[] checkpointBytes = input.readAllBytes();
+            if (checkpointBytes.length == 0) {
+                throw new IOException("Checkpoint is empty.");
+            }
+            yaml.loadFromString(new String(checkpointBytes, StandardCharsets.UTF_8));
         } catch (IOException | InvalidConfigurationException exception) {
-            throw new IllegalStateException("Не удалось прочитать settlement-progress.yml. Проверьте мир вручную; checkpoint не будет сброшен автоматически.", exception);
+            throw new IllegalStateException("Не удалось безопасно прочитать settlement-progress.yml. Проверьте мир вручную; checkpoint не будет сброшен автоматически.", exception);
         }
         if (!yaml.isString("plan_sha256") || !yaml.isString("world_uuid")
                 || !yaml.isInt("next_building") || !yaml.isInt("next_road")
