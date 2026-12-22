@@ -210,6 +210,28 @@ class TerrainBundleTests(unittest.TestCase):
                 export_bundle(layers_path, output_path, sea_level=0, min_y=-64, max_y=320)
             self.assertFalse(output_path.exists())
 
+    def test_export_bundle_rejects_missing_runtime_tree_candidate(self):
+        layers = sample_layers()
+        layers["tree_mask"] = np.zeros_like(layers["land"])
+        layers["tree_species"] = np.zeros_like(layers["land"], dtype=np.uint8)
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "requires at least one runtime-safe tree"):
+                export_bundle(layers_path, output_path)
+            self.assertFalse(output_path.exists())
+
+    def test_export_bundle_rejects_tree_candidates_outside_world_chunk_bounds(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "No tree candidate fits Paper chunk-local"):
+                export_bundle(layers_path, output_path, origin_x=10, origin_z=10)
+            self.assertFalse(output_path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
