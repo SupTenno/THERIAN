@@ -15,8 +15,8 @@ SAFE_PATH = re.compile(r"^[a-z0-9._/-]+$")
 
 def main() -> int:
     metadata_path = PACK_ROOT / "pack.mcmeta"
-    if not metadata_path.is_file():
-        print("Missing resource-pack/pack.mcmeta")
+    if not metadata_path.is_file() or metadata_path.is_symlink():
+        print("Missing or unsafe resource-pack/pack.mcmeta")
         return 1
 
     try:
@@ -46,11 +46,18 @@ def main() -> int:
         print(f"max_format must be {EXPECTED_FORMAT}, got {pack.get('max_format')!r}")
         return 1
     if "supported_formats" in pack:
-        print("supported_formats is not valid for a pack targeting only 1.21.11+")
+        print("supported_formats must not be set for this single-version pack")
         return 1
 
     assets_root = PACK_ROOT / "assets"
-    if not (assets_root / "therian").is_dir():
+    namespace_root = assets_root / "therian"
+    if assets_root.is_symlink():
+        print("Symbolic links are not allowed for resource-pack/assets")
+        return 1
+    if namespace_root.is_symlink():
+        print("Symbolic links are not allowed for resource-pack/assets/therian")
+        return 1
+    if not namespace_root.is_dir():
         print("Missing assets/therian namespace directory")
         return 1
 
