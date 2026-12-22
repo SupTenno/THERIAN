@@ -130,8 +130,13 @@ public final class MentorListener implements Listener {
                         Player current = Bukkit.getPlayer(playerId);
                         if (saveError != null) {
                             refundEmeralds(current == player ? current : null, refundLocation);
-                            logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
-                            if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                            if (isSkillLearningRejected(saveError)) {
+                                logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
+                                if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
+                            } else {
+                                logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
+                                if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                            }
                         } else if (current == player) {
                             current.sendMessage(Component.text("Изучено умение: " + skillId));
                         }
@@ -139,6 +144,13 @@ public final class MentorListener implements Listener {
                         if (current != null) current.closeInventory();
                     }));
         }));
+    }
+
+    private static boolean isSkillLearningRejected(Throwable error) {
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            if (current instanceof ProfileService.SkillLearningRejectedException) return true;
+        }
+        return false;
     }
 
     private void runOnServer(Runnable task) {
