@@ -10,7 +10,6 @@ import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
-import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.operation.Operation;
 import com.sk89q.worldedit.function.operation.Operations;
@@ -28,7 +27,6 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -168,21 +166,19 @@ final class SettlementBuildService {
             if (!SAFE_ID.matcher(building.schematicId).matches()) {
                 throw new IllegalArgumentException("Недопустимый ID постройки: " + building.schematicId);
             }
-            File file = new File(plugin.getSchematicsDirectory(), building.schematicId + ".schem").getCanonicalFile();
-            if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getCanonicalFile()) || !file.isFile()) {
-                throw new IllegalArgumentException("Не найдена схема " + building.schematicId + ".schem");
-            }
+            File candidate = new File(plugin.getSchematicsDirectory(), building.schematicId + ".schem");
+            File file = SchematicFiles.resolve(plugin.getSchematicsDirectory(), candidate);
             if (file.length() <= 0 || file.length() > MAX_FILE_BYTES) {
                 throw new IllegalArgumentException("Недопустимый размер схемы " + file.getName());
             }
 
             LoadedSchematic loaded = loadedSchematics.get(building.schematicId);
             if (loaded == null) {
-                ClipboardFormat format = ClipboardFormats.findByFile(file);
+                ClipboardFormat format = SchematicFiles.findFormat(file);
                 if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
                 Clipboard clipboard;
-                try (FileInputStream input = new FileInputStream(file);
+                try (var input = SchematicFiles.open(file);
                      ClipboardReader reader = format.getReader(input)) {
                     clipboard = reader.read();
                 }

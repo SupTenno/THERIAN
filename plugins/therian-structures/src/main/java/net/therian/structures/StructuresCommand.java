@@ -6,7 +6,6 @@ import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
-import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.operation.Operation;
 import com.sk89q.worldedit.function.operation.Operations;
@@ -22,7 +21,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -90,7 +88,8 @@ final class StructuresCommand implements CommandExecutor {
         final File file;
         try {
             schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
-            file = new File(schematicDirectory, id + ".schem").getCanonicalFile();
+            File candidate = new File(plugin.getSchematicsDirectory(), id + ".schem");
+            file = SchematicFiles.resolve(schematicDirectory, candidate);
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
@@ -151,30 +150,57 @@ final class StructuresCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.YELLOW + "Нет схем для проверки.");
             return;
         }
+
+        final File schematicDirectory;
+        try {
+            schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not resolve schematic directory: " + exception.getMessage());
+            sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
+            return;
+        }
+
         int validated = 0;
         boolean failed = false;
-        for (File file : files) {
-            if (file.length() > MAX_FILE_BYTES) {
-                sender.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB: " + file.getName());
+        for (File listedFile : files) {
+            final File file;
+            try {
+                file = SchematicFiles.resolve(schematicDirectory, listedFile);
+            } catch (IOException exception) {
+                plugin.getLogger().warning("Rejected schematic path " + listedFile.getName() + ": " + exception.getMessage());
+                sender.sendMessage(ChatColor.RED + "Недопустимый путь схемы: " + listedFile.getName());
                 failed = true;
                 continue;
             }
-            ClipboardFormat format = ClipboardFormats.findByFile(file);
-            if (format == null) {
-                sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
+            if (!file.getParentFile().equals(schematicDirectory) || !file.isFile()) {
+                sender.sendMessage(ChatColor.RED + "Схема должна быть обычным файлом внутри каталога: " + listedFile.getName());
                 failed = true;
                 continue;
             }
-            try (FileInputStream input = new FileInputStream(file);
-                 ClipboardReader reader = format.getReader(input)) {
-                Clipboard clipboard = reader.read();
-                long volume = clipboard.getRegion().getVolume();
-                if (volume <= 0 || volume > MAX_VOLUME) {
-                    sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
+            long size = file.length();
+            if (size <= 0 || size > MAX_FILE_BYTES) {
+                sender.sendMessage(ChatColor.RED + "Недопустимый размер схемы (1 байт — 32 MiB): " + file.getName());
+                failed = true;
+                continue;
+            }
+            try {
+                ClipboardFormat format = SchematicFiles.findFormat(file);
+                if (format == null) {
+                    sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
                     failed = true;
                     continue;
                 }
-                validated++;
+                try (var input = SchematicFiles.open(file);
+                     ClipboardReader reader = format.getReader(input)) {
+                    Clipboard clipboard = reader.read();
+                    long volume = clipboard.getRegion().getVolume();
+                    if (volume <= 0 || volume > MAX_VOLUME) {
+                        sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
+                        failed = true;
+                        continue;
+                    }
+                    validated++;
+                }
             } catch (IOException | WorldEditException | RuntimeException ex) {
                 plugin.getLogger().warning("Invalid schematic " + file.getName() + ": " + ex.getMessage());
                 sender.sendMessage(ChatColor.RED + "Не удалось прочитать: " + file.getName());
@@ -189,57 +215,57 @@ final class StructuresCommand implements CommandExecutor {
     }
 
     private void paste(Player player, World world, File file, int x, int y, int z) {
-        if (file.length() > MAX_FILE_BYTES) {
-            player.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB.");
+        if (!file.isFile() || file.length() <= 0 || file.length() > MAX_FILE_BYTES) {
+            player.sendMessage(ChatColor.RED + "Недопустимый размер или тип файла схемы (1 байт — 32 MiB).");
             return;
         }
-        ClipboardFormat format = ClipboardFormats.findByFile(file);
-        if (format == null) {
-            player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
-            return;
-        }
-        try (FileInputStream input = new FileInputStream(file); ClipboardReader reader = format.getReader(input)) {
-            Clipboard clipboard = reader.read();
-            long volume = clipboard.getRegion().getVolume();
-            int structureWidth = clipboard.getRegion().getWidth();
-            int structureHeight = clipboard.getRegion().getHeight();
-            int structureLength = clipboard.getRegion().getLength();
-            if (volume <= 0 || volume > MAX_VOLUME) {
-                player.sendMessage(ChatColor.RED + "Размер схемы превышает лимит " + MAX_VOLUME + " блоков.");
+        try {
+            ClipboardFormat format = SchematicFiles.findFormat(file);
+            if (format == null) {
+                player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
                 return;
             }
-            BlockVector3 regionMin = clipboard.getRegion().getMinimumPoint();
-            BlockVector3 regionMax = clipboard.getRegion().getMaximumPoint();
-            BlockVector3 clipboardOrigin = clipboard.getOrigin();
-            long minX = (long) x + regionMin.getX() - clipboardOrigin.getX();
-            long minY = (long) y + regionMin.getY() - clipboardOrigin.getY();
-            long minZ = (long) z + regionMin.getZ() - clipboardOrigin.getZ();
-            long maxX = (long) x + regionMax.getX() - clipboardOrigin.getX();
-            long maxY = (long) y + regionMax.getY() - clipboardOrigin.getY();
-            long maxZ = (long) z + regionMax.getZ() - clipboardOrigin.getZ();
-            if (!fitsInt(minX) || !fitsInt(minY) || !fitsInt(minZ)
-                    || !fitsInt(maxX) || !fitsInt(maxY) || !fitsInt(maxZ)) {
-                player.sendMessage(ChatColor.RED + "Координаты схемы выходят за диапазон Minecraft int.");
-                return;
+            try (var input = SchematicFiles.open(file);
+                 ClipboardReader reader = format.getReader(input)) {
+                Clipboard clipboard = reader.read();
+                long volume = clipboard.getRegion().getVolume();
+                if (volume <= 0 || volume > MAX_VOLUME) {
+                    player.sendMessage(ChatColor.RED + "Размер схемы превышает лимит " + MAX_VOLUME + " блоков.");
+                    return;
+                }
+                BlockVector3 regionMin = clipboard.getRegion().getMinimumPoint();
+                BlockVector3 regionMax = clipboard.getRegion().getMaximumPoint();
+                BlockVector3 clipboardOrigin = clipboard.getOrigin();
+                long minX = (long) x + regionMin.getX() - clipboardOrigin.getX();
+                long minY = (long) y + regionMin.getY() - clipboardOrigin.getY();
+                long minZ = (long) z + regionMin.getZ() - clipboardOrigin.getZ();
+                long maxX = (long) x + regionMax.getX() - clipboardOrigin.getX();
+                long maxY = (long) y + regionMax.getY() - clipboardOrigin.getY();
+                long maxZ = (long) z + regionMax.getZ() - clipboardOrigin.getZ();
+                if (!fitsInt(minX) || !fitsInt(minY) || !fitsInt(minZ)
+                        || !fitsInt(maxX) || !fitsInt(maxY) || !fitsInt(maxZ)) {
+                    player.sendMessage(ChatColor.RED + "Координаты схемы выходят за диапазон Minecraft int.");
+                    return;
+                }
+                if (minY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
+                    player.sendMessage(ChatColor.RED + "Схема выходит за вертикальные границы мира.");
+                    return;
+                }
+                Location borderCenter = world.getWorldBorder().getCenter();
+                double borderHalf = world.getWorldBorder().getSize() / 2.0;
+                if (minX < borderCenter.getX() - borderHalf || maxX + 1 > borderCenter.getX() + borderHalf
+                        || minZ < borderCenter.getZ() - borderHalf || maxZ + 1 > borderCenter.getZ() + borderHalf) {
+                    player.sendMessage(ChatColor.RED + "Схема выходит за границы WorldBorder.");
+                    return;
+                }
+                // WorldEdit mutations are deliberately synchronous; the strict volume cap bounds admin edits.
+                try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
+                    Operation operation = new ClipboardHolder(clipboard).createPaste(session)
+                            .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).copyEntities(false).build();
+                    Operations.complete(operation);
+                }
+                player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
             }
-            if (minY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
-                player.sendMessage(ChatColor.RED + "Схема выходит за вертикальные границы мира.");
-                return;
-            }
-            Location borderCenter = world.getWorldBorder().getCenter();
-            double borderHalf = world.getWorldBorder().getSize() / 2.0;
-            if (minX < borderCenter.getX() - borderHalf || maxX + 1 > borderCenter.getX() + borderHalf
-                    || minZ < borderCenter.getZ() - borderHalf || maxZ + 1 > borderCenter.getZ() + borderHalf) {
-                player.sendMessage(ChatColor.RED + "Схема выходит за границы WorldBorder.");
-                return;
-            }
-            // WorldEdit mutations are deliberately synchronous; the strict volume cap bounds admin edits.
-            try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
-                Operation operation = new ClipboardHolder(clipboard).createPaste(session)
-                        .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).copyEntities(false).build();
-                Operations.complete(operation);
-            }
-            player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
         } catch (IOException | WorldEditException | RuntimeException ex) {
             plugin.getLogger().severe("Could not paste schematic " + file.getName() + ": " + ex.getMessage());
             player.sendMessage(ChatColor.RED + "Не удалось разместить схему. Подробности записаны в журнал сервера.");
