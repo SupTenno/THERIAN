@@ -148,10 +148,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                     player.sendMessage(Component.text("Посмотрите на моба в пределах 6 блоков."));
                     return true;
                 }
-                if (npcs.unbind(mob)) {
-                    player.sendMessage(Component.text("Привязка NPC снята."));
-                } else {
-                    player.sendMessage(Component.text("У этой сущности нет привязки NPC."));
+                try {
+                    if (npcs.unbind(mob)) {
+                        player.sendMessage(Component.text("Привязка NPC снята."));
+                    } else {
+                        player.sendMessage(Component.text("У этой сущности нет привязки NPC."));
+                    }
+                } catch (IllegalStateException exception) {
+                    logger.warning("Не удалось снять NPC-привязку: " + rootMessage(exception));
+                    player.sendMessage(Component.text(
+                            "Не удалось снять привязку NPC: " + exception.getMessage()));
                 }
                 return true;
             }
