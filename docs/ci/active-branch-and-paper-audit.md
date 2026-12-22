@@ -103,3 +103,18 @@ GitHub создал:
 - push filters включают обе интеграционные ветки;
 - surface-first PR больше не ограничен одним base branch и поддерживает workflow_dispatch;
 - worldgen runtime имеет нужные push targets.
+
+## Повторный обзор активных веток и PR (22.12.2026)
+
+Через GitHub API просмотрены первые две страницы branches (200 веток) и первые две страницы открытых PR (157 PR). Это не полный список репозитория: выдача ограничена двумя страницами по 100 элементов.
+
+В сборочной цепочке обнаружены пересекающиеся PR:
+- #156 — закрепление Wrapper/Java/Paper runtime;
+- #161 — отдельный PR на pin и verify Wrapper;
+- #171 — включение dependency locking для всех plugin builds;
+- #176 — dependency locking вместе с Wrapper integrity checks;
+- #178 — CI path/branch coverage.
+
+Эти PR не следует объединять или закрывать массово: они направлены на разные base branches и образуют зависимые цепочки. В частности, #171 и #176 имеют пересекающуюся область dependency locking; перед интеграцией нужно выбрать один актуальный источник изменений и сравнить их с текущим staging tree. PR #176 остаётся Draft, lockfiles отсутствуют.
+
+Среди открытых PR #178 остаётся Draft и mergeable; #176 и #156 также Draft и mergeable. Mergeable означает отсутствие обнаруженного GitHub merge conflict, а не прохождение тестов или готовность к слиянию.
