@@ -223,6 +223,8 @@ def _atomic_write_text(path: Path, content: str, encoding: str) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary, 0o644)
+        if temporary.is_symlink() or not temporary.is_file():
+            raise ValueError(f"Temporary output changed to an unsafe file: {temporary}")
         os.replace(temporary, path)
     finally:
         if temporary.exists():
@@ -243,6 +245,8 @@ def _atomic_write_bundle(path: Path, header: bytes, cells: np.ndarray) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.chmod(temporary, 0o644)
+        if temporary.is_symlink() or not temporary.is_file():
+            raise ValueError(f"Temporary output changed to an unsafe file: {temporary}")
         os.replace(temporary, path)
     finally:
         if temporary.exists():
