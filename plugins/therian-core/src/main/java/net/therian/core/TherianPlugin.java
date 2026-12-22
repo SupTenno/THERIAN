@@ -9,6 +9,8 @@ import net.therian.core.skills.SkillCombatService;
 import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillScrollListener;
+import net.therian.core.skills.TrainingTransactionJournal;
+import net.therian.core.skills.TrainingTransactionService;
 import net.therian.core.ui.MainMenuListener;
 import net.therian.core.ui.MainMenuService;
 import net.therian.core.ui.ProfileMenuListener;
@@ -25,6 +27,7 @@ import java.util.logging.Level;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
+    private TrainingTransactionService trainingTransactions;
     private SkillCombatService combat;
 
     @Override
@@ -51,9 +54,14 @@ public final class TherianPlugin extends JavaPlugin {
             shutdownTimeout = 30;
         }
 
+        Duration storageShutdownTimeout = Duration.ofSeconds(shutdownTimeout);
         profiles = new ProfileService(
                 new ProfileStorage(storagePath),
-                Duration.ofSeconds(shutdownTimeout)
+                storageShutdownTimeout
+        );
+        trainingTransactions = new TrainingTransactionService(
+                new TrainingTransactionJournal(dataDirectory.resolve("training-transactions")),
+                storageShutdownTimeout
         );
 
         SkillRegistry skills = new SkillRegistry();
@@ -93,6 +101,16 @@ public final class TherianPlugin extends JavaPlugin {
         if (combat != null) {
             combat.shutdown();
             combat = null;
+        }
+        if (trainingTransactions != null) {
+            try {
+                trainingTransactions.close();
+                getLogger().info("Журнал транзакций обучения остановлен.");
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Остановка журнала транзакций обучения завершилась с ошибками.", exception);
+            } finally {
+                trainingTransactions = null;
+            }
         }
         if (profiles == null) return;
         try {
