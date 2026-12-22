@@ -113,6 +113,19 @@ class ReleaseManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "placeholder"):
             validate_manifest(broken)
 
+    def test_commit_sha_length_matches_supported_git_object_formats(self) -> None:
+        for length in (40, 64):
+            broken = copy.deepcopy(self.manifest)
+            broken["source"]["commit"] = "a" * length
+            with self.subTest(length=length):
+                self.assertEqual(validate_manifest(broken), [])
+
+        for length in (39, 41, 63, 65):
+            broken = copy.deepcopy(self.manifest)
+            broken["source"]["commit"] = "a" * length
+            with self.subTest(length=length), self.assertRaisesRegex(ManifestError, "source.commit"):
+                validate_manifest(broken)
+
     def test_rejects_zero_commit_and_zero_digest(self) -> None:
         broken = copy.deepcopy(self.manifest)
         broken["source"]["commit"] = "0" * 40
