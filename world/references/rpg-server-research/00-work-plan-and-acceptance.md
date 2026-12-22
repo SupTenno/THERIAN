@@ -928,3 +928,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 В `tools/worldgen/tests/test_terrain_algorithms.py` добавлены 3 теста: суммирование ветвей drainage accumulation; прохождение river LineString по parent pointers до берегового outlet; классификация tributary при peak accumulation ниже major threshold. Тестовый файл содержит 16 методов. Исходник генератора и карты не менялись.
 
 После коммита тестовый файл повторно считан из GitHub; наличие всех трёх тестов и импортов проверено. GitHub Actions для HEAD пока не возвращает runs, локальный clone недоступен из-за DNS, поэтому выполнение тестов не подтверждено. Отчёт 57.
+
+
+## 83. Выделение lake candidates и regression tests (22.12.2026)
+
+В `build_natural_layers.py` выделена функция `extract_lakes`: валидация форм массивов и порогов, depression depth, 8-connected components, minimum area и метаданные. Основной генератор переведён на функцию без изменения текущих порогов (2.5 depth, 24 cells). Добавлено 5 синтетических тестов в `test_terrain_algorithms.py`; файл содержит 21 уникальный тестовый метод.
+
+При первой проверке найдено точное сравнение float32 в тесте глубины; исправлено на `assertAlmostEqual`. Пять синтетических сценариев повторно выполнены локально на логике функции с NumPy/SciPy — все ожидаемые результаты получены. Это не полный запуск committed unittest suite; GitHub Actions для текущего HEAD пока не вернул run. Исходные карты и пороги не менялись. Отчёт 58.
