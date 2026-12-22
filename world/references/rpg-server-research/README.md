@@ -123,3 +123,5 @@
 - `25-surface-first-ci-acceptance-audit.md` — аудит CI: ложноположительная drainage assertion, слабый preflight heightmap/NPZ, отсутствие unit tests и отличие Java 26.3 prototype от Paper 1.21.11/Java 21.
 
 - `26-astar-route-metrics-and-corner-policy-audit.md` — аудит A*: диагональное срезание углов, неточная длина, выборочный max slope, river crossings и проверки входных массивов.
+
+- `27-settlement-candidate-spatial-audit.md` — аудит глобального расстояния между поселениями, конфликтов с точками атласа, политической принадлежности, доступности пресной воды и footprint suitability.
