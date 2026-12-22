@@ -24,7 +24,7 @@ public record ItemDefinition(
         if (displayName == null || displayName.isBlank()) {
             throw new IllegalArgumentException("Item display name cannot be blank");
         }
-        if (material == null || material.isAir()) {
+        if (material == null || material.isAir() || !material.isItem()) {
             throw new IllegalArgumentException("Item material must be a non-air material");
         }
         if (equipmentSlot == null) {
@@ -33,11 +33,11 @@ public record ItemDefinition(
         if (attributeBonuses == null) {
             throw new IllegalArgumentException("Attribute bonuses cannot be null");
         }
-        attributeBonuses = Map.copyOf(attributeBonuses);
         for (var entry : attributeBonuses.entrySet()) {
             if (entry.getKey() == null || entry.getValue() == null) {
                 throw new IllegalArgumentException("Attribute bonus entries cannot be null");
             }
         }
+        attributeBonuses = Map.copyOf(attributeBonuses);
     }
 }
