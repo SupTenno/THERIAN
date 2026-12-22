@@ -152,6 +152,7 @@ def main():
     land=data["land"].astype(bool); river=data["river_mask"].astype(bool); lake=data["lake_mask"].astype(bool)
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
     freshwater=river|lake
+    route_walkable=land & ~freshwater
     water_dist=distance_transform_edt(~freshwater)
     coast_dist=distance_transform_edt(land)
     gx,gz=np.gradient(height)
@@ -222,15 +223,19 @@ def main():
         route_report.append({"id":rid,"sample_count":len(samples),"in_bounds_sample_share":in_bounds_share,"land_sample_share":land_share,"max_sampled_slope":max_slope})
         start=(int(round(coords[0][0])),int(round(coords[0][1])))
         goal=(int(round(coords[-1][0])),int(round(coords[-1][1])))
-        revised=astar_land(start,goal,land,slope)
+        revised=astar_land(start,goal,route_walkable,slope)
         if not revised:
             if not (0 <= start[0] < SIZE and 0 <= start[1] < SIZE
                     and 0 <= goal[0] < SIZE and 0 <= goal[1] < SIZE):
                 failure_reason="source_endpoint_outside_map"
             elif not land[start[1],start[0]]:
                 failure_reason="source_start_endpoint_not_on_land"
+            elif freshwater[start[1],start[0]]:
+                failure_reason="source_start_endpoint_on_freshwater"
             elif not land[goal[1],goal[0]]:
                 failure_reason="source_goal_endpoint_not_on_land"
+            elif freshwater[goal[1],goal[0]]:
+                failure_reason="source_goal_endpoint_on_freshwater"
             else:
                 failure_reason="no_contiguous_land_path_found"
             route_report[-1].update(status="failed", failure_reason=failure_reason)
@@ -246,12 +251,7 @@ def main():
                 "status":"derived_land_path_candidate","max_sampled_slope":round(revised_max,4),
                 "length_blocks":round(revised_length,1),"construction":False
             },"geometry":{"type":"LineString","coordinates":revised}})
-            crossings=[(x,z) for x,z in revised if river[z,x]]
-            for n,(x,z) in enumerate(crossings[::max(1,len(crossings)//8 or 1)],1):
-                features.append({"type":"Feature","properties":{
-                    "id":rid+f"-RIVER-CROSSING-{n}","annotation":"bridge_or_ford_site_candidate",
-                    "status":"crossing_annotation_only","construction":False
-                },"geometry":{"type":"Point","coordinates":[int(x),int(z)]}})
+            # Water is excluded from route search; bridge sites need an explicit span model.
             route_report[-1]["revised_length_blocks"]=round(revised_length,1)
             route_report[-1]["revised_max_sampled_slope"]=revised_max
     # One high-relief exploration zone and one dungeon candidate per region.
