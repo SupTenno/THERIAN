@@ -5,7 +5,6 @@ import net.therian.core.profile.PlayerProfile;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-
 /**
  * Reads only the six actual equipment positions. Bukkit inventory access must
  * happen on the server thread; this service must never be called asynchronously.
