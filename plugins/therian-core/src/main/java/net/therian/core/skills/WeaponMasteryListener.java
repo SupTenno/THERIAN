@@ -127,8 +127,8 @@ public final class WeaponMasteryListener implements Listener {
         Long session = sessions.get(id);
         if (session == null) return;
 
-        Map<String, Integer> values = mastery.get(id);
-        int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
+        Integer current = WeaponMasteryRules.masteryForLoadedProfile(mastery.get(id), family.id());
+        if (current == null) return;
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
         pendingHits.put(event, new PendingHit(id, player.getName(), session, family, current));
     }
