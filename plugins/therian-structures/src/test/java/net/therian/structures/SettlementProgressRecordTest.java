@@ -32,6 +32,13 @@ class SettlementProgressRecordTest {
     }
 
     @Test
+    void rejectsCompletedCheckpointWithBuildingStillInProgress() {
+        assertThrows(IllegalArgumentException.class,
+                () -> SettlementProgressRecord.validate(
+                        "c".repeat(64), UUID.randomUUID().toString(), 1, 0, true, true));
+    }
+
+    @Test
     void rejectsNegativeIndexes() {
         String hash = "b".repeat(64);
         String worldId = UUID.randomUUID().toString();
