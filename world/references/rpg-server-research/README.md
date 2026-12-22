@@ -79,3 +79,6 @@
 
 - `tools/research/validate_trade_geo_refs.py` — сверяет `atlas_feature_ref` торговых узлов с допустимыми типами объектов атласа, а `atlas_trade_route_ref` — только с картографическими `trade_route`; отдельно проверяет `travel_route_ref` по переданному реестру travel. Отсутствующие необязательные реестры дают предупреждения.
 - `tools/research/tests/test_validate_trade_geo_refs.py` — восемь синтетических тестов связности торгового графа с атласом и реестром travel.
+
+- `tools/research/validate_trade_water_crossings.py` — диагностирует пересечения торговых коридоров с реками и проверяет наличие близкой точки моста; не изменяет геометрию и не повышает статусы.
+- `tools/research/tests/test_validate_trade_water_crossings.py` — семь синтетических тестов пересечений маршрутов и рек, близости/статуса мостов и некорректного входного атласа.
