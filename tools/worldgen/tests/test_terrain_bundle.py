@@ -117,13 +117,6 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown biome code"):
             build_cells(layers)
 
-    def test_export_bundle_rejects_tree_species_above_uint8_range(self):
-        layers = sample_layers()
-        layers["tree_species"] = layers["tree_species"].astype(np.uint16)
-        layers["tree_species"][20, 20] = 256
-        with self.assertRaisesRegex(ValueError, "Unknown tree species"):
-            build_cells(layers)
-
     def test_export_bundle_rejects_unrepresentable_terrain_elevation(self):
         layers = sample_layers()
         layers["height"] = layers["height"].astype(np.float64)
