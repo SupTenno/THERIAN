@@ -153,6 +153,11 @@ duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
 It returns a JSON placement plan, including terrain QA and bridge-cell markers.
+For each building entrance, the planner tries up to 16 deterministic access
+points distributed across all four sides of the public-square perimeter. If the
+nearest entrance is unreachable or its road/bridge profile cannot be built, it
+tries another side before rejecting the building. Every accepted route must
+remain inside the settlement radius and avoid reserved building cells.
 It does not instantiate schematics or modify a Minecraft world.
 
 The checked-in bounded example is
