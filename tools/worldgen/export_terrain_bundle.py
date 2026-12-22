@@ -24,6 +24,9 @@ FLAG_RIVER = 4
 FLAG_LAKE = 8
 FLAG_TREE = 16
 BIOME_COUNT = 9
+MAX_CELLS = 16_000_000
+INT32_MIN = -(2 ** 31)
+INT32_MAX = 2 ** 31 - 1
 HEADER = struct.Struct(">8sIIiiiiiii")
 CELL = np.dtype([
     ("ground", ">i2"),
@@ -83,11 +86,38 @@ def choose_spawn(height, land, river, lake, trees):
     return int(x), int(z), float(slope[z, x]), float(fresh_distance[z, x])
 
 
+def validate_bundle_header(width, height, sea_level, min_y, max_y, origin_x, origin_z):
+    values = {
+        "width": width, "height": height, "sea_level": sea_level,
+        "min_y": min_y, "max_y": max_y, "origin_x": origin_x, "origin_z": origin_z,
+    }
+    for name, value in values.items():
+        if not isinstance(value, (int, np.integer)) or not INT32_MIN <= int(value) <= INT32_MAX:
+            raise ValueError(f"{name} must fit a signed 32-bit integer")
+    if width < 16 or height < 16 or width * height > MAX_CELLS:
+        raise ValueError(f"Terrain dimensions exceed Java loader limits: {width}x{height}")
+    if not min_y < sea_level < max_y or max_y - min_y > 1024:
+        raise ValueError("Vertical range must satisfy min_y < sea_level < max_y and span at most 1024")
+    if origin_x + width - 1 > INT32_MAX or origin_x + width - 1 < INT32_MIN:
+        raise ValueError("Terrain X coordinates exceed signed 32-bit world coordinates")
+    if origin_z + height - 1 > INT32_MAX or origin_z + height - 1 < INT32_MIN:
+        raise ValueError("Terrain Z coordinates exceed signed 32-bit world coordinates")
+
+
 def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     land_values = np.asarray(data["land"])
     if land_values.ndim != 2 or min(land_values.shape) < 16:
         raise ValueError("land mask must be a two-dimensional raster of at least 16x16")
     shape = land_values.shape
+    height_px, width_px = shape
+    if width_px < 16 or height_px < 16 or width_px * height_px > MAX_CELLS:
+        raise ValueError(f"Terrain dimensions exceed Java loader limits: {width_px}x{height_px}")
+    if not all(isinstance(value, (int, np.integer)) for value in (sea_level, min_y, max_y)):
+        raise ValueError("Vertical range values must be integers")
+    if not INT32_MIN <= sea_level <= INT32_MAX or not INT32_MIN <= min_y <= INT32_MAX or not INT32_MIN <= max_y <= INT32_MAX:
+        raise ValueError("Vertical range values must fit signed 32-bit integers")
+    if not min_y < sea_level < max_y or max_y - min_y > 1024:
+        raise ValueError("Vertical range must satisfy min_y < sea_level < max_y and span at most 1024")
     land = _require_binary_mask(data, "land", shape)
     height = _require_array(data, "height", shape, "fiu").astype(np.float32)
     filled = _require_array(data, "filled_height", shape, "fiu").astype(np.float32)
@@ -181,6 +211,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         )
 
     height, width = cells.shape
+    validate_bundle_header(width, height, sea_level, min_y, max_y, origin_x, origin_z)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     header = HEADER.pack(
         MAGIC, width, height, sea_level, min_y, max_y,
