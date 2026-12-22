@@ -738,6 +738,31 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    def test_restore_cleans_staging_when_interrupted(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "restore-interrupted"
+        original_hash_stream = therian_backup._hash_stream
+
+        def interrupt_when_writing_destination(stream, output=None, max_bytes=None):
+            if output is not None:
+                raise KeyboardInterrupt()
+            return original_hash_stream(stream, output, max_bytes)
+
+        with patch(
+            "therian_backup._hash_stream",
+            side_effect=interrupt_when_writing_destination,
+        ):
+            with self.assertRaises(KeyboardInterrupt):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
