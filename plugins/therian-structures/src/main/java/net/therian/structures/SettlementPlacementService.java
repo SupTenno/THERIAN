@@ -298,9 +298,8 @@ final class SettlementPlacementService {
             }
             placeNext();
         }
-    }
 
-    private void preflightNext() {
+        private void preflightNext() {
             Placement placement = placements.get(preflightIndex);
             try {
                 Clipboard clipboard = loadClipboard(placement.schematic());
@@ -366,6 +365,7 @@ final class SettlementPlacementService {
                         + placement.buildingId() + ": " + exception.getMessage());
             }
         }
+    }
 
     private static Clipboard loadClipboard(File file) throws IOException, WorldEditException {
         ClipboardFormat format = ClipboardFormats.findByFile(file);
