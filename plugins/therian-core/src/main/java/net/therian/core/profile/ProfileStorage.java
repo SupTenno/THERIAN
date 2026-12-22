@@ -161,7 +161,7 @@ public final class ProfileStorage implements ProfileRepository {
     }
 
     private void restoreBackup(Path backup, Path target) throws IOException {
-        Path temporary = directory.resolve(target.getFileName() + ".restore.tmp");
+        Path temporary = Files.createTempFile(directory, target.getFileName().toString(), ".restore.tmp");
         try {
             Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
             moveReplace(temporary, target);
