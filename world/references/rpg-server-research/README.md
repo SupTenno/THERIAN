@@ -192,3 +192,5 @@
 - `53-coastline-representation-version-audit.md` — точная сверка геометрии SVG/GeoJSON v0.3 и несогласованность имён v0.1/v0.2.
 
 - `54-region-polygons-land-containment-audit.md` — проверка природных и политических регионов atlas v0.2 относительно draft outline.
+
+- `55-region-polygon-ring-integrity.md` — замыкание, самопересечения и нулевые рёбра восьми региональных полигонов atlas v0.2.
