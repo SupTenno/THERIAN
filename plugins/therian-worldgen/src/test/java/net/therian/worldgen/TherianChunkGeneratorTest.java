@@ -196,6 +196,47 @@ class TherianChunkGeneratorTest {
         }
     }
 
+    @Test
+    void surfaceTreeGenerationIsRepeatableForTheSameChunkSeed() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(
+                WorldGenData.load(writeTerrainBundle(false, true)));
+        java.util.Map<String, Material> first = new java.util.HashMap<>();
+        java.util.Map<String, Material> second = new java.util.HashMap<>();
+
+        generator.generateSurface(null, new Random(7123), 0, 0, surfaceChunk(first));
+        generator.generateSurface(null, new Random(7123), 0, 0, surfaceChunk(second));
+
+        assertEquals(first, second);
+        assertTrue(first.values().stream().anyMatch(Material.SPRUCE_LOG::equals));
+        assertTrue(first.values().stream().anyMatch(Material.SPRUCE_LEAVES::equals));
+        assertTrue(first.keySet().stream().allMatch(key -> {
+            String[] coordinates = key.split(",");
+            int x = Integer.parseInt(coordinates[0]);
+            int z = Integer.parseInt(coordinates[2]);
+            return x >= 0 && x < 16 && z >= 0 && z < 16;
+        }));
+    }
+
+    private ChunkGenerator.ChunkData surfaceChunk(java.util.Map<String, Material> blocks) {
+        return (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
+                ChunkGenerator.ChunkData.class.getClassLoader(),
+                new Class<?>[] {ChunkGenerator.ChunkData.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getMinHeight")) return -64;
+                    if (method.getName().equals("getMaxHeight")) return 320;
+                    if (method.getName().equals("setBlock")) {
+                        String key = args[0] + "," + args[1] + "," + args[2];
+                        blocks.put(key, (Material) args[3]);
+                        return null;
+                    }
+                    if (method.getName().equals("getType")) {
+                        String key = args[0] + "," + args[1] + "," + args[2];
+                        return blocks.getOrDefault(key, Material.AIR);
+                    }
+                    return null;
+                });
+    }
+
     private Material[][][] vanillaBedrockBlocks() {
         Material[][][] blocks = new Material[16][16][5];
         for (int z = 0; z < 16; z++) {
@@ -401,6 +442,10 @@ class TherianChunkGeneratorTest {
     }
 
     private Path writeTerrainBundle(boolean includeHighGround) throws IOException {
+        return writeTerrainBundle(includeHighGround, false);
+    }
+
+    private Path writeTerrainBundle(boolean includeHighGround, boolean includeTree) throws IOException {
         Path file = directory.resolve(includeHighGround ? "terrain-high.bundle" : "terrain.bundle");
         try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
             out.write("THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
@@ -424,14 +469,16 @@ class TherianChunkGeneratorTest {
                     short ground = (short) (ocean ? -10 : highCell ? 255 : 20);
                     short water = (short) (ocean ? 0 : river ? (includeHighGround ? 256 : 25)
                             : lake ? 24 : Short.MIN_VALUE);
+                    boolean tree = includeTree && x == 8 && z == 8;
                     int flags = ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND;
                     if (river) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_RIVER;
                     if (lake) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_LAKE;
+                    if (tree) flags |= WorldGenData.FLAG_TREE;
                     out.writeShort(ground);
                     out.writeShort(water);
                     out.writeByte(ocean ? 0 : 1);
                     out.writeByte(flags);
-                    out.writeByte(0);
+                    out.writeByte(tree ? 1 : 0);
                     out.writeByte(0);
                 }
             }
