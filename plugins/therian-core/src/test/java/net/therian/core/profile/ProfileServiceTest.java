@@ -495,6 +495,86 @@ class ProfileServiceTest {
     }
 
     @Test
+    void failedWeaponMasteryWriteKeepsPersistedStateAvailableForRetry() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failBeforeWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (failBeforeWrite.getAndSet(false)) {
+                    throw new IOException("Simulated mastery write failure before commit");
+                }
+                persisted.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failBeforeWrite.set(true);
+
+            assertThrows(CompletionException.class,
+                    () -> service.addWeaponMastery(playerId, "Adventurer", "therian:sword", 1).join());
+            assertEquals(ProfileState.READY, service.state(playerId));
+
+            PlayerProfile retried = service.addWeaponMastery(
+                    playerId, "Adventurer", "therian:sword", 1).join();
+            assertEquals(1, retried.weaponMastery().get("therian:sword"));
+            assertEquals(retried, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void ambiguousWeaponMasteryWriteIsReconciledBeforeNextAward() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated mastery write failure after commit");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            PlayerProfile reconciled = service.addWeaponMastery(
+                    playerId, "Adventurer", "therian:sword", 1).join();
+            assertEquals(1, reconciled.weaponMastery().get("therian:sword"));
+
+            PlayerProfile next = service.addWeaponMastery(
+                    playerId, "Adventurer", "therian:sword", 1).join();
+            assertEquals(2, next.weaponMastery().get("therian:sword"));
+            assertEquals(next, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
