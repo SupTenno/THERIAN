@@ -598,7 +598,7 @@ def _make_staging_tree_writable(directory_fd: int) -> bool:
                 if entry.is_dir(follow_symlinks=False)
             ]
     except OSError:
-        return
+        return False
 
     open_flags = (
         os.O_RDONLY
@@ -606,7 +606,7 @@ def _make_staging_tree_writable(directory_fd: int) -> bool:
         | getattr(os, "O_NOFOLLOW", 0)
     )
     if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
-        return
+        return False
     relative_nofollow_chmod = (
         os.stat in os.supports_dir_fd
         and os.stat in os.supports_follow_symlinks
