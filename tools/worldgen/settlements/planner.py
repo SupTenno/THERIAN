@@ -16,6 +16,7 @@ from tools.worldgen.settlements.road_router import RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     FloodStatus, SiteRules, TerrainCell, assess_footprint,
 )
+from tools.worldgen.settlements.terrain_bundle_adapter import COORDINATE_CONTRACT_VERSION
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
 
 
@@ -59,7 +60,7 @@ def plan_settlement(
     """Plan a settlement against the full supplied terrain window."""
     kind = site["type"]
     if source_metadata is not None:
-        if source_metadata.get("coordinate_contract_version") != 1:
+        if source_metadata.get("coordinate_contract_version") != COORDINATE_CONTRACT_VERSION:
             raise ValueError("unsupported terrain coordinate contract version")
         if source_metadata.get("world_coordinate_system") != "MINECRAFT_BLOCK_XZ":
             raise ValueError("terrain source must declare MINECRAFT_BLOCK_XZ world coordinates")
@@ -209,10 +210,18 @@ def plan_settlement(
                                 for x, z in placement["bridge_cells"]]
         local_placements.append(item)
 
+    local_rejections = []
+    for rejection in rejected:
+        item = dict(rejection)
+        if "x" in item and "z" in item:
+            item["world_x"], item["world_z"] = item["x"], item["z"]
+            item["x"], item["z"] = item["x"] - origin_x, item["z"] - origin_z
+        local_rejections.append(item)
+
     return {
         "schema_version": 3,
         "plan_status": "candidate_only",
-        "coordinate_contract_version": 1,
+        "coordinate_contract_version": COORDINATE_CONTRACT_VERSION,
         "coordinate_system": "LOCAL_XZ",
         "source_terrain": dict(source_metadata) if source_metadata is not None else None,
         "target_world_key": site.get("target_world_key"),
@@ -224,7 +233,7 @@ def plan_settlement(
         "public_square": {"x": cx - origin_x, "z": cz - origin_z, "clear_radius": 9},
         "public_square_world": {"x": cx, "z": cz, "clear_radius": 9},
         "placements": local_placements,
-        "rejected_candidates": rejected,
+        "rejected_candidates": local_rejections,
         "roads": {
             "method": "terrain_aware_a_star_to_public_square",
             "connections": len(placed),
