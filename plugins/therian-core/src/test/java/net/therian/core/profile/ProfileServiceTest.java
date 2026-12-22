@@ -114,6 +114,33 @@ class ProfileServiceTest {
     }
 
     @Test
+    void repeatedLoadDoesNotWriteAnUnchangedCachedProfile() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                saves.incrementAndGet();
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            PlayerProfile first = service.load(playerId, "Adventurer").join();
+            PlayerProfile second = service.load(playerId, "Adventurer").join();
+
+            assertEquals(first, second);
+            assertEquals(1, saves.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void failedExperienceSaveKeepsCachedProfileReadyForRetry() {
         UUID playerId = UUID.randomUUID();
         java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
