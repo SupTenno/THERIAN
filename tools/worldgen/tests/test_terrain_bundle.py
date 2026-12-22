@@ -222,6 +222,17 @@ class TerrainBundleTests(unittest.TestCase):
                 export_bundle(layers_path, output_path)
             self.assertFalse(output_path.exists())
 
+    def test_export_bundle_reports_runtime_safe_tree_candidate_count(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+            metadata = export_bundle(layers_path, output_path)
+            self.assertEqual(metadata["tree_candidates"], 1)
+            self.assertEqual(metadata["runtime_safe_tree_candidates"], 1)
+            self.assertTrue(output_path.is_file())
+
     def test_export_bundle_rejects_tree_candidates_outside_world_chunk_bounds(self):
         layers = sample_layers()
         with TemporaryDirectory() as temp:
