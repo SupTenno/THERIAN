@@ -263,3 +263,11 @@ PR #19 нельзя вливать обычным merge в текущую инт
 
 Сравнение PR #19 head → PR #98 head: PR #98 находится на 168 коммитов впереди; изменён широкий набор Core, items, combat, skills, storage и GUI файлов. Это ещё раз подтверждает, что PR #98 — более поздний интеграционный кандидат, но его нельзя автоматически вливать в сильно разошедшуюся settlement integration branch.
 
+### PR #108 — дополнительная защита Profile GUI callbacks
+
+22.12.2026 создан отдельный Draft PR #108: `fix/profile-attribute-callback-view-guard` → `fix/mentor-shutdown-thread-guard` (актуальный base PR #98 HEAD `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`). Он не меняет PR #98 и не направлен напрямую в integration.
+
+PR #108 переносит stale-session/view guard на текущую Core/skills базу и закрывает пропуск PR #100: `allocateAttribute()` теперь захватывает исходный Inventory и до любых GUI-эффектов проверяет identity Player, identity Inventory и то, что профильное меню всё ещё открыто. Принятая операция ProfileService не отменяется при смене окна; отбрасывается только устаревший UI callback. `open()` и `close()` также используют исходный session/view guard. Добавлены `ProfileMenuRequestGuard` и четыре unit tests на идентичность сессии/инвентаря.
+
+PR #108 изменяет только четыре файла: ProfileMenuService, новый guard, его тест и Core README. Он пересекается с PR #100 по ProfileMenuService и guard; **не интегрировать #100 и #108 одновременно**. Для этой задачи предпочтителен #108 как более полный вариант, но только после проверки текущего PR #98 base и успешного CI. Оба PR остаются Draft, ни один не принят.
+
