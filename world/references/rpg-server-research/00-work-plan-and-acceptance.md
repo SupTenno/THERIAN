@@ -501,3 +501,18 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - readback допускает 9000 вместо 10 000 чанков и не проверяет spawn metadata/negative-Y indexing.
 
 Исходный workflow и чужие скрипты не менялись. Запуск Actions не подтверждён.
+
+
+## 44. Аудит A* и метрик торговых маршрутов (22.12.2026)
+
+Проверен A* в `build_spatial_annotations.py`. Добавлен `26-astar-route-metrics-and-corner-policy-audit.md`.
+
+Найдено:
+- диагональный шаг проверяет только целевую клетку и может пересечь угол между двумя водными клетками (corner cutting);
+- `length_blocks=len(path)` считает вершины, а не геометрическую длину; диагонали имеют стоимость sqrt(2), а единица карты не утверждена как Minecraft block;
+- max slope revised path вычисляется по выборке с шагом 8, хотя все вершины A* доступны и должны проверяться;
+- A* учитывает land и slope, но не river corridor/ширину реки; crossing annotation создаётся по клеткам и не агрегирует одно пересечение;
+- endpoints — произвольные координаты исходной линии, не подтверждённые TradeNode/Settlement;
+- входной slope не проверяется на shape/NaN/Inf/negative values.
+
+Евклидова эвристика остаётся допустимой при неотрицательном slope cost. Исходный код не менялся, pathfinder и tests не запускались.
