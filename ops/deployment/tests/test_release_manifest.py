@@ -85,6 +85,28 @@ class ReleaseManifestTests(unittest.TestCase):
             ):
                 validate_manifest(broken)
 
+    def test_rejects_symlinked_artifact(self) -> None:
+        outside = self.root / "outside.jar"
+        outside.write_bytes(b"paper test artifact")
+        link = self.artifacts / "linked.jar"
+        try:
+            link.symlink_to(outside)
+        except (NotImplementedError, OSError) as exc:
+            self.skipTest(f"symlinks are unavailable: {exc}")
+        broken = copy.deepcopy(self.manifest)
+        broken["artifacts"][0]["name"] = "linked.jar"
+        with self.assertRaisesRegex(ManifestError, "symbolic link"):
+            validate_manifest(broken, self.artifacts)
+
+    def test_rejects_symlinked_artifact_root(self) -> None:
+        linked_root = self.root / "linked-dist"
+        try:
+            linked_root.symlink_to(self.artifacts, target_is_directory=True)
+        except (NotImplementedError, OSError) as exc:
+            self.skipTest(f"directory symlinks are unavailable: {exc}")
+        with self.assertRaisesRegex(ManifestError, "non-symlink"):
+            validate_manifest(self.manifest, linked_root)
+
     def test_rejects_placeholder_values(self) -> None:
         broken = copy.deepcopy(self.manifest)
         broken["runtime"]["paper_build"] = "REPLACE_WITH_BUILD"
