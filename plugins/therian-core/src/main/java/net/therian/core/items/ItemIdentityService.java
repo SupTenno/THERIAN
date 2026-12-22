@@ -44,7 +44,9 @@ public final class ItemIdentityService {
         }
         String id = item.getItemMeta().getPersistentDataContainer()
                 .get(itemIdKey, PersistentDataType.STRING);
-        return registry.get(id);
+        ItemDefinition definition = registry.get(id);
+        if (definition == null || item.getType() != definition.material()) return null;
+        return definition;
     }
 
     public String readId(ItemStack item) {
