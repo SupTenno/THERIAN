@@ -113,6 +113,19 @@ def analyze(atlas: Any,outline: Any):
         if any(distance(points[i],points[i+1])<=1e-9 for i in range(len(points)-1)):
             result["errors"].append(f"region {fid}: zero-length edge")
             continue
+        invalid_ring=False
+        for i in range(len(points)-1):
+            for j in range(i+1,len(points)-1):
+                if j==i+1 or (i==0 and j==len(points)-2):
+                    continue
+                if intersection(points[i],points[i+1],points[j],points[j+1]) is not None:
+                    result["errors"].append(f"region {fid}: self-intersection between edges {i} and {j}")
+                    invalid_ring=True
+                    break
+            if invalid_ring:
+                break
+        if invalid_ring:
+            continue
         states=[point_in_ring(p,land) for p in points[:-1]]
         outside=sum(s=="outside" for s in states)
         hits=[]
