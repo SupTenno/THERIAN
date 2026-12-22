@@ -17,6 +17,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.zip.GZIPInputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 final class SchematicFiles {
     static final long MAX_UNCOMPRESSED_BYTES = 8L * 1024L * 1024L;
@@ -24,7 +26,52 @@ final class SchematicFiles {
 
     private SchematicFiles() {}
 
+    static List<File> list(File directory) throws IOException {
+        return list(directory, MAX_FILE_BYTES);
+    }
+
+    static List<File> list(File directory, long maximumBytes) throws IOException {
+        if (maximumBytes < 1) {
+            throw new IllegalArgumentException("maximumBytes must be positive");
+        }
+        rejectSymbolicLinks(directory.toPath());
+        File canonicalDirectory = directory.getCanonicalFile();
+        File[] candidates = directory.listFiles((parent, name) -> name.endsWith(".schem"));
+        if (candidates == null) {
+            throw new IOException("could not list the schematic directory");
+        }
+
+        List<File> valid = new ArrayList<>();
+        for (File candidate : candidates) {
+            try {
+                File file = resolve(canonicalDirectory, candidate);
+                long size = file.length();
+                if (size > 0 && size <= maximumBytes) {
+                    valid.add(file);
+                }
+            } catch (IOException | SecurityException ignored) {
+                // Invalid paths are omitted from the user-facing list.
+            }
+        }
+        return List.copyOf(valid);
+    }
+
+    private static void rejectSymbolicLinks(Path path) throws IOException {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path cursor = absolute.getRoot();
+        if (cursor == null) {
+            throw new IOException("schematic path must be absolute");
+        }
+        for (Path segment : absolute) {
+            cursor = cursor.resolve(segment);
+            if (Files.isSymbolicLink(cursor)) {
+                throw new IOException("symbolic links are not supported: " + cursor);
+            }
+        }
+    }
+
     static File resolve(File directory, File candidate) throws IOException {
+        rejectSymbolicLinks(candidate.toPath());
         if (Files.isSymbolicLink(candidate.toPath())) {
             throw new IOException("symbolic links are not supported");
         }
