@@ -312,8 +312,14 @@ def _read_manifest(
         raise BackupError("В архиве отсутствует manifest.")
     entries = {info.filename: info for info in infos}
     manifest_info = entries[MANIFEST_NAME]
-    if stat.S_ISLNK((manifest_info.external_attr >> 16) & 0xFFFF):
-        raise BackupError("Manifest не может быть символической ссылкой.")
+    manifest_mode = (manifest_info.external_attr >> 16) & 0xFFFF
+    manifest_type = stat.S_IFMT(manifest_mode)
+    if (
+        manifest_info.is_dir()
+        or stat.S_ISLNK(manifest_mode)
+        or manifest_type not in (0, stat.S_IFREG)
+    ):
+        raise BackupError("Manifest должен быть обычным файлом.")
     if manifest_info.file_size > MAX_MANIFEST_BYTES:
         raise BackupError("Manifest превышает допустимый размер.")
     try:
