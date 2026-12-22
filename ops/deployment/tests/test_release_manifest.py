@@ -212,6 +212,24 @@ class ReleaseManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "component collides"):
             validate_manifest(broken)
 
+    def test_rejects_artifact_file_directory_prefix_conflicts(self) -> None:
+        conflicting_names = (
+            ("settings", "settings/config.yml"),
+            ("settings/config.yml", "settings"),
+            ("Plugins", "plugins/child.jar"),
+            ("plugins/child.jar", "Plugins"),
+        )
+        for first, second in conflicting_names:
+            broken = copy.deepcopy(self.manifest)
+            broken["artifacts"][0]["name"] = first
+            other = copy.deepcopy(broken["artifacts"][0])
+            other["name"] = second
+            broken["plugins"] = [other]
+            with self.subTest(first=first, second=second), self.assertRaisesRegex(
+                ManifestError, "both a file and a directory|collides by case"
+            ):
+                validate_manifest(broken)
+
     def test_rejects_duplicate_json_keys(self) -> None:
         path = self.root / "duplicate.json"
         path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
