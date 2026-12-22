@@ -7,8 +7,8 @@
 
 ## Снимок состояния
 
-- 83 ветки; все возвращённые refs имеют `protected: false`.
-- 62 открытых Pull Request; все 62 находятся в Draft.
+- 84 ветки; все возвращённые refs имеют `protected: false`.
+- 63 открытых Pull Request; все 63 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -41,6 +41,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #16 | `integration/settlement-planner` → `feature/settlement-placement-runtime` | Runtime размещение поселений |
 | #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Выбранный runtime placement candidate, портирован в integration; исходный PR остаётся Draft |
 | #69 | `feature/settlement-placement-runtime` → `fix/settlement-placement-ledger` | Дополнительный ledger для альтернативной реализации PR #16 |
+| #71 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback` | Альтернативные входы дорог к общественной площади
 | #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
 | #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика
 | #40 | `feature/settlement-runtime-placement` → `fix/settlement-progress-validation-current` | Проверка checkpoint/resume |
