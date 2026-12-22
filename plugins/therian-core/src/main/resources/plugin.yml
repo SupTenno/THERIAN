@@ -7,7 +7,7 @@ description: Core plugin for the THERIAN RPG server.
 commands:
   therian:
     description: THERIAN Core commands.
-    usage: /therian <profile|xp|cast|mentor|scroll>
+    usage: /therian <profile|menu|xp|cast|mentor|scroll>
 permissions:
   therian.admin:
     description: Allows administrative THERIAN commands, including test XP grants, mentor creation and scroll distribution.
