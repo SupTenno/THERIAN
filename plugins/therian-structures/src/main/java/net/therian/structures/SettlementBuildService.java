@@ -67,12 +67,18 @@ final class SettlementBuildService {
             String hash = sha256(bytes);
             SettlementPlan plan = parsePlan(new String(bytes, StandardCharsets.UTF_8));
             Progress progress = loadProgress(hash, world.getUID());
+            if (progress.nextBuilding < 0 || progress.nextBuilding > plan.buildings.size()
+                    || progress.nextRoad < 0 || progress.nextRoad > plan.roads.size()
+                    || (progress.buildingInProgress
+                        && (progress.nextBuilding >= plan.buildings.size() || progress.nextRoad != 0))
+                    || (progress.nextRoad > 0 && progress.nextBuilding != plan.buildings.size())
+                    || (progress.complete && (progress.nextBuilding != plan.buildings.size()
+                        || progress.nextRoad != plan.roads.size() || progress.buildingInProgress))) {
+                throw new IllegalArgumentException("Файл прогресса не соответствует плану; удалите settlement-progress.yml после ручной проверки мира.");
+            }
             if (progress.complete) {
                 sender.sendMessage(ChatColor.YELLOW + "Этот план уже размещён в данном мире.");
                 return false;
-            }
-            if (progress.nextBuilding > plan.buildings.size() || progress.nextRoad > plan.roads.size()) {
-                throw new IllegalArgumentException("Файл прогресса не соответствует плану; удалите settlement-progress.yml после ручной проверки мира.");
             }
 
             // Completed buildings may have changed the surface. If the checkpoint
