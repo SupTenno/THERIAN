@@ -211,6 +211,17 @@ PR #15 добавляет:
 
 В PR #14 flood-risk screening описан как эвристика, а не гидрологическая симуляция. Неизвестный риск нельзя трактовать как доказанную безопасность участка.
 
+### 3.6. Дополнительный code review WorldGen + Settlements + Structures
+
+Выполнен отдельный статический просмотр веток `integration/worldgen-heightmap-fix` и `integration/settlement-planner`. Подробные findings и затронутые компоненты вынесены в [WORLDGEN_SETTLEMENTS_CODE_REVIEW_2026-12-22.md](WORLDGEN_SETTLEMENTS_CODE_REVIEW_2026-12-22.md).
+
+Ключевые выводы:
+- THERIAN1 reader содержит содержательные проверки целостности данных; просмотренный WorldGen код использует публичный Paper API.
+- `StructuresCommand` проверяет WorldBorder и высоту, но расчёт предполагает, что clipboard origin совпадает с минимальным углом region. Для произвольных .schem это условие не гарантировано; нужно проверять фактические bounds относительно origin.
+- В репозитории остаются два settlement planner с разными JSON-структурами, но одинаковым `schema_version: 1`. Общий каталог архетипов вынесен не полностью, а новый planner импортирует его из старого.
+- Flood-risk остаётся эвристическим screening, а не гидрологической гарантией.
+- Schematic paste выполняется синхронно; это правильно для WorldEdit mutations, но требует измерения tick impact и ограничения административных операций.
+
 ## 4. Gradle, зависимости и совместимость
 
 Целевые настройки в существующих сборках:
@@ -360,6 +371,10 @@ Paper 1.21.11 / Java 21
 | AUD-012 | High | Оплата обучения/свиток и запись навыка не являются crash-safe транзакцией | Ввести журнал операций и восстановление незавершённых commit/refund; см. CORE-SKILL-001 |
 | AUD-013 | High | Нет интеграционных тестов Bukkit listeners; часть shutdown failures только логируется | Добавить Paper integration tests и сценарии аварийного завершения; см. CORE-SKILL-003/005 |
 | AUD-014 | Medium | SkillCombatService допускает очередь повторных snapshot до постановки cooldown | Ввести pending guard по игроку и навыку; см. CORE-SKILL-002 |
+| AUD-015 | High | Проверка paste bounds не учитывает offset clipboard origin | Проверять реальные region min/max относительно origin; см. WORLD-STRUCT-001 |
+| AUD-016 | High | Два settlement planner выдают разные JSON при schema_version=1 | Назначить canonical producer и единый versioned schema; см. WORLD-STRUCT-002 |
+| AUD-017 | Medium | Flood-risk — эвристика, а не гидрологическая модель | Развести unknown/low risk и зафиксировать ограничения; см. WORLD-STRUCT-004 |
+| AUD-018 | Medium | Синхронная вставка схем может задерживать tick loop | Измерить MSPT, ограничить частоту/объём; см. WORLD-STRUCT-003 |
 
 ## 9. Границы этого аудита
 
