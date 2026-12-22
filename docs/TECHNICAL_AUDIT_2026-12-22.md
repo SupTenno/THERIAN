@@ -234,16 +234,39 @@ PR #6, head fe2ead95df38b48a892945b56378bfa101819977:
 
 Это подтверждает конкретный Core head PR #6, но не навыки PR #11, GUI PR #15 или весь проект.
 
-### 6.2. Failed runs на интеграционных heads
+### 6.2. Состояние CI по всем открытым PR
+
+| PR | Workflow runs, найденные для текущего head | Результат |
+|---|---|---|
+| #1 | Не найдены | CI не подтверждён |
+| #2 | Не найдены | CI не подтверждён; GitHub сообщает mergeable=false |
+| #3 | Не найдены | CI не подтверждён |
+| #4 | Core build/Paper smoke, Repository Quality, Surface-first terrain QA | Все success |
+| #5 | Repository Quality | Success |
+| #6 | Repository Quality, Core build/Paper smoke | Все success |
+| #7 | Repository Quality, WorldGen runtime | Оба failure |
+| #8 | Core build/Paper smoke | Success на старой ветке server/paper-rpg-1.21.11 |
+| #9 | Repository Quality | Success |
+| #10 | Repository Quality, WorldGen runtime, Settlement generation tests | Все failure |
+| #11 | Repository Quality, Core build/Paper smoke | Оба failure |
+| #12 | Repository Quality | Failure |
+| #13 | Repository Quality, WorldGen runtime | Оба failure |
+| #14 | Repository Quality, WorldGen runtime | Оба failure |
+| #15 | Repository Quality, Core build/Paper smoke | Оба failure |
+
+Успешный PR #8 не является подтверждением PR #11: #8 основан на более старом Core и не включает hardening из PR #6. Аналогично успешные runs PR #4/#5/#6 подтверждают только конкретные SHA этих веток.
+
+### 6.3. Failed runs на интеграционных heads
 
 | Направление | Run IDs | Итог |
 |---|---|---|
-| Skills PR #11 | 51022088303, 51022088276 | Repository Quality и Core build/smoke — failure |
-| UI PR #15 | 51023871450, 51023882784 | Repository Quality и Core build/smoke — failure |
 | WorldGen PR #7 | 51020510414, 51020510463 | Repository Quality и WorldGen runtime — failure |
 | Settlements PR #10 | 51019698713, 51019698510, 51019698789 | Quality, runtime и settlement tests — failure |
+| Skills PR #11 | 51022088303, 51022088276 | Repository Quality и Core build/smoke — failure |
+| WorldGen contract PR #12 | 51021701078 | Repository Quality — failure |
 | Heightmap PR #13 | 51022237706, 51022237746 | Quality и runtime — failure |
 | Settlement integration PR #14 | 51022318391, 51022318386 | Quality и runtime — failure |
+| UI PR #15 | 51023871450, 51023882784 | Repository Quality и Core build/smoke — failure |
 
 Для этих failed runs GitHub API вернул steps=null / logs_url=null; попытка загрузки job logs завершилась 404 BlobNotFound. Поэтому причина не установлена. Это не подтверждает успешность и не доказывает конкретный дефект исходников. Нужен новый CI run с доступными runner logs.
 
