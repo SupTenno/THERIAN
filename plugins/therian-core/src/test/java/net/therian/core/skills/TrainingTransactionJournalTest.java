@@ -43,6 +43,19 @@ class TrainingTransactionJournalTest {
     }
 
     @Test
+    void createsJournalRootAndPlayerDirectoryForFirstTransaction() throws IOException {
+        Path newJournalRoot = directory.resolve("training-transactions");
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(newJournalRoot);
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+
+        journal.create(prepared);
+
+        assertTrue(Files.isDirectory(newJournalRoot));
+        assertTrue(Files.isDirectory(newJournalRoot.resolve(prepared.playerId().toString())));
+        assertEquals(Optional.of(prepared), journal.load(prepared.playerId(), prepared.transactionId()));
+    }
+
+    @Test
     void journalTransitionsSurviveReopeningTheJournalInstance() throws IOException {
         UUID playerId = UUID.randomUUID();
         TrainingTransactionRecord prepared = record(UUID.randomUUID(), playerId, 100L);
