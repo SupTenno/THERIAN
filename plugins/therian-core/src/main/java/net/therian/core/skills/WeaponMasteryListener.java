@@ -113,7 +113,7 @@ public final class WeaponMasteryListener implements Listener {
                 || !BukkitCombatTargetPolicy.canGrantWeaponMastery(event.getEntity())) return;
         if (!sessions.containsKey(id)) return;
         long session = sessions.getOrDefault(id, -1L);
-        OptionalInt loadedMastery = loadedMastery(mastery.get(id), family.id());
+        OptionalInt loadedMastery = WeaponMasteryReadiness.loadedMastery(mastery.get(id), family.id());
         if (loadedMastery.isEmpty()) return;
         int current = loadedMastery.getAsInt();
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
@@ -160,11 +160,6 @@ public final class WeaponMasteryListener implements Listener {
             }
         }
         return WeaponFamily.from(weapon.getType());
-    }
-
-    static OptionalInt loadedMastery(Map<String, Integer> values, String familyId) {
-        if (values == null) return OptionalInt.empty();
-        return OptionalInt.of(values.getOrDefault(familyId, 0));
     }
 
     static boolean gainIntervalElapsed(long now, long previousGain) {
