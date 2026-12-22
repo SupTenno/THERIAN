@@ -259,3 +259,32 @@ PR #112 `fix/command-callback-session-guard`:
 
 При финальной сверке обнаружено, что `main` продвинулся с ранее зафиксированного `bffe4418c07c370115ae8421fc09afacd37a9d55` до `feeae49e8c3ca3a61bf4cc4d448a5aa2d1bfe5a4`. Новый commit затрагивает `tools/research/tests/test_validate_route_hydrology_crossings.py`; интеграционная ветка и Draft PR #108/#112 его не содержат. Изменение main не выполнялось этой работой. Перед любым будущим продвижением integration необходимо отдельно оценить этот новый тестовый коммит и актуализировать точку сравнения; автоматически перебазировать ветки нельзя.
 
+
+
+## Дополнительная проверка skill callback session — 22.12.2026
+
+### Найденный дефект
+
+В ветке `fix/mentor-shutdown-thread-guard` @ `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4` повторно прочитаны `MentorListener`, `SkillScrollListener`, `SkillResourceReservation`, `ProfileService` и shutdown порядок в `TherianPlugin`.
+
+В mentor completion callback проверка Player identity применялась к сообщению об успехе, но после неё всё равно выполнялся безусловный `current.closeInventory()`. При disconnect/rejoin это могло закрыть инвентарь новой сессии. В ветках ошибок оба listener проверяли только `current != null` перед сообщением о возврате, хотя фактический refund направлялся старому Player либо в исходную location. Это создавало неверное уведомление для нового подключения.
+
+### Исправление — PR #118
+
+В отдельной ветке `fix/skill-callback-session-isolation` создан helper `SkillCallbackSessionGuard.isCurrentSession(expected, current)`. Он требует ненулевую исходную сессию и сравнивает объекты по identity, не обращаясь к Bukkit.
+
+- `MentorListener`: сообщения об успехе/ошибке и `closeInventory()` разрешены только для исходного Player object.
+- `SkillScrollListener`: сообщения об успехе/ошибке отправляются только исходной сессии; возврат свитка остаётся привязан к исходному Player или исходной Location.
+- Refund/escrow semantics не менялись: сначала определяется результат persistence, а неопределённый результат не возвращается во избежание дублирования изученного навыка.
+- Добавлен `SkillCallbackSessionGuardTest`: тот же объект, новый объект после reconnect, null cases.
+
+Draft PR #118: https://github.com/SupTenno/THERIAN/pull/118. Base — PR #98 HEAD `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`. В PR ровно четыре ожидаемых файла; после изменений все четыре файла перечитаны с GitHub, changed-file list проверен. PR #118 не затрагивает main и integration и не пересекается по файлам с #108/#112. PR остаётся Draft.
+
+### Проверка выполнения
+
+Для head `1b41141547a0b1a66944fd0aecb945cc8c509902` поиск workflow runs вернул пустой список. Следовательно, JUnit, Gradle и Paper runtime не запускались. Результат исходниковой проверки подтверждён повторным чтением; результат исполнения пока неизвестен.
+
+### Следующий участок аудита
+
+Продолжить проверку границ жизненного цикла ProfileService и обработчиков async callbacks, уделив внимание обработке scheduler rejection и гарантированному снятию pending/reservation. Не менять семантику escrow при неизвестном результате сохранения. Отдельно проверить тесты и CI после появления runner.
+
