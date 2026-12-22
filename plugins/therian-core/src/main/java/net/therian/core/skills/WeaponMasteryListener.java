@@ -25,6 +25,7 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class WeaponMasteryListener implements Listener {
@@ -64,14 +65,16 @@ public final class WeaponMasteryListener implements Listener {
         UUID id = player.getUniqueId();
         long session = sessionSequence.incrementAndGet();
         sessions.put(id, session);
-        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
-            if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> {
             if (error != null) {
-                logger.warning("Could not load weapon mastery for " + id + ": " + error.getMessage());
-                return;
+                logger.log(Level.WARNING, "Could not load weapon mastery for " + id, error);
             }
-            mastery.put(id, profile.weaponMastery());
-        }));
+            runOnServer(() -> {
+                if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+                if (error != null || profile == null) return;
+                mastery.put(id, profile.weaponMastery());
+            });
+        });
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -146,16 +149,17 @@ public final class WeaponMasteryListener implements Listener {
         lastGain.put(throttleKey, now);
 
         profiles.addWeaponMastery(
-                hit.playerId(), hit.playerName(), hit.family().id(), 1).whenComplete((updated, error) ->
-                runOnServer(() -> {
-                    if (!Long.valueOf(hit.session()).equals(sessions.get(hit.playerId()))
-                            || Bukkit.getPlayer(hit.playerId()) == null) return;
+                hit.playerId(), hit.playerName(), hit.family().id(), 1).whenComplete((updated, error) -> {
                     if (error != null) {
-                        logger.warning("Could not save weapon mastery for " + hit.playerId() + ": " + error.getMessage());
-                        return;
+                        logger.log(Level.WARNING, "Could not save weapon mastery for " + hit.playerId(), error);
                     }
-                    mastery.put(hit.playerId(), updated.weaponMastery());
-                }));
+                    runOnServer(() -> {
+                        if (!Long.valueOf(hit.session()).equals(sessions.get(hit.playerId()))
+                                || Bukkit.getPlayer(hit.playerId()) == null) return;
+                        if (error != null || updated == null) return;
+                        mastery.put(hit.playerId(), updated.weaponMastery());
+                    });
+                });
     }
 
     private record PendingHit(UUID playerId, String playerName, long session,
