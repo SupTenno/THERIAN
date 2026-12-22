@@ -129,8 +129,14 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
+        int groundY = data.spawnGroundY();
+        int minY = Math.max(world.getMinHeight(), data.minY());
+        int maxY = Math.min(world.getMaxHeight(), data.maxY());
+        if (groundY < minY || (long) groundY + 2L >= maxY) {
+            return null;
+        }
         return new Location(world, data.worldSpawnX() + 0.5,
-                data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
+                groundY + 1.0, data.worldSpawnZ() + 0.5);
     }
 
     private int groundY(int x, int z, int minY, int maxY) {
