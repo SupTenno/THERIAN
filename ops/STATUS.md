@@ -341,3 +341,12 @@ Windows restore останется недоступным до реализац�
 - На не-Linux POSIX создание backup и restore теперь отказывают до создания временных/целевых каталогов: нужная атомарная публикация и quarantine cleanup реализованы только для Linux. README обновлён: Windows допускает verify и prune dry-run, а backup/restore/prune apply отключены; Linux — поддерживаемая платформа destructive операций.
 - Статическая инвентаризация: 211 методов — 154 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого из трёх тестовых модулей нет. Импорты новых тестов и содержимое обновлённых документов перечитаны. Фактический запуск тестов не подтверждён.
 - CI run `51143557255` для code HEAD `6ccf52764c97a57af656c3e19e68e910ec2a94f3` завершился failure на Ubuntu и Windows до первого шага (`steps: []`); checkout, py_compile и unittest не стартовали. Это не результат тестов.
+
+
+## Temporary ZIP content snapshot and quarantine cleanup — code HEAD `35ce1591122806ea83a4bb1a852779f218c7008d`
+
+- Для временного ZIP после записи фиксируется полный snapshot device/inode/size/mtime/ctime. Snapshot повторно сверяется после `verify_archive()` и непосредственно перед публикацией. После создания hard-link конечная запись сверяется по device/inode/size/mtime; ctime не сравнивается после link, поскольку увеличение числа ссылок может менять ctime.
+- `_unlink_owned_temporary_archive_at()` теперь использует атомарное карантинное перемещение и повторную проверку записи вместо check-then-unlink. Для временной hard-link сравниваются device/inode; для проверенных ZIP в prune дополнительно сравниваются size/mtime. При ошибке unlink исходное временное имя восстанавливается; при невозможности возврата имя карантина явно поднимается оператору.
+- Добавлен `test_backup_rejects_same_inode_temp_mutation_at_link_boundary`; также присутствуют тесты подмены временной записи перед карантином, изменения того же inode в prune, ошибки unlink и ошибки возврата из карантина.
+- README дополнен описанием временного quarantine cleanup. Статическая инвентаризация: 212 методов — 155 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри каждого модуля нет. Источники, тесты и документация перечитаны. Фактическое выполнение не подтверждено.
+- Run `51143696201` для предыдущего HEAD завершился failure до первого шага на Ubuntu и Windows (`steps: []`). Для code HEAD `35ce1591122806ea83a4bb1a852779f218c7008d` создан run `51144076837` (queued на момент проверки).
