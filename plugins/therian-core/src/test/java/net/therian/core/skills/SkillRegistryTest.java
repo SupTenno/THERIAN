@@ -65,6 +65,14 @@ class SkillRegistryTest {
     }
 
     @Test
+    void classifiesBowAndCrossbowButNotGenericThrownItems() {
+        assertEquals(WeaponFamily.BOW, WeaponFamily.from(Material.BOW));
+        assertEquals(WeaponFamily.CROSSBOW, WeaponFamily.from(Material.CROSSBOW));
+        assertNull(WeaponFamily.from(Material.SNOWBALL));
+        assertNull(WeaponFamily.from(Material.ENDER_PEARL));
+    }
+
+    @Test
     void doesNotClassifyMiningToolsAsWeaponFamilies() {
         assertNull(WeaponFamily.from(Material.STONE_PICKAXE));
     }
