@@ -1,5 +1,7 @@
 package net.therian.core.skills;
 
+import net.therian.core.storage.StoragePathLocks;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -41,6 +43,7 @@ public final class TrainingTransactionJournal {
      * Persists the initial intent before the caller mutates the inventory.
      */
     public synchronized void create(TrainingTransactionRecord record) throws IOException {
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
         if (record == null) throw new IllegalArgumentException("record cannot be null");
         if (record.state() != TrainingTransactionState.PREPARED) {
             throw new IllegalArgumentException("A new transaction must start in PREPARED");
@@ -50,13 +53,15 @@ public final class TrainingTransactionJournal {
             throw new IOException("Training transaction already exists: " + record.transactionId());
         }
         writeAtomically(record, target, false);
-    }
+    
+        }}
 
     /**
      * Persists exactly one legal state transition. Immutable transaction data
      * and inventory snapshots cannot be replaced by an update.
      */
     public synchronized void update(TrainingTransactionRecord updated) throws IOException {
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
         if (updated == null) throw new IllegalArgumentException("updated record cannot be null");
         if (!validateRootDirectory()) {
             throw new IOException("Training journal directory does not exist: " + directory);
@@ -82,10 +87,12 @@ public final class TrainingTransactionJournal {
             throw new IOException("Invalid training transaction update for " + updated.transactionId(), exception);
         }
         writeAtomically(updated, target, true);
-    }
+    
+        }}
 
     public synchronized Optional<TrainingTransactionRecord> load(UUID playerId, UUID transactionId)
             throws IOException {
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
         if (playerId == null || transactionId == null) {
             throw new IllegalArgumentException("playerId and transactionId are required");
         }
@@ -106,13 +113,15 @@ public final class TrainingTransactionJournal {
                     + transactionId);
         }
         return Optional.of(record);
-    }
+    
+        }}
 
     /**
      * Returns all unresolved records for a player in creation order.
      * RECOVERY_REQUIRED records are intentionally included.
      */
     public synchronized List<TrainingTransactionRecord> findUnresolved(UUID playerId) throws IOException {
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
         if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
         if (!validateRootDirectory()) return List.of();
         Path playerDirectory = playerDirectory(playerId);
@@ -139,7 +148,8 @@ public final class TrainingTransactionJournal {
         result.sort(Comparator.comparingLong(TrainingTransactionRecord::createdAtEpochMillis)
                 .thenComparing(record -> record.transactionId().toString()));
         return List.copyOf(result);
-    }
+    
+        }}
 
     private void writeAtomically(TrainingTransactionRecord record, Path target, boolean replace)
             throws IOException {
