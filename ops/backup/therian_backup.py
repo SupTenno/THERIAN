@@ -2462,13 +2462,14 @@ def _unlink_verified_archive_at(
     if (
         _is_link_or_reparse_point(quarantined)
         or not stat.S_ISREG(quarantined.st_mode)
+        # rename may update ctime on some filesystems; compare the stable
+        # object identity and content-relevant size/mtime captured at verify time.
         or (
             quarantined.st_dev,
             quarantined.st_ino,
             quarantined.st_size,
             quarantined.st_mtime_ns,
-            quarantined.st_ctime_ns,
-        ) != expected_identity
+        ) != expected_identity[:4]
     ):
         restore_original_name(
             "Архив был заменён непосредственно перед карантинным перемещением"
