@@ -66,6 +66,10 @@ def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
 def build_pack(pack_root: Path, output_path: Path) -> tuple[Path, str, int]:
     files = collect_pack_files(pack_root)
     output_path = output_path.resolve()
+    resolved_pack_root = pack_root.resolve()
+    build_root = (resolved_pack_root / "build").resolve()
+    if output_path.is_relative_to(resolved_pack_root) and not output_path.is_relative_to(build_root):
+        raise ValueError("Output inside resource-pack must stay under resource-pack/build")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = output_path.with_name(output_path.name + ".tmp")
 
