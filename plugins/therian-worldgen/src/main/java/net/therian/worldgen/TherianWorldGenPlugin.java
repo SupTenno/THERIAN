@@ -46,8 +46,23 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         generator = new TherianChunkGenerator(data);
     }
 
+    static boolean supportsGeneratorId(String id) {
+        return id == null || id.isBlank() || id.equalsIgnoreCase("continent-01");
+    }
+
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        if (!supportsGeneratorId(id)) {
+            getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
+            return null;
+        }
+        final Path worldFolder;
+        try {
+            worldFolder = resolveWorldFolder(Bukkit.getWorldContainer().toPath(), worldName);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot resolve THERIAN world folder '" + worldName + "'", exception);
+        }
+
         if (generator == null) {
             Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
             try {
@@ -56,25 +71,43 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                 throw new IllegalStateException("Cannot initialize THERIAN world generator", exception);
             }
         }
-        if (id != null && !id.isBlank() && !id.equalsIgnoreCase("continent-01")) {
-            getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
-            return null;
-        }
         try {
-            Path worldContainer = Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
-            Path worldFolder = worldContainer.resolve(worldName).normalize();
-            if (!worldContainer.equals(worldFolder.getParent())) {
-                throw new IOException("World name must resolve to a direct child of the server world container");
-            }
-            if (Files.isSymbolicLink(worldFolder)) {
-                throw new IOException("World folder must not be a symbolic link");
-            }
             Files.createDirectories(worldFolder);
+            TerrainBundlePathSafety.rejectSymbolicLinks(worldFolder);
             TerrainBundlePin.verifyOrCreate(worldFolder, bundleDigest);
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot pin THERIAN terrain bundle for world '" + worldName + "'", exception);
         }
         return generator;
+    }
+
+    static Path resolveWorldFolder(Path worldContainer, String worldName) throws IOException {
+        if (worldContainer == null || worldName == null || worldName.isBlank()) {
+            throw new IOException("World container and world name must be provided");
+        }
+        final Path name;
+        try {
+            name = Path.of(worldName);
+        } catch (java.nio.file.InvalidPathException exception) {
+            throw new IOException("World name is not a valid path component", exception);
+        }
+        if (name.isAbsolute() || name.getNameCount() != 1
+                || !name.getFileName().toString().equals(worldName)) {
+            throw new IOException("World name must be a single direct-child directory name");
+        }
+
+        Path container = worldContainer.toAbsolutePath().normalize();
+        TerrainBundlePathSafety.rejectSymbolicLinks(container);
+        if (!Files.isDirectory(container, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("World container must be an existing regular directory");
+        }
+
+        Path worldFolder = container.resolve(name).normalize();
+        if (!container.equals(worldFolder.getParent())) {
+            throw new IOException("World name must resolve to a direct child of the server world container");
+        }
+        TerrainBundlePathSafety.rejectSymbolicLinks(worldFolder);
+        return worldFolder;
     }
 
     @Override
