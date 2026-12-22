@@ -116,7 +116,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     source = source.resolve(strict=True)
     if not source.is_dir():
         raise BackupError(f"Каталог сервера не найден: {source}")
-    output = output.expanduser().resolve()
+    output = output.expanduser()
+    # Resolve only after rejecting a symlink at the final output component.
+    # Otherwise resolve() would silently redirect the archive to the symlink target.
+    if output.is_symlink():
+        raise BackupError("Путь выходного архива не должен быть символической ссылкой.")
+    output = output.resolve()
     if output == source or source in output.parents:
         raise BackupError("Архив должен находиться вне каталога исходного сервера.")
     if output.exists():
@@ -190,11 +195,16 @@ def _read_manifest(archive: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, 
         raise BackupError("Некорректный список файлов в manifest.")
 
     expected: dict[str, zipfile.ZipInfo] = {}
+    casefolded_paths: set[str] = set()
     for item in files:
         if not isinstance(item, dict):
             raise BackupError("Некорректная запись файла в manifest.")
         relative = _safe_relative_path(item.get("path"))
         key = relative.as_posix()
+        portable_key = key.casefold()
+        if portable_key in casefolded_paths:
+            raise BackupError(f"Пути конфликтуют без учёта регистра: {key}")
+        casefolded_paths.add(portable_key)
         if key in expected or key not in entries:
             raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
         info = entries[key]
