@@ -53,7 +53,11 @@ public final class SkillScrollListener implements Listener {
         UUID playerId = player.getUniqueId();
         if (!pending.add(playerId)) return;
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.warning("Could not read profile for scroll use: " + error.getMessage());
+            }
+            runOnServer(() -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
                 pending.remove(playerId);
@@ -62,7 +66,7 @@ public final class SkillScrollListener implements Listener {
             if (error != null || profile == null
                     || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
                 online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
-                if (error != null) logger.warning("Could not read profile for scroll use: " + error.getMessage());
+
                 pending.remove(playerId);
                 return;
             }
@@ -106,7 +110,8 @@ public final class SkillScrollListener implements Listener {
                             pending.remove(playerId);
                         });
                     });
-        }));
+            });
+        });;
     }
 
     private ItemStack removeOneScroll(Player player, String skillId) {
