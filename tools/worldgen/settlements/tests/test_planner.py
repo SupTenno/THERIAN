@@ -4,7 +4,7 @@ from unittest.mock import patch
 from tools.worldgen.settlements.planner import (
     _plaza_goals, _route_to_public_square, plan_settlement, validate_site_bounds,
 )
-from tools.worldgen.settlements.road_router import RoadRules, find_road_route
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
@@ -68,6 +68,41 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(all(
             max(abs(x), abs(z)) > 9
             for x, z in route.points[:-1]
+        ))
+        self.assertIsNone(failure)
+
+    def test_road_planner_rejects_discontinuous_router_path_and_tries_next_entry(self):
+        terrain = flat_window()
+        start = (24, 0)
+        center = (0, 0)
+        goals = _plaza_goals(center, start)
+        attempted = []
+
+        def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
+            attempted.append(goal)
+            if len(attempted) == 1:
+                return RoadRoute(
+                    points=(route_start, (route_start[0] + 2, route_start[1]), goal),
+                    bridge_cells=(), total_cost=1.0,
+                )
+            return find_road_route(
+                route_start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
+            route, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells=set(), rules=RoadRules(allow_bridges=False),
+                site_radius=48,
+            )
+
+        self.assertEqual(attempted[:2], list(goals[:2]))
+        self.assertIsNotNone(route)
+        self.assertEqual(route.points[0], start)
+        self.assertEqual(route.points[-1], goals[1])
+        self.assertTrue(all(
+            abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
+            for a, b in zip(route.points, route.points[1:])
         ))
         self.assertIsNone(failure)
 
