@@ -50,6 +50,32 @@ def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9
     return min(candidates, key=lambda p: (abs(p[0] - start[0]) + abs(p[1] - start[1]), p))
 
 
+def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> None:
+    """Reject windows that cannot cover the site, its roads, and water-search halo."""
+    if len(bounds) != 4:
+        raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
+    min_x, min_z, max_x, max_z = (int(value) for value in bounds)
+    if min_x >= max_x or min_z >= max_z:
+        raise ValueError("terrain bounds must have positive width and depth")
+
+    cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
+    radius = int(site.get("radius", 48))
+    halo = max(
+        int(site.get("min_water_clearance", 5)),
+        int(site.get("max_water_distance", 0)),
+        int(site.get("max_mill_water_distance", 24))
+        if "watermill_riverside_a" in ARCHETYPES[site["type"]] else 0,
+    )
+    required = (cx - radius - halo, cz - radius - halo,
+                cx + radius + halo + 1, cz + radius + halo + 1)
+    if (min_x > required[0] or min_z > required[1]
+            or max_x < required[2] or max_z < required[3]):
+        raise ValueError(
+            "terrain bounds do not cover the settlement radius and water-search halo; "
+            f"required at least {required}"
+        )
+
+
 def plan_settlement(
     site: Mapping,
     terrain: Mapping[tuple[int, int], TerrainCell],
@@ -227,6 +253,7 @@ def main():
     config = json.loads(args.input.read_text(encoding="utf-8"))
     site = config["site"]
     bounds = tuple(config["bounds"])
+    validate_site_bounds(site, bounds)
     terrain = load_canonical_terrain_cells(
         args.layers, bounds=bounds, origin_x=args.origin_x,
         origin_z=args.origin_z, sea_level=args.sea_level,
