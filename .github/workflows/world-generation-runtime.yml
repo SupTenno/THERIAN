@@ -122,8 +122,12 @@ jobs:
           from pathlib import Path
           plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
           qa = plan["qa"]
+          assert plan["schema_id"] == "therian:settlement-plan"
+          assert plan["schema_version"] == 2
           assert qa["requested"] == 8
+          assert qa["placed"] > 0
           assert qa["placed"] <= qa["requested"]
+          assert all(not placement["bridge_cells"] for placement in plan["placements"])
           assert qa["all_footprints_inside_terrain"] is True
           assert qa["all_footprints_inside_site_radius"] is True
           assert qa["all_placements_non_overlapping"] is True
@@ -199,13 +203,14 @@ jobs:
           (root / "worldedit-bukkit.jar").write_bytes(we_jar)
           print(f"Prepared WorldEdit {we_version.get('version_number')} ({we_sha})")
           PY
-          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics
+          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics plugins/THERIANStructures/plans
           cp "${{ github.workspace }}"/build/structures/*.schem plugins/THERIANStructures/schematics/
+          cp "${{ github.workspace }}/build/settlements/riverside-village-plan.json" plugins/THERIANStructures/plans/riverside-village-plan.json
           cp worldedit-bukkit.jar plugins/worldedit-bukkit.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
-      - name: Start Paper and verify generated spawn, ocean, rivers and lakes
+      - name: Start Paper, verify WorldGen and place the canonical settlement plan
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
@@ -239,8 +244,70 @@ jobs:
             sleep 2
           done
           if [ "$verified" != true ]; then cat paper-worldgen.log; echo "Worldgen verification timeout"; exit 1; fi
+          printf 'therianstructures build therian riverside-village-plan.json\n' >&3
+          settlement_built=false
+          for attempt in $(seq 1 180); do
+            if grep -Fq "Settlement build complete: site=ci_riverside_village" paper-worldgen.log; then settlement_built=true; break; fi
+            if grep -Fq "Settlement build stopped;" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat paper-worldgen.log; exit 1; fi
+            sleep 2
+          done
+          if [ "$settlement_built" != true ]; then cat paper-worldgen.log; echo "Settlement placement timeout"; exit 1; fi
           printf 'stop\n' >&3
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
           grep -F "Worldgen verification passed" paper-worldgen.log
+          grep -F "Settlement build complete: site=ci_riverside_village" paper-worldgen.log
+      - name: Verify saved settlement progress and world region data
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          plan_path = Path("plugins/THERIANStructures/plans/riverside-village-plan.json")
+          progress_path = Path("plugins/THERIANStructures/settlement-progress.yml")
+          plan = json.loads(plan_path.read_text(encoding="utf-8"))
+          progress_text = progress_path.read_text(encoding="utf-8")
+          values = {}
+          for line in progress_text.splitlines():
+              if ":" in line:
+                  key, value = line.split(":", 1)
+                  values[key.strip()] = value.strip()
+          expected_roads = {
+              tuple(point)
+              for placement in plan["placements"]
+              for point in placement["road_connection"]
+          }
+          expected_hash = hashlib.sha256(plan_path.read_bytes()).hexdigest()
+          assert values.get("plan_sha256") == expected_hash
+          assert values.get("complete") == "true"
+          assert values.get("building_in_progress") == "false"
+          assert int(values.get("next_building", "-1")) == plan["qa"]["placed"]
+          assert int(values.get("next_road", "-1")) == len(expected_roads)
+          regions = list(Path("therian/region").glob("*.mca"))
+          assert regions, "Paper did not persist generated settlement chunks"
+          log = Path("paper-worldgen.log").read_text(encoding="utf-8", errors="replace")
+          verified_buildings = log.count("Placed and verified ")
+          assert verified_buildings == plan["qa"]["placed"], (verified_buildings, plan["qa"]["placed"])
+          print(json.dumps({
+              "plan_sha256": expected_hash,
+              "verified_buildings": verified_buildings,
+              "verified_road_cells": len(expected_roads),
+              "saved_region_files": len(regions),
+              "progress": values,
+          }, ensure_ascii=False, indent=2))
+          PY
+      - name: Publish Paper runtime acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: therian-worldgen-settlement-runtime-evidence
+          path: |
+            ${{ runner.temp }}/paper-worldgen.log
+            ${{ runner.temp }}/plugins/THERIANStructures/settlement-progress.yml
+            ${{ github.workspace }}/build/settlements/riverside-village-plan.json
+          if-no-files-found: warn
+          retention-days: 14
