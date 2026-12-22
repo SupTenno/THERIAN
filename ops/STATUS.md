@@ -15,8 +15,10 @@
   - ожидание Core profile barrier;
   - snapshot через настроенную команду filesystem provider;
   - архивирование неизменяемого snapshot;
-  - ZIP/manifest verification;
+  - обязательная проверка read-only filesystem snapshot (в Btrfs example — `btrfs property get -ts SNAPSHOT ro`);
+  - ZIP/manifest verification и SHA-256;
   - remote upload через `rclone`;
+  - обратное скачивание загруженного архива во временный каталог, повторная ZIP verification и сравнение SHA-256;
   - локальная и удалённая ротация по количеству архивов.
 - Core `ProfileService.beginBackupBarrier()`: блокирует новые profile operations, ждёт сериализованную очередь, сохраняет cache и возвращает AutoCloseable token.
 - Команды `/therian backup begin|status|end` для RCON-управления profile barrier.
@@ -33,7 +35,7 @@
 
 ### Тесты и документация
 - Добавлены unit tests для profile backup barrier, snapshot command rendering, barrier polling, monitor parsing, error log offsets и restore drill staging settings.
-- Добавлены Linux systemd templates и примеры конфигурации.
+- Добавлены Linux systemd templates и примеры конфигурации; пример live backup рассчитан на Btrfs + rclone remote, другие filesystem требуют отдельного snapshot adapter.
 - Все секреты вынесены в environment/rclone config вне репозитория.
 
 ## Что не подтверждено
@@ -41,7 +43,7 @@
 - Live backup не запускался на целевом Paper server.
 - Btrfs snapshot не проверен на реальной файловой системе; Btrfs — только пример backend.
 - RCON-команды и ответ Paper 1.21.11 не проверены на целевой сборке.
-- Remote rclone destination не настроен; реальная загрузка и удалённая ротация не выполнены.
+- Remote rclone destination не настроен; реальная загрузка, обратное скачивание, SHA-256 сравнение и удалённая ротация не выполнены.
 - Не проведён restore drill на отдельном реальном Paper 1.21.11 staging.
 - Monitor не подключался к реальному RCON/Paper PID/log.
 - Webhook endpoint не настроен и не проверен.
