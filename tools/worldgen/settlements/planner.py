@@ -188,6 +188,16 @@ def plan_settlement(
                     "water_distance": assessment.water_distance,
                 },
                 "road_connection": [list(p) for p in route.points],
+                "road_elevations": [
+                    [
+                        px,
+                        pz,
+                        terrain[(px, pz)].water_surface
+                        if terrain[(px, pz)].water_surface is not None
+                        else terrain[(px, pz)].height,
+                    ]
+                    for px, pz in route.points
+                ],
                 "bridge_cells": [list(p) for p in route.bridge_cells],
             }
             occupied.update(cells)
