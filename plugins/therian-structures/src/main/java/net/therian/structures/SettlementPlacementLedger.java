@@ -139,6 +139,11 @@ final class SettlementPlacementLedger {
         byte[] bytes;
         try (FileChannel channel = FileChannel.open(path,
                 StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            BasicFileAttributes opened = Files.readAttributes(
+                    path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!sameFile(attributes, opened) || channel.size() != opened.size()) {
+                throw new IOException("Журнал размещения изменился во время открытия.");
+            }
             ByteBuffer buffer = ByteBuffer.allocate(MAX_RECORD_BYTES + 1);
             while (buffer.hasRemaining() && channel.read(buffer) != -1) {
                 // Read only enough to prove that the ledger record is within its size limit.
@@ -147,6 +152,12 @@ final class SettlementPlacementLedger {
                 throw new IOException("Размер журнала размещения превышает допустимый предел.");
             }
             bytes = Arrays.copyOf(buffer.array(), buffer.position());
+            BasicFileAttributes after = Files.readAttributes(
+                    path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!sameFile(opened, after) || channel.size() != opened.size()
+                    || bytes.length != opened.size()) {
+                throw new IOException("Журнал размещения изменился во время чтения.");
+            }
         }
         List<String> lines = new String(bytes, StandardCharsets.UTF_8).lines().toList();
         if (lines.size() != 5 || !"THERIAN_PLACEMENT_LEDGER=1".equals(lines.get(0))
@@ -172,6 +183,21 @@ final class SettlementPlacementLedger {
             throw new IOException("Журнал размещения содержит некорректные поля: "
                     + path.getFileName(), exception);
         }
+    }
+
+    private static boolean sameFile(BasicFileAttributes expected, BasicFileAttributes actual) {
+        if (!actual.isRegularFile()
+                || expected.size() != actual.size()
+                || !expected.lastModifiedTime().equals(actual.lastModifiedTime())) {
+            return false;
+        }
+        Object expectedKey = expected.fileKey();
+        Object actualKey = actual.fileKey();
+        if (expectedKey != null || actualKey != null) {
+            return Objects.equals(expectedKey, actualKey);
+        }
+        // Providers may not expose file keys. Creation time is the available fallback.
+        return expected.creationTime().equals(actual.creationTime());
     }
 
     private static byte[] encode(Entry entry) {
