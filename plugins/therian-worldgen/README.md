@@ -213,3 +213,9 @@ non-symlink world container and creates only the one direct-child directory.
 This helper is covered by tests for symlinked parents, regular-file targets and
 concurrent creation; it does not recursively create or repair the server's
 world container.
+
+
+The Java checksum-sidecar reader accepts only one matching SHA-256 filename
+line and rejects sidecars larger than 256 bytes before parsing. Regression
+tests cover oversized files and appended lines, in addition to missing,
+malformed, mismatched-filename and symbolic-link sidecars.
