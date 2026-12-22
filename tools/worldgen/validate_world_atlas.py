@@ -11,6 +11,7 @@ validate game balance, Minecraft terrain, polygon topology, or world generation.
 from __future__ import annotations
 import argparse
 import json
+import math
 from pathlib import Path
 
 MIN_COORD = 0
@@ -19,19 +20,20 @@ MAX_COORD = 1200
 def walk_positions(value):
     if not isinstance(value, list):
         return
-    if len(value) >= 2 and all(isinstance(v, (int, float)) for v in value[:2]):
+    if (len(value) >= 2 and all(
+            isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+            for v in value[:2]
+    )):
         yield value[0], value[1]
         return
     for child in value:
         yield from walk_positions(child)
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("atlas", type=Path)
-    parser.add_argument("--svg", type=Path)
-    args = parser.parse_args()
-    data = json.loads(args.atlas.read_text(encoding="utf-8"))
+
+def validate(data):
     errors, warnings = [], []
+    if not isinstance(data, dict):
+        return ["Root must be a JSON object"], warnings
     if data.get("type") != "FeatureCollection":
         errors.append("Root type must be FeatureCollection")
     features = data.get("features")
@@ -40,25 +42,46 @@ def main():
         features = []
     seen = set()
     for index, feature in enumerate(features):
-        props = feature.get("properties") or {}
+        if not isinstance(feature, dict):
+            errors.append(f"Feature {index}: must be an object")
+            continue
+        props = feature.get("properties")
+        if not isinstance(props, dict):
+            errors.append(f"Feature {index}: properties must be an object")
+            props = {}
         fid = props.get("id")
-        if not fid:
-            errors.append(f"Feature {index}: missing properties.id")
+        if not isinstance(fid, str) or not fid.strip():
+            errors.append(f"Feature {index}: missing non-empty properties.id")
+            fid = str(index)
         elif fid in seen:
             errors.append(f"Feature {index}: duplicate id {fid}")
         else:
             seen.add(fid)
-        geometry = feature.get("geometry") or {}
-        if geometry.get("type") not in {"Point", "LineString", "Polygon", "MultiLineString", "MultiPolygon"}:
-            errors.append(f"{fid or index}: unsupported geometry type")
+        geometry = feature.get("geometry")
+        if not isinstance(geometry, dict):
+            errors.append(f"{fid}: geometry must be an object")
+            continue
+        kind = geometry.get("type")
+        if kind not in {"Point", "LineString", "Polygon", "MultiLineString", "MultiPolygon"}:
+            errors.append(f"{fid}: unsupported geometry type")
         positions = list(walk_positions(geometry.get("coordinates")))
         if not positions:
-            errors.append(f"{fid or index}: no coordinate pairs")
+            errors.append(f"{fid}: no valid finite coordinate pairs")
         for x, z in positions:
             if not (MIN_COORD <= x <= MAX_COORD and MIN_COORD <= z <= MAX_COORD):
-                errors.append(f"{fid or index}: coordinate outside local 0..1200 bounds: {(x, z)}")
+                errors.append(f"{fid}: coordinate outside local 0..1200 bounds: {(x, z)}")
         if props.get("status") in {"approved", "implemented"}:
             warnings.append(f"{fid}: approved/implemented status requires external evidence")
+    return errors, warnings
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("atlas", type=Path)
+    parser.add_argument("--svg", type=Path)
+    args = parser.parse_args()
+    data = json.loads(args.atlas.read_text(encoding="utf-8"))
+    errors, warnings = validate(data)
+    features = data.get("features", []) if isinstance(data, dict) and isinstance(data.get("features"), list) else []
     print(f"Features: {len(features)}")
     print(f"Unique IDs: {len(seen)}")
     print(f"Errors: {len(errors)}")
@@ -66,7 +89,7 @@ def main():
         print("ERROR:", item)
     for item in warnings:
         print("WARNING:", item)
-    if args.svg:
+    if args.svg and not errors:
         parts = [
             '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">',
             '<rect width="1200" height="1200" fill="#d9eaf0"/>',
