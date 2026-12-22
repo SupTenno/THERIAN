@@ -151,7 +151,7 @@ public final class ProfileService implements AutoCloseable {
         if (state(playerId) == ProfileState.READY) {
             states.put(playerId, ProfileState.LOADING);
         }
-        return runAsync(() -> {
+        CompletableFuture<Void> future = runAsync(() -> {
             PlayerProfile profile = cache.remove(playerId);
             if (profile == null) {
                 states.put(playerId, ProfileState.NOT_LOADED);
@@ -166,6 +166,12 @@ public final class ProfileService implements AutoCloseable {
                 throw failure("Could not save profile while unloading " + playerId, exception);
             }
         });
+        future.whenComplete((unused, error) -> {
+            if (error != null && state(playerId) == ProfileState.LOADING) {
+                states.put(playerId, ProfileState.READY);
+            }
+        });
+        return future;
     }
 
     /**
