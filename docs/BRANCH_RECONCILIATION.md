@@ -56,3 +56,24 @@ Workflow связывает plan с точным terrain bundle SHA, прове�
 ## Последнее расширение интеграции
 
 В `integration/repository-stabilization` портированы WorldGen integrity/pin changes (#77/#86/#88), road endpoint contract (#79), alternate plaza entrances (#84) и strict planner input validation (#87). Исходные ветки и PR не изменялись. Портирование подтверждено чтением содержимого GitHub и commit SHA; запуск unit tests/Paper ещё ожидает доступного Actions runner.
+
+
+## Portирование settlement runtime v2 в общую интеграционную ветку — 2026-12-22
+
+Отдельная ветка `integration/settlement-runtime-v2` и её Draft PR #93 оставлены нетронутыми. Их runtime-цепочка PR #40 → #61 → #62 → #64 → #65 → #67 → #70 → #73 → #79 → #81 → #84 → #87 → #90 изучена и последовательно перенесена в `integration/repository-stabilization`.
+
+Перенесены:
+- bounded no-follow schematic reader `SchematicFiles` с лимитом 32 MiB compressed, 8 MiB decompressed на схему и 32 MiB cumulative per build;
+- безопасная фильтрация списка схем, проверка корневых директорий и запрет symlink для schematic/plan paths;
+- fail-closed checkpoint classes `SettlementCheckpointFile` и `SettlementProgressRecord`, bounded no-follow чтение плана/checkpoint и atomic checkpoint replacement;
+- reuse clipboard per unique schematic, полный Bukkit BlockData verification, запрет entity paste и bounded scheduled placement;
+- road contract, strict planner integer validation, альтернативные входы площади и запрет мостов;
+- PR #94: резервирование всего внутреннего квадрата площади, чтобы дороги подходили только снаружи и завершались в выбранной perimeter cell.
+
+В общей ветке сохранены дополнительные проверки, которых не было в исходной runtime-ветке: `schema_id`, `site_radius` 12–512, независимая проверка радиуса каждого footprint/road cell и запрет пересечения дорог с footprints на стороне Paper runtime.
+
+WorldGen-файлы из этой runtime-ветки не копировались поверх уже интегрированной более строгой реализации. В общей ветке оставлены bounded bundle reader, checksum sidecar и per-world bundle pin из PR #77/#86/#88; это предотвращает смешивание чанков разных версий terrain bundle.
+
+PR #95 (общий Bukkit thread guard) пока не переносился: его diff зависит от более широкой Core/skills/profile UI цепочки, которой в текущей интеграционной ветке ещё нет. Частичный перенос helper без всей цепочки создал бы несовместимые ссылки и не дал бы полного доказательства. Сначала нужно интегрировать Core progression chain и затем перенести единый guard целиком.
+
+Ни один исходный PR или чужая ветка не переписывались. Перенос кода не равен прохождению тестов: GitHub Actions по-прежнему не назначает runner, а Paper runtime и визуальная приёмка остаются pending.
