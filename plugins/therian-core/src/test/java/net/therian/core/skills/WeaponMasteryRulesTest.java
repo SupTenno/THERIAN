@@ -20,4 +20,16 @@ class WeaponMasteryRulesTest {
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.damageMultiplier(101));
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.masteryFromHit(1, -1));
     }
+    @Test void cancelledHitDoesNotAwardMastery() {
+        assertFalse(WeaponMasteryRules.isSuccessfulHit(true, 4.0));
+    }
+    @Test void zeroOrNonFiniteFinalDamageDoesNotAwardMastery() {
+        assertFalse(WeaponMasteryRules.isSuccessfulHit(false, 0.0));
+        assertFalse(WeaponMasteryRules.isSuccessfulHit(false, -1.0));
+        assertFalse(WeaponMasteryRules.isSuccessfulHit(false, Double.NaN));
+        assertFalse(WeaponMasteryRules.isSuccessfulHit(false, Double.POSITIVE_INFINITY));
+    }
+    @Test void positiveFiniteFinalDamageAwardsMastery() {
+        assertTrue(WeaponMasteryRules.isSuccessfulHit(false, 0.5));
+    }
 }
