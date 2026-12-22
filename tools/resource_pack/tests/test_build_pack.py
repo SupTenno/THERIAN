@@ -95,6 +95,53 @@ class BuildPackTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "resource-pack/build"):
                 build_pack(pack_root, output)
 
+    def test_rejects_symlinked_assets_namespace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = root / "resource-pack"
+            assets_root = pack_root / "assets"
+            assets_root.mkdir(parents=True)
+            external_namespace = root / "external-therian"
+            external_namespace.mkdir()
+            (external_namespace / "outside.txt").write_text("outside", encoding="utf-8")
+            (assets_root / "therian").symlink_to(external_namespace, target_is_directory=True)
+            (pack_root / "pack.mcmeta").write_text(
+                json.dumps({
+                    "pack": {
+                        "description": "Symlink test",
+                        "min_format": [75, 0],
+                        "max_format": [75, 0],
+                    }
+                }),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "Symbolic links"):
+                collect_pack_files(pack_root)
+
+    def test_rejects_symlinked_assets_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = root / "resource-pack"
+            external_assets = root / "external-assets"
+            (external_assets / "therian").mkdir(parents=True)
+            (external_assets / "therian" / "outside.txt").write_text("outside", encoding="utf-8")
+            (pack_root).mkdir()
+            (pack_root / "assets").symlink_to(external_assets, target_is_directory=True)
+            (pack_root / "pack.mcmeta").write_text(
+                json.dumps({
+                    "pack": {
+                        "description": "Symlink test",
+                        "min_format": [75, 0],
+                        "max_format": [75, 0],
+                    }
+                }),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(ValueError, "Symbolic links"):
+                collect_pack_files(pack_root)
+
 
 if __name__ == "__main__":
     unittest.main()
