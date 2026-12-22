@@ -92,6 +92,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     centerline = _require_array(data, "river_centerline", shape, "biu").astype(bool)
     accumulation = _require_array(data, "flow_accumulation", shape, "iu").astype(np.uint32)
 
+    if land[0].any() or land[-1].any() or land[:, 0].any() or land[:, -1].any():
+        raise ValueError("Continent outline must leave an ocean border on all four raster edges")
     if np.any(river & ~land) or np.any(lake & ~land) or np.any(trees & ~land):
         raise ValueError("River, lake and tree masks must be contained by land")
     if np.any(river & lake) or np.any((river | lake) & trees):
