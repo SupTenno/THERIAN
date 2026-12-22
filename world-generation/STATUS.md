@@ -1264,3 +1264,11 @@ Actions run `51137173343` для предыдущего HEAD завершилс�
 логов (`steps=null`, `logs_url=null`). Поэтому контрольный расчёт и
 статическая сверка не заменяют полный unittest suite. Python tests, Gradle,
 Paper 1.21.11 и визуальная проверка мира всё ещё не подтверждены.
+
+Финальная статическая сверка этого этапа: exporter suite содержит 57
+уникальных тестовых методов без дубликатов; два river-mask regression tests
+присутствуют; проверка подключена к `build_cells`, bundle metadata и
+acceptance runner. README и PR #17 описывают то же ограничение. Actions run
+`51137413999` для HEAD `a32d343c` также завершился без выполнения job steps
+и логов (`steps=null`, `logs_url=null`). Следовательно, ни этот этап, ни
+предыдущие изменения нельзя считать прошедшими полный Python/Java/Paper CI.
