@@ -164,6 +164,7 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
     for z0, x0 in starts:
         z, x = int(z0), int(x0)
         coords = [[x, z]]
+        end_type = "outlet"
         steps = 0
         while steps < h * w:
             steps += 1
@@ -173,9 +174,14 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
             z, x = divmod(downstream, w)
             if not land[z, x]:
                 coords.append([x, z])
+                end_type = "water"
                 break
             coords.append([x, z])
-            if not stream[z, x] or upstream_count[z, x] != 1:
+            if not stream[z, x]:
+                end_type = "non_stream"
+                break
+            if upstream_count[z, x] != 1:
+                end_type = "confluence"
                 break
 
         # GeoJSON LineStrings need at least two coordinates. Keeping short
@@ -189,6 +195,7 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                     "class": "major" if peak >= major_threshold else "tributary",
                     "peak_accumulation_cells": peak,
                     "confidence": "derived_from_surface",
+                    "end_type": end_type,
                 },
                 "geometry": {"type": "LineString", "coordinates": coords},
             })
@@ -303,12 +310,20 @@ def main():
         and np.all(coast[outlet_mask])
         and parent_order_valid
     )
-    river_mouths_reach_coast=bool(river_features) and all(
+    terminal_river_segments=[
+        feature for feature in river_features
+        if feature["properties"].get("end_type") == "outlet"
+    ]
+    river_segments_end_at_valid_nodes=all(
+        feature["properties"].get("end_type") in {"confluence", "outlet"}
+        for feature in river_features
+    )
+    river_mouths_reach_coast=bool(terminal_river_segments) and all(
         coast[int(round(feature["geometry"]["coordinates"][-1][1])),
               int(round(feature["geometry"]["coordinates"][-1][0]))]
         and parent[int(round(feature["geometry"]["coordinates"][-1][1])),
                    int(round(feature["geometry"]["coordinates"][-1][0]))] < 0
-        for feature in river_features
+        for feature in terminal_river_segments
     )
     uphill_violations=0
     for idx in order:
@@ -327,6 +342,7 @@ def main():
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
         "river_mouths_reach_coast":river_mouths_reach_coast,
+        "river_segments_end_at_valid_nodes":river_segments_end_at_valid_nodes,
         "all_land_cells_have_drainage":all_land_have_drainage,
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
                     "land_share":float(np.mean(region_ids[land]==i))} for i,r in enumerate(REGIONS)],
