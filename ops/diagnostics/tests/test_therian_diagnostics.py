@@ -106,6 +106,118 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn(str(server), json.dumps(report))
         self.assertNotIn("readme.txt", json.dumps(report))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative inventory is required")
+    def test_plugin_inventory_rejects_plugins_symlink_swapped_before_open(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"local-plugin")
+        external = self.root / "external-plugins-before-open"
+        external.mkdir()
+        external_jar = external / "External.jar"
+        external_jar.write_bytes(b"external-plugin")
+        moved_plugins = server / "plugins-original"
+        original_open = os.open
+        replaced = False
+
+        def replace_plugins_before_open(path, flags, *args, **kwargs):
+            nonlocal replaced
+            if path == "plugins" and kwargs.get("dir_fd") is not None and not replaced:
+                replaced = True
+                plugins.rename(moved_plugins)
+                plugins.symlink_to(external, target_is_directory=True)
+            return original_open(path, flags, *args, **kwargs)
+
+        with patch("therian_diagnostics.os.open", side_effect=replace_plugins_before_open):
+            with self.assertRaisesRegex(DiagnosticsError, "Не удалось безопасно открыть каталог plugins"):
+                collect_report(server)
+
+        self.assertTrue(replaced)
+        self.assertTrue(external_jar.is_file())
+        self.assertTrue((moved_plugins / "THERIAN-Core.jar").is_file())
+        self.assertTrue(plugins.is_symlink())
+        plugins.unlink()
+        shutil.rmtree(moved_plugins)
+        shutil.rmtree(external)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative inventory is required")
+    def test_plugin_inventory_rejects_jar_replaced_with_symlink_after_listing(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        jar = plugins / "THERIAN-Core.jar"
+        jar.write_bytes(b"local-plugin")
+        external_jar = self.root / "external-plugin-after-listing.jar"
+        external_jar.write_bytes(b"external-plugin")
+        displaced = self.root / "original-plugin-jar"
+        original_stat = os.stat
+        replaced = False
+
+        def replace_jar_before_descriptor_stat(path, *args, **kwargs):
+            nonlocal replaced
+            if path == jar.name and kwargs.get("dir_fd") is not None and not replaced:
+                replaced = True
+                jar.rename(displaced)
+                jar.symlink_to(external_jar)
+            return original_stat(path, *args, **kwargs)
+
+        with patch("therian_diagnostics.os.stat", side_effect=replace_jar_before_descriptor_stat):
+            with self.assertRaisesRegex(DiagnosticsError, "Неподдерживаемая запись в каталоге plugins"):
+                collect_report(server)
+
+        self.assertTrue(replaced)
+        self.assertTrue(jar.is_symlink())
+        self.assertEqual(external_jar.read_bytes(), b"external-plugin")
+        self.assertEqual(displaced.read_bytes(), b"local-plugin")
+        jar.unlink()
+        displaced.unlink()
+        external_jar.unlink()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative inventory is required")
+    def test_plugin_inventory_detects_plugins_path_replaced_after_directory_open(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"local-plugin")
+        external = self.root / "external-plugins-after-open"
+        external.mkdir()
+        (external / "External.jar").write_bytes(b"external-plugin")
+        moved_plugins = server / "plugins-original-after-open"
+        original_open = os.open
+        original_scandir = os.scandir
+        plugins_descriptors = set()
+        replaced = False
+
+        def record_plugins_descriptor(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if path == "plugins" and kwargs.get("dir_fd") is not None:
+                plugins_descriptors.add(descriptor)
+            return descriptor
+
+        def replace_path_before_scandir(path):
+            nonlocal replaced
+            if isinstance(path, int) and path in plugins_descriptors and not replaced:
+                replaced = True
+                plugins.rename(moved_plugins)
+                plugins.symlink_to(external, target_is_directory=True)
+            return original_scandir(path)
+
+        with patch("therian_diagnostics.os.open", side_effect=record_plugins_descriptor):
+            with patch("therian_diagnostics.os.scandir", side_effect=replace_path_before_scandir):
+                with self.assertRaisesRegex(
+                    DiagnosticsError, "Каталог plugins был заменён во время инвентаризации"
+                ):
+                    collect_report(server)
+
+        self.assertTrue(replaced)
+        self.assertTrue(plugins.is_symlink())
+        self.assertTrue((moved_plugins / "THERIAN-Core.jar").is_file())
+        self.assertTrue((external / "External.jar").is_file())
+        plugins.unlink()
+        shutil.rmtree(moved_plugins)
+        shutil.rmtree(external)
+
+    @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
     def test_detects_plugin_directory_created_after_initial_missing_check(self):
         server = self.root / "server"
         server.mkdir()
@@ -129,6 +241,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(created)
         self.assertTrue((plugins / "THERIAN-Core.jar").is_file())
 
+    @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
     def test_detects_plugin_jar_modified_during_inventory(self):
         server = self.root / "server"
         plugins = server / "plugins"
@@ -167,6 +280,7 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaises(DiagnosticsError):
             collect_report(server)
 
+    @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
     def test_detects_plugin_directory_replacement_during_inventory(self):
         server = self.root / "server"
         plugins = server / "plugins"
