@@ -171,6 +171,7 @@ def plan(site):
        "terrain_samples_used":len(samples),"needs_world_runtime_validation":True}}
 
 def main():
+    print("WARNING: legacy sampled planner; use tools.worldgen.settlements.planner for canonical plans.", file=sys.stderr)
     ap=argparse.ArgumentParser()
     ap.add_argument("--input",type=Path,required=True)
     ap.add_argument("--output",type=Path,required=True)
