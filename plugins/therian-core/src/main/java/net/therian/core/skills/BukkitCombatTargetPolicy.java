@@ -2,7 +2,7 @@ package net.therian.core.skills;
 
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
-import org.bukkit.entity.Monster;
+import org.bukkit.entity.Enemy;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 
@@ -22,7 +22,7 @@ public final class BukkitCombatTargetPolicy {
         if (entity == null) return CombatTargetPolicy.Category.UNKNOWN;
         if (entity instanceof Player) return CombatTargetPolicy.Category.PLAYER;
         if (entity instanceof Tameable) return CombatTargetPolicy.Category.TAMEABLE;
-        if (entity instanceof Monster) return CombatTargetPolicy.Category.HOSTILE_MOB;
+        if (entity instanceof Enemy) return CombatTargetPolicy.Category.HOSTILE_MOB;
         if (entity instanceof LivingEntity) return CombatTargetPolicy.Category.PASSIVE_OR_NEUTRAL;
         return CombatTargetPolicy.Category.NON_LIVING;
     }
