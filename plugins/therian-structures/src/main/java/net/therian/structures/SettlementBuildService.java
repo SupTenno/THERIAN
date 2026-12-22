@@ -442,9 +442,14 @@ final class SettlementBuildService {
                 }
                 if (index > 0) {
                     JsonArray previousCoords = route.get(index - 1).getAsJsonArray();
+                    JsonArray previousElevation = elevations.get(index - 1).getAsJsonArray();
                     long distance = Math.abs((long) x - integer(previousCoords, 0))
                             + Math.abs((long) z - integer(previousCoords, 1));
                     if (distance != 1) throw new IllegalArgumentException("Дорожный маршрут должен состоять из соседних клеток.");
+                    long grade = Math.abs((long) surfaceY - integer(previousElevation, 2));
+                    if (grade > 1L) {
+                        throw new IllegalArgumentException("Перепад высоты между соседними дорожными клетками не должен превышать 1 блок.");
+                    }
                 }
                 RoadPoint point = new RoadPoint(x, z, surfaceY, false);
                 RoadPoint previous = roads.putIfAbsent(key(x, z), point);
