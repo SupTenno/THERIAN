@@ -127,6 +127,11 @@ class DirectedTradeFlowTests(unittest.TestCase):
         self.assertEqual(0, result["edge_disjoint_path_count"])
         self.assertEqual([], result["minimum_cut_edge_ids"])
 
+    def test_same_source_and_target_does_not_loop(self):
+        data = network(["A"], [])
+        result = analyze(data, "A", "A")
+        self.assertTrue(result["target_reachable"])
+        self.assertEqual(0, result["edge_disjoint_path_count"])
     def test_missing_optional_input_is_warning(self):
         result = analyze()
         self.assertTrue(result["warnings"])
