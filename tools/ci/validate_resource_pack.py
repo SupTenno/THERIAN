@@ -55,21 +55,34 @@ def main() -> int:
         return 1
 
     invalid_paths = []
+    invalid_json = []
     for path in assets_root.rglob("*"):
+        if path.is_symlink():
+            invalid_paths.append(path.relative_to(assets_root).as_posix() + " (symbolic link)")
+            continue
         if not path.is_file() or path.name == ".gitkeep":
             continue
         relative = path.relative_to(assets_root).as_posix()
         if not SAFE_PATH.fullmatch(relative):
             invalid_paths.append(relative)
+        if path.suffix.lower() in {".json", ".mcmeta"}:
+            try:
+                json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+                invalid_json.append(f"{relative}: {exc}")
 
     if invalid_paths:
         print("Invalid resource paths (use lowercase ASCII, digits, '.', '_' or '-'): ")
         print("\n".join(invalid_paths))
         return 1
+    if invalid_json:
+        print("Invalid JSON resource files:")
+        print("\n".join(invalid_json))
+        return 1
 
     real_assets = [
         path for path in assets_root.rglob("*")
-        if path.is_file() and path.name != ".gitkeep"
+        if path.is_file() and not path.is_symlink() and path.name != ".gitkeep"
     ]
     print("Resource-pack metadata valid for Minecraft Java 1.21.11 (format 75.0).")
     if not real_assets:
