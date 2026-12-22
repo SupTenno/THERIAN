@@ -201,6 +201,16 @@ class RouteCompletenessTests(unittest.TestCase):
 
 
 
+    def test_ordered_region_features_follow_shared_region_ids(self):
+        from build_spatial_annotations import ordered_region_features
+        from region_contract import REGION_IDS
+        features = {
+            rid: {"properties": {"id": rid}}
+            for rid in reversed(REGION_IDS)
+        }
+        ordered = ordered_region_features(features)
+        self.assertEqual([feature["properties"]["id"] for feature in ordered], list(REGION_IDS))
+
 class SpatialProvenanceTests(unittest.TestCase):
     def test_matching_heightmap_and_atlas_hashes_are_accepted(self):
         import tempfile
