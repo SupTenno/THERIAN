@@ -91,7 +91,7 @@ PR #148–#152 образуют линейную цепочку на отдел�
 
 - Run `51015812785` подтвердил отказ GitHub artifact upload: `Artifact storage quota has been hit`. В PR #153 загрузка schematics и test-world переведена в best-effort. `continue-on-error` применяется только к upload-artifact; compile, JUnit, terrain QA и Paper assertions остаются обязательными.
 - Несколько последних jobs в независимых workflows завершаются до первого шага: `runner_id=0`, пустой `steps`, отсутствуют логи. Это не свидетельство ошибки кода. GitHub Status page на момент проверки показывала operational: https://www.githubstatus.com/. Точная причина назначения runner недоступна в job logs; владельцу репозитория нужно проверить Actions usage/billing limits и job annotations.
-- Staging PR #173: последний полный набор runs на code HEAD `68b0654e` — `51155126770` (Core smoke), `51155126607` (combined Core + WorldGen Paper runtime) и `51155126611` (repository quality); все завершились до первого шага с `runner_id=0`, `steps=[]`, без логов. После doc-only обновлений HEAD переместился на `7e255e14`; repository-quality run `51154964192` также завершился с `runner_id=0`, `steps=[]`. До восстановления runner allocation текущий staging не имеет подтверждённых Gradle/JUnit/Paper результатов.
+- Staging PR #173: текущий HEAD `9dccba1db5d3869c8fbbdb8bed9d0dec084a660d`. Последний полный набор runs — `51155269657` (Core smoke), `51155269701` (combined Core + WorldGen Paper runtime) и `51155270017` (repository quality). Все три jobs завершились до первого шага с `runner_id=0`, `steps=[]`, без логов. Это подтверждает, что на текущем HEAD CI всё ещё не дошёл до выполнения кода; Gradle/JUnit/Paper проверки не подтверждены.
 
 ## 5. Core и WorldGen: согласованная граница
 
