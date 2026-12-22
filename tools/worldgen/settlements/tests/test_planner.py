@@ -62,6 +62,15 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "water-search halo"):
             validate_site_bounds(site, (550, 550, 650, 650))
 
+    def test_bounds_validation_rejects_negative_water_distances(self):
+        site = {
+            "id": "invalid_water_site", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 24,
+            "min_water_clearance": -1,
+        }
+        with self.assertRaisesRegex(ValueError, "water distances"):
+            validate_site_bounds(site, (-40, -40, 41, 41))
+
     def test_bounds_validation_rejects_unknown_settlement_type(self):
         site = {
             "id": "invalid_site", "type": "unknown_type",
