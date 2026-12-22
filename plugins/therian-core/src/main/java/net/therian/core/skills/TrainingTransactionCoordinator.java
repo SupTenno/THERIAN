@@ -111,6 +111,9 @@ public final class TrainingTransactionCoordinator implements Listener {
 
         CompletableFuture<Outcome> flow = journal.create(prepared)
                 .thenCompose(ignored -> onServer(playerId, current -> {
+                    // Do not let a delayed PREPARED callback spend resources from a
+                    // new login session after the initiating player disconnected.
+                    if (current != player) throw new PlayerUnavailableException();
                     if (!reservation.matchesBefore(current.getInventory().getStorageContents())) {
                         return ReservationResult.NOT_RESERVED;
                     }
