@@ -684,6 +684,62 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(len(leftovers), 1)
         original_unlink(leftovers[0])
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
+    def test_source_directory_cleanup_attempts_root_close_after_child_close_error(self):
+        import therian_backup
+
+        source = self.root / "source-close-error"
+        (source / "a" / "b").mkdir(parents=True)
+        source_info = source.stat()
+        a_info = (source / "a").stat()
+        b_info = (source / "a" / "b").stat()
+        original_open = os.open
+        original_close = os.close
+        original_fstat = os.fstat
+        descriptors = {}
+        close_attempts = []
+
+        def capture_open(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            parent_fd = kwargs.get("dir_fd")
+            if Path(path) == source and parent_fd is None:
+                descriptors["root"] = descriptor
+            elif path == "a" and parent_fd == descriptors.get("root"):
+                descriptors["a"] = descriptor
+            elif path == "b" and parent_fd == descriptors.get("a"):
+                descriptors["b"] = descriptor
+            return descriptor
+
+        def close_child_then_report_error(descriptor):
+            close_attempts.append(descriptor)
+            original_close(descriptor)
+            if descriptor == descriptors.get("b"):
+                raise OSError("simulated source child descriptor close failure")
+
+        directory_identities = {
+            "a": (a_info.st_dev, a_info.st_ino),
+            "a/b": (b_info.st_dev, b_info.st_ino),
+        }
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            with patch("therian_backup.os.close", side_effect=close_child_then_report_error):
+                with self.assertRaisesRegex(
+                    BackupError, "Не удалось закрыть дескрипторы исходного каталога"
+                ):
+                    therian_backup._source_directory_info_from_root(
+                        source,
+                        (source_info.st_dev, source_info.st_ino),
+                        "a/b",
+                        directory_identities,
+                    )
+
+        self.assertEqual(set(descriptors), {"root", "a", "b"})
+        self.assertEqual(close_attempts.count(descriptors["a"]), 1)
+        self.assertEqual(close_attempts.count(descriptors["b"]), 1)
+        self.assertEqual(close_attempts.count(descriptors["root"]), 1)
+        for key in ("root", "a", "b"):
+            with self.subTest(descriptor=key), self.assertRaises(OSError):
+                original_fstat(descriptors[key])
+
     @unittest.skipUnless(os.name == "posix", "POSIX directory-relative source I/O is required")
     def test_backup_does_not_open_file_through_nested_symlink_swapped_after_walk(self):
         import therian_backup
