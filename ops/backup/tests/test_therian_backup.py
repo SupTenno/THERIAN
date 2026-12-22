@@ -1,0 +1,108 @@
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+from therian_backup import (
+    BackupError,
+    MANIFEST_NAME,
+    create_backup,
+    restore_backup,
+    verify_archive,
+)
+
+
+class TherianBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "server"
+        self.source.mkdir()
+        (self.source / "world").mkdir()
+        (self.source / "world" / "level.dat").write_bytes(b"world-state")
+        (self.source / "plugins").mkdir()
+        (self.source / "plugins" / "config.yml").write_text("enabled: true\n", encoding="utf-8")
+        (self.source / "logs").mkdir()
+        (self.source / "logs" / "latest.log").write_text("transient", encoding="utf-8")
+        self.archive = self.root / "backups" / "server.zip"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def make_backup(self):
+        return create_backup(self.source, self.archive, [], server_stopped=True)
+
+    def test_requires_explicit_stopped_confirmation(self):
+        with self.assertRaises(BackupError):
+            create_backup(self.source, self.archive, [], server_stopped=False)
+
+    def test_creates_manifest_and_excludes_transient_logs(self):
+        manifest = self.make_backup()
+        self.assertEqual(manifest["file_count"], 2)
+        self.assertTrue(self.archive.exists())
+        with zipfile.ZipFile(self.archive) as zf:
+            self.assertIn(MANIFEST_NAME, zf.namelist())
+            self.assertNotIn("logs/latest.log", zf.namelist())
+
+    def test_verify_detects_valid_archive(self):
+        self.make_backup()
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+
+    def test_refuses_overwrite_backup(self):
+        self.make_backup()
+        with self.assertRaises(BackupError):
+            self.make_backup()
+
+    def test_restore_recreates_files(self):
+        self.make_backup()
+        target = self.root / "restored"
+        restore_backup(self.archive, target)
+        self.assertEqual((target / "world" / "level.dat").read_bytes(), b"world-state")
+        self.assertEqual((target / "plugins" / "config.yml").read_text(encoding="utf-8"), "enabled: true\n")
+        self.assertFalse((target / "logs").exists())
+
+    def test_restore_refuses_existing_destination(self):
+        self.make_backup()
+        target = self.root / "existing"
+        target.mkdir()
+        with self.assertRaises(BackupError):
+            restore_backup(self.archive, target)
+
+    def test_verify_detects_sha256_mismatch(self):
+        self.make_backup()
+        with zipfile.ZipFile(self.archive, "a") as zf:
+            # Duplicate names are intentionally rejected before content validation.
+            zf.writestr("world/level.dat", b"tampered")
+        with self.assertRaises(BackupError):
+            verify_archive(self.archive)
+
+    def test_rejects_path_traversal(self):
+        self.make_backup()
+        bad_manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{"path": "../escape.txt", "size": 1, "sha256": "0" * 64}],
+        }
+        bad_archive = self.root / "bad.zip"
+        with zipfile.ZipFile(bad_archive, "w") as zf:
+            zf.writestr("../escape.txt", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
+        with self.assertRaises(BackupError):
+            verify_archive(bad_archive)
+
+    def test_rejects_unlisted_archive_entry(self):
+        self.make_backup()
+        bad_archive = self.root / "extra.zip"
+        with zipfile.ZipFile(self.archive) as src, zipfile.ZipFile(bad_archive, "w") as dst:
+            for name in src.namelist():
+                dst.writestr(name, src.read(name))
+            dst.writestr("unexpected.txt", b"extra")
+        with self.assertRaises(BackupError):
+            verify_archive(bad_archive)
+
+
+if __name__ == "__main__":
+    unittest.main()
