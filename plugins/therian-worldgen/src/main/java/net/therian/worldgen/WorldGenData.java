@@ -148,6 +148,9 @@ final class WorldGenData {
                 }
                 boolean hasLand = (mask & FLAG_LAND) != 0;
                 boolean hasWater = (mask & FLAG_WATER) != 0;
+                if (!hasLand && Byte.toUnsignedInt(biome[i]) != 0) {
+                    throw new IOException("Ocean cell must use biome code 0 at cell " + i);
+                }
                 if (!hasLand && !hasWater) {
                     throw new IOException("Cell has neither land nor water classification at cell " + i);
                 }
