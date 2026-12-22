@@ -101,5 +101,12 @@ class HydrologyCandidateTests(unittest.TestCase):
             audit_hydrology_candidates(a, b, invalid)
 
 
+    def test_malformed_vertex_is_reported_without_crashing(self):
+        candidate = feature("RIVER-CAND-01", "river_candidate", [[0, 0], 5, [1, 1]])
+        a, b = collections([candidate])
+        report = audit_hydrology_candidates(a, b)
+        self.assertTrue(any("finite numeric coordinate pair" in item for item in report["candidates"][0]["errors"]))
+
+
 if __name__ == "__main__":
     unittest.main()
