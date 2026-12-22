@@ -11,7 +11,32 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
 from build_natural_layers import coastal_land_mask, priority_flood, region_mask_metrics
 from build_spatial_annotations import astar_land, sample_line, validate_spatial_inputs
-from validate_spatial_annotations import validate_route_completeness
+from validate_spatial_annotations import validate_output_provenance, validate_route_completeness
+
+
+class SpatialOutputProvenanceTests(unittest.TestCase):
+    def test_current_snapshots_are_accepted(self):
+        meta = {"source_heightmap_sha256":"h", "source_atlas_sha256":"a", "source_layers_sha256":"l"}
+        layers = {"source_heightmap_sha256":"h", "source_atlas_sha256":"a"}
+        self.assertEqual(validate_output_provenance(meta, "h", "a", "l", layers), [])
+
+    def test_changed_heightmap_is_rejected(self):
+        meta = {"source_heightmap_sha256":"old", "source_atlas_sha256":"a", "source_layers_sha256":"l"}
+        layers = {"source_heightmap_sha256":"old", "source_atlas_sha256":"a"}
+        self.assertTrue(validate_output_provenance(meta, "new", "a", "l", layers))
+
+    def test_changed_atlas_is_rejected(self):
+        meta = {"source_heightmap_sha256":"h", "source_atlas_sha256":"old", "source_layers_sha256":"l"}
+        layers = {"source_heightmap_sha256":"h", "source_atlas_sha256":"old"}
+        self.assertTrue(validate_output_provenance(meta, "h", "new", "l", layers))
+
+    def test_changed_layers_archive_is_rejected(self):
+        meta = {"source_heightmap_sha256":"h", "source_atlas_sha256":"a", "source_layers_sha256":"old"}
+        layers = {"source_heightmap_sha256":"h", "source_atlas_sha256":"a"}
+        self.assertTrue(validate_output_provenance(meta, "h", "a", "new", layers))
+
+    def test_missing_provenance_is_rejected(self):
+        self.assertEqual(len(validate_output_provenance({}, "h", "a", "l", {})), 5)
 
 
 class SpatialInputValidationTests(unittest.TestCase):
