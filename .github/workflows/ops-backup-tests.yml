@@ -5,7 +5,6 @@ on:
     branches:
       - "ops/**"
       - "integration/repository-stabilization"
-      - ".github/workflows/ops-backup-tests.yml"
     paths:
       - "ops/backup/**"
       - "ops/diagnostics/**"
