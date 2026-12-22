@@ -27,6 +27,8 @@ The following Bukkit-free components now exist:
 - `TrainingTransactionState`: validates the only allowed forward transitions. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal.
 - `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, opaque before/after inventory snapshots, and last transition reason.
 - `TrainingTransactionJournal`: per-transaction versioned Properties files. It writes to a temporary file, forces file contents, and requires an atomic move for create/update. If the filesystem does not support atomic move, the operation fails instead of silently falling back to a non-atomic replacement.
+- `TrainingInventorySnapshot`: immutable, versioned codec for affected storage-slot indexes and serialized item bytes. It validates ordering, duplicate slots, payload size, truncation and trailing data.
+- `PaperInventorySnapshotAdapter`: captures, compares and deserializes selected storage slots using Paper `ItemStack.serializeItemsAsBytes` and `ItemStack.deserializeItemsFromBytes`. It clones selected stacks before serialization. All adapter methods must run on the server thread.
 
 The journal enforces:
 - new records start only in `PREPARED`;
@@ -49,7 +51,7 @@ Each training attempt must persist:
 - affected inventory slots and immutable before/after resource snapshots;
 - transaction state and last transition reason.
 
-The record type stores snapshot strings but does not yet capture Bukkit inventory data. Convert item data to immutable primitive/encoded data on the main thread before scheduling disk work. Keep the snapshot format versioned and capable of distinguishing empty slots from occupied slots, item amount, material and relevant metadata/PDC.
+The record stores the encoded snapshot strings. The Paper adapter now captures selected slots from `PlayerInventory.getStorageContents()`; Paper's NBT item-array serializer preserves empty entries and item metadata/PDC. The snapshot codec stores sorted slot indexes alongside the byte payload and rejects malformed or oversized data. Convert snapshots on the main thread before scheduling journal I/O.
 
 ## 4. State machine
 
@@ -133,7 +135,6 @@ Locally verified with Java 21:
 
 Not yet implemented or verified:
 - JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; GitHub Actions currently fails before executing steps);
-- Paper inventory snapshot encoding/capture;
 - journal integration into both listeners;
 - asynchronous journal service and serialized shutdown handling;
 - startup/join recovery gate and inventory reconciliation;
