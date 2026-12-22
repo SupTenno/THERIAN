@@ -215,6 +215,36 @@ class TherianBackupTests(unittest.TestCase):
             _cleanup_staging(staging)
         self.assertFalse(staging.exists())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory-relative cleanup is required")
+    def test_cleanup_staging_does_not_recurse_into_root_replaced_before_final_rmdir(self):
+        staging = self.root / "staging-root-race"
+        staging.mkdir()
+        (staging / "owned.txt").write_text("owned", encoding="utf-8")
+        info = staging.lstat()
+        expected = (info.st_dev, info.st_ino)
+        displaced = self.root / "displaced-staging-root"
+        original_rmdir = os.rmdir
+        replaced = False
+
+        def replace_root_before_rmdir(name, *args, **kwargs):
+            nonlocal replaced
+            if name == staging.name and kwargs.get("dir_fd") is not None and not replaced:
+                replaced = True
+                staging.rename(displaced)
+                staging.mkdir()
+                (staging / "foreign.txt").write_text("must survive", encoding="utf-8")
+            return original_rmdir(name, *args, **kwargs)
+
+        with patch("therian_backup.os.rmdir", side_effect=replace_root_before_rmdir):
+            removed = _cleanup_staging(staging, expected)
+
+        self.assertFalse(removed)
+        self.assertTrue(replaced)
+        self.assertEqual((staging / "foreign.txt").read_text(encoding="utf-8"), "must survive")
+        self.assertFalse((displaced / "owned.txt").exists())
+        shutil.rmtree(staging)
+        shutil.rmtree(displaced)
+
     def test_cleanup_staging_preserves_replacement_directory_present_before_cleanup(self):
         staging = self.root / "staging-replaced-before-cleanup"
         staging.mkdir()
