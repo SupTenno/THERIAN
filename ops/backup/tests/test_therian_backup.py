@@ -497,6 +497,28 @@ class TherianBackupTests(unittest.TestCase):
             any(path.name.startswith(f".{target.name}.restore-") for path in self.root.iterdir())
         )
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_restore_reports_staging_directory_when_cleanup_fails(self):
+        self.make_backup()
+        target = self.root / "cleanup-failure-restore"
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=BackupError("simulated metadata failure"),
+        ):
+            with patch(
+                "therian_backup.shutil.rmtree",
+                side_effect=PermissionError("simulated staging cleanup failure"),
+            ):
+                with self.assertRaisesRegex(
+                    BackupError, "временный каталог не удалось удалить"
+                ) as raised:
+                    restore_backup(self.archive, target)
+
+        self.assertIn("simulated metadata failure", str(raised.exception))
+        leftovers = list(self.root.glob(f".{target.name}.restore-*"))
+        self.assertEqual(len(leftovers), 1)
+        shutil.rmtree(leftovers[0])
+
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
         target = self.root / "existing"
