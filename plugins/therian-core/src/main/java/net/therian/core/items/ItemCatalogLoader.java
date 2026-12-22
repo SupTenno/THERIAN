@@ -7,6 +7,10 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -18,12 +22,41 @@ public final class ItemCatalogLoader {
     }
 
     public static ItemRegistry load(Path file) throws IOException {
-        if (file == null) throw new IllegalArgumentException("Item catalogue path cannot be null");
+        if (file == null || file.toAbsolutePath().getParent() == null) {
+            throw new IllegalArgumentException("Item catalogue path must have a parent directory");
+        }
+        return load(file, file.toAbsolutePath().normalize().getParent());
+    }
+
+    public static ItemRegistry load(Path file, Path allowedRoot) throws IOException {
+        if (file == null || allowedRoot == null) {
+            throw new IllegalArgumentException("Item catalogue path and allowed root are required");
+        }
+        Path normalizedRoot = allowedRoot.toAbsolutePath().normalize();
+        Path normalizedFile = file.toAbsolutePath().normalize();
+        if (!normalizedFile.startsWith(normalizedRoot)) {
+            throw new IOException("Item catalogue must stay inside the THERIAN data directory");
+        }
+        Path realRoot = normalizedRoot.toRealPath();
+        Path cursor = normalizedRoot;
+        for (Path segment : normalizedRoot.relativize(normalizedFile)) {
+            cursor = cursor.resolve(segment);
+            if (Files.isSymbolicLink(cursor)) {
+                throw new IOException("Symbolic links are not allowed in the item catalogue path: " + cursor);
+            }
+        }
+        if (!Files.isRegularFile(normalizedFile, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Item catalogue must be a regular file: " + normalizedFile);
+        }
+        if (!normalizedFile.toRealPath().startsWith(realRoot)) {
+            throw new IOException("Item catalogue resolves outside the THERIAN data directory");
+        }
+
         YamlConfiguration yaml = new YamlConfiguration();
-        try {
-            yaml.load(file.toFile());
+        try (Reader reader = Files.newBufferedReader(normalizedFile, StandardCharsets.UTF_8)) {
+            yaml.load(reader);
         } catch (InvalidConfigurationException exception) {
-            throw new IOException("Invalid THERIAN item catalogue YAML: " + file, exception);
+            throw new IOException("Invalid THERIAN item catalogue YAML: " + normalizedFile, exception);
         }
 
         ConfigurationSection items = yaml.getConfigurationSection("items");
