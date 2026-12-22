@@ -53,14 +53,14 @@ def make_build(spec):
     tower=kind in {"watchtower","mage_tower"}
     keep=kind=="keep"
     floors=3 if tower else (2 if keep or kind in {"townhouse","townhall"} else 1)
-    h=7+floors*3 if tower or keep else 7+floors*3
+    wall_top=2+floors*3
+    h=wall_top+(w+1)//2+1
     b=Build(name,w,l,h,{})
     cx,cz=w//2,l//2
     # Stone foundation, raised timber/stone floor.
     b.fill(0,0,0,w-1,0,l-1,"minecraft:cobblestone")
     b.fill(1,1,1,w-2,1,l-2,"minecraft:spruce_planks")
     # Perimeter shell with door and windows.
-    wall_top=2+floors*3
     for y in range(2,wall_top):
         for x in range(1,w-1):
             if not (x==cx and y in (2,3)): b.set(x,y,1,wall)
@@ -112,7 +112,7 @@ def make_build(spec):
         b.set(2,2,l-3,"minecraft:blast_furnace[facing=east,lit=false]")
         b.set(3,2,l-3,"minecraft:anvil")
         b.set(w-3,2,l-3,"minecraft:smithing_table")
-        b.set(w-4,2,l-3,"minecraft:cauldron[level=3]")
+        b.set(w-4,2,l-3,"minecraft:water_cauldron[level=3]")
         b.set(2,2,2,"minecraft:chain")
     elif kind=="mill":
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
@@ -136,7 +136,7 @@ def make_build(spec):
         b.set(w-3,2,2,"minecraft:bookshelf")
     elif kind in {"watchtower","mage_tower","keep"}:
         b.set(cx,2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
-        b.set(2,2,2,"minecraft:chest[facing=north,type=single,waterlogged=false]")
+        b.set(2,2,2,"minecraft:chest[facing=north,type=single]")
         if kind=="mage_tower":
             b.set(2,2,l-3,"minecraft:enchanting_table")
             b.set(w-3,2,l-3,"minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
@@ -149,12 +149,18 @@ def make_build(spec):
     roof_base=wall_top
     for x in range(w):
         b.set(x,roof_base,0,roof); b.set(x,roof_base,l-1,roof)
+    roof_stair_material={
+        "minecraft:spruce_planks":"spruce","minecraft:oak_planks":"oak",
+        "minecraft:dark_oak_planks":"dark_oak","minecraft:stone_bricks":"stone_brick",
+        "minecraft:deepslate_tiles":"deepslate_tile","minecraft:deepslate_bricks":"deepslate_brick",
+        "minecraft:hay_block":"oak","minecraft:bricks":"brick",
+    }.get(roof,"oak")
     for layer in range((w+1)//2):
         y=roof_base+layer
         left,right=layer,w-1-layer
         for z in range(l):
-            b.set(left,y,z,stair(roof.replace("minecraft:","").replace("_planks",""),"east"))
-            b.set(right,y,z,stair(roof.replace("minecraft:","").replace("_planks",""),"west"))
+            b.set(left,y,z,stair(roof_stair_material,"east"))
+            b.set(right,y,z,stair(roof_stair_material,"west"))
     # Ridge cap; block types that do not have stair variants get full blocks.
     for z in range(l):
         b.set(cx,roof_base+(w//2),z,roof)
