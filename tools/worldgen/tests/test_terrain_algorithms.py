@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 from build_natural_layers import (
     coastal_land_mask,
     drainage_accumulation,
+    extract_lakes,
     priority_flood,
     trace_rivers,
 )
@@ -98,6 +99,63 @@ class HydrologyTests(unittest.TestCase):
 
         self.assertEqual(len(features), 1)
         self.assertEqual(features[0]["properties"]["class"], "tributary")
+
+
+    def test_lake_detection_rejects_shallow_depressions(self) -> None:
+        elevation = np.zeros((12, 12), dtype=np.float32)
+        filled = elevation.copy()
+        land = np.ones((12, 12), dtype=bool)
+        filled[2:8, 2:8] = 2.49
+
+        lakes, features, depression = extract_lakes(filled, elevation, land)
+
+        self.assertEqual(int(lakes.sum()), 0)
+        self.assertEqual(features, [])
+        self.assertEqual(float(depression[3, 3]), 2.49)
+
+    def test_lake_detection_rejects_components_below_minimum_area(self) -> None:
+        elevation = np.zeros((12, 12), dtype=np.float32)
+        filled = elevation.copy()
+        land = np.ones((12, 12), dtype=bool)
+        filled[2:6, 2:7] = 3.0
+
+        lakes, features, _ = extract_lakes(filled, elevation, land, min_area=24)
+
+        self.assertEqual(int(lakes.sum()), 0)
+        self.assertEqual(features, [])
+
+    def test_lake_detection_keeps_disconnected_valid_components_separate(self) -> None:
+        elevation = np.zeros((20, 20), dtype=np.float32)
+        filled = elevation.copy()
+        land = np.ones((20, 20), dtype=bool)
+        filled[2:7, 2:7] = 4.0
+        filled[12:17, 12:17] = 6.0
+
+        lakes, features, _ = extract_lakes(filled, elevation, land)
+
+        self.assertEqual(int(lakes.sum()), 50)
+        self.assertEqual(len(features), 2)
+        self.assertEqual([item["id"] for item in features], ["LAKE-01", "LAKE-02"])
+        self.assertEqual([item["area_blocks"] for item in features], [25, 25])
+        self.assertEqual([item["max_fill_depth"] for item in features], [4.0, 6.0])
+
+    def test_lake_detection_never_marks_cells_outside_land(self) -> None:
+        elevation = np.zeros((12, 12), dtype=np.float32)
+        filled = elevation.copy()
+        land = np.ones((12, 12), dtype=bool)
+        land[2:8, 2:8] = False
+        filled[2:8, 2:8] = 5.0
+
+        lakes, features, _ = extract_lakes(filled, elevation, land)
+
+        self.assertEqual(int(lakes.sum()), 0)
+        self.assertEqual(features, [])
+
+    def test_lake_detection_rejects_incompatible_array_shapes(self) -> None:
+        with self.assertRaisesRegex(ValueError, "identical shapes"):
+            extract_lakes(
+                np.zeros((4, 4)), np.zeros((4, 5)), np.ones((4, 4), dtype=bool)
+            )
 
 
 class PathfindingTests(unittest.TestCase):
