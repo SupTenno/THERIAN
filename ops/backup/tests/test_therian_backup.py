@@ -1295,6 +1295,46 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(any(self.root.glob(f".{target.name}.restore-*")))
         shutil.rmtree(displaced)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink replacement behavior is required")
+    def test_restore_rechecks_staging_after_root_metadata_before_publish(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "staging-publish-replacement"
+        outside = self.root / "outside-publish-target"
+        outside.mkdir()
+        displaced = self.root / "displaced-prepublish-staging"
+        original_apply = therian_backup._apply_metadata
+        replaced = False
+
+        def apply_metadata_then_replace_root(path, metadata):
+            nonlocal replaced
+            original_apply(path, metadata)
+            if (
+                not replaced
+                and path.parent == self.root
+                and path.name.startswith(f".{target.name}.restore-")
+            ):
+                replaced = True
+                path.rename(displaced)
+                path.symlink_to(outside, target_is_directory=True)
+
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=apply_metadata_then_replace_root,
+        ):
+            with self.assertRaisesRegex(BackupError, "временный каталог не удалось удалить"):
+                restore_backup(self.archive, target)
+
+        self.assertTrue(replaced)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertTrue(displaced.is_dir())
+        self.assertFalse(target.exists())
+        staging_links = [p for p in self.root.glob(f".{target.name}.restore-*") if p.is_symlink()]
+        self.assertEqual(len(staging_links), 1)
+        staging_links[0].unlink()
+        shutil.rmtree(displaced)
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
