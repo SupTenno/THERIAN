@@ -64,11 +64,15 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
 
     cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
     radius = int(site.get("radius", 48))
+    min_clearance = int(site.get("min_water_clearance", 5))
+    max_water_distance = int(site.get("max_water_distance", 0))
+    max_mill_water_distance = int(site.get("max_mill_water_distance", 24))
+    if radius < 1 or min_clearance < 0 or max_water_distance < 0 or max_mill_water_distance < 0:
+        raise ValueError("site radius and water distances must be non-negative")
     halo = max(
-        int(site.get("min_water_clearance", 5)),
-        int(site.get("max_water_distance", 0)),
-        int(site.get("max_mill_water_distance", 24))
-        if "watermill_riverside_a" in ARCHETYPES[kind] else 0,
+        min_clearance,
+        max_water_distance,
+        max_mill_water_distance if "watermill_riverside_a" in ARCHETYPES[kind] else 0,
     )
     required = (cx - radius - halo, cz - radius - halo,
                 cx + radius + halo + 1, cz + radius + halo + 1)
