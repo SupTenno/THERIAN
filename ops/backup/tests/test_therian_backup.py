@@ -1827,6 +1827,27 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertFalse(any(p.name.startswith(f".{target.name}.restore-") for p in self.root.iterdir()))
 
+    def test_open_zip_archive_closes_stream_when_open_is_interrupted(self):
+        self.make_backup()
+        opened_streams = []
+        original_fdopen = os.fdopen
+
+        def capture_stream(*args, **kwargs):
+            stream = original_fdopen(*args, **kwargs)
+            opened_streams.append(stream)
+            return stream
+
+        with patch("therian_backup.os.fdopen", side_effect=capture_stream):
+            with patch(
+                "therian_backup.zipfile.ZipFile",
+                side_effect=KeyboardInterrupt("simulated interruption during ZIP open"),
+            ):
+                with self.assertRaises(KeyboardInterrupt):
+                    verify_archive(self.archive)
+
+        self.assertEqual(len(opened_streams), 1)
+        self.assertTrue(opened_streams[0].closed)
+
     def test_verify_archive_converts_central_directory_read_oserror(self):
         self.make_backup()
         with patch(
