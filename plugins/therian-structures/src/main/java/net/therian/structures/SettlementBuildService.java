@@ -391,6 +391,10 @@ final class SettlementBuildService {
 
     private SettlementPlan parsePlan(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+        String schemaId = string(root, "schema_id");
+        if (!"therian:settlement-plan".equals(schemaId)) {
+            throw new IllegalArgumentException("Ожидается canonical schema_id=therian:settlement-plan.");
+        }
         int schema = integer(root, "schema_version");
         if (schema != 2) throw new IllegalArgumentException("Поддерживается только schema_version=2.");
         String siteId = string(root, "site_id");
@@ -399,6 +403,10 @@ final class SettlementBuildService {
         JsonObject center = object(root, "center");
         int centerX = integer(center, "x");
         int centerZ = integer(center, "z");
+        int siteRadius = integer(root, "site_radius");
+        if (siteRadius < 12 || siteRadius > 512) {
+            throw new IllegalArgumentException("site_radius должен быть от 12 до 512 блоков.");
+        }
         JsonObject publicSquare = object(root, "public_square");
         if (integer(publicSquare, "x") != centerX || integer(publicSquare, "z") != centerZ
                 || integer(publicSquare, "clear_radius") != SettlementRoadContract.PLAZA_RADIUS) {
@@ -429,7 +437,19 @@ final class SettlementBuildService {
                     string(item, "building_id"), integer(item, "x"), integer(item, "y"),
                     integer(item, "z"), integer(item, "width"), integer(item, "length")
             );
-            if (building.width < 1 || building.length < 1) throw new IllegalArgumentException("Некорректный footprint.");
+            if (building.width < 1 || building.length < 1
+                    || (long) building.width * building.length > MAX_VOLUME) {
+                throw new IllegalArgumentException("Некорректный или слишком большой footprint.");
+            }
+            long footprintMinX = (long) building.x - (building.width - 1L) / 2L;
+            long footprintMinZ = (long) building.z - (building.length - 1L) / 2L;
+            for (long footprintX = footprintMinX; footprintX < footprintMinX + building.width; footprintX++) {
+                for (long footprintZ = footprintMinZ; footprintZ < footprintMinZ + building.length; footprintZ++) {
+                    if (Math.hypot((double) (footprintX - centerX), (double) (footprintZ - centerZ)) > siteRadius) {
+                        throw new IllegalArgumentException("Footprint выходит за site_radius: " + building.schematicId);
+                    }
+                }
+            }
             JsonObject terrain = object(item, "terrain");
             int minGroundY = integer(terrain, "min_height");
             int maxGroundY = integer(terrain, "max_height");
@@ -465,6 +485,9 @@ final class SettlementBuildService {
                 }
                 int x = integer(coords, 0);
                 int z = integer(coords, 1);
+                if (Math.hypot((double) ((long) x - centerX), (double) ((long) z - centerZ)) > siteRadius) {
+                    throw new IllegalArgumentException("Дорожный маршрут выходит за site_radius.");
+                }
                 routePoints.add(new SettlementRoadContract.Point(x, z));
                 int elevationX = integer(elevation, 0);
                 int elevationZ = integer(elevation, 1);
@@ -507,6 +530,17 @@ final class SettlementBuildService {
                 RoadPoint previous = roads.get(key(x, z));
                 if (previous == null) throw new IllegalArgumentException("Мост не входит в road_connection.");
                 roads.put(key(x, z), new RoadPoint(x, z, previous.surfaceY, true));
+            }
+        }
+        for (RoadPoint road : roads.values()) {
+            for (Building building : buildings) {
+                long minX = (long) building.x - (building.width - 1L) / 2L;
+                long minZ = (long) building.z - (building.length - 1L) / 2L;
+                if ((long) road.x >= minX && (long) road.x < minX + building.width
+                        && (long) road.z >= minZ && (long) road.z < minZ + building.length) {
+                    throw new IllegalArgumentException("Дорожная клетка пересекает footprint постройки "
+                            + building.schematicId + ".");
+                }
             }
         }
         return new SettlementPlan(siteId, type, List.copyOf(buildings), List.copyOf(roads.values()));
