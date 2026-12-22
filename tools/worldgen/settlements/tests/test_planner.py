@@ -62,14 +62,13 @@ class SettlementPlannerTests(unittest.TestCase):
         with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
             route, failure = _route_to_public_square(
                 start, center, terrain,
-                blocked_cells=set(), rules=RoadRules(allow_bridges=False),
+                blocked_cells={(30, 30)}, rules=RoadRules(allow_bridges=False),
                 site_radius=48,
             )
 
         self.assertEqual(attempted[:2], list(goals[:2]))
         self.assertIn((0, 0), observed_blocked[0])
         self.assertIn((1, 1), observed_blocked[0])
-        self.assertIn((30, 30), observed_blocked[0]) if False else None
         self.assertNotIn(goals[0], observed_blocked[0])
         self.assertNotIn(goals[1], observed_blocked[1])
         self.assertIsNotNone(route)
