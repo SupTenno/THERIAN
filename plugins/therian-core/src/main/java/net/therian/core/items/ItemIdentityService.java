@@ -31,6 +31,9 @@ public final class ItemIdentityService {
 
         ItemStack item = ItemStack.of(definition.material());
         ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            throw new IllegalStateException("Paper did not provide item metadata for " + definition.material());
+        }
         meta.displayName(Component.text(definition.displayName()));
         meta.setMaxStackSize(1);
         if (definition.equipmentSlot() != EquipmentSlot.MAIN_HAND
@@ -42,7 +45,9 @@ public final class ItemIdentityService {
             meta.setEquippable(equippable);
         }
         meta.getPersistentDataContainer().set(itemIdKey, PersistentDataType.STRING, definition.id());
-        item.setItemMeta(meta);
+        if (!item.setItemMeta(meta)) {
+            throw new IllegalStateException("Could not apply THERIAN metadata to item " + definition.id());
+        }
         return item;
     }
 
@@ -51,8 +56,9 @@ public final class ItemIdentityService {
         if (item == null || item.getType().isAir() || item.getAmount() != 1 || !item.hasItemMeta()) {
             return null;
         }
-        String id = item.getItemMeta().getPersistentDataContainer()
-                .get(itemIdKey, PersistentDataType.STRING);
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+        String id = meta.getPersistentDataContainer().get(itemIdKey, PersistentDataType.STRING);
         ItemDefinition definition = registry.get(id);
         if (definition == null || item.getType() != definition.material()) return null;
         return definition;
