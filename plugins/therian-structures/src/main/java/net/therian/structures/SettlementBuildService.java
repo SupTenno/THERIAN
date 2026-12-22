@@ -48,6 +48,8 @@ final class SettlementBuildService {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
     private static final long MAX_VOLUME = 8_000L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
+    private static final long MAX_PLAN_BYTES = 2L * 1024L * 1024L;
+    private static final int MAX_ROAD_BLOCKS = 25_000;
     private static final int ROADS_PER_TICK = 128;
 
     private final TherianStructuresPlugin plugin;
@@ -63,7 +65,14 @@ final class SettlementBuildService {
             return false;
         }
         try {
+            long planSize = Files.size(planFile.toPath());
+            if (planSize <= 0 || planSize > MAX_PLAN_BYTES) {
+                throw new IllegalArgumentException("Размер JSON-плана должен быть от 1 байта до 2 MiB.");
+            }
             byte[] bytes = Files.readAllBytes(planFile.toPath());
+            if (bytes.length != planSize || bytes.length > MAX_PLAN_BYTES) {
+                throw new IllegalArgumentException("Размер JSON-плана изменился во время чтения или превышает 2 MiB.");
+            }
             String hash = sha256(bytes);
             SettlementPlan plan = parsePlan(new String(bytes, StandardCharsets.UTF_8));
             Progress progress = loadProgress(hash, world.getUID());
@@ -89,7 +98,11 @@ final class SettlementBuildService {
             List<PreparedBuilding> buildings = prepareBuildings(world, plan, firstTerrainCheckIndex);
             validateRoads(world, plan);
 
-            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false, false);
+            // Preserve an interrupted paste marker until the same building is
+            // marked in-progress again inside the scheduled task. Clearing it
+            // here would make a crash between preflight and paste unrecoverable.
+            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad,
+                    false, progress.buildingInProgress);
             sender.sendMessage(ChatColor.GREEN + "План проверен: " + buildings.size()
                     + " зданий, " + plan.roads.size() + " дорожных блоков. Начинаю размещение.");
             plugin.getLogger().info("Starting settlement " + plan.siteId + " in world " + world.getName()
@@ -311,8 +324,14 @@ final class SettlementBuildService {
             throw new IllegalStateException("Под дорогой отсутствует твёрдая опора на " + point.x + "," + point.z);
         }
         Block target = world.getBlockAt(point.x, point.surfaceY + 1, point.z);
-        if (target.getType() == road) return;
         int actualSurfaceY = world.getHighestBlockYAt(point.x, point.z, HeightMap.WORLD_SURFACE);
+        if (target.getType() == road) {
+            if (actualSurfaceY != point.surfaceY + 1) {
+                throw new IllegalStateException("Уже размещённая дорога не совпадает с высотой плана на "
+                        + point.x + "," + point.z + ".");
+            }
+            return;
+        }
         if (actualSurfaceY != point.surfaceY) {
             throw new IllegalStateException("Рельеф под дорогой не совпадает с планом на "
                     + point.x + "," + point.z + ": ожидалась Y=" + point.surfaceY
@@ -377,6 +396,9 @@ final class SettlementBuildService {
             JsonArray route = array(item, "road_connection");
             JsonArray elevations = array(item, "road_elevations");
             if (route.isEmpty()) throw new IllegalArgumentException("У постройки отсутствует соединение с дорожной сетью.");
+            if (route.size() > MAX_ROAD_BLOCKS) {
+                throw new IllegalArgumentException("Дорожный маршрут превышает лимит " + MAX_ROAD_BLOCKS + " клеток.");
+            }
             if (route.size() != elevations.size()) {
                 throw new IllegalArgumentException("road_elevations должен содержать отметку для каждой точки маршрута.");
             }
@@ -404,6 +426,10 @@ final class SettlementBuildService {
                 RoadPoint previous = roads.putIfAbsent(key(x, z), point);
                 if (previous != null && previous.surfaceY != surfaceY) {
                     throw new IllegalArgumentException("Несогласованные высоты повторяющейся точки дороги.");
+                }
+                if (roads.size() > MAX_ROAD_BLOCKS) {
+                    throw new IllegalArgumentException("Суммарная дорожная сеть превышает лимит "
+                            + MAX_ROAD_BLOCKS + " уникальных клеток.");
                 }
             }
             JsonArray bridgeCells = array(item, "bridge_cells");
