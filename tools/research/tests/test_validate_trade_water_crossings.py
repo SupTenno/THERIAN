@@ -102,6 +102,13 @@ class TradeWaterCrossingTests(unittest.TestCase):
         report=audit_trade_water_crossings(atlas,1)
         self.assertEqual(1, report["summary"]["unmatched_route_endpoints"])
         self.assertIsNone(report["route_endpoint_dependencies"][1]["settlement_id"])
+    def test_settlement_tolerance_is_independent_from_bridge_tolerance(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("CITY-A","city",[5,5],geom="Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,8,1)
+        self.assertEqual(2, report["summary"]["unmatched_route_endpoints"])
     def test_invalid_atlas_fails_clearly(self):
         with self.assertRaises(ValueError):
             audit_trade_water_crossings({"features":[]})
