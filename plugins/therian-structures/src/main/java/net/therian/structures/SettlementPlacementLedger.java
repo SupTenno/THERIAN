@@ -3,6 +3,8 @@ package net.therian.structures;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.channels.ReadableByteChannel;
+import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
@@ -144,14 +146,7 @@ final class SettlementPlacementLedger {
             if (!sameFile(attributes, opened) || channel.size() != opened.size()) {
                 throw new IOException("Журнал размещения изменился во время открытия.");
             }
-            ByteBuffer buffer = ByteBuffer.allocate(MAX_RECORD_BYTES + 1);
-            while (buffer.hasRemaining() && channel.read(buffer) != -1) {
-                // Read only enough to prove that the ledger record is within its size limit.
-            }
-            if (buffer.position() > MAX_RECORD_BYTES) {
-                throw new IOException("Размер журнала размещения превышает допустимый предел.");
-            }
-            bytes = Arrays.copyOf(buffer.array(), buffer.position());
+            bytes = readBounded(channel, MAX_RECORD_BYTES);
             BasicFileAttributes after = Files.readAttributes(
                     path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
             if (!sameFile(opened, after) || channel.size() != opened.size()
@@ -209,11 +204,44 @@ final class SettlementPlacementLedger {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    private static void writeFully(FileChannel channel, byte[] bytes) throws IOException {
-        ByteBuffer buffer = ByteBuffer.wrap(bytes);
-        while (buffer.hasRemaining()) {
-            channel.write(buffer);
+    static byte[] readBounded(ReadableByteChannel channel, int maximumBytes) throws IOException {
+        Objects.requireNonNull(channel, "channel");
+        if (maximumBytes < 1 || maximumBytes > MAX_RECORD_BYTES) {
+            throw new IllegalArgumentException("maximumBytes must be between 1 and " + MAX_RECORD_BYTES);
         }
+
+        ByteBuffer buffer = ByteBuffer.allocate(maximumBytes + 1);
+        while (buffer.hasRemaining()) {
+            int count = channel.read(buffer);
+            if (count < 0) {
+                break;
+            }
+            if (count == 0) {
+                throw new IOException("Канал чтения журнала не передал данные и не сообщил об окончании файла.");
+            }
+        }
+        if (buffer.position() > maximumBytes) {
+            throw new IOException("Размер журнала размещения превышает допустимый предел.");
+        }
+        return Arrays.copyOf(buffer.array(), buffer.position());
+    }
+
+    static void writeFully(WritableByteChannel channel, ByteBuffer buffer) throws IOException {
+        Objects.requireNonNull(channel, "channel");
+        Objects.requireNonNull(buffer, "buffer");
+        while (buffer.hasRemaining()) {
+            int count = channel.write(buffer);
+            if (count < 0) {
+                throw new IOException("Канал записи журнала вернул недопустимое отрицательное число байт.");
+            }
+            if (count == 0) {
+                throw new IOException("Канал записи журнала не продвинулся.");
+            }
+        }
+    }
+
+    private static void writeFully(FileChannel channel, byte[] bytes) throws IOException {
+        writeFully(channel, ByteBuffer.wrap(bytes));
     }
 
     private static void validateIdentity(UUID worldId, String siteId) {
