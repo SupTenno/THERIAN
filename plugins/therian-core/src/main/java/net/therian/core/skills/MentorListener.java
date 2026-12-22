@@ -112,7 +112,11 @@ public final class MentorListener implements Listener {
             return;
         }
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.warning("Could not read profile for mentor training: " + error.getMessage());
+            }
+            runOnServer(() -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
                 pending.remove(playerId);
@@ -121,7 +125,7 @@ public final class MentorListener implements Listener {
             if (error != null || profile == null
                     || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
                 online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
-                if (error != null) logger.warning("Could not read profile for mentor training: " + error.getMessage());
+
                 pending.remove(playerId);
                 return;
             }
@@ -163,7 +167,8 @@ public final class MentorListener implements Listener {
                             if (current != null) current.closeInventory();
                         });
                     });
-        }));
+            });
+        });;
     }
 
     /**
