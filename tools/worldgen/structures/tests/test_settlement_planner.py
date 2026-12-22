@@ -8,7 +8,7 @@ class SettlementPlannerTests(unittest.TestCase):
  def site(self):
   return {"id":"test_village","type":"village","center":{"x":0,"z":0},"seed":17,
    "building_count":7,"radius":48,"max_slope":0.12,"min_water_clearance":5,
-   "terrain_samples":[{"x":x,"z":z,"height":70,"slope":0.02,"water_distance":30,"biome":"plains"}
+   "terrain_samples":[{"x":x,"z":z,"height":70,"slope":0.02,"water_distance":12,"biome":"plains"}
     for x in range(-80,81,8) for z in range(-80,81,8)]}
  def test_deterministic_and_non_overlapping(self):
   a=planner.plan(self.site()); b=planner.plan(self.site())
