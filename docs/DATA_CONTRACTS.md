@@ -94,11 +94,13 @@ Settlement adapter импортирует `build_cells()` из exporter, поэ�
 
 **Владельцы:** `tools/worldgen/settlements/` для выбора площадки/маршрута; `tools/worldgen/structures/plan_settlement.py` для раскладки схем внутри выбранной площадки.
 
-Текущий planner output использует `schema_version=2` и включает `site_id`, `type`, `center`, `public_square`, `placements`, `rejected_candidates`, `roads`, `flood_risk_assessment` и `qa`. Версия 2 фиксирует tri-state оценку затопления: `unknown`, `screened`, `at_risk`.
+Текущий planner output использует `schema_version=3` и включает `site_id`, `type`, `center`, `center_world`, `public_square`, `placements`, `rejected_candidates`, `roads`, `flood_risk_assessment`, `source_terrain`, `coordinate_contract_version`, `coordinate_system`, `target_world_key` и `qa`. Версия 2 добавила tri-state оценку затопления (`unknown`, `screened`, `at_risk`); версия 3 добавила fingerprint и однозначное разделение LOCAL_XZ/MINECRAFT_BLOCK_XZ.
 
 Это не один и тот же этап:
 - site planner отвечает за terrain suitability, footprint, water/road routing;
 - structure planner отвечает за размещение конкретных building archetypes и дорожных соединений внутри участка.
+
+Вход site JSON обязан объявлять `coordinate_contract_version=1` и `coordinate_system=MINECRAFT_BLOCK_XZ`. Выходной план хранит локальные координаты в `x/z`, а исходные мировые значения — отдельно в `world_x/world_z`; то же правило действует для центра, дорог и мостов. Источник содержит SHA-256 точного NPZ, resolution, origin, coordinate contract и requested bounds. План остаётся `candidate_only`; runtime placement выключен до появления проверенного Paper consumer и target-world binding.
 
 Bundle v1 не содержит flood-risk field. Поэтому settlement adapter выставляет `unknown`, а не `false`. По умолчанию неизвестная оценка блокирует размещение; явный override разрешает только provisional candidate и сохраняет `requires_flood_review=true`. Это не заменяет гидрологическую оценку.
 
