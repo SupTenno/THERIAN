@@ -107,12 +107,12 @@ WorldGen создаёт только terrain, water, biome и базовые д�
 
 ## 5. Границы текущей реализации
 
-- THERIAN Core в ветке `ui/connected-rpg-screens` содержит развитые профили, обучение навыкам, боевые сервисы, мастерство оружия, транзакционный журнал и меню. Это одна кодовая база Core, а не набор независимых плагинов.
-- `integration/worldgen-shared-architecture` содержит отдельные плагины Core (ранний профильный каркас), WorldGen и Structures.
-- Эти ветки имеют разошедшуюся историю. Нельзя сливать их целиком или заменять одну версию Core другой без пофайловой интеграции и миграционных тестов.
-- `integration/worldgen-loader-hardening` и PR #113 несут coordinate contract и последовательность hardening. Эти изменения ещё не равны интеграции всего settlement runtime.
-- PR #17 содержит отдельный acceptance/runtime поток на базе `integration/worldgen-heightmap-fix`. Его нельзя считать автоматически включённым в ветку PR #113.
-- Structures сейчас предоставляет контролируемую административную вставку .schem. Автоматическое потребление settlement plan не реализовано.
+- Ветка `integration/platform-unified-baseline` содержит одну сборку Core + WorldGen + Structures и общий Gradle entrypoint.
+- В Core выборочно перенесены исходники из `ui/connected-rpg-screens`: профили, навыки, combat, mastery, training transactions и UI. Дополнительно включены fixes из PR #149 (lifecycle), #136 (storage locks) и #138 (callback error handling). Исходные ветки и PR остаются открытыми; массового merge их истории не выполнялось.
+- В WorldGen включена hardening-цепочка от `integration/worldgen-overworld-only-guard`, включая sidecar integrity, path safety, bundle pin и dimension guard. PR #152 остаётся отдельным upstream PR.
+- Coordinate contract находится в `world-generation/COORDINATE_CONTRACT.md`. Settlement runtime ещё не связан с Structures автоматически.
+- PR #17 acceptance/runtime поток по-прежнему не считается полностью перенесённым; уникальные проверки нужно сопоставлять с актуальным WorldGen кодом по одной.
+- Structures предоставляет контролируемую административную вставку .schem. Автоматическое потребление settlement plan не реализовано.
 
 ## 6. Сборка репозитория
 
