@@ -142,7 +142,28 @@ public final class MentorListener implements Listener {
                 || event.getClickedInventory() != event.getView().getTopInventory()
                 || !isExplicitMentorClick(event.getClick())) return;
 
-        String skillId = holder.skillAt(event.getSlot());
+        int clickedSlot = event.getSlot();
+        if (clickedSlot == PREVIOUS_PAGE_SLOT) {
+            MentorMenuPaging.PageRange page = MentorMenuPaging.range(
+                    registry.forDiscipline(holder.discipline()).size(), holder.pageIndex());
+            int previousPage = MentorMenuPaging.previousPage(page);
+            if (previousPage >= 0) {
+                open(player, holder.discipline(), previousPage);
+            }
+            return;
+        }
+        if (clickedSlot == NEXT_PAGE_SLOT) {
+            MentorMenuPaging.PageRange page = MentorMenuPaging.range(
+                    registry.forDiscipline(holder.discipline()).size(), holder.pageIndex());
+            int nextPage = MentorMenuPaging.nextPage(page);
+            if (nextPage >= 0) {
+                open(player, holder.discipline(), nextPage);
+            }
+            return;
+        }
+        if (clickedSlot < 0 || clickedSlot >= MentorMenuPaging.SKILLS_PER_PAGE) return;
+
+        String skillId = holder.skillAt(clickedSlot);
         UUID playerId = player.getUniqueId();
         if (skillId == null || !pending.add(playerId)) return;
         SkillDefinition skill = registry.get(skillId);
