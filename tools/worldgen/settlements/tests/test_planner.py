@@ -62,6 +62,14 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "water-search halo"):
             validate_site_bounds(site, (550, 550, 650, 650))
 
+    def test_bounds_validation_rejects_unknown_settlement_type(self):
+        site = {
+            "id": "invalid_site", "type": "unknown_type",
+            "center": {"x": 0, "z": 0}, "radius": 24,
+        }
+        with self.assertRaisesRegex(ValueError, "unsupported settlement type: unknown_type"):
+            validate_site_bounds(site, (-40, -40, 41, 41))
+
     def test_is_deterministic(self):
         terrain = flat_window()
         site = {
