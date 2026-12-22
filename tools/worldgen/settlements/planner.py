@@ -66,6 +66,8 @@ def plan_settlement(
             raise ValueError("terrain source must declare MINECRAFT_BLOCK_XZ world coordinates")
         if source_metadata.get("raster_coordinate_system") != "LOCAL_XZ":
             raise ValueError("terrain source must declare LOCAL_XZ raster coordinates")
+        if source_metadata.get("format") != "therian-natural-layers-npz":
+            raise ValueError("unsupported settlement terrain source format")
         digest = source_metadata.get("sha256", "")
         if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
             raise ValueError("terrain source must provide a lowercase SHA-256 fingerprint")
@@ -92,6 +94,8 @@ def plan_settlement(
         if not (0 <= cx - origin_x < width and 0 <= cz - origin_z < height):
             raise ValueError("settlement center is outside the source terrain raster")
         min_x, min_z, max_x, max_z = (int(value) for value in requested_bounds)
+        if min_x < origin_x or min_z < origin_z or max_x > origin_x + width or max_z > origin_z + height:
+            raise ValueError("requested terrain window exceeds source raster dimensions")
         if not (min_x <= cx < max_x and min_z <= cz < max_z):
             raise ValueError("settlement center is outside the requested terrain window")
         if (cx, cz) not in terrain:
@@ -281,7 +285,8 @@ def plan_settlement(
                 p["terrain"]["flood_status"] == FloodStatus.SCREENED.value for p in placed
             ),
             "requires_flood_review": any(
-                c.flood_status is FloodStatus.UNKNOWN for c in terrain.values()
+                c.flood_status in (FloodStatus.UNKNOWN, FloodStatus.AT_RISK)
+                for c in terrain.values()
             ),
             "source_fingerprint_present": source_metadata is not None,
             "target_world_key_present": bool(site.get("target_world_key")),
@@ -306,7 +311,7 @@ def main():
     )
 
     config = json.loads(args.input.read_text(encoding="utf-8"))
-    if config.get("coordinate_contract_version") != 1:
+    if config.get("coordinate_contract_version") != COORDINATE_CONTRACT_VERSION:
         raise ValueError("input must declare coordinate_contract_version=1")
     if config.get("coordinate_system") != "MINECRAFT_BLOCK_XZ":
         raise ValueError("input coordinate_system must be MINECRAFT_BLOCK_XZ")
