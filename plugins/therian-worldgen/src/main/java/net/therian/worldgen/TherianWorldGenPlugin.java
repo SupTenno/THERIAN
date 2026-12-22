@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.HexFormat;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -36,7 +37,8 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             return;
         }
         getLogger().info("THERIAN WorldGen загружен: " + data.width() + "x" + data.height()
-                + ", spawn=" + data.worldSpawnX() + "," + data.worldSpawnZ());
+                + ", spawn=" + data.worldSpawnX() + "," + data.worldSpawnZ()
+                + ", terrain.bundle sha256=" + HexFormat.of().formatHex(bundleDigest));
     }
 
     private void loadBundle(Path path) throws IOException {
