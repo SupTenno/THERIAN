@@ -603,7 +603,7 @@ class TherianBackupTests(unittest.TestCase):
             zf.writestr(MANIFEST_NAME, json.dumps(manifest))
         with self.assertRaisesRegex(BackupError, "родительский каталог"):
             verify_archive(archive)
-    def test_restores_legacy_schema_v1_archive(self):
+    def test_restores_legacy_schema_v1_archive_with_inferred_parent_directories(self):
         legacy = self.root / "legacy-v1.zip"
         payload = b"legacy-world"
         manifest = {
