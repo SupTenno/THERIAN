@@ -914,3 +914,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Статически сопоставлены `heightmap-prototype-v0.1.json`, `continent-terrain-stage-01-v0.1.json`, `elevation-skeleton-v0.1.svg`, оба генератора и surface-first validator. Найдены три несовместимых encoding профиля: legacy [-150,220], surface-first [-100,150], stage manifest [-145,150]. Stage manifest называет PNG/preview/metadata, которые не создаёт ни один из двух генераторов; в полном Git tree эти raster assets не найдены. Stage manifest заявляет 4 mountain systems/9 peaks/4 valleys, surface-first producer задаёт 2 ridge axes и 1 valley axis. Elevation skeleton явно привязан к outline v0.2, тогда как генераторы используют GeoJSON outline v0.3.
 
 Геометрически две surface-first ridge axes находятся внутри draft outline v0.3; минимальная дистанция до берега около 36.43 и 46.48 единиц. Это только проверка размещения, не подтверждение правильности географии. Восемь hachure symbols имеют draft/low confidence и не могут служить утверждёнными горными координатами. Отчёт 55 добавлен. Файлы генерации и карт не изменялись, PNG не генерировались, тесты генераторов не запускались.
+
+
+## 81. Natural layers algorithm test coverage and CI integration (22.12.2026)
+
+Статически изучен `build_natural_layers.py` и существующие `tools/worldgen/tests`. Найдены тесты для coastal mask, Priority-Flood, A* и упаковки datapack, но не обнаружены прямые тесты на flow accumulation, river tracing/outlets, lake filtering, region map, tree mask и согласованность выходных NPZ/GeoJSON/QA. Это пробел покрытия, не доказанный дефект алгоритма.
+
+Исправлен `.github/workflows/repository-quality.yml`: добавлены path filters для `tools/worldgen/**/*.py` и requirements в push/pull_request, установка NumPy/Pillow/SciPy и отдельный unittest discovery для `tools/worldgen/tests`. Исходники worldgen и карты не изменялись. Workflow YAML перечитан после изменения. Сам workflow run и исполнение тестов ещё не подтверждены.
