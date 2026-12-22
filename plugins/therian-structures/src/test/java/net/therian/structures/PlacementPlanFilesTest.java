@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
 import java.nio.channels.ReadableByteChannel;
+import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -35,6 +36,18 @@ class PlacementPlanFilesTest {
 
         assertThrows(IOException.class, () -> PlacementPlanFiles.read(empty, 4));
         assertThrows(IOException.class, () -> PlacementPlanFiles.read(oversized, 4));
+    }
+
+    @Test
+    void decodesValidUtf8PlanText() throws CharacterCodingException {
+        byte[] bytes = "{\"name\":\"деревня\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals("{\"name\":\"деревня\"}", PlacementPlanFiles.decodeUtf8(bytes));
+    }
+
+    @Test
+    void rejectsMalformedUtf8InsteadOfReplacingInvalidBytes() {
+        byte[] malformed = new byte[] {(byte) 0xC3, (byte) 0x28};
+        assertThrows(CharacterCodingException.class, () -> PlacementPlanFiles.decodeUtf8(malformed));
     }
 
     @Test

@@ -26,7 +26,6 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.io.File;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -140,9 +139,10 @@ final class SettlementPlacementService {
 
     private PreparedPlan readPlan(File file, World world) throws IOException {
         byte[] planBytes = PlacementPlanFiles.read(file.toPath(), MAX_PLAN_FILE_BYTES);
+        String planText = PlacementPlanFiles.decodeUtf8(planBytes);
         JsonObject root;
         try {
-            JsonElement parsed = JsonParser.parseString(new String(planBytes, StandardCharsets.UTF_8));
+            JsonElement parsed = JsonParser.parseString(planText);
             if (!parsed.isJsonObject()) {
                 throw new IllegalArgumentException("корень JSON должен быть объектом");
             }

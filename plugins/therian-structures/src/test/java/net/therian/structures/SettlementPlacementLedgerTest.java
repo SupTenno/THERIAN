@@ -11,6 +11,8 @@ import java.nio.channels.WritableByteChannel;
 import java.util.Arrays;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -105,6 +107,67 @@ class SettlementPlacementLedgerTest {
         assertThrows(IOException.class,
                 () -> ledger.begin(worldId, "village_001", PLAN_HASH));
         assertEquals("not a valid ledger\n", Files.readString(record));
+    }
+
+    @Test
+    void rejectsLedgerRecordContainingMalformedUtf8() throws Exception {
+        UUID worldId = UUID.randomUUID();
+        SettlementPlacementLedger ledger = new SettlementPlacementLedger(temporaryDirectory);
+        Path record = temporaryDirectory.resolve(worldId + "-village_001.ledger");
+        Files.write(record, new byte[] {(byte) 0xC3, (byte) 0x28});
+
+        assertThrows(IOException.class, () -> ledger.find(worldId, "village_001"));
+    }
+
+    @Test
+    void rejectsLedgerDirectoryInsideSymbolicLinkParent() throws Exception {
+        Path realParent = Files.createDirectory(temporaryDirectory.resolve("real-parent"));
+        Path linkedParent = temporaryDirectory.resolve("linked-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, realParent);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Directory symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class,
+                () -> new SettlementPlacementLedger(linkedParent.resolve("ledger")));
+        assertFalse(Files.exists(realParent.resolve("ledger")));
+    }
+
+    @Test
+    void checksDirectoryCreationTimeWhenFileKeysAreUnavailable() {
+        FileTime firstTime = FileTime.fromMillis(1_000L);
+        BasicFileAttributes expected = new StubDirectoryAttributes(null, firstTime);
+        BasicFileAttributes same = new StubDirectoryAttributes(null, firstTime);
+        BasicFileAttributes replaced = new StubDirectoryAttributes(null, FileTime.fromMillis(2_000L));
+        BasicFileAttributes differentKey = new StubDirectoryAttributes("directory-b", firstTime);
+        BasicFileAttributes expectedKey = new StubDirectoryAttributes("directory-a", firstTime);
+
+        assertTrue(SettlementPlacementLedger.sameDirectoryIdentity(expected, same));
+        assertFalse(SettlementPlacementLedger.sameDirectoryIdentity(expected, replaced));
+        assertFalse(SettlementPlacementLedger.sameDirectoryIdentity(expectedKey, differentKey));
+    }
+
+    private static final class StubDirectoryAttributes implements BasicFileAttributes {
+        private final Object key;
+        private final FileTime creationTime;
+
+        private StubDirectoryAttributes(Object key, FileTime creationTime) {
+            this.key = key;
+            this.creationTime = creationTime;
+        }
+
+        @Override public FileTime lastModifiedTime() { return creationTime; }
+        @Override public FileTime lastAccessTime() { return creationTime; }
+        @Override public FileTime creationTime() { return creationTime; }
+        @Override public boolean isRegularFile() { return false; }
+        @Override public boolean isDirectory() { return true; }
+        @Override public boolean isSymbolicLink() { return false; }
+        @Override public boolean isOther() { return false; }
+        @Override public long size() { return 0L; }
+        @Override public Object fileKey() { return key; }
     }
 
     @Test
