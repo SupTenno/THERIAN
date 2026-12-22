@@ -161,9 +161,12 @@ class TradeWaterCrossingTests(unittest.TestCase):
 
         report = audit_trade_water_crossings(atlas, bridge_tolerance=8.0)
 
-        self.assertEqual(report["summary"]["crossings"], 3)
+        self.assertEqual(report["summary"]["crossings"], 4)
         self.assertEqual(report["summary"]["unbridged"], 3)
-        self.assertTrue(all(item["bridge_id"] is None for item in report["crossings"]))
+        self.assertEqual(
+            [item["bridge_id"] for item in report["crossings"]],
+            [None, None, "BRIDGE-04", None],
+        )
 
 if __name__ == "__main__":
     unittest.main()
