@@ -110,7 +110,9 @@ def main() -> int:
         if generation_manifest is not None:
             archive_errors.extend(validate_generation_manifest(
                 generation_manifest,
-                {"heightmap": HEIGHTMAP, "outline": OUTLINE, "atlas": ATLAS},
+                {"heightmap": HEIGHTMAP, "outline": OUTLINE, "atlas": ATLAS,
+                 "generator": Path(__file__).resolve().parents[1] / "worldgen" / "build_natural_layers.py",
+                 "raster_contract": Path(__file__).resolve().parents[1] / "worldgen" / "raster_contract.py"},
             ))
         if archive_errors:
             print("Invalid natural-layer NPZ: " + "; ".join(archive_errors))
