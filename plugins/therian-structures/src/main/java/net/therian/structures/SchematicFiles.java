@@ -56,16 +56,22 @@ final class SchematicFiles {
     }
 
     static File resolve(File directory, File candidate) throws IOException {
-        if (Files.isSymbolicLink(candidate.toPath())) {
+        File canonicalDirectory = canonicalDirectory(directory);
+        Path candidatePath = candidate.toPath().toAbsolutePath().normalize();
+        if (!canonicalDirectory.toPath().equals(candidatePath.getParent())) {
+            throw new IOException("file must be a direct child of the schematic directory");
+        }
+        rejectSymbolicLinkComponents(candidatePath);
+        if (Files.isSymbolicLink(candidatePath)) {
             throw new IOException("symbolic links are not supported");
         }
 
-        File canonicalDirectory = canonicalDirectory(directory);
-        File canonicalFile = candidate.getCanonicalFile();
-        if (!canonicalFile.getParentFile().equals(canonicalDirectory) || !canonicalFile.isFile()) {
-            throw new IOException("file must be a regular file directly inside the schematic directory");
+        BasicFileAttributes attributes = Files.readAttributes(
+                candidatePath, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isRegularFile()) {
+            throw new IOException("schematic must be a regular file");
         }
-        return canonicalFile;
+        return candidatePath.toFile();
     }
 
     record ValidatedData(byte[] compressedBytes, long uncompressedBytes) {}
@@ -153,10 +159,10 @@ final class SchematicFiles {
             throw new IllegalArgumentException("maximumBytes must be positive");
         }
 
-        Path path = file.toPath();
-        File parent = file.getParentFile();
-        if (parent == null || Files.isSymbolicLink(parent.toPath())
-                || !Files.isDirectory(parent.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+        Path path = file.toPath().toAbsolutePath().normalize();
+        rejectSymbolicLinkComponents(path);
+        Path parent = path.getParent();
+        if (parent == null || !Files.isDirectory(parent, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("file parent must be a regular non-symlink directory");
         }
         BasicFileAttributes before = Files.readAttributes(
@@ -191,12 +197,26 @@ final class SchematicFiles {
     }
 
     private static File canonicalDirectory(File directory) throws IOException {
-        Path path = directory.toPath();
-        if (Files.isSymbolicLink(path)
-                || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+        Path path = directory.toPath().toAbsolutePath().normalize();
+        rejectSymbolicLinkComponents(path);
+        if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("schematic directory must be a regular non-symlink directory");
         }
-        return directory.getCanonicalFile();
+        return path.toFile();
+    }
+
+    private static void rejectSymbolicLinkComponents(Path path) throws IOException {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path current = absolute.getRoot();
+        if (current == null) {
+            throw new IOException("path must be absolute");
+        }
+        for (Path component : absolute) {
+            current = current.resolve(component);
+            if (Files.isSymbolicLink(current)) {
+                throw new IOException("symbolic links are not supported in schematic paths");
+            }
+        }
     }
 
     private static boolean sameFile(BasicFileAttributes first, BasicFileAttributes second) {
