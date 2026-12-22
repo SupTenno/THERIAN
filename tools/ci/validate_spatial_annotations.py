@@ -29,6 +29,33 @@ LAND_POINT_ANNOTATIONS = {
 }
 
 
+def load_source_layers(path: Path):
+    """Load required raster layers safely and reject incompatible dimensions."""
+    try:
+        with np.load(path, allow_pickle=False) as archive:
+            required = {"land", "region_id"}
+            missing = required - set(archive.files)
+            if missing:
+                raise ValueError(f"source layers are missing arrays: {sorted(missing)}")
+            land = np.array(archive["land"], copy=True)
+            region_id = np.array(archive["region_id"], copy=True)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read source layers: {exc}") from exc
+
+    expected_shape = (SIZE, SIZE)
+    if land.shape != expected_shape:
+        raise ValueError(
+            f"land raster must have shape {expected_shape}, got {land.shape}"
+        )
+    if region_id.shape != expected_shape:
+        raise ValueError(
+            f"region_id raster must have shape {expected_shape}, got {region_id.shape}"
+        )
+    if not np.issubdtype(region_id.dtype, np.integer):
+        raise ValueError("region_id raster must contain integer region indexes")
+    return land.astype(bool), region_id
+
+
 def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
     """Require one explicit A* outcome and one endpoint-matched path per source route."""
     errors: list[str] = []
@@ -99,10 +126,17 @@ def main() -> int:
         print("Spatial annotations or source layers are missing")
         return 1
 
-    data = np.load(LAYERS)
-    land = data["land"].astype(bool)
-    region_id = data["region_id"]
-    document = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    try:
+        land, region_id = load_source_layers(LAYERS)
+    except ValueError as exc:
+        print(exc)
+        return 1
+
+    try:
+        document = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        print(f"Cannot read spatial annotations: {exc}")
+        return 1
     metadata = document.get("metadata", {})
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
         print("Unexpected spatial annotation coordinate system")
