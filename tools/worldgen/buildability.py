@@ -149,6 +149,7 @@ def analyze_buildability(
     slope = np.hypot(gx, gy) * 0.55
 
     features: list[dict[str, Any]] = []
+    occupied_bounds: list[tuple[int, int, int, int]] = []
     rejected = {site_type: 0 for site_type in SITE_SPECS}
     for site_type, spec in SITE_SPECS.items():
         half_w, half_d = spec.width // 2, spec.depth // 2
@@ -178,7 +179,6 @@ def analyze_buildability(
         scores = centre_score[coords[:, 0], coords[:, 1]]
         order = np.argsort(-scores, kind="stable")[:shortlist_per_type]
         accepted: list[tuple[int, int, float]] = []
-        min_spacing = max(8, min(spec.width, spec.depth) // 2)
         for index in order:
             z, x = (int(v) for v in coords[index])
             metrics = _footprint_metrics(
@@ -187,8 +187,10 @@ def analyze_buildability(
             if metrics is None:
                 rejected[site_type] += 1
                 continue
-            if any((x - px) ** 2 + (z - pz) ** 2 < min_spacing ** 2
-                   for px, pz, _ in accepted):
+            x0, x1 = x - half_w - 4, x - half_w + spec.width + 4
+            z0, z1 = z - half_d - 4, z - half_d + spec.depth + 4
+            if any(x0 < ox1 and x1 > ox0 and z0 < oz1 and z1 > oz0
+                   for ox0, oz0, ox1, oz1 in occupied_bounds):
                 rejected[site_type] += 1
                 continue
 
@@ -197,6 +199,7 @@ def analyze_buildability(
             freshwater_score = 1.0 / (1.0 + metrics["freshwater_distance_blocks"] / 50.0)
             score = 0.45 * slope_score + 0.35 * relief_score + 0.20 * freshwater_score
             accepted.append((x, z, float(score)))
+            occupied_bounds.append((x0, z0, x1, z1))
             if len(accepted) >= max_per_type:
                 break
 
