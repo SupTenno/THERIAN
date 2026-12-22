@@ -1096,3 +1096,8 @@ PowerShell acceptance runner теперь требует
 проверена на контрольных массивах в изолированном Python: валидный стык
 принят (1/1), невалидный обнаружен (1 нарушение из 1). Полный набор тестов
 и Paper runtime не запускались.
+
+Actions run `51132104613` для HEAD до последней записи завершился без
+выполненных шагов и логов (`steps=null`, `logs_url=null`). Поэтому новые
+river/lake transition checks подтверждены статической сверкой и отдельным
+контрольным Python harness, но не полным repository test suite или Paper runtime.
