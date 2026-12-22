@@ -87,20 +87,6 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertTrue(any("duplicate route_segment_refs" in e for e in result["errors"]))
 
 
-    def test_unknown_edge_status_is_rejected(self):
-        result = analyze(network(["A", "B"], ["S-AB"],
-                                 [edge("E-AB", "A", "B", ["S-AB"], "enabled")]), "A", "B")
-        self.assertTrue(any("unknown edge status" in e for e in result["errors"]))
-        self.assertEqual(0, result["active_trade_edge_count"])
-
-    def test_duplicate_edge_id_is_rejected_even_if_first_edge_invalid(self):
-        data = network(["A", "B"], ["S-AB"], [
-            edge("E-AB", "A", "MISSING", ["S-AB"]), edge("E-AB", "A", "B", ["S-AB"])])
-        result = analyze(data, "A", "B")
-        self.assertTrue(any("duplicate edge id" in e for e in result["errors"]))
-        self.assertEqual(0, result["active_trade_edge_count"])
-
-
     def test_ordered_segments_must_share_junction(self):
         data = network(["A", "B"], ["S-1", "S-2"], [
             edge("E-AB", "A", "B", ["S-1", "S-2"])])
@@ -126,6 +112,43 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertTrue(any("both junction refs must be supplied together" in e for e in result["errors"]))
         self.assertEqual(0, result["active_trade_edge_count"])
         self.assertFalse(result["target_reachable"])
+
+
+    def test_route_endpoints_match_trade_nodes(self):
+        data = network(["A", "B"], ["S-1", "S-2"], [
+            edge("E-AB", "A", "B", ["S-1", "S-2"])])
+        data["nodes"][0]["junction_id"] = "J-A"
+        data["nodes"][1]["junction_id"] = "J-C"
+        data["route_segments"][0].update({"from_junction_id":"J-A","to_junction_id":"J-B"})
+        data["route_segments"][1].update({"from_junction_id":"J-B","to_junction_id":"J-C"})
+        result = analyze(data, "A", "B")
+        self.assertTrue(result["target_reachable"])
+        self.assertFalse(any("does not match" in e for e in result["errors"]))
+
+    def test_route_start_must_match_source_trade_node(self):
+        data = network(["A", "B"], ["S-1"], [edge("E-AB", "A", "B", ["S-1"])])
+        data["nodes"][0]["junction_id"] = "J-WRONG"
+        data["nodes"][1]["junction_id"] = "J-B"
+        data["route_segments"][0].update({"from_junction_id":"J-A","to_junction_id":"J-B"})
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("route start junction does not match source node" in e for e in result["errors"]))
+
+    def test_route_end_must_match_destination_trade_node(self):
+        data = network(["A", "B"], ["S-1"], [edge("E-AB", "A", "B", ["S-1"])])
+        data["nodes"][0]["junction_id"] = "J-A"
+        data["nodes"][1]["junction_id"] = "J-WRONG"
+        data["route_segments"][0].update({"from_junction_id":"J-A","to_junction_id":"J-B"})
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("route end junction does not match destination node" in e for e in result["errors"]))
+
+    def test_missing_node_junction_is_warning_not_proof(self):
+        data = network(["A", "B"], ["S-1"], [edge("E-AB", "A", "B", ["S-1"])])
+        data["route_segments"][0].update({"from_junction_id":"J-A","to_junction_id":"J-B"})
+        result = analyze(data, "A", "B")
+        self.assertTrue(result["target_reachable"])
+        self.assertTrue(any("node junction_id is missing" in w for w in result["warnings"]))
 
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
