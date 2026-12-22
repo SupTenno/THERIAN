@@ -986,9 +986,15 @@ def _cleanup_staging(
             final_info = os.stat(
                 path.name, dir_fd=parent_fd, follow_symlinks=False
             )
+            if _is_link_or_reparse_point(final_info):
+                # A late symlink is removed as a directory entry only; its
+                # target is never opened or traversed.
+                os.unlink(path.name, dir_fd=parent_fd)
+                closing_parent_fd = parent_fd
+                parent_fd = -1
+                return _close_descriptors_once((closing_parent_fd,)) is None
             if (
-                _is_link_or_reparse_point(final_info)
-                or not stat.S_ISDIR(final_info.st_mode)
+                not stat.S_ISDIR(final_info.st_mode)
                 or (final_info.st_dev, final_info.st_ino) != expected
             ):
                 return False
