@@ -9,9 +9,9 @@ It uses the public WorldEdit API; it does not use NMS or require client-side mod
 - Java 21
 - WorldEdit Bukkit 7.4.6 or newer compatible with 1.21.11
 
-WorldEdit is an explicit server-plugin dependency for the paste command. The plugin
-can list local schematics without it, but refuses placement when WorldEdit is absent.
-It never downloads or installs third-party plugins itself.
+WorldEdit is a required server-plugin dependency for THERIANStructures. Install a
+WorldEdit Bukkit build compatible with Minecraft 1.21.11 before enabling this plugin.
+THERIAN never downloads or installs third-party plugins itself.
 
 ## Build
 
