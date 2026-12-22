@@ -11,9 +11,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 public final class SkillScrollListener implements Listener {
@@ -24,7 +22,6 @@ public final class SkillScrollListener implements Listener {
     private final TrainingTransactionCoordinator transactions;
     private final BukkitScheduler scheduler;
     private final Logger logger;
-    private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
 
     public SkillScrollListener(Plugin plugin, ProfileService profiles, SkillRegistry registry,
                                SkillScrollFactory scrolls, TrainingTransactionCoordinator transactions) {
@@ -51,9 +48,8 @@ public final class SkillScrollListener implements Listener {
             return;
         }
         UUID playerId = player.getUniqueId();
-        if (!pending.add(playerId)) return;
+        // The coordinator owns the per-player claim across mentor and scroll flows.
         if (!transactions.claim(playerId)) {
-            pending.remove(playerId);
             return;
         }
 
@@ -61,21 +57,18 @@ public final class SkillScrollListener implements Listener {
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> runOnServer(playerId, () -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
-                pending.remove(playerId);
                 transactions.release(playerId);
                 return;
             }
             if (error != null || profile == null) {
                 online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
                 if (error != null) logger.warning("Could not read profile for scroll use: " + error.getMessage());
-                pending.remove(playerId);
                 transactions.release(playerId);
                 return;
             }
             if (!SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
                 online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
-                pending.remove(playerId);
-                transactions.release(playerId);
+                    transactions.release(playerId);
                 return;
             }
 
@@ -87,7 +80,6 @@ public final class SkillScrollListener implements Listener {
                 logger.log(java.util.logging.Level.SEVERE,
                         "Could not capture scroll inventory reservation for " + playerId, exception);
                 online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
-                pending.remove(playerId);
                 transactions.release(playerId);
                 return;
             }
