@@ -1454,7 +1454,7 @@ size guard и использование полного regex match; `TerrainBun
 
 Исторический полный Paper 1.21.11 WorldGen runtime acceptance прошёл в run `51010122016` на commit `ffdc7a7b`. Он не включает последующие pin/path/storage/environment изменения и не подтверждает текущую staging-ветку.
 
-Текущие Actions jobs завершаются до первого шага с `runner_id=0`, пустым `steps` и без логов. Поэтому Gradle compile, JUnit и Paper runtime на текущем HEAD не подтверждены. Run `51015812785` также показал исчерпание artifact storage quota; публикация QA artifacts переведена в best-effort, но все тестовые и runtime assertions остаются обязательными.
+Текущий combined workflow собирает THERIAN Core, WorldGen и Structures, устанавливает оба основных JAR в один Paper 1.21.11 сервер, проверяет Core `/therian`, structures validation и WorldGen `/therianworldgen verify`. Текущие Actions jobs завершаются до первого шага с `runner_id=0`, пустым `steps` и без логов; этот сценарий ещё не получил успешного запуска. Поэтому Gradle compile, JUnit и Paper runtime на текущем HEAD не подтверждены. Run `51015812785` также показал исчерпание artifact storage quota; публикация QA artifacts переведена в best-effort, но все тестовые и runtime assertions остаются обязательными.
 
 ### Оставшиеся ограничения
 
