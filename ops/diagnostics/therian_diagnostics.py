@@ -129,6 +129,12 @@ def _plugin_inventory_from_directory_descriptors(
             raise DiagnosticsError(
                 "Каталог сервера был заменён перед инвентаризацией plugins."
             )
+        server_directory_state = (
+            server_info.st_dev,
+            server_info.st_ino,
+            server_info.st_mtime_ns,
+            server_info.st_ctime_ns,
+        )
 
         try:
             plugins_info = os.stat(
@@ -138,6 +144,17 @@ def _plugin_inventory_from_directory_descriptors(
             try:
                 os.stat("plugins", dir_fd=server_fd, follow_symlinks=False)
             except FileNotFoundError:
+                unchanged_server_info = os.fstat(server_fd)
+                unchanged_server_state = (
+                    unchanged_server_info.st_dev,
+                    unchanged_server_info.st_ino,
+                    unchanged_server_info.st_mtime_ns,
+                    unchanged_server_info.st_ctime_ns,
+                )
+                if unchanged_server_state != server_directory_state:
+                    raise DiagnosticsError(
+                        "Каталог сервера изменился во время проверки отсутствующего plugins."
+                    )
                 return []
             except OSError as exc:
                 raise DiagnosticsError(
@@ -261,10 +278,16 @@ def _plugin_inventory_from_directory_descriptors(
                 "Каталог plugins изменился во время инвентаризации."
             )
         final_server_info = os.fstat(server_fd)
+        final_server_state = (
+            final_server_info.st_dev,
+            final_server_info.st_ino,
+            final_server_info.st_mtime_ns,
+            final_server_info.st_ctime_ns,
+        )
         if (
             _is_link_or_reparse_point(final_server_info)
             or not stat.S_ISDIR(final_server_info.st_mode)
-            or (final_server_info.st_dev, final_server_info.st_ino) != server_identity
+            or final_server_state != server_directory_state
         ):
             raise DiagnosticsError(
                 "Каталог сервера изменился во время инвентаризации plugins."
