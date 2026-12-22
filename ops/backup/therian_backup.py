@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Safe offline backup, verification and restore for a stopped THERIAN server.
+
+Only Python's standard library is used. A backup is not a live-world snapshot:
+the operator must stop Paper before creating it.
+"""
+from __future__ import annotations
+
+import argparse
+import fnmatch
+import hashlib
+import json
+import os
+import shutil
+import stat
+import sys
+import tempfile
+import zipfile
+from datetime import datetime, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+MANIFEST_NAME = "THERIAN_BACKUP_MANIFEST.json"
+SCHEMA_VERSION = 1
+DEFAULT_EXCLUDED_DIRS = {".git", "cache", "logs", "crash-reports", "backups"}
+
+
+class BackupError(Exception):
+    """Expected operational error safe to show to an operator."""
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _is_excluded(relative: str, patterns: list[str]) -> bool:
+    path = PurePosixPath(relative)
+    if any(part in DEFAULT_EXCLUDED_DIRS for part in path.parts):
+        return True
+    return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
+
+
+def _safe_relative_path(value: str) -> PurePosixPath:
+    if not isinstance(value, str) or not value or "\\" in value:
+        raise BackupError(f"Недопустимый путь в архиве: {value!r}")
+    path = PurePosixPath(value)
+    if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        raise BackupError(f"Небезопасный относительный путь: {value!r}")
+    if path.parts and ":" in path.parts[0]:
+        raise BackupError(f"Путь с диском запрещён: {value!r}")
+    if value == MANIFEST_NAME:
+        raise BackupError("Имя manifest зарезервировано")
+    return path
+
+
+def _iter_source_files(source: Path, exclude: list[str]) -> list[tuple[Path, str]]:
+    result: list[tuple[Path, str]] = []
+    for root, dirs, filenames in os.walk(source, topdown=True, followlinks=False):
+        root_path = Path(root)
+        kept_dirs: list[str] = []
+        for name in sorted(dirs):
+            candidate = root_path / name
+            relative = candidate.relative_to(source).as_posix()
+            if _is_excluded(relative, exclude):
+                continue
+            if candidate.is_symlink():
+                raise BackupError(f"Символическая ссылка запрещена: {relative}")
+            kept_dirs.append(name)
+        dirs[:] = kept_dirs
+        for name in sorted(filenames):
+            candidate = root_path / name
+            relative = candidate.relative_to(source).as_posix()
+            if _is_excluded(relative, exclude):
+                continue
+            if candidate.is_symlink() or not candidate.is_file():
+                raise BackupError(f"Поддерживаются только обычные файлы: {relative}")
+            result.append((candidate, relative))
+    return sorted(result, key=lambda item: item[1])
+
+
+def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
+    if not server_stopped:
+        raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
+    source = source.resolve(strict=True)
+    if not source.is_dir():
+        raise BackupError(f"Каталог сервера не найден: {source}")
+    output = output.expanduser().resolve()
+    if output == source or source in output.parents:
+        raise BackupError("Архив должен находиться вне каталога исходного сервера.")
+    if output.exists():
+        raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    files = _iter_source_files(source, exclude)
+    if not files:
+        raise BackupError("В исходном каталоге не найдено файлов для резервного копирования.")
+
+    manifest: dict[str, Any] = {
+        "schema_version": SCHEMA_VERSION,
+        "created_utc": datetime.now(timezone.utc).isoformat(),
+        "source_directory_name": source.name,
+        "file_count": len(files),
+        "files": [],
+    }
+
+    fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
+    os.close(fd)
+    temp_path = Path(temp_name)
+    try:
+        with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for file_path, relative in files:
+                data = file_path.read_bytes()
+                archive.writestr(relative, data)
+                manifest["files"].append({
+                    "path": relative,
+                    "size": len(data),
+                    "sha256": sha256_bytes(data),
+                })
+            archive.writestr(
+                MANIFEST_NAME,
+                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+            )
+        # Verify the completed temporary archive before making it visible.
+        verify_archive(temp_path)
+        os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
+        # Hard-link creation is exclusive: it will not overwrite a concurrent output.
+        try:
+            os.link(temp_path, output)
+        except FileExistsError:
+            raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
+        temp_path.unlink()
+    except Exception:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+    return manifest
+
+
+def _read_manifest(archive: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo]]:
+    infos = archive.infolist()
+    names = [info.filename for info in infos]
+    if len(names) != len(set(names)):
+        raise BackupError("Архив содержит повторяющиеся имена файлов.")
+    if MANIFEST_NAME not in names:
+        raise BackupError("В архиве отсутствует manifest.")
+    entries = {info.filename: info for info in infos}
+    manifest_info = entries[MANIFEST_NAME]
+    if stat.S_ISLNK((manifest_info.external_attr >> 16) & 0xFFFF):
+        raise BackupError("Manifest не может быть символической ссылкой.")
+    try:
+        manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, OSError) as exc:
+        raise BackupError(f"Manifest повреждён: {exc}") from exc
+    if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
+        raise BackupError("Неподдерживаемая версия manifest.")
+    files = manifest.get("files")
+    if not isinstance(files, list) or manifest.get("file_count") != len(files):
+        raise BackupError("Некорректный список файлов в manifest.")
+
+    expected: dict[str, zipfile.ZipInfo] = {}
+    for item in files:
+        if not isinstance(item, dict):
+            raise BackupError("Некорректная запись файла в manifest.")
+        relative = _safe_relative_path(item.get("path"))
+        key = relative.as_posix()
+        if key in expected or key not in entries:
+            raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
+        info = entries[key]
+        mode = (info.external_attr >> 16) & 0xFFFF
+        if stat.S_ISLNK(mode) or info.is_dir():
+            raise BackupError(f"Неподдерживаемый тип записи в архиве: {key}")
+        if not isinstance(item.get("size"), int) or item["size"] < 0:
+            raise BackupError(f"Некорректный размер файла: {key}")
+        digest = item.get("sha256")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise BackupError(f"Некорректная SHA-256 запись: {key}")
+        expected[key] = info
+
+    if set(entries) != set(expected) | {MANIFEST_NAME}:
+        raise BackupError("Архив содержит файлы, не описанные в manifest.")
+    return manifest, expected
+
+
+def verify_archive(archive_path: Path) -> dict[str, Any]:
+    archive_path = archive_path.expanduser().resolve(strict=True)
+    if not archive_path.is_file():
+        raise BackupError(f"Архив не найден: {archive_path}")
+    try:
+        with zipfile.ZipFile(archive_path, "r") as archive:
+            corrupt = archive.testzip()
+            if corrupt is not None:
+                raise BackupError(f"ZIP CRC не пройден для файла: {corrupt}")
+            manifest, expected = _read_manifest(archive)
+            manifest_items = {item["path"]: item for item in manifest["files"]}
+            for relative, info in expected.items():
+                data = archive.read(info)
+                item = manifest_items[relative]
+                if len(data) != item["size"]:
+                    raise BackupError(f"Размер не совпадает: {relative}")
+                if sha256_bytes(data) != item["sha256"]:
+                    raise BackupError(f"SHA-256 не совпадает: {relative}")
+            return manifest
+    except zipfile.BadZipFile as exc:
+        raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
+
+
+def restore_backup(archive_path: Path, destination: Path) -> Path:
+    manifest = verify_archive(archive_path)
+    destination = destination.expanduser().resolve()
+    if destination.exists():
+        raise BackupError(f"Каталог назначения уже существует; перезапись запрещена: {destination}")
+    parent = destination.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
+    try:
+        with zipfile.ZipFile(archive_path, "r") as archive:
+            _, expected = _read_manifest(archive)
+            items = {item["path"]: item for item in manifest["files"]}
+            for relative, info in expected.items():
+                safe_path = _safe_relative_path(relative)
+                target = staging.joinpath(*safe_path.parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                data = archive.read(info)
+                item = items[relative]
+                if len(data) != item["size"] or sha256_bytes(data) != item["sha256"]:
+                    raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
+                with target.open("xb") as stream:
+                    stream.write(data)
+        # destination is required to be absent; rename stays on the same filesystem.
+        os.rename(staging, destination)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return destination
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Резервное копирование остановленного сервера THERIAN.")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    backup = commands.add_parser("backup", help="Создать offline backup.")
+    backup.add_argument("--source", type=Path, required=True)
+    backup.add_argument("--output", type=Path, required=True)
+    backup.add_argument("--server-stopped", action="store_true", help="Подтвердить, что Paper полностью остановлен.")
+    backup.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="Дополнительный glob исключения (можно повторять).")
+
+    verify = commands.add_parser("verify", help="Проверить ZIP, manifest и SHA-256.")
+    verify.add_argument("--archive", type=Path, required=True)
+
+    restore = commands.add_parser("restore", help="Восстановить архив в новый каталог.")
+    restore.add_argument("--archive", type=Path, required=True)
+    restore.add_argument("--destination", type=Path, required=True)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        if args.command == "backup":
+            manifest = create_backup(args.source, args.output, args.exclude, args.server_stopped)
+            print(f"Резервная копия создана: {args.output}")
+            print(f"Файлов: {manifest['file_count']}; схема manifest: {manifest['schema_version']}")
+        elif args.command == "verify":
+            manifest = verify_archive(args.archive)
+            print(f"Проверка пройдена: {args.archive}")
+            print(f"Файлов: {manifest['file_count']}; создано (UTC): {manifest['created_utc']}")
+        elif args.command == "restore":
+            target = restore_backup(args.archive, args.destination)
+            print(f"Восстановление завершено: {target}")
+        return 0
+    except (BackupError, OSError, zipfile.BadZipFile) as exc:
+        print(f"Ошибка: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
