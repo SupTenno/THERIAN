@@ -29,6 +29,8 @@ public final class ProfileMenuService {
     }
 
     public void open(Player player) {
+        requirePrimaryThread(Bukkit.isPrimaryThread());
+        if (player == null) throw new IllegalArgumentException("Player cannot be null");
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
 
@@ -47,7 +49,22 @@ public final class ProfileMenuService {
             }));
     }
 
+    public void close(Player player) {
+        requirePrimaryThread(Bukkit.isPrimaryThread());
+        if (player == null) {
+            throw new IllegalArgumentException("Player cannot be null");
+        }
+        UUID playerId = player.getUniqueId();
+        runOnMainThread(playerId, online -> {
+            if (isProfileMenuOpen(online)) {
+                online.closeInventory();
+            }
+        });
+    }
+
     public void allocateAttribute(Player player, int rawSlot) {
+        requirePrimaryThread(Bukkit.isPrimaryThread());
+        if (player == null) throw new IllegalArgumentException("Player cannot be null");
         CharacterAttribute attribute = switch (rawSlot) {
             case 21 -> CharacterAttribute.STRENGTH;
             case 22 -> CharacterAttribute.VITALITY;
@@ -84,6 +101,12 @@ public final class ProfileMenuService {
                             online.openInventory(createInventory(profile));
                         }
                     }));
+    }
+
+    static void requirePrimaryThread(boolean primaryThread) {
+        if (!primaryThread) {
+            throw new IllegalStateException("Profile menu operations must run on the server thread");
+        }
     }
 
     private Inventory createInventory(PlayerProfile profile) {
