@@ -27,6 +27,16 @@ class TherianChunkGeneratorTest {
     @TempDir Path directory;
 
     @Test
+    void acceptsOnlyNormalWorldEnvironment() {
+        assertDoesNotThrow(() ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.NORMAL));
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.NETHER));
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.THE_END));
+    }
+
+    @Test
     void canopyMustRemainInsideChunkLocalCoordinates() {
         assertFalse(TherianChunkGenerator.treeCanopyFitsChunk(0, 8));
         assertFalse(TherianChunkGenerator.treeCanopyFitsChunk(1, 8));
