@@ -6,17 +6,22 @@ import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.FluidCollisionMode;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Monster;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.util.RayTraceResult;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -33,6 +38,8 @@ public final class SkillCombatService implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final SkillCooldowns cooldowns = new SkillCooldowns();
+    private final NamespacedKey protectedEntityKey;
+    private DamageAttempt activeDamageAttempt;
     private final Map<UUID, Wolf> summonedWolves = new HashMap<>();
     private final Map<UUID, Player> pendingCasts = new ConcurrentHashMap<>();
 
@@ -41,6 +48,7 @@ public final class SkillCombatService implements Listener {
         this.profiles = profiles;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
+        this.protectedEntityKey = new NamespacedKey(plugin, "protected");
     }
 
     public void cast(Player player, SkillDefinition skill) {
@@ -82,6 +90,16 @@ public final class SkillCombatService implements Listener {
                 logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
             }
         });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
+    public void onSkillDamageResolution(EntityDamageByEntityEvent event) {
+        DamageAttempt attempt = activeDamageAttempt;
+        if (attempt == null || event.getDamager() != attempt.attacker
+                || event.getEntity() != attempt.target) return;
+
+        attempt.eventObserved = true;
+        attempt.accepted = !event.isCancelled() && event.getFinalDamage() > 0.0;
     }
 
     @EventHandler
@@ -144,13 +162,14 @@ public final class SkillCombatService implements Listener {
         RayTraceResult trace = player.getWorld().rayTrace(
                 player.getEyeLocation(), player.getEyeLocation().getDirection(),
                 20.0, FluidCollisionMode.NEVER, true, 0.6,
-                entity -> entity instanceof LivingEntity && entity != player
-                        && !(entity instanceof Tameable tameable
-                        && tameable.getOwner() instanceof Player owner
-                        && owner.getUniqueId().equals(player.getUniqueId())));
+                entity -> entity instanceof LivingEntity && entity != player);
         Entity hit = trace == null ? null : trace.getHitEntity();
         if (!(hit instanceof LivingEntity target)) {
             player.sendMessage(Component.text("Нет цели перед вами."));
+            return;
+        }
+        if (!isAllowedTarget(target)) {
+            player.sendMessage(Component.text("Это существо нельзя атаковать данным умением."));
             return;
         }
 
@@ -165,9 +184,52 @@ public final class SkillCombatService implements Listener {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
+        DamageAttempt previousAttempt = activeDamageAttempt;
+        DamageAttempt attempt = new DamageAttempt(player, target);
+        activeDamageAttempt = attempt;
+        try {
+            target.damage(damage, player);
+        } finally {
+            activeDamageAttempt = previousAttempt;
+        }
+        if (!attempt.eventObserved || !attempt.accepted) {
+            player.sendMessage(Component.text("Цель защищена или урон не может быть нанесён."));
+            return;
+        }
+
         cooldowns.start(key, COOLDOWN_NANOS);
-        target.damage(damage, player);
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
+    }
+
+    private boolean isAllowedTarget(LivingEntity entity) {
+        SkillTargetPolicy.TargetKind kind;
+        if (entity instanceof Player) {
+            kind = SkillTargetPolicy.TargetKind.PLAYER;
+        } else if (entity.hasMetadata("NPC")) {
+            kind = SkillTargetPolicy.TargetKind.NPC;
+        } else if (entity.isInvulnerable()
+                || entity.getPersistentDataContainer().has(protectedEntityKey, PersistentDataType.BYTE)) {
+            kind = SkillTargetPolicy.TargetKind.PROTECTED;
+        } else if (entity instanceof Tameable tameable && tameable.isTamed()) {
+            kind = SkillTargetPolicy.TargetKind.PET_OR_SUMMON;
+        } else if (entity instanceof Monster) {
+            kind = SkillTargetPolicy.TargetKind.HOSTILE_MOB;
+        } else {
+            kind = SkillTargetPolicy.TargetKind.NEUTRAL_MOB;
+        }
+        return SkillTargetPolicy.canTarget(kind);
+    }
+
+    private static final class DamageAttempt {
+        private final Player attacker;
+        private final LivingEntity target;
+        private boolean eventObserved;
+        private boolean accepted;
+
+        private DamageAttempt(Player attacker, LivingEntity target) {
+            this.attacker = attacker;
+            this.target = target;
+        }
     }
 
     private static String key(UUID playerId, String skillId) {
