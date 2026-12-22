@@ -225,3 +225,20 @@ Acceptance workflow теперь проверяет:
 
 Остаётся отдельный дефект проверки GUI из PR #100: `allocateAttribute()` не фиксирует исходный Inventory и не использует `isSameSessionAndView` перед refresh. Исправление должно быть сделано поверх актуального PR #98, после синхронизации его базы.
 
+## Follow-up: защита устаревших callbacks распределения характеристик — 22.12.2026
+
+Создан отдельный Draft PR #108 на актуальном HEAD PR #98: `fix/profile-attribute-callback-view-guard` @ `e124db6f68879f04ddc6c976f3960ec53fe253a1`.
+
+Изменение в `ProfileMenuService.allocateAttribute()`:
+- отклоняет вызов, если исходное окно не является ProfileMenu;
+- фиксирует исходный top Inventory перед отправкой асинхронной операции;
+- callback проверяет тот же объект Player, тот же Inventory и наличие ProfileMenu до сообщений и обновления GUI;
+- принятая операция сохранения характеристики остаётся в ProfileService и завершается независимо от того, сменил ли игрок окно; устаревший callback не меняет новое окно и не отправляет вводящее в заблуждение сообщение;
+- `open()` и `close()` также используют проверки исходной сессии/Inventory.
+
+Добавлены чистый helper `ProfileMenuRequestGuard` и четыре unit tests на прежнюю/текущую сессию, смену Inventory и null. После записи все четыре изменённых файла перечитаны с GitHub. PR #108 содержит ровно 4 файла (97 additions, 7 deletions), основан на текущем PR #98 head, не изменяет PR #98 и не затрагивает main.
+
+PR #100 и #108 оба меняют `ProfileMenuService`; их нельзя переносить параллельно. #108 включает исходную защиту open/close/session из #100 и дополнительно защищает attribute allocation от смены Inventory. Для интеграции выбирать один согласованный вариант, предпочтительно #108 после CI.
+
+CI #108: `validate` завершился failure с `runner_id=0` и `steps=[]`; `build-and-smoke-test` на последней проверке оставался queued без назначенного runner. Никаких результатов Gradle/JUnit/Paper пока нет. Mergeability GitHub на момент проверки — true, но PR остаётся Draft.
+
