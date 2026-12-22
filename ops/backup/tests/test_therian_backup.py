@@ -2368,7 +2368,7 @@ class TherianBackupTests(unittest.TestCase):
             "therian_backup._publish_directory_noreplace",
             side_effect=replace_parent_then_publish,
         ):
-            with self.assertRaisesRegex(BackupError, "Восстановление уже опубликовано"):
+            with self.assertRaisesRegex(BackupError, "путь родительского каталога изменён"):
                 restore_backup(self.archive, target)
 
         published = displaced_parent / target.name
