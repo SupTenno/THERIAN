@@ -79,6 +79,10 @@ jobs:
                             "spawn": bundle["spawn"], "river_cells": bundle["river_cells"],
                             "lake_cells": bundle["lake_cells"]}, ensure_ascii=False, indent=2))
           PY
+      - name: Build and validate the unified world manifest
+        run: |
+          python tools/worldgen/build_world_manifest.py
+          python tools/worldgen/validate_world_manifest.py
       - name: Build and test Paper 1.21.11 generator plugin
         run: gradle --no-daemon -p plugins/therian-worldgen clean test build
       - name: Prepare isolated Paper 1.21.11 server
