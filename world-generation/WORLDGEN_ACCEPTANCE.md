@@ -41,6 +41,24 @@ CI запускает эту команду на Paper 1.21.11. После ко�
 - CI не открывает мир в графическом клиенте Minecraft.
 - Artifact — временный QA save, а не принятый production save.
 
+## Локальный запуск на Windows 11
+
+В репозитории добавлен `tools/worldgen/run-paper-acceptance.ps1`. Из корня репозитория
+после установки Python 3.12, Java 21 и Gradle 8.14.3, ознакомления с Minecraft EULA
+и согласия с ней:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\tools\\worldgen\\run-paper-acceptance.ps1 -AcceptMinecraftEula
+```
+
+Скрипт создаёт отдельный временный сервер в `build/paper-worldgen-acceptance-*`,
+проверяет SHA-256 загруженных Paper и WorldEdit, запускает Python/Gradle QA,
+проверяет 15 схем через WorldEdit и выполняет `/therianworldgen verify`.
+Тестовый мир и лог сохраняются в отдельной папке. Существующие миры не изменяются.
+Скрипт пока не запускался на Windows-хосте, поэтому его реальный локальный прогон
+остаётся обязательным этапом, а не подтверждённым результатом.
+
 ## Ручная приёмка
 
 После успешного CI необходимо скачать artifact, открыть мир клиентом Minecraft
