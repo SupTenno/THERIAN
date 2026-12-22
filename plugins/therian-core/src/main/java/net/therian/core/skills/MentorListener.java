@@ -219,10 +219,15 @@ public final class MentorListener implements Listener {
         return remaining == 0;
     }
 
-    private static void refundEmeralds(Player player, Location location) {
+    private void refundEmeralds(Player player, Location location) {
         ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
         if (player == null) {
-            if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, refund);
+            if (location.getWorld() != null) {
+                location.getWorld().dropItemNaturally(location, refund);
+            } else {
+                logger.severe("Cannot refund mentor emeralds: original world is unavailable; "
+                        + PRICE_EMERALDS + " emeralds remain unresolved.");
+            }
             return;
         }
         var overflow = player.getInventory().addItem(refund);
