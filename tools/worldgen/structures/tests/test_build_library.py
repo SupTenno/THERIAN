@@ -112,6 +112,18 @@ class SchematicTests(unittest.TestCase):
    expected_floors=3 if spec[1] in {"watchtower","mage_tower"} else (2 if spec[1] in {"keep","townhouse","townhall"} else 1)
    self.assertEqual(entry["floors"],expected_floors,build.name)
 
+ def test_vertical_ladders_are_continuous_and_wall_supported(self):
+  for spec in lib.SPECS:
+   if spec[1] in {"watchtower","mage_tower","keep"}:
+    build=lib.make_build(spec)
+    center_x=build.width//2
+    ladder_z=build.length-3
+    wall_top=2+(3 if spec[1] in {"watchtower","mage_tower"} else 2)*3
+    for y in range(2,wall_top-1):
+     self.assertEqual(build.blocks.get((center_x,y,ladder_z)),
+      "minecraft:ladder[facing=north,waterlogged=false]",spec[0])
+     self.assertEqual(build.blocks.get((center_x,y,ladder_z+1)),spec[4],spec[0])
+
  def test_every_structure_retains_a_supported_interior_lantern(self):
   for spec in lib.SPECS:
    build=lib.make_build(spec)
