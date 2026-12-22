@@ -25,6 +25,11 @@ def intersects(a,b,margin=2):
       a["z"]+a["length"]//2+margin < b["z"]-b["length"]//2 or
       b["z"]+b["length"]//2+margin < a["z"]-a["length"]//2)
 
+def point_in_footprint(point,building):
+    x,z=point
+    return (building["x"]-building["width"]//2 <= x <= building["x"]+building["width"]//2 and
+            building["z"]-building["length"]//2 <= z <= building["z"]+building["length"]//2)
+
 def nearest_sample(samples,x,z):
     return min(samples,key=lambda p:(p["x"]-x)**2+(p["z"]-z)**2)
 
@@ -69,7 +74,7 @@ def plan(site):
                       (ring,ring),(-ring,ring),(ring,-ring),(-ring,-ring)):
             candidates.append((cx+dx,cz+dz))
     rng.shuffle(candidates)
-    placements=[]; rejected=[]
+    placements=[]; rejected=[]; road_cells=set()
     for idx,building in enumerate((ids*math.ceil(count/max(1,len(ids))))[:count]):
         w,l=FOOTPRINTS[building]; chosen=None
         for x,z in candidates:
@@ -87,6 +92,9 @@ def plan(site):
                        "biome":sample.get("biome","unknown")}
             if any(intersects(candidate,other) for other in placements):
                 rejected.append({"building":building,"x":x,"z":z,"reason":"overlap"}); continue
+            footprint_cells={(px,pz) for px in range(x-w//2,x+w//2+1) for pz in range(z-l//2,z+l//2+1)}
+            if footprint_cells & road_cells:
+                rejected.append({"building":building,"x":x,"z":z,"reason":"road_reservation"}); continue
             obstacles=set()
             for other in placements:
                 for ox in range(other["x"]-other["width"]//2-1,other["x"]+other["width"]//2+2):
@@ -96,6 +104,7 @@ def plan(site):
             if not road:
                 rejected.append({"building":building,"x":x,"z":z,"reason":"road_blocked"}); continue
             candidate["road_connection"]=road
+            road_cells.update((point[0],point[1]) for point in road)
             chosen=candidate; break
         if chosen:
             placements.append(chosen)
@@ -105,6 +114,9 @@ def plan(site):
       "roads":{"method":"deterministic_bfs_paths_to_public_square_avoiding_building_footprints","connections":len(placements)},
       "qa":{"requested":count,"placed":len(placements),"all_non_overlapping":not any(
        intersects(a,b,margin=2) for i,a in enumerate(placements) for b in placements[i+1:]),
+       "roads_avoid_other_buildings":all(not any(point_in_footprint(point,other)
+       for other in placements if other["id"]!=building["id"]
+       for point in building["road_connection"]) for building in placements),
        "terrain_samples_used":len(samples),"needs_world_runtime_validation":True}}
 
 def main():
