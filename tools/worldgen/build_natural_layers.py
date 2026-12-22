@@ -146,6 +146,37 @@ def region_map(atlas: dict, land: np.ndarray):
 
 
 
+
+def build_tree_layers(height: np.ndarray, land: np.ndarray, region_ids: np.ndarray,
+                      river_mask: np.ndarray, lake_mask: np.ndarray,
+                      seed: int = 20261212):
+    """Build deterministic tree candidate/species masks; not individual tree placements."""
+    shape = height.shape
+    if height.ndim != 2 or any(mask.shape != shape for mask in
+                               (land, region_ids, river_mask, lake_mask)):
+        raise ValueError("Height, land, region, river and lake arrays must share a 2D shape")
+    if np.any(land & ((region_ids < 0) | (region_ids >= 5))):
+        raise ValueError("Land cells must reference one of the five region IDs")
+    rng = np.random.default_rng(seed)
+    tree_probability = np.array([0.022, 0.010, 0.020, 0.005, 0.024], dtype=np.float32)
+    probabilities = tree_probability[region_ids]
+    slope_x, slope_z = np.gradient(height)
+    slope = np.hypot(slope_x, slope_z) * 0.55
+    water_buffer = distance_transform_edt(~(river_mask | lake_mask))
+    z, x = np.indices(shape)
+    chunk_safe = ((x % 16 >= 3) & (x % 16 <= 12)
+                  & (z % 16 >= 3) & (z % 16 <= 12))
+    tree_mask = land.copy()
+    tree_mask &= ~river_mask & ~lake_mask & (height > 8) & (height < 58) & (slope < 0.14)
+    tree_mask &= water_buffer > 4
+    tree_mask &= chunk_safe & (rng.random(shape) < probabilities)
+    tree_species = np.zeros(shape, dtype=np.uint8)
+    tree_species[tree_mask & np.isin(region_ids, [0, 1])] = 1
+    tree_species[tree_mask & np.isin(region_ids, [2, 3])] = 2
+    tree_species[tree_mask & (region_ids == 4)] = 3
+    return tree_mask, tree_species, slope
+
+
 def extract_lakes(filled: np.ndarray, elevation: np.ndarray, land: np.ndarray,
                   min_depth: float = 2.5, min_area: int = 24):
     """Return depression-based lake candidates and metadata; not confirmed lakes."""
@@ -252,22 +283,7 @@ def main():
     wet=river_mask | lakes
     biome_codes[wet & (height<38)]=8  # river/lake corridor
     # Deterministic natural tree cover, limited by region, slope and water buffers.
-    rng=np.random.default_rng(20261212)
-    tree_probability=np.array([0.0,0.022,0.010,0.020,0.005,0.024],dtype=np.float32)
-    probabilities=tree_probability[region_ids+1]
-    slope_x,slope_z=np.gradient(height)
-    slope=np.hypot(slope_x,slope_z)*0.55
-    water_buffer=distance_transform_edt(~(river_mask|lakes))
-    chunk_safe=((np.indices((SIZE,SIZE))[1]%16>=3)&(np.indices((SIZE,SIZE))[1]%16<=12)
-                &(np.indices((SIZE,SIZE))[0]%16>=3)&(np.indices((SIZE,SIZE))[0]%16<=12))
-    tree_mask=land.copy()
-    tree_mask &= ~river_mask & ~lakes & (height>8) & (height<58) & (slope<0.14)
-    tree_mask &= water_buffer>4
-    tree_mask &= chunk_safe & (rng.random((SIZE,SIZE))<probabilities)
-    tree_species=np.zeros((SIZE,SIZE),dtype=np.uint8)
-    tree_species[tree_mask & np.isin(region_ids,[0,1])]=1
-    tree_species[tree_mask & np.isin(region_ids,[2,3])]=2
-    tree_species[tree_mask & (region_ids==4)]=3
+    tree_mask,tree_species,slope=build_tree_layers(height,land,region_ids,river_mask,lakes)
 
     args.output.mkdir(parents=True,exist_ok=True)
     np.savez_compressed(args.output/"therian-natural-layers.npz",
