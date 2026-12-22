@@ -47,6 +47,15 @@ class SkillLearningRulesTest {
     }
 
     @Test
+    void alreadyLearnedSkillCannotBeLearnedAgain() {
+        var skill = new SkillDefinition("therian:mage/arcane_bolt", TrainingDiscipline.MAGE,
+                SkillSource.SCROLL, 1, 0, 0, 0, Set.of());
+        Set<String> learned = Set.of(skill.id());
+        assertFalse(SkillLearningRules.meetsRequirements(profile(), skill, learned));
+        assertFalse(SkillLearningRules.canLearnFromScroll(profile(), skill, true, learned));
+    }
+
+    @Test
     void nullMentorCannotTeach() {
         var skill = new SkillDefinition("therian:warrior/power_strike", TrainingDiscipline.WARRIOR,
                 SkillSource.GUILD, 1, 0, 0, 0, Set.of());
