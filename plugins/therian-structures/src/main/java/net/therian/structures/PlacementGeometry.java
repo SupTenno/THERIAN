@@ -23,8 +23,8 @@ final class PlacementGeometry {
         }
         int halfX = (width - 1) / 2;
         int halfZ = (length - 1) / 2;
-        return new Bounds(x - halfX, x + (width - 1 - halfX),
-                z - halfZ, z + (length - 1 - halfZ));
+        return new Bounds((long) x - halfX, (long) x + (width - 1L - halfX),
+                (long) z - halfZ, (long) z + (length - 1L - halfZ));
     }
 
     static boolean insideWorldBorder(Bounds bounds, double centerX, double centerZ, double size) {
@@ -43,7 +43,7 @@ final class PlacementGeometry {
         }
     }
 
-    record Bounds(int minX, int maxX, int minZ, int maxZ) {
+    record Bounds(long minX, long maxX, long minZ, long maxZ) {
         boolean intersects(Bounds other) {
             return minX <= other.maxX && maxX >= other.minX
                     && minZ <= other.maxZ && maxZ >= other.minZ;
