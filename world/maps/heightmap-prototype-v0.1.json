@@ -1,0 +1,30 @@
+{
+  "map_id": "THERIAN-HEIGHTMAP-PROTOTYPE",
+  "version": "0.1",
+  "status": "prototype_not_approved",
+  "seed": 20261212,
+  "resolution": [1200, 1200],
+  "source_outline": "world/maps/continent-outline-v0.3.geojson",
+  "source_symbols": "world/maps/source-symbols-v0.1.geojson",
+  "height_encoding": {
+    "file": "therian-heightmap-16bit.png",
+    "bit_depth": 16,
+    "gray_min": 0,
+    "gray_max": 65535,
+    "relative_height_min": -150,
+    "relative_height_max": 220,
+    "decode": "relative_height = -150 + gray/65535*370"
+  },
+  "assumptions": {
+    "conceptual_sea_level_relative": 0,
+    "land_height": "procedural lowlands and uplands",
+    "mountain_influence": "broad candidate zones from unconfirmed hatched symbols",
+    "ocean_depth": "variable shelf, slope and provisional basin/ridge"
+  },
+  "limitations": [
+    "Heights are provisional and not approved by the user.",
+    "Outline and symbol positions are approximate manual tracings from a photographed page.",
+    "Relative heights are not Minecraft world Y coordinates.",
+    "This is a heightmap interchange asset, not a Minecraft save."
+  ]
+}

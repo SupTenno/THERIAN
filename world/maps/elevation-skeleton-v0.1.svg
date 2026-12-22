@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+<title>THERIAN — черновой каркас высот суши v0.1</title>
+<desc>Схематичный слой высот, привязанный к предварительному контуру v0.2. Горные пятна отражают только приблизительное чтение пользовательского эскиза. Высоты в блоках не назначены.</desc>
+<defs>
+ <pattern id="grid" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#bdc9ce" stroke-width="1"/></pattern>
+ <pattern id="sea" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 12 Q6 7 12 12 T24 12" fill="none" stroke="#d6e5eb" stroke-width="1"/></pattern>
+</defs>
+<rect width="1200" height="1200" fill="#edf4f6"/><rect width="1200" height="1200" fill="url(#sea)"/>
+<rect width="1200" height="1200" fill="url(#grid)"/>
+<path d="M600 0V1200M0 600H1200" stroke="#71818a" stroke-width="2.5"/>
+<path d="M105 475 C155 463 202 442 246 412 C288 384 325 350 382 335 C440 321 500 328 557 321 C615 313 666 300 722 303 C787 306 846 292 903 300 C955 307 1002 292 1058 310 C1084 318 1094 330 1075 354 C1048 387 1027 422 1006 459 C986 494 959 523 920 544 C888 563 868 586 872 619 C877 655 904 686 931 715 C958 744 987 769 1004 798 C979 823 938 845 891 855 C850 864 823 845 790 826 C760 809 732 803 698 812 C660 823 627 840 586 839 C548 838 515 820 480 812 C444 804 409 814 377 795 C347 778 332 748 316 718 C300 690 281 669 251 651 C218 631 184 607 160 579 C139 554 121 515 105 475 Z" fill="#dce6d8" stroke="#263d34" stroke-width="5"/>
+<!-- preliminary upland / mountain zones -->
+<g fill="#9b8a78" fill-opacity=".72" stroke="#67584a" stroke-width="2">
+ <path d="M300 405 C350 365 410 355 465 372 C505 385 535 410 560 438 C520 458 475 465 425 450 C375 438 335 430 300 405Z"/>
+ <path d="M625 355 C675 325 730 320 780 330 C820 340 855 360 880 390 C835 412 785 414 740 398 C690 385 650 378 625 355Z"/>
+ <path d="M825 500 C855 472 900 460 936 475 C965 488 975 515 955 540 C925 557 885 552 855 535Z"/>
+</g>
+<!-- hill / plateau regions -->
+<g fill="#c8b58a" fill-opacity=".7" stroke="#9a875e" stroke-width="2">
+ <path d="M245 500 C300 465 355 470 395 500 C420 525 410 560 375 578 C325 590 280 560 245 500Z"/>
+ <path d="M520 510 C575 475 630 480 675 510 C700 535 690 570 650 590 C600 600 550 570 520 510Z"/>
+ <path d="M650 690 C700 650 760 655 800 685 C825 715 805 750 760 765 C710 770 675 740 650 690Z"/>
+</g>
+<!-- lowland / basin hints -->
+<g fill="#b8d0a4" fill-opacity=".7" stroke="#7c9b6d" stroke-width="2">
+ <path d="M405 610 C455 585 510 590 545 620 C560 650 540 680 500 690 C455 690 420 660 405 610Z"/>
+ <path d="M300 700 C345 675 390 685 415 715 C425 745 400 765 365 765 C330 755 310 735 300 700Z"/>
+</g>
+<g font-family="Arial,sans-serif" fill="#26363d">
+ <text x="22" y="34" font-size="22" font-weight="bold">THERIAN — каркас высот / v0.1</text>
+ <text x="22" y="58" font-size="14">Схематические зоны • сетка 100 блоков • контур по версии 0.2</text>
+ <text x="22" y="82" font-size="13">Цвета показывают типы рельефа, не точные высоты Y.</text>
+</g>
+<g font-family="Arial,sans-serif" font-size="14">
+ <rect x="22" y="100" width="18" height="12" fill="#9b8a78"/><text x="48" y="111" fill="#26363d">горные / скальные области (предварительно)</text>
+ <rect x="22" y="122" width="18" height="12" fill="#c8b58a"/><text x="48" y="133" fill="#26363d">возвышенности / плато</text>
+ <rect x="22" y="144" width="18" height="12" fill="#b8d0a4"/><text x="48" y="155" fill="#26363d">низменности / бассейны</text>
+ <text x="22" y="1135" fill="#26363d">Положение пятен условное; требуется сверка верхнего эскиза с контуром.</text>
+</g>
+</svg>

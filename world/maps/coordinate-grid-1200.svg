@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+  <title>THERIAN — координатная подложка 1200 × 1200</title>
+  <desc>Черновая квадратная подложка с шагом 100 блоков и выделением секторов 600 на 600. Контур континента намеренно не нанесён.</desc>
+  <rect width="1200" height="1200" fill="#fff"/>
+  <defs>
+    <pattern id="minor" width="100" height="100" patternUnits="userSpaceOnUse">
+      <path d="M100 0H0V100" fill="none" stroke="#c9d2d8" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="1200" fill="url(#minor)"/>
+  <g fill="none" stroke="#52616b" stroke-width="3">
+    <path d="M600 0V1200M0 600H1200"/>
+    <rect x="0" y="0" width="1200" height="1200"/>
+  </g>
+  <g fill="#263238" font-family="Arial,sans-serif" font-size="20">
+    <text x="8" y="26">X: 0</text><text x="1100" y="26">X: 1200</text>
+    <text x="8" y="1190">Z: 1200</text>
+    <text x="8" y="590">Z: 600</text>
+    <text x="590" y="24">600</text><text x="590" y="1190">600</text>
+    <text x="8" y="620">600</text><text x="1110" y="620">600</text>
+  </g>
+  <g fill="#607d8b" font-family="Arial,sans-serif" font-size="13">
+    <text x="8" y="45">Одна клетка = 100 × 100 блоков</text>
+    <text x="8" y="65">Крупные сектора = 600 × 600 блоков</text>
+    <text x="8" y="85">Подложка; контур суши не нанесён</text>
+  </g>
+</svg>

@@ -1,0 +1,32 @@
+name: THERIAN template validation
+
+on:
+  push:
+    branches:
+      - world/foundation-and-templates
+    paths:
+      - "tools/worldgen/build_block_template_library.py"
+      - "tools/worldgen/validate_block_templates.py"
+      - ".github/workflows/template-validation.yml"
+  pull_request:
+    branches:
+      - world/foundation-and-templates
+    paths:
+      - "tools/worldgen/build_block_template_library.py"
+      - "tools/worldgen/validate_block_templates.py"
+      - ".github/workflows/template-validation.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile generator and validator
+        run: python -m py_compile tools/worldgen/build_block_template_library.py tools/worldgen/validate_block_templates.py
+      - name: Generate template library
+        run: python tools/worldgen/build_block_template_library.py --output build/therian-block-template-library-v1.json
+      - name: Validate orthographic views and voxel coordinates
+        run: python tools/worldgen/validate_block_templates.py build/therian-block-template-library-v1.json
