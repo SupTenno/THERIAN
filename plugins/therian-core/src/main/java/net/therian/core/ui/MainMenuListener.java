@@ -5,12 +5,15 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 
 public final class MainMenuListener implements Listener {
     private final MainMenuService menus;
+    private final MenuNavigationState navigation;
 
-    public MainMenuListener(MainMenuService menus) {
+    public MainMenuListener(MainMenuService menus, MenuNavigationState navigation) {
         this.menus = menus;
+        this.navigation = navigation;
     }
 
     @EventHandler
@@ -32,6 +35,12 @@ public final class MainMenuListener implements Listener {
                 menus.openSkills(player);
             }
         }
+    }
+
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        navigation.invalidate(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
