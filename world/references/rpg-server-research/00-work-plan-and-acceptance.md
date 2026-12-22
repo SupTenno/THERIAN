@@ -791,6 +791,6 @@ TradeNetwork ссылается на разрешённые travel connections, 
 
 В `validate_trade_segment_dependencies.py` добавлен экспериментальный registry `route_junctions[]`. При его наличии проверяются ссылки сегментов на существующие junction, approved status junction, корректность локальных координат, концы геометрии сегмента и положение TradeNode относительно его junction. Формат: junction/node `local_position: {x,z}`, геометрия сегмента `coordinates: [[x,z], ...]`, диапазон LOCAL_XZ_1200 0…1200. Допуск `junction_coordinate_tolerance` по умолчанию 1 локальная единица. Boolean не принимается как координата.
 
-Добавлены 7 тестов координатной согласованности: корректная геометрия, mismatch начала, mismatch конца, несовпадение позиции TradeNode, boolean coordinate, отсутствие registry, junction не approved. Теперь в тестовом файле 27 test methods (проверить уникальность перед публикацией).
+Добавлены 7 тестов координатной согласованности: корректная геометрия, mismatch начала, mismatch конца, несовпадение позиции TradeNode, boolean coordinate, отсутствие registry, junction не approved. Теперь в тестовом файле 28 уникальных test methods. Дополнительно исправлена обработка частичных node junction refs: отсутствие ID на одном конце больше не скрывает несовпадение на другом.
 
 Ограничения: координаты пока не добавлены в текущую JSON Schema и не применяются к atlas v0.2; проверяется только endpoint match, не весь путь на коллизии, уклон, рельеф или проходимость. Локальный запуск unittest и CI для нового HEAD не подтверждены.
