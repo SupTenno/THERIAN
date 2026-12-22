@@ -321,7 +321,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
         fd = -1
         with stream:
             json.dump(report, stream, ensure_ascii=False, indent=2)
-            stream.write("\\n")
+            stream.write("\n")
             stream.flush()
             os.fsync(stream.fileno())
         _report_temp_identity(temp_path, temp_identity)
