@@ -22,6 +22,7 @@ import java.util.UUID;
 
 public final class SkillMenuService {
     private static final int MENU_SIZE = 54;
+    private static final int SKILLS_PER_PAGE = 28;
     private final Plugin plugin;
     private final ProfileService profiles;
     private final SkillRegistry skills;
@@ -33,6 +34,10 @@ public final class SkillMenuService {
     }
 
     public void open(Player player) {
+        open(player, 0);
+    }
+
+    public void open(Player player, int requestedPage) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
@@ -47,7 +52,7 @@ public final class SkillMenuService {
                                 + (error == null ? "empty profile" : rootMessage(error)));
                         return;
                     }
-                    online.openInventory(createInventory(profile));
+                    online.openInventory(createInventory(profile, requestedPage));
                 });
             } catch (RuntimeException exception) {
                 if (plugin.isEnabled()) plugin.getLogger().warning(
@@ -56,8 +61,11 @@ public final class SkillMenuService {
         });
     }
 
-    private Inventory createInventory(PlayerProfile profile) {
-        SkillMenuHolder holder = new SkillMenuHolder();
+    private Inventory createInventory(PlayerProfile profile, int requestedPage) {
+        List<SkillDefinition> catalogue = List.copyOf(skills.all());
+        int pageCount = Math.max(1, (catalogue.size() + SKILLS_PER_PAGE - 1) / SKILLS_PER_PAGE);
+        int page = Math.max(0, Math.min(requestedPage, pageCount - 1));
+        SkillMenuHolder holder = new SkillMenuHolder(page, pageCount);
         Inventory inventory = Bukkit.createInventory(holder, MENU_SIZE,
                 Component.text("THERIAN | Навыки"));
         holder.bind(inventory);
@@ -69,14 +77,17 @@ public final class SkillMenuService {
             }
         }
 
-        inventory.setItem(4, item(Material.ENCHANTED_BOOK, "Изученные навыки: "
-                        + profile.learnedSkills().size(),
-                List.of("Каталог берётся из реестра игровых умений.",
+        inventory.setItem(4, item(Material.ENCHANTED_BOOK,
+                "Навыки: " + profile.learnedSkills().size() + " изучено",
+                List.of("Страница: " + (page + 1) + " / " + pageCount,
+                        "Каталог берётся из реестра игровых умений.",
                         "Требования проверяются по данным персонажа.")));
 
-        int slot = 10;
-        for (SkillDefinition skill : skills.all()) {
-            if (slot > 43 || slot % 9 == 8) break;
+        int start = page * SKILLS_PER_PAGE;
+        int end = Math.min(start + SKILLS_PER_PAGE, catalogue.size());
+        for (int index = start; index < end; index++) {
+            SkillDefinition skill = catalogue.get(index);
+            int slot = skillSlot(index - start);
             boolean learned = profile.learnedSkills().contains(skill.id());
             boolean available = SkillLearningRules.meetsRequirements(
                     profile, skill, profile.learnedSkills());
@@ -104,13 +115,25 @@ public final class SkillMenuService {
             }
             inventory.setItem(slot, item(icon, skillName(skill.id()), lore));
             holder.add(slot, skill.id(), learned, available);
-            slot++;
-            if (slot % 9 == 8) slot += 2;
         }
 
         inventory.setItem(45, item(Material.ARROW, "Назад", List.of("Вернуться в главное меню.")));
+        if (page > 0) {
+            inventory.setItem(47, item(Material.SPECTRAL_ARROW, "Предыдущая страница",
+                    List.of("Страница " + page + " / " + pageCount)));
+        }
         inventory.setItem(49, item(Material.BARRIER, "Закрыть", List.of("Закрыть интерфейс.")));
+        if (page + 1 < pageCount) {
+            inventory.setItem(51, item(Material.SPECTRAL_ARROW, "Следующая страница",
+                    List.of("Страница " + (page + 2) + " / " + pageCount)));
+        }
         return inventory;
+    }
+
+    private static int skillSlot(int indexOnPage) {
+        int row = indexOnPage / 7;
+        int column = indexOnPage % 7;
+        return (row + 1) * 9 + column + 1;
     }
 
     static String skillName(String id) {
