@@ -25,7 +25,7 @@ class SettlementPlannerTests(unittest.TestCase):
   self.assertEqual(result["placements"],[])
   self.assertGreater(len(result["rejected_candidates"]),0)
  def test_watermill_requires_nearby_water(self):
-  s=self.site()
+  s=self.site(); s["building_count"]=len(planner.ARCHETYPES["village"])
   for sample in s["terrain_samples"]: sample["water_distance"]=100
   result=planner.plan(s)
   self.assertNotIn("watermill_riverside_a",[p["building_id"] for p in result["placements"]])
