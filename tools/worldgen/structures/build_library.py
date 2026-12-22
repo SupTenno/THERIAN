@@ -100,6 +100,9 @@ def make_build(spec):
             for step in range(3):
                 b.set(3,y-2+step,2+step,
                       stair("oak","south"))
+                # Carve two blocks of headroom; the upper floor otherwise seals the stairs.
+                b.set(3,y-1+step,2+step,AIR)
+                b.set(3,y+step,2+step,AIR)
         else:
             b.fill(2,y+1,l//2,2,y+2,l-3,"minecraft:oak_planks")
     # Room function blocks.
