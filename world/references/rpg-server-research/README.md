@@ -137,3 +137,5 @@
 - 48-natural-region-continent-topology-and-raster-qa.md — проверка вершин природных регионов относительно контура континента, пересечений границ и новых растровых QA-счётчиков overlap/uncovered/outside-land.
 
 - 49-spatial-annotation-input-preflight.md — preflight heightmap/NPZ перед spatial annotations: размер, dtype, обязательные массивы, region codes и water masks относительно land.
+
+- [50. Worldgen atomic output writes](50-worldgen-atomic-output-writes.md) — per-file atomic replacement and its multi-file transaction limitation.
