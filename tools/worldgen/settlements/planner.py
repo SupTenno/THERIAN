@@ -102,9 +102,20 @@ def _route_to_public_square(
     """Try multiple plaza entrances before rejecting a viable building location."""
     route_found = False
     outside_radius = False
-    for goal in _plaza_goals(center, start):
+    cx, cz = center
+    plaza_radius = 9
+    for goal in _plaza_goals(center, start, radius=plaza_radius):
+        # Roads approach the public square from outside; the selected access
+        # point is the only plaza cell allowed in this route.
+        route_blocked = set(blocked_cells)
+        route_blocked.update(
+            (px, pz)
+            for px in range(cx - plaza_radius, cx + plaza_radius + 1)
+            for pz in range(cz - plaza_radius, cz + plaza_radius + 1)
+            if (px, pz) != goal
+        )
         route = find_road_route(
-            start, goal, terrain, blocked_cells=blocked_cells, rules=rules,
+            start, goal, terrain, blocked_cells=route_blocked, rules=rules,
         )
         if route is None:
             continue
@@ -113,7 +124,9 @@ def _route_to_public_square(
                for px, pz in route.points):
             outside_radius = True
             continue
-        if set(route.points) & blocked_cells:
+        # Independently enforce the blocked-cell contract in case a future
+        # router implementation accidentally ignores its blocked_cells input.
+        if set(route.points) & route_blocked:
             continue
         return route, None
 
