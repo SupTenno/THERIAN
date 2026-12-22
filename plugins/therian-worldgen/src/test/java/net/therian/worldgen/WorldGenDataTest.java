@@ -128,6 +128,53 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsOceanBorderCellsWithoutWaterClassification() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        bytes[44 + 5] = 0;
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
+    void rejectsCellsWithoutLandOrWaterClassification() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        int index = 5 * 16 + 5;
+        bytes[44 + index * 8 + 5] = 0;
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
+    void rejectsTreeCandidateOutsideDryLand() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        int oceanIndex = 1;
+        bytes[44 + oceanIndex * 8 + 5] = (byte) (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE);
+        bytes[44 + oceanIndex * 8 + 6] = 1;
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
+    void rejectsCellMarkedAsBothRiverAndLake() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        int index = 5 * 16 + 5;
+        ByteBuffer cell = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
+        cell.putShort(44 + index * 8 + 2, (short) 0);
+        bytes[44 + index * 8 + 5] = (byte) (WorldGenData.FLAG_LAND | WorldGenData.FLAG_WATER
+                | WorldGenData.FLAG_RIVER | WorldGenData.FLAG_LAKE);
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
     void rejectsBundleInsideSymlinkedParentDirectory() throws IOException {
         Path original = writeBundle(true, true);
         Path realParent = Files.createDirectory(directory.resolve("real-bundle-parent"));
