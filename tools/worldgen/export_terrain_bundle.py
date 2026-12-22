@@ -140,6 +140,37 @@ def validate_river_lake_water_transitions(
     }
 
 
+def validate_river_mask_support(
+    river: np.ndarray,
+    centerline: np.ndarray,
+    max_distance: float = 2.0,
+) -> dict:
+    """Require every exported river-mask cell to be supported by a nearby centreline."""
+    if (river.ndim != 2 or centerline.ndim != 2 or river.shape != centerline.shape
+            or not river.size):
+        raise ValueError("River support inputs must be matching non-empty 2D arrays")
+    if river.dtype.kind != "b" or centerline.dtype.kind != "b":
+        raise ValueError("River support masks must use boolean dtypes")
+    if not np.any(centerline):
+        raise ValueError("River centreline is empty")
+    if (isinstance(max_distance, (bool, np.bool_))
+            or not isinstance(max_distance, (int, float, np.integer, np.floating))
+            or not np.isfinite(max_distance) or max_distance <= 0):
+        raise ValueError("Maximum river support distance must be finite and positive")
+
+    distances = distance_transform_edt(~centerline)
+    river_distances = distances[river]
+    unsupported = int(np.count_nonzero(river_distances > max_distance))
+    return {
+        "river_mask_supported_by_centerline": unsupported == 0,
+        "river_mask_cells_checked": int(river.sum()),
+        "river_mask_unsupported_cells": unsupported,
+        "river_mask_max_centerline_distance": (
+            float(river_distances.max()) if river_distances.size else 0.0
+        ),
+    }
+
+
 def validate_lake_surface_levels(lake: np.ndarray, water: np.ndarray) -> dict:
     """Require one exported water level per four-connected lake component."""
     if (lake.ndim != 2 or water.ndim != 2 or lake.shape != water.shape
@@ -325,6 +356,10 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     if not centerline.any() or np.any(accumulation[centerline] == 0):
         raise ValueError("River centreline is missing valid drainage accumulation")
 
+    river_mask_support_qa = validate_river_mask_support(river, centerline)
+    if not river_mask_support_qa["river_mask_supported_by_centerline"]:
+        raise ValueError("River mask contains cells more than two blocks from every centreline cell")
+
     # River surfaces follow the filled drainage profile. Carve a shallow bed
     # beneath that surface; lakes retain their original basin floor.
     nearest = distance_transform_edt(~centerline, return_distances=False, return_indices=True)
@@ -392,6 +427,7 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     return cells, {
         "land": land, "river": river, "lake": lake, "trees": trees,
         "height": height, "filled": filled,
+        "river_mask_support_qa": river_mask_support_qa,
         "depression_depth_qa": {
             "depression_depth_consistent": True,
             "depression_depth_cells": int(np.count_nonzero(depression_raw > 0)),
@@ -535,6 +571,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         **masks["lake_surface_qa"],
         **masks["shoreline_qa"],
         **masks["depression_depth_qa"],
+        **masks["river_mask_support_qa"],
         "tree_candidates": int(masks["trees"].sum()),
         "runtime_safe_tree_candidates": runtime_safe_tree_candidates,
         "limitations": [
