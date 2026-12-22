@@ -103,6 +103,15 @@ class SchematicTests(unittest.TestCase):
    expected_floors=3 if spec[1] in {"watchtower","mage_tower"} else (2 if spec[1] in {"keep","townhouse","townhall"} else 1)
    self.assertEqual(entry["floors"],expected_floors,build.name)
 
+ def test_chapel_bell_is_supported_by_the_interior_floor(self):
+  spec=next(spec for spec in lib.SPECS if spec[1]=="chapel")
+  build=lib.make_build(spec)
+  position=(build.width//2,2,build.length//2)
+  self.assertEqual(build.blocks[position],
+   "minecraft:bell[attachment=floor,facing=north,powered=false]")
+  self.assertEqual(build.blocks[(position[0],position[1]-1,position[2])],
+   "minecraft:spruce_planks")
+
  def test_towers_and_keep_have_continuous_ladder_shafts(self):
   expected={"watchtower":8,"mage_tower":8,"keep":5}
   for spec in lib.SPECS:
