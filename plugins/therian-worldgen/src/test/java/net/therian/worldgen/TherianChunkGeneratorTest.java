@@ -218,6 +218,31 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void chunkGenerationCallbacksAreSafeAcrossConcurrentCallers() throws Exception {
+        Path bundle = writeTerrainBundle(false, true);
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(bundle));
+        ExecutorService workers = Executors.newFixedThreadPool(4);
+        try {
+            List<Future<java.util.Map<String, Material>>> tasks = new ArrayList<>();
+            for (int worker = 0; worker < 4; worker++) {
+                tasks.add(workers.submit(() -> {
+                    java.util.Map<String, Material> blocks = new java.util.HashMap<>();
+                    generator.generateNoise(null, new Random(101), 0, 0, surfaceChunk(blocks));
+                    generator.generateSurface(null, new Random(202), 0, 0, surfaceChunk(blocks));
+                    generator.generateBedrock(null, new Random(303), 0, 0, surfaceChunk(blocks));
+                    return blocks;
+                }));
+            }
+            java.util.Map<String, Material> expected = tasks.get(0).get();
+            for (int worker = 1; worker < tasks.size(); worker++) {
+                assertEquals(expected, tasks.get(worker).get());
+            }
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
+    @Test
     void chunkGenerationResumesAtBedrockStageWithTheSameFinalBlocks() throws IOException {
         Path bundle = writeTerrainBundle(false, true);
         TherianChunkGenerator uninterrupted = new TherianChunkGenerator(WorldGenData.load(bundle));
