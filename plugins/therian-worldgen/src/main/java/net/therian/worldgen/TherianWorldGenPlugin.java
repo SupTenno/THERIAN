@@ -86,6 +86,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         }
         try {
             verifySpawn(world);
+            verifyBedrock(world);
             verifyWaterSample(world, data.oceanSample(), "океан");
             verifyWaterSample(world, data.riverSample(), "река");
             verifyWaterSample(world, data.lakeSample(), "озеро");
@@ -116,6 +117,36 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         if (!ground.isSolid() || !head.isAir() || !aboveHead.isAir()) {
             throw new IllegalStateException("spawn column is not safe for a two-block player hitbox at " + x + "," + z
                     + ": ground=" + ground + ", head=" + head + ", above=" + aboveHead);
+        }
+    }
+
+    private void verifyBedrock(World world) {
+        int minY = world.getMinHeight();
+        if ((long) world.getMaxHeight() - minY < 5L) {
+            throw new IllegalStateException("world is too short to verify the five-layer vanilla bedrock region");
+        }
+        int chunkX = Math.floorDiv(data.originX(), 16);
+        int chunkZ = Math.floorDiv(data.originZ(), 16);
+        int originX = chunkX * 16;
+        int originZ = chunkZ * 16;
+        world.getChunkAt(chunkX, chunkZ);
+        for (int z = originZ; z < originZ + 16; z++) {
+            for (int x = originX; x < originX + 16; x++) {
+                int layers = 0;
+                while (layers < 4
+                        && world.getBlockAt(x, minY + layers, z).getType() == Material.BEDROCK) {
+                    layers++;
+                }
+                if (layers == 0) {
+                    throw new IllegalStateException("bedrock floor is missing at " + x + "," + minY + "," + z);
+                }
+                for (int depth = layers; depth < 5; depth++) {
+                    if (world.getBlockAt(x, minY + depth, z).getType() == Material.BEDROCK) {
+                        throw new IllegalStateException("unexpected vanilla bedrock remains at "
+                                + x + "," + (minY + depth) + "," + z);
+                    }
+                }
+            }
         }
     }
 
