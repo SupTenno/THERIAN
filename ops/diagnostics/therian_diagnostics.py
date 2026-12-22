@@ -327,7 +327,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             os.fsync(stream.fileno())
         _report_temp_identity(temp_path, temp_identity)
         try:
-            # The final path becomes visible only after the complete JSON is durable.
+            # The final path becomes visible only after the JSON has been written and fsynced.
             os.link(temp_path, output)
         except FileExistsError as exc:
             raise DiagnosticsError(f"Файл отчёта уже существует: {output}") from exc
