@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +17,7 @@ from therian_diagnostics import (
     collect_report,
     write_report,
     _java_version,
+    _require_path_identity,
 )
 
 
@@ -26,6 +28,24 @@ class DiagnosticsTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    def test_path_identity_rejects_unavailable_file_index(self):
+        with self.assertRaisesRegex(
+            DiagnosticsError, "не предоставляет устойчивый идентификатор"
+        ):
+            _require_path_identity(
+                SimpleNamespace(st_dev=7, st_ino=0),
+                "каталог сервера",
+            )
+
+    def test_path_identity_returns_device_and_file_index(self):
+        self.assertEqual(
+            _require_path_identity(
+                SimpleNamespace(st_dev=7, st_ino=1234),
+                "каталог сервера",
+            ),
+            (7, 1234),
+        )
 
     @patch("therian_diagnostics.subprocess.run", side_effect=FileNotFoundError("java not found"))
     def test_java_version_reports_missing_runtime(self, _run):
