@@ -115,6 +115,43 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertIsNone(profile)
         self.assertEqual(failure, "road_route_unavailable")
 
+    def test_rejects_router_result_with_non_adjacent_points(self):
+        terrain = flat_window()
+        center = (0, 0)
+        start = (24, 0)
+
+        def disconnected_router(route_start, goal, _terrain, *, blocked_cells, rules):
+            return RoadRoute((route_start, (route_start[0], route_start[1] + 4), goal), (), 2.0)
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=disconnected_router):
+            route, profile, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells=set(), rules=RoadRules(), site_radius=48,
+            )
+
+        self.assertIsNone(route)
+        self.assertIsNone(profile)
+        self.assertEqual(failure, "road_route_unavailable")
+
+    def test_rejects_router_result_with_wrong_start_endpoint(self):
+        terrain = flat_window()
+        center = (0, 0)
+        start = (24, 0)
+
+        def wrong_start_router(route_start, goal, _terrain, *, blocked_cells, rules):
+            points = ((route_start[0] + 1, route_start[1]), goal)
+            return RoadRoute(points, (), 2.0)
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=wrong_start_router):
+            route, profile, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells=set(), rules=RoadRules(), site_radius=48,
+            )
+
+        self.assertIsNone(route)
+        self.assertIsNone(profile)
+        self.assertEqual(failure, "road_route_unavailable")
+
     def test_road_planner_reports_unavailable_when_no_plaza_entry_is_reachable(self):
         terrain = flat_window()
         with patch("tools.worldgen.settlements.planner.find_road_route", return_value=None):
