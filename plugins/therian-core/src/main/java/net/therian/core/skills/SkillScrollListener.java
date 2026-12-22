@@ -36,7 +36,7 @@ public final class SkillScrollListener implements Listener {
         this.logger = plugin.getLogger();
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onUse(PlayerInteractEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         String id = scrolls.read(event.getItem());
