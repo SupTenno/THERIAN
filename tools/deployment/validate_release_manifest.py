@@ -62,13 +62,17 @@ def _boolean(value: Any, where: str) -> None:
 def _safe_relative_artifact_name(name: str, where: str) -> PurePosixPath:
     if "\\" in name or name.startswith("/") or re.match(r"^[A-Za-z]:", name):
         raise ManifestError(f"{where} must be a relative POSIX path")
+    # PurePosixPath normalizes repeated separators and "." before exposing
+    # .parts, so validate the raw components first rather than relying on it.
+    raw_parts = name.split("/")
+    if any(part in ("", ".", "..") for part in raw_parts):
+        raise ManifestError(f"{where} contains an unsafe path component")
     path = PurePosixPath(name)
-    if not path.parts or any(part in ("", ".", "..") for part in path.parts):
+    if not path.parts:
         raise ManifestError(f"{where} contains an unsafe path component")
     if any(":" in part for part in path.parts):
         raise ManifestError(f"{where} contains a Windows drive/stream separator")
     return path
-
 
 def _artifact(value: Any, where: str) -> dict[str, str]:
     item = _object(value, where, ARTIFACT_KEYS)
