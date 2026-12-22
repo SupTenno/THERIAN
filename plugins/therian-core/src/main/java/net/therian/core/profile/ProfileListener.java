@@ -7,7 +7,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.UUID;
-import java.util.concurrent.CompletionException;
 
 public final class ProfileListener implements Listener {
     private final JavaPlugin plugin;
@@ -41,8 +40,7 @@ public final class ProfileListener implements Listener {
 
     private static String rootMessage(Throwable throwable) {
         Throwable current = throwable;
-        while (current.getCause() != null
-                && (current instanceof CompletionException || current.getCause() != null)) {
+        while (current.getCause() != null) {
             current = current.getCause();
         }
         return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
