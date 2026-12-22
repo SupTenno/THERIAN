@@ -83,8 +83,9 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             verifyTreeSample(world);
             GridResult grid = verifyGrid(world, 9);
             String summary = String.format(java.util.Locale.ROOT,
-                    "Worldgen grid verification passed: points=%d, chunks=%d, elapsed_ms=%.1f, max_chunk_ms=%.1f",
+                    "Worldgen grid verification passed: points=%d, chunks=%d, elapsed_ms=%.1f, avg_chunk_ms=%.1f, max_chunk_ms=%.1f",
                     grid.points(), grid.chunks(), grid.elapsedNanos() / 1_000_000.0,
+                    grid.chunks() == 0 ? 0.0 : grid.totalChunkNanos() / grid.chunks() / 1_000_000.0,
                     grid.maxChunkNanos() / 1_000_000.0);
             sender.sendMessage("THERIAN WorldGen: спавн, вода, дерево и сетка чанков проверены. " + summary);
             getLogger().info("Worldgen verification passed for Paper world 'therian'. " + summary);
@@ -158,7 +159,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                 points += 4;
             }
         }
-        return new GridResult(points, visitedChunks.size(), System.nanoTime() - started, chunkTimings[1]);
+        return new GridResult(points, visitedChunks.size(), System.nanoTime() - started, chunkTimings[0], chunkTimings[1]);
     }
 
     private void verifyPoint(World world, int x, int z, Set<Long> visitedChunks, long[] chunkTimings) {
@@ -194,5 +195,5 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         }
     }
 
-    private record GridResult(int points, int chunks, long elapsedNanos, long maxChunkNanos) {}
+    private record GridResult(int points, int chunks, long elapsedNanos, long totalChunkNanos, long maxChunkNanos) {}
 }
