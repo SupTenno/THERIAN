@@ -767,3 +767,12 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Отсутствующий segment registry даёт warning и `segment_level_evaluated=false`, а не ложный успех. Исправлены два дефекта в ходе ревизии: дубли edge IDs теперь обнаруживаются даже если первая запись не прошла валидацию; неизвестные/non-string edge statuses отклоняются. Повторные refs внутри одного edge также отклоняются.
 
 Добавлен `45-route-segment-failure-diagnostic.md`. Это отдельный draft-инструмент; существующая schema и atlas не менялись. Он не проверяет последовательность/геометрическую смежность сегментов, junction continuity или travel direction. Тесты и CI для этой ветки ещё не подтверждены.
+
+
+## 64. Проверка непрерывности RouteSegment chain (22.12.2026)
+
+Расширен `validate_trade_segment_dependencies.py`: если RouteSegment содержит `from_junction_id` и `to_junction_id`, порядок `route_segment_refs` в TradeEdge проверяется как непрерывная направленная цепочка. Сегмент с частичной или некорректной junction metadata отклоняется; TradeEdge, использующий такой сегмент, не попадает в active graph. Если metadata полностью отсутствует, выводится warning, а непрерывность не заявляется.
+
+Добавлены 3 теста: корректная цепочка, разрыв junction, частичная metadata. В тестовом файле 18 методов. Добавлен `46-route-segment-junction-continuity.md`.
+
+Ограничение: пока не проверяется привязка концов цепочки к TradeNode, координатная геометрия, travel direction/mode или физическая проходимость. Полный запуск тестов/CI не подтверждён.
