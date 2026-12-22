@@ -28,6 +28,7 @@ class TrainingTransactionStateTest {
         assertFalse(TrainingTransactionState.REFUND_PENDING.canTransitionTo(TrainingTransactionState.SETTLED));
         assertFalse(TrainingTransactionState.REFUND_PENDING.canTransitionTo(TrainingTransactionState.PROFILE_COMMITTED));
         assertFalse(TrainingTransactionState.PROFILE_COMMITTED.canTransitionTo(TrainingTransactionState.RESERVED));
+        assertFalse(TrainingTransactionState.PROFILE_COMMITTED.canTransitionTo(TrainingTransactionState.REFUND_PENDING));
         assertFalse(TrainingTransactionState.SETTLED.canTransitionTo(TrainingTransactionState.RECOVERY_REQUIRED));
         assertFalse(TrainingTransactionState.ABORTED.canTransitionTo(TrainingTransactionState.RESERVED));
         assertFalse(TrainingTransactionState.RECOVERY_REQUIRED.canTransitionTo(TrainingTransactionState.ABORTED));
