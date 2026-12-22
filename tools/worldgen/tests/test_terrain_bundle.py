@@ -174,10 +174,10 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid world vertical range"):
             build_cells(layers, sea_level=0, min_y=-600, max_y=500)
 
-    def test_export_bundle_rejects_vertical_range_too_short_for_bedrock(self):
+    def test_export_bundle_rejects_vertical_range_too_short_for_bedrock_and_water(self):
         layers = sample_layers()
-        with self.assertRaisesRegex(ValueError, "at least five blocks"):
-            build_cells(layers, sea_level=-62, min_y=-64, max_y=-60)
+        with self.assertRaisesRegex(ValueError, "at least seven blocks"):
+            build_cells(layers, sea_level=-62, min_y=-64, max_y=-58)
 
     def test_export_bundle_rejects_ground_inside_bedrock_foundation_band(self):
         layers = sample_layers()
