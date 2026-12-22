@@ -47,6 +47,17 @@ class WorldGenDataTest {
     }
 
     @Test
+    void treeFootprintMustStayInsideChunkForTwoBlockCanopy() {
+        assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(2, 2));
+        assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(13, 13));
+        assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(8, 8));
+        assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(1, 8));
+        assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(14, 8));
+        assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(8, 1));
+        assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(8, 14));
+    }
+
+    @Test
     void rejectsInvalidSignature() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(false, true)));
     }
