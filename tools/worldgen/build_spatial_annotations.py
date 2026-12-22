@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 try:
-    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint
+    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
     from raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint
 from scipy.special import expit
@@ -148,6 +148,7 @@ def main():
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
     ap.add_argument("--layers",type=Path,default=Path("build/natural-layers/therian-natural-layers.npz"))
     ap.add_argument("--atlas",type=Path,default=Path("world/maps/world-atlas-v0.2.geojson"))
+    ap.add_argument("--outline",type=Path,default=Path("world/maps/continent-outline-v0.3.geojson"))
     ap.add_argument("--output",type=Path,default=Path("build/natural-layers/spatial-annotations.geojson"))
     args=ap.parse_args()
     from PIL import Image
@@ -159,6 +160,13 @@ def main():
     source_heightmap_sha256=sha256_file(args.heightmap)
     with np.load(args.layers, allow_pickle=False) as data:
         raster_metadata, archive_errors=validate_npz_archive(data,("land","river_mask","lake_mask"))
+        generation_manifest, manifest_errors=generation_manifest_from_archive(data)
+        archive_errors.extend(manifest_errors)
+        if generation_manifest is not None:
+            archive_errors.extend(validate_generation_manifest(
+                generation_manifest,
+                {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas},
+            ))
         if archive_errors:
             raise ValueError("Invalid natural-layer NPZ: "+"; ".join(archive_errors))
         fingerprint_errors=validate_source_fingerprint(raster_metadata,source_heightmap_sha256)
@@ -306,7 +314,7 @@ def main():
                 "construction":False,
             },"geometry":{"type":"LineString","coordinates":result["path"]}})
         result.pop("path",None)
-    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","raster_grid":canonical_metadata(),"source_heightmap_sha256":source_heightmap_sha256,"source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
+    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","raster_grid":canonical_metadata(),"source_heightmap_sha256":source_heightmap_sha256,"generation_manifest":generation_manifest,"source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n",encoding="utf-8")
     print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value)))
