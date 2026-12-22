@@ -6,6 +6,7 @@ CI uses Temurin Java 21.0.13 and Paper 1.21.11 build 133 (SHA-256 `2b1e11c038d4e
 
 **Remaining reproducibility limitation:** all three plugin build files still resolve `io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT`. This is a mutable Maven snapshot, and transitive dependency locks/verification metadata have not yet been generated. Therefore the toolchain and runtime server are pinned, but the complete dependency graph is not yet byte-for-byte reproducible. Do not label the complete build reproducible until dependency locking and artifact verification are committed from a successful wrapper build.
 
+The Core and WorldGen workflows invoke `tools/ci/verify_gradle_wrapper.sh` before any Gradle command. It checks the wrapper JAR SHA-256, the pinned distribution URL and checksum, and the presence/executable mode of the Unix and Windows scripts. The check is configured but has not run on the current PR head because GitHub Actions jobs have not acquired a runner.
 
 ## Dependency locking status
 
