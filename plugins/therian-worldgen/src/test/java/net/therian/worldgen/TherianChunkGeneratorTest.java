@@ -238,6 +238,7 @@ class TherianChunkGeneratorTest {
         assertEquals(uninterruptedBlocks, resumedBlocks);
         assertEquals(Material.GRASS_BLOCK, uninterruptedBlocks.get("8,83,8"));
         assertEquals(Material.SPRUCE_LOG, uninterruptedBlocks.get("8,84,8"));
+        assertTrue(uninterruptedBlocks.values().stream().anyMatch(Material.SPRUCE_LEAVES::equals));
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int bedrockLayers = 0;
