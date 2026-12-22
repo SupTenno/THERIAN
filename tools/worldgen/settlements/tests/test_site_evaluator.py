@@ -144,6 +144,19 @@ class SiteEvaluatorTests(unittest.TestCase):
         )
         self.assertEqual(fallback.water_distance, direct.water_distance)
 
+    def test_distance_field_rejects_footprint_outside_its_window(self):
+        small = {
+            (x, z): TerrainCell(x, z, 64, "plains")
+            for x in range(-1, 2) for z in range(-1, 2)
+        }
+        large = {
+            (x, z): TerrainCell(x, z, 64, "plains")
+            for x in range(-4, 5) for z in range(-4, 5)
+        }
+        field = build_water_distance_field(small)
+        with self.assertRaisesRegex(ValueError, "does not cover"):
+            assess_footprint(2, 0, 3, 3, large, water_distance_field=field)
+
     def test_distance_field_rejects_mismatched_terrain_coordinates(self):
         terrain = {(0, 0): TerrainCell(1, 0, 64, "plains")}
         with self.assertRaisesRegex(ValueError, "coordinates"):
