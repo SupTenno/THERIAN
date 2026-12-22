@@ -269,3 +269,55 @@ GitHub Actions обновлены до версий, закреплённых п
 В `CODEX_TASK.md`, `QUALITY_GATES.md`, `TESTING_STRATEGY.md`, `world-generation/STATUS.md` и `CHANGELOG.md` внесены ссылки и критерии, соответствующие новым проверкам. Маршрутная логика дополнительно уточнена: точная стоимость диагонали A*, выборка линий с максимальным шагом 8 блоков и геометрическая длина пересчитанного маршрута.
 
 Последний head, доступный при обновлении отчёта: `e504b21598016e76a4043b14288b2840ff94e9f2`. PR #4 остаётся открыт и Draft. Новые GitHub Actions runs на этом head не появились в доступном результате запроса; все новые workflow проверки остаются Implemented, но не Verified.
+
+
+## 19. Повторная проверка CI на актуальном инженерном срезе
+
+Первоначальные разделы аудита выше отражают состояние на более ранних commit и сохраняются как история аудита. После добавления Paper runtime smoke test, общего валидатора репозитория и расширенного terrain QA GitHub Actions были запущены на commit `e48e5d38fffb3e07fceafc92afc2bb8cccfb492a`.
+
+На этом commit подтверждены три успешных workflow:
+
+| Workflow | Результат | Что фактически выполнено |
+|---|---|---|
+| THERIAN Core build and Paper smoke test | Success | Java 21, Gradle build, получение стабильного Paper 1.21.11, проверка SHA-256, запуск отдельного сервера, загрузка THERIAN Core, ответ команды и остановка |
+| THERIAN surface-first terrain QA | Success | Компиляция Python-инструментов, unit tests, генерация heightmap и natural layers, пространственные аннотации, QA гидрологии и маршрутов |
+| THERIAN repository quality | Success | Проверка локальных Markdown-ссылок, JSON/GeoJSON/`.mcmeta` и структуры resource pack |
+
+Ссылки на запуски:
+- [Paper runtime smoke test](https://github.com/SupTenno/THERIAN/actions/runs/50869235072)
+- [Terrain QA](https://github.com/SupTenno/THERIAN/actions/runs/50869234658)
+- [Repository quality](https://github.com/SupTenno/THERIAN/actions/runs/50869234581)
+
+Таким образом, прежние формулировки «ожидает CI run» для этих трёх проверок устарели и заменяются результатами выше. Они подтверждают автоматические проверки именно указанного commit, но не последующих изменений документации и не ручную визуальную проверку.
+
+## 20. Проверка структуры веток и интеграционных зависимостей
+
+GitHub compare показал:
+
+- `world/foundation-and-templates` содержит 148 коммитов поверх `main`.
+- `world/surface-first-rebuild` и `world/detailed-world-atlas` разошлись с текущим tip `world/foundation-and-templates`; каждая ветка отстаёт от неё на 19 коммитов.
+- PR #4 основан на `world/surface-first-rebuild` и содержит 288 коммитов поверх этой базы.
+- PR #2 и #3 поэтому нельзя считать линейными продолжениями актуального tip PR #1; PR #4 также не включает автоматически отдельную ветку PR #3.
+
+Это не доказывает наличие конфликтов в каждом файле, но создаёт реальный риск потерять или затереть изменения при механическом объединении. Перед интеграцией нужно согласовать базовую географическую ветку, синхронизировать зависимые ветки и повторить проверки. Ни один PR не объединялся в рамках аудита.
+
+
+## 21. Уточнение топологии PR и совместимости геогенераторов
+
+Повторно получены метаданные PR и GitHub compare для актуальных refs:
+
+| PR | Base → head | GitHub mergeability |
+|---|---|---|
+| #1 | `main` → `world/foundation-and-templates` | clean |
+| #2 | `world/foundation-and-templates` → `world/surface-first-rebuild` | dirty; 51 ahead / 19 behind |
+| #3 | `world/foundation-and-templates` → `world/detailed-world-atlas` | clean; 26 ahead / 19 behind |
+| #4 | `world/surface-first-rebuild` → `server/paper-rpg-1.21.11` | clean; 288 commits ahead |
+| #5 | `server/paper-rpg-1.21.11` → `docs/project-start-readiness` | clean; repository-quality check passed |
+
+В PR #2 и PR #3 различаются реализации `generate_surface_first_heightmap.py` и `validate_surface_first_heightmap.py`. Вариант PR #3 использует меньшие амплитуды низменного шума и более узкие/низкие горные оси; PR #4 сохраняет вариант PR #2 с более выраженным рельефом и метаданными версии 0.2. Это содержательный выбор дизайна поверхности, а не чисто техническое разрешение конфликта.
+
+PR #2 добавлял экспортёр и валидатор, жёстко рассчитанные на Java Edition 26.3, а также `amulet-core==1.9.54`. PR #4 удаляет эти два файла и зависимость. Удаление соответствует принятому target 1.21.11; экспортёр под 26.3 не возвращать.
+
+PR #3 содержит отдельные материалы, отсутствующие в PR #4: генератор/валидатор detailed surface atlas, `surface-atlas-v0.1.json`, блоковые архетипы и документацию по атласу, океану, маршрутам и QA. Их следует сохранить и интегрировать отдельно от альтернативной версии основного heightmap generator.
+
+Подробный план и ограничения записаны в [BRANCH_RECONCILIATION.md](BRANCH_RECONCILIATION.md). Существующие PR не объединялись и их ветки не переписывались.

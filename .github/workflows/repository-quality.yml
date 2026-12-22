@@ -13,8 +13,6 @@ on:
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
   pull_request:
-    branches:
-      - world/surface-first-rebuild
     paths:
       - "**.md"
       - "**.json"
