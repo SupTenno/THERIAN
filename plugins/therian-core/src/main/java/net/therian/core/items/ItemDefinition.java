@@ -1,6 +1,7 @@
 package net.therian.core.items;
 
 import net.therian.core.profile.CharacterAttribute;
+import net.therian.core.skills.WeaponFamily;
 import org.bukkit.Material;
 
 import java.util.Map;
@@ -41,8 +42,14 @@ public record ItemDefinition(
         if (attributeBonuses == null) {
             throw new IllegalArgumentException("Attribute bonuses cannot be null");
         }
-        if (weaponFamilyId != null && !weaponFamilyId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
-            throw new IllegalArgumentException("Weapon family ID must be a valid namespaced ID");
+        if (weaponFamilyId != null) {
+            if (!weaponFamilyId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")
+                    || WeaponFamily.fromId(weaponFamilyId) == null) {
+                throw new IllegalArgumentException("Weapon family ID must identify a registered THERIAN family");
+            }
+            if (equipmentSlot != EquipmentSlot.MAIN_HAND) {
+                throw new IllegalArgumentException("Weapon family is supported only for MAIN_HAND items");
+            }
         }
         for (var entry : attributeBonuses.entrySet()) {
             if (entry.getKey() == null || entry.getValue() == null) {
