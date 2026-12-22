@@ -1,6 +1,5 @@
 package net.therian.core.ui;
 
-import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -16,17 +15,16 @@ import java.util.UUID;
 public final class MenuNavigationTracker implements Listener {
     private final Map<UUID, Long> revisions = new HashMap<>();
 
-    public long begin(Player player) {
-        if (player == null) throw new IllegalArgumentException("player cannot be null");
-        UUID playerId = player.getUniqueId();
+    public long begin(UUID playerId) {
+        if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
         long revision = revisions.getOrDefault(playerId, 0L) + 1L;
         if (revision <= 0L) revision = 1L;
         revisions.put(playerId, revision);
         return revision;
     }
 
-    public boolean isCurrent(Player player, long revision) {
-        return player != null && revisions.getOrDefault(player.getUniqueId(), 0L) == revision;
+    public boolean isCurrent(UUID playerId, long revision) {
+        return playerId != null && revisions.getOrDefault(playerId, 0L) == revision;
     }
 
     @EventHandler
