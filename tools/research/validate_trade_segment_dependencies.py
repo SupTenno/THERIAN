@@ -53,6 +53,16 @@ def analyze(data: Any = None, source_id: str | None = None,
 
     nodes = index_records("nodes", raw_nodes)
     segments = index_records("route_segments", raw_segments)
+    for segment_id, segment in segments.items():
+        start_junction, end_junction = segment.get("from_junction_id"), segment.get("to_junction_id")
+        if (start_junction is None) != (end_junction is None):
+            result["errors"].append(f"route segment {segment_id}: both junction refs must be supplied together")
+        elif start_junction is not None and (
+            not isinstance(start_junction, str) or not start_junction or
+            not isinstance(end_junction, str) or not end_junction or
+            start_junction == end_junction
+        ):
+            result["errors"].append(f"route segment {segment_id}: invalid junction endpoints")
     edges = raw_edges if isinstance(raw_edges, list) else []
     adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     accepted: dict[str, dict[str, Any]] = {}
@@ -108,6 +118,23 @@ def analyze(data: Any = None, source_id: str | None = None,
             continue
         if nodes[start].get("status") != "approved" or nodes[end].get("status") != "approved":
             result["errors"].append(f"edge {edge_id}: active endpoints must be approved")
+            continue
+        ordered_segments = [segments[ref] for ref in refs]
+        if all("from_junction_id" in segment and "to_junction_id" in segment
+               for segment in ordered_segments):
+            for previous, current in zip(ordered_segments, ordered_segments[1:]):
+                if previous["to_junction_id"] != current["from_junction_id"]:
+                    result["errors"].append(
+                        f"edge {edge_id}: discontinuous route segment chain "
+                        f"{previous['id']} -> {current['id']}"
+                    )
+                    valid = False
+                    break
+        else:
+            result["warnings"].append(
+                f"edge {edge_id}: junction continuity not evaluated; segment endpoint refs are incomplete"
+            )
+        if not valid:
             continue
         accepted[edge_id] = {"start": start, "end": end, "segments": set(refs)}
         adjacency[start].append((end, edge_id))
