@@ -127,6 +127,7 @@ class SettlementPlannerTests(unittest.TestCase):
 
     def test_rejects_invalid_source_fingerprint(self):
         source = {
+            "format": "therian-natural-layers-npz",
             "sha256": "not-a-sha", "coordinate_contract_version": 1,
             "raster_coordinate_system": "LOCAL_XZ",
             "world_coordinate_system": "MINECRAFT_BLOCK_XZ",
@@ -140,6 +141,7 @@ class SettlementPlannerTests(unittest.TestCase):
 
     def test_rejects_center_outside_source_window(self):
         source = {
+            "format": "therian-natural-layers-npz",
             "sha256": "a" * 64, "coordinate_contract_version": 1,
             "raster_coordinate_system": "LOCAL_XZ",
             "world_coordinate_system": "MINECRAFT_BLOCK_XZ",
