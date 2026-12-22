@@ -1,0 +1,76 @@
+package net.therian.worldgen;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
+import java.util.HexFormat;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Verifies the exported terrain bundle against its adjacent SHA-256 sidecar. */
+final class TerrainBundleIntegrity {
+    private static final int MAX_CHECKSUM_BYTES = 256;
+    private static final Pattern CHECKSUM_LINE = Pattern.compile("([0-9a-f]{64})  ([^\\r\\n]+)\\R?");
+
+    private TerrainBundleIntegrity() {}
+
+    static byte[] readExpectedDigest(Path bundle) throws IOException {
+        if (Files.isSymbolicLink(bundle)
+                || !Files.isRegularFile(bundle, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Terrain bundle must be a regular non-symlink file");
+        }
+
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        byte[] checksumBytes = readBoundedChecksum(checksum);
+        String checksumText = new String(checksumBytes, StandardCharsets.UTF_8);
+        Matcher matcher = CHECKSUM_LINE.matcher(checksumText);
+        if (!matcher.matches() || !matcher.group(2).equals(bundle.getFileName().toString())) {
+            throw new IOException("Terrain bundle SHA-256 sidecar has an invalid format or filename");
+        }
+        return HexFormat.of().parseHex(matcher.group(1));
+    }
+
+    /**
+     * Opens the sidecar once without following a final symlink and never reads
+     * more than MAX_CHECKSUM_BYTES + 1 bytes, even if the path is replaced or
+     * grows after the initial metadata check.
+     */
+    private static byte[] readBoundedChecksum(Path checksum) throws IOException {
+        BasicFileAttributes attributes = Files.readAttributes(
+                checksum, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        if (!attributes.isRegularFile() || attributes.isSymbolicLink()) {
+            throw new IOException("Terrain bundle SHA-256 sidecar is missing or unsafe");
+        }
+        if (attributes.size() > MAX_CHECKSUM_BYTES) {
+            throw new IOException("Terrain bundle SHA-256 sidecar is too large");
+        }
+
+        try (FileChannel channel = FileChannel.open(
+                checksum, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            long openedSize = channel.size();
+            if (openedSize > MAX_CHECKSUM_BYTES) {
+                throw new IOException("Terrain bundle SHA-256 sidecar is too large");
+            }
+
+            ByteBuffer buffer = ByteBuffer.allocate(MAX_CHECKSUM_BYTES + 1);
+            while (buffer.hasRemaining()) {
+                int read = channel.read(buffer);
+                if (read < 0) {
+                    break;
+                }
+            }
+
+            if (buffer.position() > MAX_CHECKSUM_BYTES || channel.size() != buffer.position()) {
+                throw new IOException("Terrain bundle SHA-256 sidecar changed or exceeded its size limit");
+            }
+            return Arrays.copyOf(buffer.array(), buffer.position());
+        }
+    }
+}
