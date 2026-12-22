@@ -171,6 +171,14 @@ source raster. Grid points check the surface, three filler layers, stone
 foundation and biome mapping. Around every grid point it checks both sides of
 the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
+
+
+Chunk-boundary QA uses overflow-safe integer arithmetic at the supported
+coordinate limits. If the nearest upper boundary cannot fit in an integer,
+the verifier selects the lower boundary; it also omits an unrepresentable
+left-side sample at `Integer.MIN_VALUE` rather than wrapping to the opposite
+end of the coordinate range.
+
 The command reports the number of checked points/chunks, total elapsed time,
 average and maximum time spent accessing each distinct chunk during the check. These timings are diagnostic only: chunks already loaded by server startup or earlier operations are warm and are not a cold-generation benchmark.
 
