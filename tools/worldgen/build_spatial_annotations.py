@@ -146,9 +146,13 @@ def main():
     heightmap_bytes=args.heightmap.read_bytes()
     atlas_bytes=args.atlas.read_bytes()
     encoded=np.asarray(Image.open(io.BytesIO(heightmap_bytes)))
-    with np.load(args.layers, allow_pickle=False) as archive:
+    layers_bytes = args.layers.read_bytes()
+    with np.load(io.BytesIO(layers_bytes), allow_pickle=False) as archive:
         data = {key: archive[key] for key in archive.files}
-    validate_spatial_provenance(data, sha256_bytes(heightmap_bytes), sha256_bytes(atlas_bytes))
+    heightmap_sha256 = sha256_bytes(heightmap_bytes)
+    atlas_sha256 = sha256_bytes(atlas_bytes)
+    layers_sha256 = sha256_bytes(layers_bytes)
+    validate_spatial_provenance(data, heightmap_sha256, atlas_sha256)
     validated = validate_spatial_inputs(encoded, data)
     height = validated["height"]
     land = validated["land"]
@@ -265,7 +269,7 @@ def main():
         flat=int(np.argmax(zone_score)); z,x=divmod(flat,SIZE)
         if zone_score[z,x]>0:
             features.append({"type":"Feature","properties":{"id":rid+"-EXPLORATION-ZONE","annotation":"exploration_zone_anchor","suggested_radius_blocks":90,"status":"candidate_only_no_structures","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
-    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report},"features":features}
+    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","source_heightmap_sha256":heightmap_sha256,"source_atlas_sha256":atlas_sha256,"source_layers_sha256":layers_sha256,"status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     atomic_write_text(args.output, json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n")
     print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value)))
