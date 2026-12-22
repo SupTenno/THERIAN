@@ -63,12 +63,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Set up Gradle 8.14.3
+      - name: Verify official Gradle wrapper JAR
+        run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+      - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
-        with:
-          gradle-version: "8.14.3"
       - name: Build and test all Paper modules
-        run: gradle --no-daemon clean buildAll
+        run: ./gradlew --no-daemon clean buildAll
 
   worldgen-python:
     name: worldgen-python
