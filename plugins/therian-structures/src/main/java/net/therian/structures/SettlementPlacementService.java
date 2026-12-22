@@ -429,6 +429,7 @@ final class SettlementPlacementService {
                 Operation operation = holder.createPaste(editSession)
                         .to(BlockVector3.at(placement.x(), placement.y(), placement.z()))
                         .ignoreAirBlocks(false)
+                        .copyEntities(false)
                         .build();
                 if (!ledgerClaimed) {
                     ledger.begin(world.getUID(), preparedPlan.siteId(), preparedPlan.sha256());
