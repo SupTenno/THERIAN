@@ -1263,13 +1263,18 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     f"Недостаточно свободного места для восстановления: "
                     f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
                 )
+            descriptor_staging_io = _supports_staging_directory_descriptors()
+            if os.name == "posix" and not descriptor_staging_io:
+                raise BackupError(
+                    "Эта POSIX-система не поддерживает безопасное восстановление через "
+                    "относительные файловые дескрипторы; распаковка отменена."
+                )
             staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
             staging_info = staging.lstat()
             if _is_link_or_reparse_point(staging_info) or not stat.S_ISDIR(staging_info.st_mode):
                 raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
             staging_identity = (staging_info.st_dev, staging_info.st_ino)
             # Recheck the owned root and every existing parent component before path operations.
-            descriptor_staging_io = _supports_staging_directory_descriptors()
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 _verify_staging_path(staging, staging_identity, relative)
                 safe_path = _safe_relative_path(relative)
