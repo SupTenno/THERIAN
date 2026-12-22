@@ -38,7 +38,9 @@ public final class SkillScrollListener implements Listener {
 
     @EventHandler
     public void onUse(PlayerInteractEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND) return;
+        if (event.getHand() != EquipmentSlot.HAND
+                || (event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_AIR
+                && event.getAction() != org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK)) return;
         String id = scrolls.read(event.getItem());
         if (id == null) return;
         event.setCancelled(true);
