@@ -232,6 +232,24 @@ class TrainingTransactionJournalTest {
         ));
     }
 
+    @Test
+    void rejectsSkillScrollReservationsThatConsumeMoreThanOneScroll() {
+        assertThrows(IllegalArgumentException.class, () -> new TrainingTransactionRecord(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "therian:shadow_bolt",
+                TrainingTransactionRecord.Source.SCROLL,
+                TrainingTransactionRecord.ResourceKind.SKILL_SCROLL,
+                2,
+                100L,
+                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                TrainingTransactionState.PREPARED,
+                snapshot(new byte[]{1}),
+                snapshot(new byte[]{2}),
+                "invalid scroll amount"
+        ));
+    }
+
     private static String snapshot(byte[] bytes) {
         return TrainingInventorySnapshot.of(List.of(0), bytes).encode();
     }
