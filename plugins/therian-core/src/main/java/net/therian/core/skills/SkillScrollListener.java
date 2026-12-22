@@ -52,7 +52,7 @@ public final class SkillScrollListener implements Listener {
         UUID playerId = player.getUniqueId();
         if (!pending.add(playerId)) return;
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(playerId, () -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
                 pending.remove(playerId);
@@ -75,7 +75,7 @@ public final class SkillScrollListener implements Listener {
             }
             Location refundLocation = online.getLocation().clone();
             profiles.learnSkill(playerId, online.getName(), id).whenComplete((updated, saveError) ->
-                    runOnServer(() -> {
+                    runOnServer(playerId, () -> {
                         Player current = Bukkit.getPlayer(playerId);
                         if (saveError != null) {
                             refundScroll(current == player ? current : null, refundLocation, reserved);
@@ -114,11 +114,13 @@ public final class SkillScrollListener implements Listener {
         overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
     }
 
-    private void runOnServer(Runnable task) {
+    private void runOnServer(UUID playerId, Runnable task) {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule skill scroll completion: " + exception.getMessage());
+            // Bukkit state must not be touched from this completion thread.
+            pending.remove(playerId);
         }
     }
 }
