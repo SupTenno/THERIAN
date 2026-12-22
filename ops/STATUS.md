@@ -72,6 +72,8 @@
 - Добавлен `test_report_writer_closes_parent_directory_fd_when_fstat_fails`: моделирует сбой `fstat`, проверяет закрытие дескриптора и сохранность опубликованного JSON и временной hard-link.
 - Изменения: diagnostics code `4f05a8614b897da94d7bb959526d1abcac142654`, test `0611ba82f073ea951418dd7ca1d04e307e6af3fd`. Исходник и тест перечитаны; тест не запускался.
 
+- CI run `51131705361` для HEAD `47c04a213951303b2de9c7a64b3f0234fc005299`: Ubuntu и Windows завершились failure до первого шага; raw Jobs API показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Оба новых regression test не запускались; причина неназначения runner не установлена.
+
 ## Проверки CI и ограничения
 
 - Последний CI run `51128949371` для HEAD `5c77d1cecb08621b34b8fb606e804f1e10d2d81c`: attempt 1 и rerun attempt 2 завершились failure до первого шага на Ubuntu и Windows. Raw Jobs API обеих попыток показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Тесты descriptor-relative ротации и полный набор не стартовали; результата тестов нет. Причина отсутствия runner не установлена.
