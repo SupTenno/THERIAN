@@ -2041,6 +2041,40 @@ class TherianBackupTests(unittest.TestCase):
         self.assertTrue((moved_directory / "old.zip").is_file())
         self.assertEqual(external_archive.read_bytes(), b"external data")
 
+    def test_prune_reports_directory_replacement_when_archive_verification_fails(self):
+        import therian_backup
+
+        backup_dir = self.root / "retention-final-candidate-directory-race"
+        backup_dir.mkdir()
+        archive = backup_dir / "old.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+        moved_directory = self.root / "retention-original-before-failed-verification"
+        replacement_marker = self.root / "replacement-directory-marker"
+
+        def replace_directory_then_fail(_candidate):
+            backup_dir.rename(moved_directory)
+            backup_dir.mkdir()
+            (backup_dir / "replacement.txt").write_text(
+                "foreign replacement directory", encoding="utf-8"
+            )
+            raise BackupError("simulated archive verification failure")
+
+        with patch(
+            "therian_backup.verify_archive",
+            side_effect=replace_directory_then_fail,
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "Каталог резервных копий был заменён во время ротации"
+            ):
+                prune_backups(backup_dir, keep=1, apply=False)
+
+        self.assertTrue((moved_directory / "old.zip").is_file())
+        self.assertEqual(
+            (backup_dir / "replacement.txt").read_text(encoding="utf-8"),
+            "foreign replacement directory",
+        )
+        self.assertEqual(list(moved_directory.iterdir()), [moved_directory / "old.zip"])
+
     def test_prune_skips_archive_replaced_during_verification(self):
         backup_dir = self.root / "retention-race"
         backup_dir.mkdir()
