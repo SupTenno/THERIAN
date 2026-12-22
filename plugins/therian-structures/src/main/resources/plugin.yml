@@ -4,12 +4,14 @@ main: net.therian.structures.TherianStructuresPlugin
 api-version: '1.21'
 load: POSTWORLD
 depend: [WorldEdit]
+libraries:
+  - com.google.code.gson:gson:2.11.0
 author: SupTenno
 description: Controlled placement of THERIAN Sponge schematics through WorldEdit.
 commands:
   therianstructures:
     description: Inspect and place approved THERIAN structures.
-    usage: /therianstructures <list|validate|paste <id> <x> <y> <z>>
+    usage: /therianstructures <list|validate|paste <id> <x> <y> <z>|place-plan <plan-id>>
     permission: therian.structures.admin
 permissions:
   therian.structures.admin:
