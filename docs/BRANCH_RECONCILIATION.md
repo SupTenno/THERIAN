@@ -6,7 +6,7 @@
 
 ## Текущее положение
 
-Срез GitHub 22.12.2026 содержит 114 веток и 86 открытых Pull Request. Все 79 PR находятся в Draft. Все ветки, возвращённые GitHub, имеют `protected: false`. Следовательно, ни один из этих PR не следует считать принятым.
+Срез GitHub 22.12.2026, 20:00 UTC содержит 116 веток и 89 открытых Pull Request. Все 89 PR находятся в Draft. Все ветки, возвращённые GitHub, имеют `protected: false`. Следовательно, ни один из этих PR не следует считать принятым.
 
 Ветка `integration/repository-stabilization` создана отдельно от `main`, на базе `integration/settlement-planner` (commit `2620490038a6b901f6370f4d97f9955421fb6f30`). Выбор базы сохраняет существующие WorldGen, Core и settlement planner на время стабилизации. Это не означает, что содержимое базы уже прошло полную приёмку.
 
@@ -84,3 +84,12 @@ PR #95 (общий Bukkit thread guard) пока не переносился: е
 В `integration/repository-stabilization` перенесены bounded schematic reader, no-follow plan/checkpoint reads, atomic checkpoint helper, fail-closed progress validation, per-build clipboard cache, decompressed-size limits и полная Bukkit BlockData verification из цепочки settlement runtime v2. Planner дополнен резервированием внутренней площади: дороги идут снаружи и заканчиваются только в выбранной точке периметра. Paper runtime независимо перепроверяет `schema_id`, `site_radius`, footprint и road geometry.
 
 Исходная ветка `integration/settlement-runtime-v2` и PR #93 не переписывались. PR #95 (общий Bukkit thread guard) отложен до переноса полной Core/skills/profile UI цепочки. Автоматическая и Paper runtime-проверка всё ещё pending из-за отсутствия GitHub Actions runner.
+
+## Сверка веток и PR — 22.12.2026, 20:00 UTC
+
+- GitHub branch search: 116 веток (100 в первой странице и 16 во второй; третья страница пуста).
+- GitHub PR search: 89 открытых PR; все 89 имеют `draft=true`.
+- PR #96 (`fix/strict-settlement-site-metadata`) не объединялся. Его независимые исправления перенесены в канонический planner: runtime-совместимый `site.id`, строгий список `allowed_biomes`, проверка метаданных до загрузки terrain, валидация ответа A* по endpoint/terrain/непрерывности/повторам/blocked cells/bridge policy.
+- PR #101 (`fix/runtime-reject-plaza-transit`) не объединялся и не переносился: `SettlementRoadContract` интеграционной ветки уже отвергает промежуточные точки внутри квадрата площади и требует завершение на perimeter.
+- PR #100 (`fix/profile-menu-stale-callback-guard`) оставлен в цепочке после #98. Не переносить guard отдельно от полного Core/Profile GUI dependency chain.
+- Новый commit после исправления symlink-ancestor path создал workflow runs `51117858031` и `51117857986`; у всех пяти jobs `steps=[]`. CI не исполнил Gradle, Python tests или Paper runtime.
