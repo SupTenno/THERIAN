@@ -12,7 +12,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## С чего начать
 
-Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок и фактические статусы готовности. Перед интеграцией веток смотри [план согласования](docs/BRANCH_RECONCILIATION.md).
+Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок и фактические статусы готовности. Перед интеграцией веток смотри [план согласования](docs/BRANCH_RECONCILIATION.md) и [актуальную матрицу интеграции](docs/BRANCH_INTEGRATION_MATRIX.md).
 
 ## Главное задание Codex
 
@@ -25,6 +25,10 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 ### Разработка и качество
 - [Технический аудит репозитория](docs/CODEX_AUDIT.md)
 - [План согласования веток](docs/BRANCH_RECONCILIATION.md)
+- [Единая архитектура платформы](docs/PLATFORM_ARCHITECTURE.md)
+- [Контракты данных](docs/DATA_CONTRACTS.md)
+- [Матрица интеграции активных веток](docs/BRANCH_INTEGRATION_MATRIX.md)
+- [Порядок реализации](docs/IMPLEMENTATION_ORDER.md)
 - [Автоматическая проверка Markdown-ссылок и JSON](tools/ci/validate_repository.py)
 - [Инструкции для ИИ-агентов](AGENTS.md)
 - [Правила разработки с использованием ИИ](AI_DEVELOPMENT_RULES.md)
@@ -56,6 +60,16 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - `resource-pack/` — клиентские визуальные ресурсы.
 
 Исходные карты и генераторы не удалять и не дублировать без аудита. Результаты генерации хранить отдельно от источников.
+
+## Общая сборка плагинов
+
+Требуются Java 21 и Gradle 8.14.3. Из корня репозитория:
+
+```bash
+gradle --no-daemon verifyAll
+```
+
+Команда очищает и собирает THERIAN Core, WorldGen и Structures; сборка каждого модуля запускает его unit-тесты. Самостоятельные команды модулей сохранены ниже.
 
 ## Сборка THERIAN Core
 
