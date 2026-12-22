@@ -170,6 +170,22 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signed int32"):
             build_cells(layers, sea_level=2**31, min_y=-64, max_y=320)
 
+    def test_export_bundle_rejects_origin_outside_signed_int32(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "signed int32 bundle range"):
+                export_bundle(layers_path, Path(temp) / "terrain.bundle", origin_x=2**31)
+
+    def test_export_bundle_rejects_raster_end_coordinate_overflow(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "signed int32 bundle range"):
+                export_bundle(layers_path, Path(temp) / "terrain.bundle", origin_x=2**31 - 16)
+
     def test_export_bundle_rejects_biome_code_below_zero(self):
         layers = sample_layers()
         layers["biome_code"] = layers["biome_code"].astype(np.int16)
