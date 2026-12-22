@@ -1,6 +1,7 @@
 package net.therian.core.skills;
 
 import net.therian.core.profile.ProfileService;
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
@@ -11,7 +12,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
@@ -68,11 +69,22 @@ public final class WeaponMasteryListener implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true)
-    public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (!(event.getEntity().getShooter() instanceof Player player)) return;
-        WeaponFamily family = resolveFamily(player.getInventory().getItemInMainHand());
+    public void onPlayerLaunchProjectile(PlayerLaunchProjectileEvent event) {
+        WeaponFamily family = resolveFamily(event.getItemStack());
+        markProjectileFamily(event.getProjectile(), family);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onBowShoot(EntityShootBowEvent event) {
+        if (!(event.getEntity() instanceof Player)) return;
+        if (!(event.getProjectile() instanceof Projectile projectile)) return;
+        WeaponFamily family = resolveFamily(event.getBow());
+        markProjectileFamily(projectile, family);
+    }
+
+    private void markProjectileFamily(Projectile projectile, WeaponFamily family) {
         if (family == null) return;
-        event.getEntity().getPersistentDataContainer().set(
+        projectile.getPersistentDataContainer().set(
                 projectileFamilyKey, PersistentDataType.STRING, family.id());
     }
 
