@@ -27,10 +27,11 @@ Windows PowerShell:
 ```powershell
 py -3 ops/backup/therian_backup.py backup --source "D:\THERIAN-SERVER" --output "E:\THERIAN-BACKUPS\therian.zip" --server-stopped
 py -3 ops/backup/therian_backup.py verify --archive "E:\THERIAN-BACKUPS\therian.zip"
-py -3 ops/backup/therian_backup.py restore --archive "E:\THERIAN-BACKUPS\therian.zip" --destination "D:\RESTORE-TEST\therian"
 py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep 7
 py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep 7 --apply
 ```
+
+**Windows restore временно отключён.** Текущая path-based распаковка не может исключить конкурентную подмену вложенного каталога между проверкой и файловой операцией. Команда `restore` проверит архив и завершится безопасным отказом до создания каталога назначения. Не обходите этот отказ ручным включением path-based fallback. Восстановление на Windows вернётся после реализации handle-relative операций и регрессионных тестов гонок.
 
 Выходной путь архива не может быть символической ссылкой или Windows reparse point (включая directory junction); существующий файл также не перезаписывается.
 
