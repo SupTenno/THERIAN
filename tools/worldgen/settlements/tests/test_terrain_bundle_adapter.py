@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_terrain_cells
+from tools.worldgen.settlements.site_evaluator import FloodStatus
 
 
 class TerrainBundleAdapterTests(unittest.TestCase):
@@ -49,6 +50,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         self.assertEqual(cells[(1208, -392)].river, True)
         self.assertEqual(cells[(1208, -392)].water, True)
         self.assertFalse(cells[(1208, -392)].buildable)
+        self.assertEqual(cells[(1207, -392)].flood_status, FloodStatus.UNKNOWN)
         self.assertEqual(cells[(1207, -392)].biome, "code:1")
 
     def test_rejects_invalid_core_layer_data(self):
