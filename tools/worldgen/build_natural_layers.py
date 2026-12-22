@@ -80,7 +80,9 @@ def priority_flood(elevation: np.ndarray, land: np.ndarray):
             seen[nz,nx] = True
             ni = nz*w+nx
             parent[nz,nx] = idx
-            filled[nz,nx] = max(float(elevation[nz,nx]), level + 1e-4)
+            # The parent tree already guarantees acyclic flow; adding an
+            # epsilon here would invent a slope across flat lake surfaces.
+            filled[nz,nx] = max(float(elevation[nz,nx]), level)
             heapq.heappush(heap, (float(filled[nz,nx]), ni))
     if n != int(land.sum()):
         raise ValueError(f"Land drainage disconnected: visited {n}/{int(land.sum())}")
