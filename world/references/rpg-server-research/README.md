@@ -91,3 +91,5 @@
 - `tools/research/validate_directed_trade_flow.py` и `tools/research/tests/test_validate_directed_trade_flow.py` — отдельная draft-диагностика направленной достижимости `from_node_id → to_node_id`; не подтверждает наличие товара, договора или фактической доставки.
 
 - Directed flow validator дополнительно оценивает число рёберно-независимых путей и минимальный directed edge cut; повторно используемые route refs в минимальном разрезе показываются отдельно. Это абстрактная диагностика trade edge IDs, не доказательство независимости физической инфраструктуры.
+
+- `tools/research/validate_trade_water_crossings.py` дополнительно группирует найденные зависимости по bridge ID и показывает мосты, используемые несколькими торговыми коридорами; статус proposed не считается подтверждённой инфраструктурой.
