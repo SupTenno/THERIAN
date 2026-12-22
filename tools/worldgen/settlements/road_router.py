@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from heapq import heappop, heappush
 from itertools import count
-from math import inf
+from math import inf, isfinite
 from typing import Mapping
 
 from .site_evaluator import TerrainCell
@@ -46,6 +46,9 @@ def find_road_route(
     """
     if rules.max_adjacent_height_delta < 0 or rules.max_bridge_span < 0:
         raise ValueError("road limits cannot be negative")
+    if (not isfinite(rules.slope_cost_per_block) or not isfinite(rules.water_cell_cost)
+            or rules.slope_cost_per_block < 0 or rules.water_cell_cost < 0):
+        raise ValueError("road costs must be finite and non-negative")
     if start not in terrain or goal not in terrain:
         return None
     blocked = blocked_cells or set()
