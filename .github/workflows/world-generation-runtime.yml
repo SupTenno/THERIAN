@@ -115,15 +115,22 @@ jobs:
           python -m tools.worldgen.settlements.planner \
             --input world-generation/settlements/examples/riverside-village-site.json \
             --layers build/natural-layers/therian-natural-layers.npz \
+            --terrain-bundle build/worldgen/terrain.bundle \
             --output build/settlements/riverside-village-plan.json \
             --origin-x 0 --origin-z 0 --sea-level 63
           python - <<'PY'
+          import hashlib
           import json
           from pathlib import Path
           plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
           qa = plan["qa"]
           assert plan["schema_id"] == "therian:settlement-plan"
           assert plan["schema_version"] == 2
+          bundle_sha = hashlib.sha256(Path("build/worldgen/terrain.bundle").read_bytes()).hexdigest()
+          layers_sha = hashlib.sha256(Path("build/natural-layers/therian-natural-layers.npz").read_bytes()).hexdigest()
+          assert plan["terrain_source"]["bundle_sha256"] == bundle_sha
+          assert plan["terrain_source"]["layers_sha256"] == layers_sha
+          assert plan["terrain_source"]["bundle_file"] == "terrain.bundle"
           assert qa["requested"] == 8
           assert qa["placed"] > 0
           assert qa["placed"] <= qa["requested"]
