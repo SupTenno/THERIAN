@@ -1,4 +1,5 @@
 import json
+import os
 import socket
 import sys
 import tempfile
@@ -173,6 +174,23 @@ class DiagnosticsTests(unittest.TestCase):
     def test_tcp_probe_rejects_hostnames_without_starting_dns_lookup(self):
         with self.assertRaisesRegex(DiagnosticsError, "буквальный IPv4- или IPv6-адрес"):
             collect_report(probe_host="localhost", probe_port=25565)
+
+    def test_report_writer_closes_descriptor_when_fdopen_fails(self):
+        output = self.root / "fdopen-failure.json"
+        opened_descriptors = []
+
+        def fail_fdopen(fd, *_args, **_kwargs):
+            opened_descriptors.append(fd)
+            raise OSError("simulated fdopen failure")
+
+        with patch("therian_diagnostics.os.fdopen", side_effect=fail_fdopen):
+            with self.assertRaisesRegex(OSError, "simulated fdopen failure"):
+                write_report({"safe": True}, output)
+
+        self.assertFalse(output.exists())
+        self.assertEqual(len(opened_descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(opened_descriptors[0])
 
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
