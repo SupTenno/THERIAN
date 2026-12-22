@@ -220,10 +220,11 @@ final class WorldGenData {
                 throw new IOException("Spawn candidate does not leave two blocks of player clearance");
             }
             return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
+                    spawnX, spawnZ, ground, water, biome, flags, species);
         }
     }
 
-    private int findSamplete int findSample(byte required, byte forbidden) {
+    private int findSample(byte required, byte forbidden) {
         for (int i = 0; i < flags.length; i++) {
             int value = Byte.toUnsignedInt(flags[i]);
             if ((value & Byte.toUnsignedInt(required)) == Byte.toUnsignedInt(required)
