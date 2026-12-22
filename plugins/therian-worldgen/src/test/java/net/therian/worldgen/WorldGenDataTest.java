@@ -7,6 +7,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,5 +55,41 @@ class WorldGenDataTest {
     @Test
     void rejectsTruncatedBundle() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(true, false)));
+    }
+
+    @Test
+    void verifiesDigestFromTheOpenedBundle() throws Exception {
+        Path bundle = writeBundle(true, true);
+        byte[] expected = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(bundle));
+
+        WorldGenData.load(bundle, expected);
+
+        byte[] wrongDigest = expected.clone();
+        wrongDigest[0] ^= 1;
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle, wrongDigest));
+    }
+
+    @Test
+    void rejectsDigestWithWrongLength() throws IOException {
+        Path bundle = writeBundle(true, true);
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle, new byte[31]));
+    }
+
+    @Test
+    void rejectsBundleInsideSymlinkedParentDirectory() throws IOException {
+        Path original = writeBundle(true, true);
+        Path realParent = Files.createDirectory(directory.resolve("real-bundle-parent"));
+        Path realBundle = realParent.resolve("terrain.bundle");
+        Files.move(original, realBundle);
+        Path linkedParent = directory.resolve("linked-bundle-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, realParent);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Directory symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> WorldGenData.load(linkedParent.resolve("terrain.bundle")));
     }
 }
