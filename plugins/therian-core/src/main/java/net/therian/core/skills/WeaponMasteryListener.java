@@ -1,5 +1,6 @@
 package net.therian.core.skills;
 
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import net.therian.core.items.ItemIdentityService;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
@@ -10,10 +11,11 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
-import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -71,11 +73,31 @@ public final class WeaponMasteryListener implements Listener {
     }
 
     @EventHandler(ignoreCancelled = true)
-    public void onProjectileLaunch(ProjectileLaunchEvent event) {
-        if (!(event.getEntity().getShooter() instanceof Player player)) return;
-        WeaponFamily family = familyFor(player.getInventory().getItemInMainHand());
+    public void onBowShoot(EntityShootBowEvent event) {
+        if (!(event.getEntity() instanceof Player player)
+                || !(event.getProjectile() instanceof Projectile projectile)) return;
+        ItemStack handItem = event.getHand() == EquipmentSlot.OFF_HAND
+                ? player.getInventory().getItemInOffHand()
+                : player.getInventory().getItemInMainHand();
+        markProjectileFamily(projectile, resolveBowItem(event.getBow(), handItem));
+    }
+
+    static ItemStack resolveBowItem(ItemStack eventBow, ItemStack handFallback) {
+        if (eventBow != null && !eventBow.getType().isAir()) {
+            return eventBow;
+        }
+        return handFallback == null || handFallback.getType().isAir() ? null : handFallback;
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onPlayerLaunch(PlayerLaunchProjectileEvent event) {
+        markProjectileFamily(event.getProjectile(), event.getItemStack());
+    }
+
+    private void markProjectileFamily(Projectile projectile, ItemStack weapon) {
+        WeaponFamily family = familyFor(weapon);
         if (family == null) return;
-        event.getEntity().getPersistentDataContainer().set(
+        projectile.getPersistentDataContainer().set(
                 projectileFamilyKey, PersistentDataType.STRING, family.id());
     }
 
