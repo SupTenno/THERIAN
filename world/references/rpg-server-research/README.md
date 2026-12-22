@@ -219,3 +219,5 @@
 - `65-bridge-span-geometry-contract.md` — контракт геометрии пролёта, legacy Point и LineString span diagnostics.
 
 - `66-bridge-bank-endpoint-validation.md` — проверка береговых концов LineString bridge span по raster land mask.
+
+- `67-bridge-approach-connectivity-contract.md` — контракт двух береговых подходов и проверки их связи с дорогами по walkable mask.
