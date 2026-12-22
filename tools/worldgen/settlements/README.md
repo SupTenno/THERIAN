@@ -113,10 +113,14 @@ required to be empty), and SHA-256
 provenance for both the source NPZ and exact Paper `terrain.bundle`. The Paper
 runtime checks the same bundle digest before accepting the plan. Coordinates,
 bounds and numeric settings must be actual JSON integers; floats, strings and
-booleans are rejected. `building_count` is limited to 1–40 and `site_radius`
-to 12–512 blocks to match the runtime. Building foundations require a flat
-footprint, and the planner rejects non-zero `max_height_delta`. It also rejects
-`allow_bridges=true` until Paper bridge placement is implemented.
+booleans are rejected. `site.id` must match the runtime's 3–80 character
+lowercase identifier rule, and `allowed_biomes` must be an array of non-empty
+strings. Router output is independently checked for endpoints, terrain coverage,
+four-neighbour continuity, duplicate cells, reserved cells and bridge
+compatibility before it enters the plan. `building_count` is limited to 1–40
+and `site_radius` to 12–512 blocks to match the runtime. Building foundations
+require a flat footprint, and the planner rejects non-zero `max_height_delta`.
+It also rejects `allow_bridges=true` until Paper bridge placement is implemented.
 
 The planner does not itself modify a Minecraft world. The separate
 `THERIANStructures` Paper plugin consumes the canonical plan, pastes and
