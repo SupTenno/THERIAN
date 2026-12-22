@@ -497,7 +497,6 @@ class TherianBackupTests(unittest.TestCase):
             any(path.name.startswith(f".{target.name}.restore-") for path in self.root.iterdir())
         )
 
-    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
     def test_restore_reports_staging_directory_when_cleanup_fails(self):
         self.make_backup()
         target = self.root / "cleanup-failure-restore"
