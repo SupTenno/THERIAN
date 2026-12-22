@@ -3,9 +3,11 @@ package net.therian.core.skills;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -41,7 +43,7 @@ public final class TrainingTransactionJournal {
             throw new IllegalArgumentException("A new transaction must start in PREPARED");
         }
         Path target = path(record.transactionId());
-        if (Files.exists(target)) {
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Training transaction already exists: " + record.transactionId());
         }
         writeAtomically(record, target, false);
@@ -54,7 +56,7 @@ public final class TrainingTransactionJournal {
     public synchronized void update(TrainingTransactionRecord updated) throws IOException {
         if (updated == null) throw new IllegalArgumentException("updated record cannot be null");
         Path target = path(updated.transactionId());
-        if (!Files.isRegularFile(target)) {
+        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Training transaction does not exist: " + updated.transactionId());
         }
 
@@ -75,7 +77,7 @@ public final class TrainingTransactionJournal {
     public synchronized Optional<TrainingTransactionRecord> load(UUID transactionId) throws IOException {
         if (transactionId == null) throw new IllegalArgumentException("transactionId cannot be null");
         Path target = path(transactionId);
-        if (Files.notExists(target)) return Optional.empty();
+        if (Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
         if (!Files.isRegularFile(target)) {
             throw new IOException("Training transaction path is not a regular file: " + transactionId);
         }
@@ -92,15 +94,15 @@ public final class TrainingTransactionJournal {
      */
     public synchronized List<TrainingTransactionRecord> findUnresolved(UUID playerId) throws IOException {
         if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
-        if (Files.notExists(directory)) return List.of();
-        if (!Files.isDirectory(directory)) {
+        if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) return List.of();
+        if (!Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Training journal path is not a directory: " + directory);
         }
 
         List<TrainingTransactionRecord> result = new ArrayList<>();
         try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, "*" + FILE_SUFFIX)) {
             for (Path file : files) {
-                if (!Files.isRegularFile(file)) {
+                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
                     throw new IOException("Training transaction path is not a regular file: " + file);
                 }
                 TrainingTransactionRecord record = readFile(file);
@@ -119,22 +121,37 @@ public final class TrainingTransactionJournal {
 
     private void writeAtomically(TrainingTransactionRecord record, Path target, boolean replace)
             throws IOException {
-        Files.createDirectories(directory);
+        ensureDirectory();
+        if (Files.isSymbolicLink(target)) {
+            throw new IOException("Refusing to write a symbolic-link training transaction: " + target);
+        }
         Path temporary = Files.createTempFile(directory,
                 record.transactionId() + ".", ".training.tmp");
         try {
             Properties data = toProperties(record);
-            try (OutputStream output = Files.newOutputStream(temporary)) {
+            try (FileChannel channel = FileChannel.open(
+                    temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
+                    LinkOption.NOFOLLOW_LINKS)) {
+                OutputStream output = Channels.newOutputStream(channel);
                 data.store(output, "THERIAN training transaction");
-            }
-            try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                output.flush();
                 channel.force(true);
+            }
+            if (Files.isSymbolicLink(temporary)
+                    || !Files.isRegularFile(temporary, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Temporary training transaction changed to an unsafe file: " + temporary);
+            }
+            if (Files.isSymbolicLink(target)) {
+                throw new IOException("Refusing to replace a symbolic-link training transaction: " + target);
             }
 
             if (replace) {
                 Files.move(temporary, target,
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } else {
+                if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IOException("Training transaction already exists: " + record.transactionId());
+                }
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
             }
         } finally {
@@ -144,6 +161,13 @@ public final class TrainingTransactionJournal {
                 // The committed journal record must not be reported as failed
                 // solely because best-effort temporary-file cleanup failed.
             }
+        }
+    }
+
+    private void ensureDirectory() throws IOException {
+        Files.createDirectories(directory);
+        if (Files.isSymbolicLink(directory) || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Training journal directory must be a non-symlink directory: " + directory);
         }
     }
 
@@ -166,7 +190,7 @@ public final class TrainingTransactionJournal {
 
     private static TrainingTransactionRecord readFile(Path file) throws IOException {
         Properties data = new Properties();
-        try (InputStream input = Files.newInputStream(file)) {
+        try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             data.load(input);
         }
 
