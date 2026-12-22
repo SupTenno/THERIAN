@@ -34,10 +34,9 @@ class MentorMenuPagingTest {
     void largeCatalogueDoesNotOverflowPageEnd() {
         int lastPage = MentorMenuPaging.range(Integer.MAX_VALUE, 0).pageCount() - 1;
 
+        int pageCount = (int) ((Integer.MAX_VALUE + 44L) / 45L);
         assertEquals(new MentorMenuPaging.PageRange(
-                2_147_483_625, Integer.MAX_VALUE, lastPage,
-                (Integer.MAX_VALUE + 44L > Integer.MAX_VALUE
-                        ? (int) ((Integer.MAX_VALUE + 44L) / 45L) : 0)),
+                Integer.MAX_VALUE - 37, Integer.MAX_VALUE, lastPage, pageCount),
                 MentorMenuPaging.range(Integer.MAX_VALUE, lastPage));
     }
 
