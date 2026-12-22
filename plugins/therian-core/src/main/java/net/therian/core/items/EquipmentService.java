@@ -32,6 +32,7 @@ public final class EquipmentService {
         put(equipped, EquipmentSlot.OFF_HAND, inventory.getItemInOffHand());
         return EquipmentStats.from(equipped);
     }
+
     public CharacterStats effectiveStats(Player player, PlayerProfile profile) {
         if (profile == null) throw new IllegalArgumentException("Profile cannot be null");
         EquipmentStats bonus = bonuses(player);
