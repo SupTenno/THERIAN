@@ -133,7 +133,7 @@ public final class MentorListener implements Listener {
             return;
         }
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(playerId, () -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
                 pending.remove(playerId);
@@ -154,7 +154,7 @@ public final class MentorListener implements Listener {
 
             Location refundLocation = online.getLocation().clone();
             profiles.learnSkill(playerId, online.getName(), skillId).whenComplete((updated, saveError) ->
-                    runOnServer(() -> {
+                    runOnServer(playerId, () -> {
                         Player current = Bukkit.getPlayer(playerId);
                         if (saveError != null) {
                             refundEmeralds(current == player ? current : null, refundLocation);
@@ -177,14 +177,14 @@ public final class MentorListener implements Listener {
         return item;
     }
 
-    private void runOnServer(Runnable task) {
+    private void runOnServer(UUID playerId, Runnable task) {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule mentor completion: " + exception.getMessage());
             // Bukkit state must not be touched from this completion thread.
             // The server is stopping or its scheduler is unavailable.
-            pending.clear();
+            pending.remove(playerId);
         }
     }
 
