@@ -509,6 +509,48 @@ def _remove_owned_report_temp(path: Path, expected: tuple[int, int]) -> None:
         raise DiagnosticsError(f"Не удалось удалить временный отчёт: {path}: {exc}") from exc
 
 
+def _fsync_report_parent_directory(
+    directory: Path, expected_identity: tuple[int, int]
+) -> None:
+    """Persist the report directory entry after verifying the parent directory."""
+    if os.name != "posix":
+        return
+    if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
+        raise DiagnosticsError(
+            "POSIX-система не поддерживает безопасный fsync каталога диагностического отчёта."
+        )
+    flags = (
+        os.O_RDONLY
+        | os.O_DIRECTORY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    directory_fd = -1
+    try:
+        directory_fd = os.open(directory, flags)
+        info = os.fstat(directory_fd)
+        if (
+            _is_link_or_reparse_point(info)
+            or not stat.S_ISDIR(info.st_mode)
+            or (info.st_dev, info.st_ino) != expected_identity
+        ):
+            raise DiagnosticsError(
+                f"Каталог диагностического отчёта был заменён перед fsync: {directory}"
+            )
+        os.fsync(directory_fd)
+    except OSError as exc:
+        raise DiagnosticsError(
+            f"Не удалось синхронизировать каталог диагностического отчёта после публикации: "
+            f"{directory}: {exc}"
+        ) from exc
+    finally:
+        if directory_fd >= 0:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                pass
+
+
 def write_report(report: dict[str, Any], output: Path) -> Path:
     output = output.expanduser()
     _reject_reparse_path_components(output, "Путь диагностического отчёта")
@@ -523,6 +565,20 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             raise DiagnosticsError(f"Файл отчёта не должен быть ссылкой или reparse point: {output}")
         raise DiagnosticsError(f"Файл отчёта уже существует: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        output_parent_info = output.parent.lstat()
+    except OSError as exc:
+        raise DiagnosticsError(
+            f"Не удалось проверить каталог публикации диагностического отчёта: {exc}"
+        ) from exc
+    if (
+        _is_link_or_reparse_point(output_parent_info)
+        or not stat.S_ISDIR(output_parent_info.st_mode)
+    ):
+        raise DiagnosticsError(
+            "Каталог публикации диагностического отчёта должен быть обычным каталогом."
+        )
+    output_parent_identity = (output_parent_info.st_dev, output_parent_info.st_ino)
 
     fd, temp_name = tempfile.mkstemp(
         prefix=f".{output.name}.", suffix=".tmp", dir=output.parent
@@ -531,6 +587,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
     temp_identity: tuple[int, int] | None = None
     published = False
     published_verified = False
+    publication_durable = os.name != "posix"
     try:
         temp_info = os.fstat(fd)
         temp_identity = (temp_info.st_dev, temp_info.st_ino)
@@ -566,6 +623,9 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
                 f"оставлен для проверки: {temp_path}"
             )
         published_verified = True
+        if os.name == "posix":
+            _fsync_report_parent_directory(output.parent, output_parent_identity)
+        publication_durable = True
         _remove_owned_report_temp(temp_path, temp_identity)
     except BaseException as original_error:
         if fd >= 0:
@@ -598,6 +658,12 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             raise DiagnosticsError(
                 f"Конечный путь отчёта опубликован, но не прошёл проверку identity: "
                 f"{output}. Не используйте его; временный путь оставлен для проверки: "
+                f"{temp_path}. Исходная ошибка: {original_error}"
+            ) from original_error
+        if published and not publication_durable:
+            raise DiagnosticsError(
+                f"Диагностический отчёт опубликован, но сохранение записи каталога "
+                f"не подтверждено: {output}. Временный файл оставлен для проверки: "
                 f"{temp_path}. Исходная ошибка: {original_error}"
             ) from original_error
         if published:
