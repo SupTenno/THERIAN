@@ -1907,7 +1907,14 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             opened_info = os.fstat(directory_fd)
         except OSError as exc:
             if directory_fd is not None:
-                os.close(directory_fd)
+                closing_fd = directory_fd
+                directory_fd = None
+                try:
+                    os.close(closing_fd)
+                except OSError:
+                    # close() may have released the fd before reporting an error.
+                    # Never retry it or mask the primary open/fstat failure.
+                    pass
             raise BackupError(
                 f"Не удалось безопасно открыть каталог резервных копий: {exc}"
             ) from exc
@@ -1916,7 +1923,13 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             or not stat.S_ISDIR(opened_info.st_mode)
             or (opened_info.st_dev, opened_info.st_ino) != directory_identity
         ):
-            os.close(directory_fd)
+            closing_fd = directory_fd
+            directory_fd = None
+            try:
+                os.close(closing_fd)
+            except OSError:
+                # Preserve the identity mismatch; the descriptor state is ambiguous.
+                pass
             raise BackupError(
                 "Каталог резервных копий был заменён при открытии для ротации."
             )
