@@ -48,5 +48,6 @@
 - 04-research-gap-register.md — пробелы и шаблон анализа томов.
 - 05-publisher-bibliography-and-reading-queue.md — издательские карточки и очередь чтения.
 - 06-rezero-cross-volume-systems-synthesis.md — синтез уже доступных разборов Re:Zero.
+- 07-cross-series-design-principles.md — межсерийный синтез с матрицей доказательств и проектными принципами THERIAN.
 
 Это исследовательский каркас с частично разобранным корпусом Re:Zero, а не завершённое исследование всех томов.
