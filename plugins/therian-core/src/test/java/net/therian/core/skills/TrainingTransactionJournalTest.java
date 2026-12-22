@@ -134,10 +134,14 @@ class TrainingTransactionJournalTest {
                 100L,
                 TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
                 TrainingTransactionState.PREPARED,
-                "before",
-                "after",
+                snapshot(new byte[]{1}),
+                snapshot(new byte[]{2}),
                 "invalid pairing"
         ));
+    }
+
+    private static String snapshot(byte[] bytes) {
+        return TrainingInventorySnapshot.of(List.of(0), bytes).encode();
     }
 
     private static TrainingTransactionRecord record(UUID transactionId, UUID playerId, long createdAt) {
@@ -151,8 +155,8 @@ class TrainingTransactionJournalTest {
                 createdAt,
                 TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
                 TrainingTransactionState.PREPARED,
-                "before-slot-snapshot",
-                "after-slot-snapshot",
+                snapshot(new byte[]{1}),
+                snapshot(new byte[]{2}),
                 "training request prepared"
         );
     }
