@@ -96,8 +96,11 @@ def plan_settlement(
     seed = int(site.get("seed", 0))
     radius = int(site.get("radius", 48))
     requested = int(site.get("building_count", len(ARCHETYPES[kind])))
+    road_max_height_delta = int(site.get("road_max_height_delta", 1))
     if requested < 1 or radius < 12:
         raise ValueError("building_count must be positive and radius must be at least 12")
+    if road_max_height_delta not in (0, 1):
+        raise ValueError("road_max_height_delta must be 0 or 1 for the current Paper road runtime")
 
     rng = random.Random(seed)
     building_ids = list(ARCHETYPES[kind])
@@ -159,7 +162,7 @@ def plan_settlement(
                 road_start, road_goal, terrain,
                 blocked_cells=occupied | cells,
                 rules=RoadRules(
-                    max_adjacent_height_delta=int(site.get("road_max_height_delta", 1)),
+                    max_adjacent_height_delta=road_max_height_delta,
                     # The current Paper runtime has no bridge supports or
                     # deck engineering. Reject water crossings instead of
                     # emitting a visually plausible but unsupported plank strip.
