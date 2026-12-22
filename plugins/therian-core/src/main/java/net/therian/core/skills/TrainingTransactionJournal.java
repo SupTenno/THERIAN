@@ -53,8 +53,6 @@ public final class TrainingTransactionJournal {
                 throw new IOException("Training transaction already exists: " + record.transactionId());
             }
             writeAtomically(record, target, false);
-        
-            
         }
     }
 
@@ -89,8 +87,6 @@ public final class TrainingTransactionJournal {
                 throw new IOException("Invalid training transaction update for " + updated.transactionId(), exception);
             }
             writeAtomically(updated, target, true);
-        
-            
         }
     }
 
@@ -117,8 +113,6 @@ public final class TrainingTransactionJournal {
                         + transactionId);
             }
             return Optional.of(record);
-        
-            
         }
     }
 
@@ -154,8 +148,6 @@ public final class TrainingTransactionJournal {
             result.sort(Comparator.comparingLong(TrainingTransactionRecord::createdAtEpochMillis)
                     .thenComparing(record -> record.transactionId().toString()));
             return List.copyOf(result);
-        
-            
         }
     }
 
