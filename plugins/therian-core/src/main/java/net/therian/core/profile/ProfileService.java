@@ -137,9 +137,11 @@ public final class ProfileService implements AutoCloseable {
             }
         });
         executor.shutdown();
+        long deadline = System.nanoTime() + shutdownTimeout.toNanos();
         try {
-            finalSave.get(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS);
-            if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+            finalSave.get(shutdownTimeout.toNanos(), TimeUnit.NANOSECONDS);
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0 || !executor.awaitTermination(remaining, TimeUnit.NANOSECONDS)) {
                 executor.shutdownNow();
                 throw new IllegalStateException("Profile storage executor did not stop before timeout");
             }
