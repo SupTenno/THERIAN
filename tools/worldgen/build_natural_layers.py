@@ -183,7 +183,7 @@ def region_map(atlas: dict, land: np.ndarray, feather_sigma: float = 18.0,
     distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
     ids=np.argmin(distances,axis=0).astype(np.uint8)
     covered=np.any(np.stack(masks,axis=0),axis=0)
-    # Feather region borders over 28 blocks to avoid hard biome seams.
+    # Feather region boundaries with a Gaussian sigma to avoid hard biome seams.
     weights=np.stack([
         gaussian_filter(m.astype(np.float32), sigma=feather_sigma)
         for m in masks
