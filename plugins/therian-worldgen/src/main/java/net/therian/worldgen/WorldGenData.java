@@ -165,7 +165,7 @@ final class WorldGenData {
                 throw new IOException("Spawn candidate is not dry, tree-free land");
             }
             long spawnGroundY = (long) seaLevel + ground[spawnIndex];
-            if (spawnGroundY + 3L >= maxY) {
+            if (spawnGroundY + 2L >= maxY) {
                 throw new IOException("Spawn candidate does not leave two blocks of player clearance");
             }
             return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
