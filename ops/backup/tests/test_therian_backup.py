@@ -1,6 +1,6 @@
 import hashlib
-import shutil
 import json
+import shutil
 import os
 import stat
 import sys
@@ -205,6 +205,16 @@ class TherianBackupTests(unittest.TestCase):
             (target / "world" / "level.dat").read_bytes(),
             b"world-state",
         )
+
+    def test_restore_checks_free_space_before_creating_staging(self):
+        self.make_backup()
+        target = self.root / "insufficient-space"
+        usage = type("Usage", (), {"free": 0})()
+        with patch("therian_backup.shutil.disk_usage", return_value=usage):
+            with self.assertRaisesRegex(BackupError, "Недостаточно свободного места"):
+                restore_backup(self.archive, target)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(path.name.startswith(".insufficient-space.restore-") for path in self.root.iterdir()))
 
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
