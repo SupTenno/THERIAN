@@ -114,6 +114,39 @@ class ProfileServiceTest {
     }
 
     @Test
+    void failedExperienceSaveKeepsCachedProfileReadyForRetry() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (saves.incrementAndGet() == 2) {
+                    throw new IOException("Simulated write failure");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+
+            assertThrows(CompletionException.class,
+                    () -> service.addExperience(playerId, "Adventurer", 20).join());
+            assertEquals(ProfileState.READY, service.state(playerId));
+
+            PlayerProfile retried = service.addExperience(playerId, "Adventurer", 20).join();
+            assertEquals(20, retried.experience());
+            assertEquals(ProfileState.READY, service.state(playerId));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void failedUnloadKeepsProfileAvailableForRetry() {
         UUID playerId = UUID.randomUUID();
         java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
