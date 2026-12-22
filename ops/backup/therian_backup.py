@@ -886,6 +886,48 @@ def _verify_temporary_archive_identity(
         )
 
 
+def _fsync_parent_directory(
+    directory: Path, expected_identity: tuple[int, int]
+) -> None:
+    """Persist a published directory entry after verifying the parent directory."""
+    if os.name != "posix":
+        return
+    if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
+        raise BackupError(
+            "POSIX-система не поддерживает безопасный fsync каталога публикации."
+        )
+    flags = (
+        os.O_RDONLY
+        | os.O_DIRECTORY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    directory_fd = -1
+    try:
+        directory_fd = os.open(directory, flags)
+        info = os.fstat(directory_fd)
+        if (
+            _is_link_or_reparse_point(info)
+            or not stat.S_ISDIR(info.st_mode)
+            or (info.st_dev, info.st_ino) != expected_identity
+        ):
+            raise BackupError(
+                f"Каталог публикации был заменён перед fsync: {directory}"
+            )
+        os.fsync(directory_fd)
+    except OSError as exc:
+        raise BackupError(
+            f"Не удалось синхронизировать каталог публикации после создания архива: "
+            f"{directory}: {exc}"
+        ) from exc
+    finally:
+        if directory_fd >= 0:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                pass
+
+
 def _unlink_owned_temporary_archive(
     path: Path, expected_identity: tuple[int, int]
 ) -> None:
@@ -950,6 +992,16 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     if output.exists():
         raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        output_parent_info = output.parent.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить каталог публикации архива: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(output_parent_info)
+        or not stat.S_ISDIR(output_parent_info.st_mode)
+    ):
+        raise BackupError("Каталог публикации архива должен быть обычным каталогом.")
+    output_parent_identity = (output_parent_info.st_dev, output_parent_info.st_ino)
 
     files, directories, directory_identities, file_identities = _iter_source_tree(source, exclude)
 
@@ -1011,6 +1063,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     temp_path = Path(temp_name)
     temp_identity: tuple[int, int] | None = None
     published = False
+    publication_durable = os.name != "posix"
     try:
         temp_info = os.fstat(fd)
         temp_identity = (temp_info.st_dev, temp_info.st_ino)
@@ -1118,6 +1171,9 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 f"временный ZIP: {output}. Не используйте этот файл; временный путь "
                 f"оставлен для проверки: {temp_path}"
             )
+        if os.name == "posix":
+            _fsync_parent_directory(output.parent, output_parent_identity)
+        publication_durable = True
         try:
             _unlink_owned_temporary_archive(temp_path, temp_identity)
         except (BackupError, OSError) as exc:
@@ -1151,6 +1207,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             and stat.S_ISREG(output_info.st_mode)
             and (output_info.st_dev, output_info.st_ino) == temp_identity
         ):
+            if not publication_durable:
+                raise BackupError(
+                    f"Резервная копия опубликована, но сохранение записи каталога "
+                    f"не подтверждено: {output}. Временный файл оставлен для проверки: "
+                    f"{temp_path}. Исходная ошибка: {original_error}"
+                ) from original_error
             cleanup_error = None
             try:
                 _unlink_owned_temporary_archive(temp_path, temp_identity)
