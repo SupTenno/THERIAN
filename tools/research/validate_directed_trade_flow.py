@@ -66,10 +66,13 @@ def _edge_disjoint_resilience(nodes, edges, source, target):
     for start, end, edge_id, refs in cut:
         for ref in set(refs):
             usage[ref] = usage.get(ref, 0) + 1
+    shared_refs = sorted(ref for ref, count in usage.items() if count > 1)
     return {
         "edge_disjoint_path_count": flow,
         "minimum_cut_edge_ids": sorted(item[2] for item in cut),
-        "shared_route_refs_in_minimum_cut": sorted(ref for ref, count in usage.items() if count > 1),
+        "shared_route_refs_in_minimum_cut": shared_refs,
+        "edge_disjoint_path_scope": "trade_edge_ids_only",
+        "physical_route_independence_proven": not shared_refs,
     }
 
 def analyze(data: Any = None, source_id: str | None = None,
@@ -79,6 +82,8 @@ def analyze(data: Any = None, source_id: str | None = None,
         "reachable_from_source": [], "path": None, "target_reachable": None,
         "edge_disjoint_path_count": None, "minimum_cut_edge_ids": [],
         "shared_route_refs_in_minimum_cut": [],
+        "edge_disjoint_path_scope": "trade_edge_ids_only",
+        "physical_route_independence_proven": False,
     }
     if data is None:
         result["warnings"].append("trade network not supplied; directed flow was not evaluated")
@@ -201,6 +206,11 @@ def analyze(data: Any = None, source_id: str | None = None,
                         result["path"] = {"nodes": list(reversed(path_nodes)),
                                           "edges": list(reversed(path_edges))}
                     result.update(_edge_disjoint_resilience(sorted(nodes), accepted_edges, source_id, target_id))
+                    if result["shared_route_refs_in_minimum_cut"]:
+                        result["warnings"].append(
+                            "minimum cut contains multiple trade edges sharing physical route refs; "
+                            "edge-disjoint trade paths do not prove independent physical routes"
+                        )
     elif target_id is not None:
         result["errors"].append("target_id requires source_id")
     else:
