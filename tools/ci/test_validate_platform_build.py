@@ -94,7 +94,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             self.make_repository(root)
             path = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
             path.write_bytes(b"modified")
-            self.assertTrue(any("Wrapper JAR SHA-256" in error for error in validate(root)))
+            self.assertTrue(any("Wrapper JAR SHA-256" in error for error in self.validate_fixture(root)))
 
     def test_rejects_a_second_worldedit_dependency_in_core(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -103,7 +103,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             path = root / "plugins" / "therian-core" / "build.gradle.kts"
             path.write_text(path.read_text(encoding="utf-8") + "\nlibs.worldedit.bukkit\n", encoding="utf-8")
             self.assertTrue(any("unexpected dependency alias libs.worldedit.bukkit" in error
-                                for error in validate(root)))
+                                for error in self.validate_fixture(root)))
 
     def test_rejects_wrong_worldedit_version(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -112,7 +112,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             path = root / "gradle" / "libs.versions.toml"
             path.write_text(path.read_text(encoding="utf-8").replace('worldedit="7.3.19"', 'worldedit="7.4.6"'),
                             encoding="utf-8")
-            self.assertTrue(any("Version catalog 'worldedit'" in error for error in validate(root)))
+            self.assertTrue(any("Version catalog 'worldedit'" in error for error in self.validate_fixture(root)))
 
 
 if __name__ == "__main__":
