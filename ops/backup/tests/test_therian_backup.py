@@ -1861,6 +1861,64 @@ class TherianBackupTests(unittest.TestCase):
         staging_links[0].unlink()
         shutil.rmtree(displaced)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative restore is required")
+    def test_restore_closes_parent_fd_when_file_fd_close_fails(self):
+        self.make_backup()
+        target = self.root / "restore-close-error"
+        original_open = os.open
+        original_close = os.close
+        original_fstat = os.fstat
+        descriptors = {}
+        close_events = []
+        file_close_attempted = False
+        parent_close_attempted = False
+
+        def capture_open(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if (
+                "file" not in descriptors
+                and kwargs.get("dir_fd") is not None
+                and flags & os.O_CREAT
+                and flags & os.O_EXCL
+            ):
+                descriptors["file"] = descriptor
+                descriptors["parent"] = kwargs["dir_fd"]
+            return descriptor
+
+        def close_with_ambiguous_file_error(descriptor):
+            nonlocal file_close_attempted, parent_close_attempted
+            if descriptors and descriptor == descriptors["file"] and not file_close_attempted:
+                file_close_attempted = True
+                close_events.append("file")
+                original_close(descriptor)
+                raise OSError("simulated ambiguous restore file close failure")
+            if descriptors and descriptor == descriptors["parent"] and not parent_close_attempted:
+                parent_close_attempted = True
+                close_events.append("parent")
+                return original_close(descriptor)
+            return original_close(descriptor)
+
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            with patch("therian_backup.os.close", side_effect=close_with_ambiguous_file_error):
+                with self.assertRaisesRegex(
+                    BackupError, "Не удалось закрыть дескрипторы staging для файла"
+                ):
+                    restore_backup(self.archive, target)
+
+        self.assertIn("file", descriptors)
+        self.assertIn("parent", descriptors)
+        self.assertEqual(close_events, ["file", "parent"])
+        self.assertTrue(file_close_attempted)
+        self.assertTrue(parent_close_attempted)
+        for descriptor in (descriptors["file"], descriptors["parent"]):
+            with self.subTest(descriptor=descriptor), self.assertRaises(OSError):
+                original_fstat(descriptor)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
