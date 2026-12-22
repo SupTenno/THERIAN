@@ -62,15 +62,9 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets |
 | #84 | `fix/schematic-list-valid-paths` → `feat/settlement-alternate-plaza-entries-v2` | Альтернативные входы площади в v2 planner |
 | #87 | `feat/settlement-alternate-plaza-entries-v2` → `fix/strict-settlement-planner-v2-inputs` | Строгая валидация входных данных planner v2; портировано в integration |
-| #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Единая проверка symlink в абсолютных путях Core |
-| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Запрет symlink в корне item catalogue |
-| #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Полные требования навыков в mentor UI |
-| #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до weapon mastery
-| #77 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar |
-| #86 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-generator-id-validation-order` | Проверять generator ID до загрузки terrain bundle |
+| #77 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-sidecar-bounded-read` | Ограничение sidecar, атомарный pin digest мира; портировано в integration |
 | #88 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-bundle-descriptor-size-check` | Проверять размер bundle по открытому file descriptor; портировано в integration |
 | #86 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-generator-id-validation-order` | Отклонять неизвестный generator ID до чтения bundle; портировано в integration |
-| #89 | `fix/shared-path-symlink-policy` → `fix/skill-bukkit-thread-guards` | Проверка Bukkit thread guards для skill API
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
 
@@ -101,7 +95,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #72 | `fix/projectile-mastery-source-item` → `fix/skill-cooldown-after-accepted-damage` | Cooldown списывается только при принятом уроне |
 | #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до начисления mastery |
 | #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Показывать полные требования навыка в меню наставника |
-| #82 | `fix/item-catalog-root-symlink-check` → `fix/mentor-requirement-preview` | Защита каталога предметов от symlink и preview requirements |
+| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Запрет symlink в корне item catalogue |
 | #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Общая проверка symlink для storage paths |
 | #89 | `fix/shared-path-symlink-policy` → `fix/skill-bukkit-thread-guards` | Запрет асинхронного доступа к Bukkit из skill handlers |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
