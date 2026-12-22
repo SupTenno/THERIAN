@@ -139,3 +139,5 @@
 - 49-spatial-annotation-input-preflight.md — preflight heightmap/NPZ перед spatial annotations: размер, dtype, обязательные массивы, region codes и water masks относительно land.
 
 - [50. Worldgen atomic output writes](50-worldgen-atomic-output-writes.md) — per-file atomic replacement and its multi-file transaction limitation.
+
+- [51. Worldgen input provenance contract](51-worldgen-input-provenance-contract.md) — SHA-256 binding between natural-layer archives and their source inputs.
