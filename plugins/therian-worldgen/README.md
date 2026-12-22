@@ -76,7 +76,8 @@ generator creates a continuous deep-ocean floor and water.
 
 - Solid stone terrain from the 16-bit height surface.
 - A controlled 1–4 layer bedrock floor, replacing Paper's prefilled vanilla
-  bottom bedrock region before writing the THERIAN profile.
+  bottom bedrock region; the remaining part of the five-block foundation band
+  is solid stone, with no air gap above the bedrock.
 - Ocean floor and water columns to sea level.
 - Carved river channels with water surfaces following the filled drainage
   profile; lake basins are filled to their derived water level.
