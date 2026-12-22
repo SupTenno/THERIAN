@@ -408,18 +408,18 @@ final class SettlementBuildService {
                 if (coords.size() != 2 || elevation.size() != 3) {
                     throw new IllegalArgumentException("Координаты дороги должны быть [x,z], отметка — [x,z,y].");
                 }
-                int x = coords.get(0).getAsInt();
-                int z = coords.get(1).getAsInt();
-                int elevationX = elevation.get(0).getAsInt();
-                int elevationZ = elevation.get(1).getAsInt();
-                int surfaceY = elevation.get(2).getAsInt();
+                int x = integer(coords, 0);
+                int z = integer(coords, 1);
+                int elevationX = integer(elevation, 0);
+                int elevationZ = integer(elevation, 1);
+                int surfaceY = integer(elevation, 2);
                 if (x != elevationX || z != elevationZ) {
                     throw new IllegalArgumentException("Координаты road_elevations не совпадают с road_connection.");
                 }
                 if (index > 0) {
                     JsonArray previousCoords = route.get(index - 1).getAsJsonArray();
-                    int distance = Math.abs(x - previousCoords.get(0).getAsInt())
-                            + Math.abs(z - previousCoords.get(1).getAsInt());
+                    long distance = Math.abs((long) x - integer(previousCoords, 0))
+                            + Math.abs((long) z - integer(previousCoords, 1));
                     if (distance != 1) throw new IllegalArgumentException("Дорожный маршрут должен состоять из соседних клеток.");
                 }
                 RoadPoint point = new RoadPoint(x, z, surfaceY, false);
@@ -518,6 +518,21 @@ final class SettlementBuildService {
             throw new IllegalArgumentException("Поле " + key + " должно быть строкой.");
         }
         return value.getAsString();
+    }
+    private static int integer(JsonArray array, int index) {
+        if (index < 0 || index >= array.size()) {
+            throw new IllegalArgumentException("В массиве отсутствует числовой элемент " + index + ".");
+        }
+        JsonElement value = array.get(index);
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+            throw new IllegalArgumentException("Элемент массива " + index + " должен быть целым числом.");
+        }
+        double number = value.getAsDouble();
+        if (!Double.isFinite(number) || number != Math.rint(number)
+                || number < Integer.MIN_VALUE || number > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Элемент массива " + index + " должен быть целым числом в диапазоне int.");
+        }
+        return (int) number;
     }
     private static int integer(JsonObject object, String key) {
         JsonElement value = object.get(key);
