@@ -116,11 +116,15 @@ Example input format:
 }
 ```
 
-Run planner tests:
+Run all settlement tests from the repository root:
 
 ```bash
-python -m unittest tools.worldgen.settlements.tests.test_planner -v
+python -m unittest discover -s tools/worldgen/settlements/tests -v
 ```
+
+The dedicated GitHub Actions workflow `.github/workflows/settlements-generation.yml`
+installs the pinned project requirements, compiles the settlement/Core modules,
+and runs this complete test directory on pull requests and pushes to the feature branch.
 
 The bounds must cover the full settlement radius, every building footprint,
 road corridors and the configured water-distance halo. Do not treat a cropped
