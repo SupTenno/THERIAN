@@ -1,0 +1,67 @@
+import unittest
+from tools.research.validate_trade_water_crossings import audit_trade_water_crossings
+
+def feature(fid, kind, coords, status="proposed", geom="LineString"):
+    return {"type":"Feature","properties":{"id":fid,"type":kind,"status":status},"geometry":{"type":geom,"coordinates":coords}}
+
+class TradeWaterCrossingTests(unittest.TestCase):
+    def test_crossing_with_nearby_bridge(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[5,5],geom="Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertEqual(report["summary"]["crossings"],1)
+        self.assertEqual(report["summary"]["unbridged"],0)
+        self.assertEqual(report["crossings"][0]["bridge_id"],"BRIDGE-A")
+
+    def test_crossing_without_bridge_is_warning(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]])
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertEqual(report["summary"]["unbridged"],1)
+        self.assertTrue(report["warnings"])
+
+    def test_far_bridge_does_not_match(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[9,9],geom="Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertEqual(report["crossings"][0]["bridge_id"],None)
+
+    def test_unapproved_bridge_is_warning(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]],"approved"),
+            feature("RIVER-A","river",[[5,0],[5,10]],"approved"),
+            feature("BRIDGE-A","bridge",[5,5],"proposed","Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertTrue(any("non-approved status" in x for x in report["warnings"]))
+
+    def test_no_crossing(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[0,8],[10,8]])
+        ]}
+        report=audit_trade_water_crossings(atlas)
+        self.assertEqual(report["summary"]["crossings"],0)
+
+    def test_optional_no_bridges_does_not_crash(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]])
+        ]}
+        report=audit_trade_water_crossings(atlas)
+        self.assertEqual(report["summary"]["unbridged"],1)
+
+    def test_invalid_atlas_fails_clearly(self):
+        with self.assertRaises(ValueError):
+            audit_trade_water_crossings({"features":[]})
+
+if __name__ == "__main__":
+    unittest.main()
