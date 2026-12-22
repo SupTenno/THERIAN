@@ -39,7 +39,24 @@ public final class SkillDamageContext {
         return scopes != null && !scopes.isEmpty();
     }
 
-    static void recordDamageResult(UUID attackerId, UUID targetId, boolean applied) {
+    static void observeDamageEvent(UUID attackerId, UUID targetId, Object event) {
+        if (attackerId == null || targetId == null || event == null) return;
+        Map<UUID, Deque<Scope>> active = ACTIVE_ATTACKERS.get();
+        Deque<Scope> scopes = active == null ? null : active.get(attackerId);
+        if (scopes == null) return;
+
+        var iterator = scopes.descendingIterator();
+        while (iterator.hasNext()) {
+            Scope scope = iterator.next();
+            if (targetId.equals(scope.targetId) && !scope.closed) {
+                if (scope.damageEvent == null) scope.damageEvent = event;
+                return;
+            }
+        }
+    }
+
+    static void recordDamageResult(UUID attackerId, UUID targetId, Object event, boolean applied) {
+        if (attackerId == null || targetId == null || event == null) return;
         if (attackerId == null || targetId == null) return;
         Map<UUID, Deque<Scope>> active = ACTIVE_ATTACKERS.get();
         Deque<Scope> scopes = active == null ? null : active.get(attackerId);
@@ -49,7 +66,7 @@ public final class SkillDamageContext {
         var iterator = scopes.descendingIterator();
         while (iterator.hasNext()) {
             Scope scope = iterator.next();
-            if (targetId.equals(scope.targetId) && !scope.closed) {
+            if (targetId.equals(scope.targetId) && scope.damageEvent == event && !scope.closed) {
                 scope.damageEventObserved = true;
                 scope.damageApplied |= applied;
                 return;
@@ -61,6 +78,7 @@ public final class SkillDamageContext {
         private final UUID attackerId;
         private final UUID targetId;
         private final Thread ownerThread;
+        private Object damageEvent;
         private boolean damageEventObserved;
         private boolean damageApplied;
         private boolean closed;
