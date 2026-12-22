@@ -104,14 +104,9 @@ Settlement adapter импортирует `build_cells()` из exporter, поэ�
 
 Bundle v1 не содержит flood-risk field. Поэтому settlement adapter выставляет `unknown`, а не `false`. По умолчанию неизвестная оценка блокирует размещение; явный override разрешает только provisional candidate и сохраняет `requires_flood_review=true`. Это не заменяет гидрологическую оценку.
 
-Входной JSON CLI явно объявляет `coordinate_contract_version=1` и `coordinate_system=MINECRAFT_BLOCK_XZ`; центр и bounds входа интерпретируются в Minecraft block coordinates. Выход переводит все координаты в `LOCAL_XZ` и сохраняет соответствующие world values рядом. Все rejected candidate coordinates также имеют обе формы. Источник fingerprint берётся с NPZ потоковым SHA-256; requested bounds должны целиком помещаться в raster, а центр должен находиться внутри заявленного окна. План остаётся `candidate_only`, а runtime placement явно выключен.
+Входной JSON CLI объявляет `coordinate_contract_version=1` и `coordinate_system=MINECRAFT_BLOCK_XZ`; центр и bounds интерпретируются в Minecraft block coordinates. Выход переводит все координаты в `LOCAL_XZ` и сохраняет соответствующие world values рядом. Все rejected candidate coordinates также имеют обе формы. Fingerprint берётся с NPZ потоковым SHA-256; requested bounds должны целиком помещаться в raster, а центр — находиться внутри окна. План остаётся `candidate_only`, runtime placement явно выключен.
 
-Перед runtime placement план должен дополнительно нести:
-- coordinate contract version/system;
-- source terrain bundle SHA-256 или точный fingerprint слоёв;
-- origin и dimensions;
-- stable site/placement IDs;
-- явные world bounds и целевой world identity.
+До реализации Paper placement consumer план не может запускаться на вставку. Будущий consumer обязан дополнительно проверить target-world UUID/identity, совпадение source fingerprint с загруженным terrain bundle, schema/contract version, полные X/Y/Z bounds и повторное выполнение по placement ledger..
 
 Текущий plan JSON не следует подавать в Paper Structures как готовую команду вставки: такого consumer пока нет. Не выдавать QA флаги планировщика за доказательство физической вставки.
 
