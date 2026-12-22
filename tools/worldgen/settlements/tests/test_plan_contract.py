@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 import unittest
 
-from validate_settlement_plan import validate_plan
+from tools.worldgen.settlements.validate_settlement_plan import validate_plan
 
 
 def valid_plan():
