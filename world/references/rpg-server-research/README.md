@@ -151,3 +151,5 @@
 - `39-astar-route-corner-cutting-audit.md` — аудит 8-neighbour A*: диагональное срезание углов водных клеток, отсутствие hard slope cap и неполный отчёт derived route.
 
 - `40-atlas-route-river-bridge-geometry-audit.md` — точные пересечения ROUTE-01..03 с RIVER-01..04 и сверка route_id/river_id четырёх bridge markers по геометрии.
+
+- `41-settlement-road-network-topology-audit.md` — шесть endpoint-to-settlement совпадений, внутренние junctions и связность пяти proposed-поселений через три маршрута.
