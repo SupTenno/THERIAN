@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - world/surface-first-rebuild
+      - integration/core-worldgen-staging
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
@@ -17,6 +18,7 @@ on:
   pull_request:
     branches:
       - world/surface-first-rebuild
+      - integration/core-worldgen-staging
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
