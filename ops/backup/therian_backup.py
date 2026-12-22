@@ -1493,7 +1493,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             current_temp_identity = _file_identity_at(
                 output_parent_fd, temp_path.name
             )
-            if current_temp_identity[:4] != temp_archive_identity[:4]:
+            if current_temp_identity != temp_archive_identity:
                 raise BackupError("Временный ZIP изменился перед публикацией.")
             _verify_directory_entry_identity(
                 temp_path.name, output_parent_fd, temp_identity, "Временный ZIP-архив"
