@@ -1,4 +1,4 @@
-import gzip, hashlib, json, struct, sys, unittest
+import gzip, hashlib, json, struct, subprocess, sys, tempfile, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[4]
 sys.path.insert(0,str(ROOT/"tools"/"worldgen"/"structures"))
@@ -63,7 +63,7 @@ class SchematicTests(unittest.TestCase):
     self.assertEqual(sum(v != palette["minecraft:air"] for v in values),
                      sum(block != lib.AIR for block in b.blocks.values()))
     self.assertGreater(len(set(values)),6)
-    self.assertEqual(root["BlockEntities"],[]);self.assertEqual(root["Entities"],[])\n    self.assertEqual(hashlib.sha256(lib.encode(b)).hexdigest(),hashlib.sha256(lib.encode(b)).hexdigest())
+    self.assertEqual(root["BlockEntities"],[]);self.assertEqual(root["Entities"],[])\n
  def test_roof_stair_block_ids_are_known_vanilla_ids(self):
   allowed={"minecraft:spruce_stairs","minecraft:oak_stairs","minecraft:dark_oak_stairs",
    "minecraft:stone_brick_stairs","minecraft:deepslate_tile_stairs",
@@ -79,6 +79,17 @@ class SchematicTests(unittest.TestCase):
     stair_blocks=[block for block in blocks.values()
                   if block.startswith("minecraft:oak_stairs[")]
     self.assertGreaterEqual(len(stair_blocks),3,spec[0])
+
+ def test_generated_manifest_sha256_matches_schematic_files(self):
+  with tempfile.TemporaryDirectory() as directory:
+   output=Path(directory)
+   subprocess.run([sys.executable,str(ROOT/"tools"/"worldgen"/"structures"/"build_library.py"),
+                   "--output",str(output)],check=True,capture_output=True,text=True)
+   manifest=json.loads((output/"manifest.json").read_text(encoding="utf-8"))
+   self.assertEqual(len(manifest["assets"]),len(lib.SPECS))
+   for asset in manifest["assets"]:
+    payload=(output/asset["file"]).read_bytes()
+    self.assertEqual(asset["sha256"],hashlib.sha256(payload).hexdigest(),asset["id"])
 
  def test_catalog_matches_all_generated_assets(self):
   catalog=json.loads((ROOT/"world-generation"/"structures"/"catalog"/"buildings.json").read_text(encoding="utf-8"))
