@@ -46,5 +46,7 @@ class PlacementGeometryTest {
         assertTrue(PlacementGeometry.insideWorldBorder(inside, 0.0, 0.0, 100.0));
         assertFalse(PlacementGeometry.insideWorldBorder(outside, 0.0, 0.0, 100.0));
         assertFalse(PlacementGeometry.insideWorldBorder(inside, 0.0, 0.0, Double.NaN));
+        PlacementGeometry.Bounds overflowEdge = PlacementGeometry.centered(Integer.MIN_VALUE, 0, 63, 63);
+        assertFalse(PlacementGeometry.insideWorldBorder(overflowEdge, 0.0, 0.0, 100.0));
     }
 }
