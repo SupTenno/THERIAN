@@ -71,6 +71,10 @@ returned; this prevents an already-pinned world's chunk storage from being
 redirected after initial setup. The world folder itself and the pin file are
 also required to be non-symlink paths.
 
+World folder names are validated as a single direct-child path component before
+any directory is created. Absolute paths, blank names, nested paths and
+parent-directory traversal are rejected.
+
 The Java tests also simulate a restart between the surface and bedrock stages:
 they preserve the intermediate chunk blocks in an in-memory test fixture,
 recreate the generator from the same bundle, resume bedrock generation, and
