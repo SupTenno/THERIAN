@@ -20,4 +20,14 @@ class WeaponMasteryRulesTest {
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.damageMultiplier(101));
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.masteryFromHit(1, -1));
     }
+
+    @Test void progressRequiresAnAcceptedPositiveHitBelowTheCap() {
+        assertTrue(WeaponMasteryRules.shouldAwardProgress(false, 2.0, 99));
+        assertFalse(WeaponMasteryRules.shouldAwardProgress(true, 2.0, 99));
+        assertFalse(WeaponMasteryRules.shouldAwardProgress(false, 0.0, 99));
+        assertFalse(WeaponMasteryRules.shouldAwardProgress(false, -1.0, 99));
+        assertFalse(WeaponMasteryRules.shouldAwardProgress(false, 2.0, 100));
+        assertThrows(IllegalArgumentException.class,
+                () -> WeaponMasteryRules.shouldAwardProgress(false, 2.0, 101));
+    }
 }
