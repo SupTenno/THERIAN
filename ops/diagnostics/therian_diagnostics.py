@@ -402,6 +402,7 @@ def collect_report(
                 if _is_link_or_reparse_point(plugins_info) or not stat.S_ISDIR(plugins_info.st_mode):
                     raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой или reparse point.")
                 plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
+                plugins_directory_mtime_ns = plugins_info.st_mtime_ns
                 try:
                     for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
                         if jar.suffix.lower() != ".jar":
@@ -454,8 +455,9 @@ def collect_report(
                     _is_link_or_reparse_point(current_plugins_info)
                     or not stat.S_ISDIR(current_plugins_info.st_mode)
                     or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
+                    or current_plugins_info.st_mtime_ns != plugins_directory_mtime_ns
                 ):
-                    raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
+                    raise DiagnosticsError("Каталог plugins был заменён или изменён во время инвентаризации.")
             else:
                 try:
                     plugins_dir.lstat()
