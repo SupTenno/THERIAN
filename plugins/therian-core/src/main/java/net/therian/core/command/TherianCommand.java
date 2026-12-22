@@ -201,7 +201,8 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return List.of("create").stream()
                     .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("mentor") && args[1].equalsIgnoreCase("create")) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("mentor")
+                && args[1].equalsIgnoreCase("create") && sender.hasPermission("therian.admin")) {
             return java.util.Arrays.stream(TrainingDiscipline.values())
                     .map(value -> value.name().toLowerCase(Locale.ROOT))
                     .filter(value -> value.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
@@ -210,12 +211,14 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return List.of("give").stream()
                     .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("scroll")
+                && args[1].equalsIgnoreCase("give") && sender.hasPermission("therian.admin")) {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)
                     .filter(value -> value.toLowerCase(Locale.ROOT)
                             .startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 4 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")) {
+        if (args.length == 4 && args[0].equalsIgnoreCase("scroll")
+                && args[1].equalsIgnoreCase("give") && sender.hasPermission("therian.admin")) {
             return skills.all().stream().filter(skill -> skill.source() == SkillSource.SCROLL)
                     .map(SkillDefinition::id)
                     .filter(value -> value.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
