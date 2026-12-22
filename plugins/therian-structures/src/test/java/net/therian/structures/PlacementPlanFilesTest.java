@@ -5,7 +5,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.channels.Channels;
+import java.nio.channels.ReadableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -54,6 +56,30 @@ class PlacementPlanFilesTest {
         assertThrows(IOException.class,
                 () -> PlacementPlanFiles.readBounded(
                         Channels.newChannel(new ByteArrayInputStream(data)), 4));
+    }
+
+    @Test
+    void boundedReaderRejectsAChannelThatMakesNoProgress() {
+        ReadableByteChannel stalled = new ReadableByteChannel() {
+            private boolean open = true;
+
+            @Override
+            public int read(ByteBuffer destination) {
+                return 0;
+            }
+
+            @Override
+            public boolean isOpen() {
+                return open;
+            }
+
+            @Override
+            public void close() {
+                open = false;
+            }
+        };
+
+        assertThrows(IOException.class, () -> PlacementPlanFiles.readBounded(stalled, 4));
     }
 
     @Test
