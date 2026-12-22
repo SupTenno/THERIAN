@@ -222,6 +222,8 @@ def extract_lakes(depression: np.ndarray, land: np.ndarray,
     """Extract four-connected inland depression components above depth/area limits."""
     if depression.ndim != 2 or land.ndim != 2 or depression.shape != land.shape:
         raise ValueError("Depression depth and land mask must be matching 2D arrays")
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
     if not np.isfinite(min_depth) or min_depth <= 0 or min_area < 1:
         raise ValueError("Lake depth and area thresholds must be finite and positive")
     if not np.isfinite(depression).all():
