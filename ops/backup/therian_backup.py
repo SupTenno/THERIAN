@@ -107,6 +107,8 @@ def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path
                 continue
             if candidate.is_symlink() or not candidate.is_file():
                 raise BackupError(f"Поддерживаются только обычные файлы: {relative}")
+            if relative == MANIFEST_NAME:
+                raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
             files.append((candidate, relative))
     return (
         sorted(files, key=lambda item: item[1]),
@@ -239,11 +241,16 @@ def _read_manifest(
 
     expected_files: dict[str, zipfile.ZipInfo] = {}
     expected_directories: dict[str, zipfile.ZipInfo] = {}
+    portable_names: set[str] = set()
     for item in directories:
         if not isinstance(item, dict):
             raise BackupError("Некорректная запись каталога в manifest.")
         key = _safe_relative_path(item.get("path")).as_posix()
         archive_name = key + "/"
+        portable_key = key.casefold()
+        if portable_key in portable_names:
+            raise BackupError(f"Путь конфликтует без учёта регистра: {key}")
+        portable_names.add(portable_key)
         if key in expected_directories or key in expected_files or archive_name not in entries:
             raise BackupError(f"Каталог отсутствует или повторяется в архиве: {key}")
         info = entries[archive_name]
@@ -257,6 +264,10 @@ def _read_manifest(
         if not isinstance(item, dict):
             raise BackupError("Некорректная запись файла в manifest.")
         key = _safe_relative_path(item.get("path")).as_posix()
+        portable_key = key.casefold()
+        if portable_key in portable_names:
+            raise BackupError(f"Путь конфликтует без учёта регистра: {key}")
+        portable_names.add(portable_key)
         if key in expected_files or key in expected_directories or key not in entries:
             raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
         info = entries[key]
@@ -270,6 +281,14 @@ def _read_manifest(
             raise BackupError(f"Некорректная SHA-256 запись: {key}")
         _validate_metadata(item, key)
         expected_files[key] = info
+
+    all_directories = set(expected_directories)
+    for key in [*expected_directories, *expected_files]:
+        parent = PurePosixPath(key).parent
+        while parent != PurePosixPath("."):
+            if parent.as_posix() not in all_directories:
+                raise BackupError(f"В manifest отсутствует родительский каталог: {parent.as_posix()}")
+            parent = parent.parent
 
     if set(entries) != set(expected_files) | {key + "/" for key in expected_directories} | {MANIFEST_NAME}:
         raise BackupError("Архив содержит файлы или каталоги, не описанные в manifest.")
