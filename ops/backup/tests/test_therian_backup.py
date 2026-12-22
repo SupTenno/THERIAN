@@ -187,6 +187,23 @@ class TherianBackupTests(unittest.TestCase):
         shutil.rmtree(staging)
         shutil.rmtree(moved)
 
+    def test_cleanup_staging_refuses_recursive_delete_without_symlink_attack_protection(self):
+        staging = self.root / "staging-unsafe-rmtree"
+        (staging / "nested").mkdir(parents=True)
+        (staging / "nested" / "keep.txt").write_text("keep", encoding="utf-8")
+
+        with patch.object(
+            shutil.rmtree, "avoids_symlink_attacks", False, create=True
+        ):
+            self.assertFalse(_cleanup_staging(staging))
+
+        self.assertTrue(staging.is_dir())
+        self.assertEqual(
+            (staging / "nested" / "keep.txt").read_text(encoding="utf-8"),
+            "keep",
+        )
+        shutil.rmtree(staging)
+
     def test_cleanup_staging_preserves_replacement_regular_file(self):
         staging = self.root / "staging-replaced-file"
         staging.write_text("replacement data", encoding="utf-8")
