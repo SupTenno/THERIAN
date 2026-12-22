@@ -294,7 +294,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         }
         if (args.length == 3 && args[0].equalsIgnoreCase("recovery")
                 && sender.hasPermission("therian.admin")) {
-            return List.of("1", "2", "3", "4", "5")
+            return List.of("1", "2", "3", "4", "5", "10", "20", "50", "100")
                     .stream().filter(value -> value.startsWith(args[2])).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cast")) {
