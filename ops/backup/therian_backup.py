@@ -275,6 +275,118 @@ def _open_source_file_from_root(
             os.close(root_fd)
 
 
+def _source_directory_info_from_root(
+    source: Path,
+    source_identity: tuple[int, int],
+    relative: str,
+    directory_identities: dict[str, tuple[int, int]],
+) -> os.stat_result:
+    """Read directory metadata from an opened directory, without following path swaps."""
+    parts = () if not relative else _safe_relative_path(relative).parts
+    expected_identity = (
+        source_identity if not relative else directory_identities.get(relative)
+    )
+    if expected_identity is None:
+        raise BackupError(
+            f"Каталог не был зарегистрирован при обходе исходного дерева: {relative}"
+        )
+    if os.name != "posix":
+        directory_path = source.joinpath(*parts)
+        try:
+            info = directory_path.lstat()
+        except OSError as exc:
+            raise BackupError(
+                f"Не удалось проверить исходный каталог {relative or '.'}: {exc}"
+            ) from exc
+        if (
+            _is_link_or_reparse_point(info)
+            or not stat.S_ISDIR(info.st_mode)
+            or (info.st_dev, info.st_ino) != expected_identity
+        ):
+            raise BackupError(
+                f"Каталог исходного сервера был заменён перед чтением metadata: "
+                f"{relative or '.'}"
+            )
+        return info
+
+    if (
+        not getattr(os, "O_DIRECTORY", 0)
+        or not getattr(os, "O_NOFOLLOW", 0)
+        or os.open not in os.supports_dir_fd
+    ):
+        raise BackupError(
+            "Эта POSIX-система не поддерживает безопасное чтение метаданных каталогов "
+            "через directory descriptors; резервное копирование отменено."
+        )
+    flags = (
+        os.O_RDONLY
+        | os.O_DIRECTORY
+        | os.O_NOFOLLOW
+        | getattr(os, "O_CLOEXEC", 0)
+    )
+    root_fd = -1
+    current_fd = -1
+    try:
+        root_fd = os.open(source, flags)
+        current_fd = root_fd
+        root_info = os.fstat(root_fd)
+        if (
+            _is_link_or_reparse_point(root_info)
+            or not stat.S_ISDIR(root_info.st_mode)
+            or (root_info.st_dev, root_info.st_ino) != source_identity
+        ):
+            raise BackupError(
+                "Корневой каталог исходного сервера был заменён перед чтением metadata."
+            )
+        relative_parts: list[str] = []
+        for part in parts:
+            relative_parts.append(part)
+            directory_relative = "/".join(relative_parts)
+            expected = directory_identities.get(directory_relative)
+            if expected is None:
+                raise BackupError(
+                    f"Каталог не был зарегистрирован при обходе исходного дерева: "
+                    f"{directory_relative}"
+                )
+            child_fd = -1
+            try:
+                try:
+                    child_fd = os.open(part, flags, dir_fd=current_fd)
+                except OSError as exc:
+                    raise BackupError(
+                        f"Не удалось безопасно открыть исходный каталог "
+                        f"{directory_relative}: {exc}"
+                    ) from exc
+                child_info = os.fstat(child_fd)
+                if (
+                    _is_link_or_reparse_point(child_info)
+                    or not stat.S_ISDIR(child_info.st_mode)
+                    or (child_info.st_dev, child_info.st_ino) != expected
+                ):
+                    raise BackupError(
+                        f"Каталог исходного сервера был заменён перед чтением metadata: "
+                        f"{directory_relative}"
+                    )
+                previous_fd = current_fd
+                current_fd = child_fd
+                child_fd = -1
+                if previous_fd != root_fd:
+                    os.close(previous_fd)
+            finally:
+                if child_fd >= 0:
+                    os.close(child_fd)
+        return os.fstat(current_fd)
+    except OSError as exc:
+        raise BackupError(
+            f"Не удалось безопасно пройти исходный путь каталога {relative or '.'}: {exc}"
+        ) from exc
+    finally:
+        if current_fd >= 0 and current_fd != root_fd:
+            os.close(current_fd)
+        if root_fd >= 0:
+            os.close(root_fd)
+
+
 def _source_metadata(info: os.stat_result) -> dict[str, int]:
     return {"mode": stat.S_IMODE(info.st_mode) & 0o777, "mtime_ns": info.st_mtime_ns}
 
@@ -884,7 +996,11 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         "schema_version": SCHEMA_VERSION,
         "created_utc": _format_utc_timestamp(datetime.now(timezone.utc)),
         "source_directory_name": source.name,
-        "root_metadata": _metadata(source),
+        "root_metadata": _source_metadata(
+            _source_directory_info_from_root(
+                source, source_identity, "", directory_identities
+            )
+        ),
         "file_count": len(files),
         "directory_count": len(directories),
         "directories": [],
@@ -904,7 +1020,11 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             with zipfile.ZipFile(temp_stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
                 for directory_path, relative in directories:
                     verify_source_directories(relative)
-                    metadata = _metadata(directory_path)
+                    metadata = _source_metadata(
+                        _source_directory_info_from_root(
+                            source, source_identity, relative, directory_identities
+                        )
+                    )
                     entry = zipfile.ZipInfo(relative + "/")
                     entry.create_system = 3
                     entry.external_attr = (stat.S_IFDIR | metadata["mode"]) << 16
