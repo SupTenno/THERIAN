@@ -1,0 +1,133 @@
+package net.therian.core.skills;
+
+import net.therian.core.profile.ProfileService;
+import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitScheduler;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Logger;
+
+public final class WeaponMasteryListener implements Listener {
+    private final Plugin plugin;
+    private final ProfileService profiles;
+    private final NamespacedKey projectileFamilyKey;
+    private final BukkitScheduler scheduler;
+    private final Logger logger;
+    private final Map<UUID, Map<String, Integer>> mastery = new HashMap<>();
+    private final Map<String, Long> lastGain = new HashMap<>();
+    private final Map<UUID, Long> sessions = new HashMap<>();
+    private final AtomicLong sessionSequence = new AtomicLong();
+
+    public WeaponMasteryListener(Plugin plugin, ProfileService profiles) {
+        this.plugin = plugin;
+        this.profiles = profiles;
+        this.projectileFamilyKey = new NamespacedKey(plugin, "projectile_weapon_family");
+        this.scheduler = plugin.getServer().getScheduler();
+        this.logger = plugin.getLogger();
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        long session = sessionSequence.incrementAndGet();
+        sessions.put(id, session);
+        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+            if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+            if (error != null) {
+                logger.warning("Could not load weapon mastery for " + id + ": " + error.getMessage());
+                return;
+            }
+            mastery.put(id, profile.weaponMastery());
+        }));
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onProjectileLaunch(ProjectileLaunchEvent event) {
+        if (!(event.getEntity().getShooter() instanceof Player player)) return;
+        WeaponFamily family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
+        if (family == null) return;
+        event.getEntity().getPersistentDataContainer().set(
+                projectileFamilyKey, PersistentDataType.STRING, family.id());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onDamage(EntityDamageByEntityEvent event) {
+        Player player;
+        WeaponFamily family;
+        if (event.getDamager() instanceof Player direct) {
+            player = direct;
+            family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
+        } else if (event.getDamager() instanceof Projectile projectile
+                && projectile.getShooter() instanceof Player shooter) {
+            player = shooter;
+            String familyId = projectile.getPersistentDataContainer()
+                    .get(projectileFamilyKey, PersistentDataType.STRING);
+            family = familyFromId(familyId);
+        } else {
+            return;
+        }
+
+        if (family == null) return;
+        UUID id = player.getUniqueId();
+        long session = sessions.getOrDefault(id, -1L);
+        Map<String, Integer> values = mastery.get(id);
+        int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
+        event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
+
+        String throttleKey = id + ":" + family.id();
+        long now = System.currentTimeMillis();
+        if (now - lastGain.getOrDefault(throttleKey, 0L) < 1000L) return;
+        lastGain.put(throttleKey, now);
+
+        profiles.addWeaponMastery(id, player.getName(), family.id(), 1).whenComplete((updated, error) ->
+                runOnServer(() -> {
+                    if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+                    if (error != null) {
+                        logger.warning("Could not save weapon mastery for " + id + ": " + error.getMessage());
+                        return;
+                    }
+                    mastery.put(id, updated.weaponMastery());
+                }));
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        UUID id = event.getPlayer().getUniqueId();
+        sessions.remove(id);
+        mastery.remove(id);
+        String prefix = id + ":";
+        lastGain.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
+    private void runOnServer(Runnable task) {
+        try {
+            scheduler.runTask(plugin, task);
+        } catch (RuntimeException exception) {
+            logger.warning("Could not schedule weapon mastery callback: " + exception.getMessage());
+        }
+    }
+
+    private static WeaponFamily familyFromId(String id) {
+        if (id == null) return null;
+        for (WeaponFamily family : WeaponFamily.values()) {
+            if (family.id().equals(id)) return family;
+        }
+        return null;
+    }
+}
