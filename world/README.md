@@ -22,6 +22,8 @@
 - [35 — Связь северного квартала с городом v0.1](35-northern-quarter-city-connection-v0.1.md)
 - [36 — Стандарт блочного строительства Minecraft v0.1](36-minecraft-block-construction-standard-v0.1.md)
 - [37 — Единый атлас мира v0.2](37-world-atlas-v0.2-completion.md)
+- [50 — Система проектирования контента и лора v0.1](50-content-design-framework-v0.1.md)
+- [51 — Контентный пакет Города авантюристов v0.1](51-adventurers-city-content-package-v0.1.md)
 - [Единый GeoJSON-атлас v0.2](maps/world-atlas-v0.2.geojson)
 - [Визуализация атласа v0.2](maps/world-atlas-v0.2.svg)
 - [Рендерер атласа](../tools/worldgen/render_world_atlas.py)
