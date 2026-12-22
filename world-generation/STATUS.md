@@ -28,6 +28,19 @@ WorldGen workflow должен выполнить эту проверку на P
 такой failure как провал компиляции или тестов. Даже успешный artifact подтверждает только тестовую область и
 не заменяет ручной осмотр мира в клиенте Minecraft.
 
+## Локальный acceptance runner для Windows 11
+
+В ветку добавлен `tools/worldgen/run-paper-acceptance.ps1`: он повторяет основные
+шаги WorldGen workflow локально — Python QA, генерацию и экспорт bundle, сборку
+двух плагинов, загрузку Paper 1.21.11 и WorldEdit с проверкой SHA-256, запуск
+изолированного сервера, проверку схем и `/therianworldgen verify`. Сохранение и
+лог остаются в `build/paper-worldgen-acceptance-*`. Для запуска требуется явное
+подтверждение Minecraft EULA через параметр `-AcceptMinecraftEula`.
+
+Скрипт создан и проверен по содержимому, но пока не исполнен в Windows PowerShell;
+до первого реального запуска он не считается подтверждённым. GitHub Actions также
+остаётся внешним блокером, если runner не назначается.
+
 ## Реальный Paper worldgen — новый этап
 
 Добавлен отдельный модуль `plugins/therian-worldgen/`, который использует публичные Paper 1.21.11 API `ChunkGenerator` и `BiomeProvider`. Он читает версионированный бинарный bundle, строит реальные блоки чанков, водные колонки, биомы и простые деревья. Vanilla noise, surface, caves, decorations и structures для этого мира отключены, чтобы не перезаписывать результат.
