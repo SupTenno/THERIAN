@@ -324,6 +324,15 @@ def main():
         feature for feature in river_features
         if feature["properties"].get("termination") == "coast_outlet"
     ]
+    confluence_features=[
+        feature for feature in river_features
+        if feature["properties"].get("termination") == "confluence"
+    ]
+    river_segments_well_formed=bool(river_features) and all(
+        len(feature["geometry"]["coordinates"]) >= 2
+        and feature["properties"].get("termination") in {"confluence", "coast_outlet"}
+        for feature in river_features
+    )
     river_mouths_reach_coast=bool(outlet_features) and all(
         coast[int(feature["geometry"]["coordinates"][-1][1]),
               int(feature["geometry"]["coordinates"][-1][0])]
@@ -342,7 +351,7 @@ def main():
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),\n        "diagonal_river_connectors":int(river_connectors.sum()),
-        "river_segments":len(river_features),\n        "river_outlet_segments":len(outlet_features),
+        "river_segments":len(river_features),\n        "river_outlet_segments":len(outlet_features),\n        "river_confluence_segments":len(confluence_features),\n        "river_segments_well_formed":river_segments_well_formed,
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
