@@ -155,6 +155,63 @@ class ReleaseManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ManifestError, "duplicate artifact"):
             validate_manifest(broken)
 
+    def test_rejects_windows_invalid_and_reserved_path_components(self) -> None:
+        invalid_names = (
+            "folder/a<b.jar",
+            "folder/a>b.jar",
+            'folder/a"b.jar',
+            "folder/a|b.jar",
+            "folder/a?b.jar",
+            "folder/a*b.jar",
+            "folder/bad\\x1f.jar",
+            "folder /paper.jar",
+            "folder./paper.jar",
+            "CON",
+            "con.txt",
+            "CON .txt",
+            "PRN.log",
+            "AUX.dat",
+            "NUL.jar",
+            "CONIN$",
+            "CONOUT$",
+            "COM1",
+            "LPT9.zip",
+            "COM¹.bin",
+            "LPT³.txt",
+        )
+        for name in invalid_names:
+            broken = copy.deepcopy(self.manifest)
+            broken["artifacts"][0]["name"] = name
+            with self.subTest(name=name), self.assertRaisesRegex(
+                ManifestError, "Windows-compatible"
+            ):
+                validate_manifest(broken)
+
+    def test_allows_non_reserved_device_name_lookalikes(self) -> None:
+        for name in ("COM10.jar", "LPT0.zip", "ordinary.name.jar", "folder/my-pack_v2.jar"):
+            broken = copy.deepcopy(self.manifest)
+            broken["artifacts"][0]["name"] = name
+            with self.subTest(name=name):
+                self.assertEqual(validate_manifest(broken), [])
+
+    def test_rejects_unicode_normalization_duplicate_artifact_paths(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        duplicate = copy.deepcopy(broken["artifacts"][0])
+        duplicate["name"] = "cafe\\u0301.jar"
+        broken["artifacts"][0]["name"] = "café.jar"
+        broken["plugins"] = [duplicate]
+        with self.assertRaisesRegex(ManifestError, "duplicate artifact"):
+            validate_manifest(broken)
+
+    def test_rejects_case_collisions_in_artifact_directory_components(self) -> None:
+        broken = copy.deepcopy(self.manifest)
+        broken["artifacts"][0]["name"] = "Plugins/a.jar"
+        second = copy.deepcopy(broken["artifacts"][0])
+        second["name"] = "plugins/b.jar"
+        broken["plugins"] = [second]
+        with self.assertRaisesRegex(ManifestError, "component collides"):
+            validate_manifest(broken)
+
     def test_rejects_duplicate_json_keys(self) -> None:
         path = self.root / "duplicate.json"
         path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
