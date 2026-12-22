@@ -16,7 +16,7 @@ WorldEdit is a required server-plugin dependency. Install a compatible WorldEdit
 gradle --no-daemon -p plugins/therian-structures clean test build
 ```
 
-Gson is bundled into the plugin JAR for settlement-plan JSON parsing.
+Gson is bundled into the plugin JAR for settlement-plan JSON parsing. Every schematic is limited to 8,000 block positions per synchronous WorldEdit paste; the current 15-asset library tops out at 5,814 positions.
 
 ## Install
 
