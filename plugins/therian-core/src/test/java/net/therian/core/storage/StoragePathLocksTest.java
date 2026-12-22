@@ -1,7 +1,9 @@
 package net.therian.core.storage;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -10,17 +12,20 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
 
 class StoragePathLocksTest {
+    @TempDir
+    Path directory;
+
     @Test
     void normalizedAliasesShareTheSameExclusiveLock() throws Exception {
-        Path directory = Path.of("data", "profiles").toAbsolutePath().normalize();
-        Path alias = directory.resolve("child").resolve("..").normalize();
+        Path storagePath = directory.resolve("data").resolve("profiles");
+        Path alias = storagePath.resolve("child").resolve("..").normalize();
         CountDownLatch firstEntered = new CountDownLatch(1);
         CountDownLatch releaseFirst = new CountDownLatch(1);
         CountDownLatch secondEntered = new CountDownLatch(1);
         AtomicReference<Throwable> threadFailure = new AtomicReference<>();
 
         Thread first = new Thread(() -> {
-            try (var ignored = StoragePathLocks.acquire(directory)) {
+            try (var ignored = StoragePathLocks.acquire(storagePath)) {
                 firstEntered.countDown();
                 releaseFirst.await();
             } catch (Throwable throwable) {
@@ -54,16 +59,26 @@ class StoragePathLocksTest {
         assertFalse(second.isAlive());
         assertEquals(0, secondEntered.getCount());
         assertNull(threadFailure.get());
+        try (var files = Files.list(directory)) {
+            assertEquals(1, files.filter(file -> file.getFileName().toString()
+                    .startsWith(".therian-storage-")).count(),
+                    "A persistent OS lock file must be created for cross-classloader coordination");
+        }
     }
 
     @Test
     void differentDirectoriesDoNotShareAPathLock() throws Exception {
-        Path firstPath = Path.of("data", "profiles-a").toAbsolutePath().normalize();
-        Path secondPath = Path.of("data", "profiles-b").toAbsolutePath().normalize();
+        Path firstPath = directory.resolve("profiles-a");
+        Path secondPath = directory.resolve("profiles-b");
         try (var first = StoragePathLocks.acquire(firstPath);
              var second = StoragePathLocks.acquire(secondPath)) {
             assertNotNull(first);
             assertNotNull(second);
         }
+    }
+
+    @Test
+    void rejectsNullStoragePath() {
+        assertThrows(IllegalArgumentException.class, () -> StoragePathLocks.acquire(null));
     }
 }
