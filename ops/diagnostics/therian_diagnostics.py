@@ -73,6 +73,7 @@ def _java_version() -> dict[str, Any]:
             ["java", "-version"],
             capture_output=True,
             text=True,
+            errors="replace",
             timeout=5,
             check=False,
         )
