@@ -368,3 +368,11 @@ Windows restore останется недоступным до реализац�
 - Добавлен `test_restore_preserves_fdopen_error_when_duplicate_close_fails`: инъецирует ошибку fdopen и неоднозначную ошибку close, проверяет сохранение обеих причин и отсутствие опубликованного назначения/остаточного staging.
 - Статическая инвентаризация после перечитывания всех трёх тестовых модулей: 215 методов — 158 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри модулей нет. Тесты не запускались.
 - CI run `51144473494` для предыдущего HEAD завершился failure до первого шага на Ubuntu и Windows; оба step endpoint вернули пустые списки. Фактический checkout/compile/unittest не подтверждён.
+
+
+## Descriptor cleanup preserves primary source traversal failures — code HEAD `d801f6a0ec45ea3075983ab51d860e73c8216319`
+
+- В POSIX-обходе исходного дерева для backup два `finally` закрывали временный child directory descriptor прямым `os.close()`. Если `fstat/open` уже завершились первичной ошибкой, а close тоже завершался ошибкой, вторичная ошибка могла заменить первичную. Теперь закрытие выполняется через `_close_descriptors_once()`; вторичная ошибка не маскирует активную, а самостоятельная ошибка закрытия преобразуется в `BackupError`. Повторного закрытия неоднозначного fd нет.
+- Добавлен `test_source_directory_preserves_fstat_error_when_child_close_fails`. В предыдущем шаге также добавлен `test_restore_preserves_fdopen_error_when_duplicate_close_fails` для descriptor-relative распаковки.
+- Статическая инвентаризация после перечитывания трёх модулей: 216 методов — 159 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри модулей нет. Проверены точные места изменений и наличие обоих регрессионных тестов; фактическое выполнение не подтверждено.
+- Для code HEAD `d801f6a0ec45ea3075983ab51d860e73c8216319` run `51145170757` поставлен в очередь. Предыдущий run `51144473494` завершился до первого шага на Ubuntu и Windows (`steps: []`).
