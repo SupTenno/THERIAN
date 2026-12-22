@@ -10,4 +10,4 @@ tools/worldgen/atomic_output.py writes a temporary file beside the destination, 
 Replacement is atomic per file on the same filesystem. The collection is not a multi-file transaction: interruption between replacements can still leave artifacts from different runs. The QA report is written last, but this is not a generation manifest or transaction.
 
 ## Verification
-Three regression tests cover successful replacement, writer failure, and os.replace failure. Failure tests verify the prior destination remains intact and no temporary file remains. Full 1200x1200 generation is not covered.
+Four regression tests cover successful replacement, writer failure, os.replace failure, and preservation of existing file permissions. Failure tests verify the prior destination remains intact and no temporary file remains. Full 1200x1200 generation is not covered.
