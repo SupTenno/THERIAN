@@ -126,9 +126,15 @@ def collect_report(
                 for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
                     if jar.suffix.lower() != ".jar":
                         continue
-                    if jar.is_symlink() or not jar.is_file():
+                    try:
+                        jar_info = jar.lstat()
+                    except OSError as exc:
+                        raise DiagnosticsError(
+                            f"Не удалось проверить запись в каталоге plugins: {jar.name}: {exc}"
+                        ) from exc
+                    if not stat.S_ISREG(jar_info.st_mode):
                         raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {jar.name}")
-                    plugin_jars.append({"name": jar.name, "size_bytes": jar.stat().st_size})
+                    plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
             except OSError as exc:
                 raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
         report["plugin_inventory"] = {
