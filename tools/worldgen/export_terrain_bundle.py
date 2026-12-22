@@ -212,6 +212,23 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
             or origin_x + width - 1 > int32.max
             or origin_z + height - 1 > int32.max):
         raise ValueError("Terrain raster coordinates exceed signed int32 bundle range")
+
+    tree_z, tree_x = np.nonzero(masks["trees"])
+    if tree_x.size == 0:
+        raise ValueError("Terrain bundle requires at least one runtime-safe tree candidate")
+    world_tree_x = origin_x + tree_x
+    world_tree_z = origin_z + tree_z
+    tree_ground_y = sea_level + np.rint(masks["height"][tree_z, tree_x]).astype(np.int64)
+    tree_chunk_safe = (
+        (np.mod(world_tree_x, 16) >= 2) & (np.mod(world_tree_x, 16) <= 13)
+        & (np.mod(world_tree_z, 16) >= 2) & (np.mod(world_tree_z, 16) <= 13)
+        & (tree_ground_y + 8 < max_y)
+    )
+    if not np.any(tree_chunk_safe):
+        raise ValueError(
+            "No tree candidate fits Paper chunk-local canopy bounds and world height"
+        )
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     header = HEADER.pack(
         MAGIC, width, height, sea_level, min_y, max_y,
