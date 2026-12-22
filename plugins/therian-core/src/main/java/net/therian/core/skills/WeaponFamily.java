@@ -19,6 +19,18 @@ public enum WeaponFamily {
         return null;
     }
 
+    /**
+     * Resolves a weapon family without silently falling back to the carrier material
+     * when a registered custom family marker is missing or does not match.
+     */
+    static WeaponFamily resolve(Material material, String declaredFamilyId, String storedFamilyId) {
+        if (declaredFamilyId != null) {
+            if (!declaredFamilyId.equals(storedFamilyId)) return null;
+            return fromId(declaredFamilyId);
+        }
+        return from(material);
+    }
+
     public static WeaponFamily from(Material material) {
         String name = material.name();
         if (name.endsWith("_SWORD")) return SWORD;
