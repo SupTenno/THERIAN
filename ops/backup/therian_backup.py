@@ -320,6 +320,8 @@ def _read_manifest(
         or manifest_type not in (0, stat.S_IFREG)
     ):
         raise BackupError("Manifest должен быть обычным файлом.")
+    if manifest_info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+        raise BackupError("Manifest использует неподдерживаемый метод сжатия ZIP.")
     if manifest_info.file_size > MAX_MANIFEST_BYTES:
         raise BackupError("Manifest превышает допустимый размер.")
     try:
@@ -391,7 +393,8 @@ def _read_manifest(
         mode = (info.external_attr >> 16) & 0xFFFF
         file_type = stat.S_IFMT(mode)
         if (
-            not info.is_dir()
+            info.compress_type != zipfile.ZIP_STORED
+            or not info.is_dir()
             or info.file_size != 0
             or stat.S_ISLNK(mode)
             or file_type not in (0, stat.S_IFDIR)
@@ -411,6 +414,8 @@ def _read_manifest(
         info = entries[key]
         mode = (info.external_attr >> 16) & 0xFFFF
         file_type = stat.S_IFMT(mode)
+        if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise BackupError(f"Неподдерживаемый метод сжатия ZIP: {key}")
         if stat.S_ISLNK(mode) or info.is_dir() or file_type not in (0, stat.S_IFREG):
             raise BackupError(f"Неподдерживаемый тип записи в архиве: {key}")
         if not isinstance(item.get("size"), int) or isinstance(item.get("size"), bool) or item["size"] < 0:
