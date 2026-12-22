@@ -37,9 +37,15 @@ public final class TherianPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
+        try {
+            // Check before saveDefaultConfig writes the first plugin-owned file.
+            PathSafety.rejectSymbolicLinks(dataDirectory);
+        } catch (IOException exception) {
+            throw new IllegalStateException("THERIAN data directory contains a symbolic link", exception);
+        }
+
+        saveDefaultConfig();
         String storageDirectory = getConfig().getString("profiles.directory", "players");
         if (storageDirectory == null || storageDirectory.isBlank()) {
             throw new IllegalArgumentException("profiles.directory must not be empty");
