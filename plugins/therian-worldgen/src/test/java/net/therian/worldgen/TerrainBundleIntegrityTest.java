@@ -3,6 +3,7 @@ package net.therian.worldgen;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -101,6 +102,32 @@ class TerrainBundleIntegrityTest {
         assertThrows(IOException.class,
                 () -> TerrainBundlePathSafety.rejectSymbolicLinks(
                         linkedParent.resolve("terrain.bundle.sha256")));
+    }
+
+
+    @Test
+    void rejectsMalformedUtf8EvenWhenReplacementCharacterMatchesBundleName() throws Exception {
+        String bundleName = "\uFFFDterrain.bundle";
+        Path bundle;
+        try {
+            bundle = directory.resolve(bundleName);
+            Files.writeString(bundle, "payload", StandardCharsets.UTF_8);
+        } catch (IOException | java.nio.file.InvalidPathException | UnsupportedOperationException exception) {
+            abort("The test file system cannot represent U+FFFD in a filename: " + exception.getMessage());
+            return;
+        }
+        String expectedLine = sha256(bundle) + "  " + bundleName + "\n";
+
+        ByteArrayOutputStream malformedSidecar = new ByteArrayOutputStream();
+        malformedSidecar.write((sha256(bundle) + "  ").getBytes(StandardCharsets.US_ASCII));
+        malformedSidecar.write(new byte[] {(byte) 0xC3});
+        malformedSidecar.write(bundleName.substring(1).getBytes(StandardCharsets.UTF_8));
+        malformedSidecar.write('\n');
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        Files.write(checksum, malformedSidecar.toByteArray());
+
+        assertEquals(expectedLine, new String(malformedSidecar.toByteArray(), StandardCharsets.UTF_8));
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
     private Path writeValidPair() throws Exception {

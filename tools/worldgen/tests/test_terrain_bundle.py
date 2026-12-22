@@ -53,6 +53,42 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertEqual(CELL.itemsize, 8)
         self.assertEqual(HEADER.size, 44)
 
+    def test_river_lake_boundary_requires_shared_water_block(self):
+        layers = sample_layers()
+        lake_z, lake_x = 14, 10
+        layers["lake_mask"][lake_z, lake_x] = True
+        layers["height"][lake_z, lake_x] = layers["filled_height"][16, lake_x] - 3.5
+        layers["filled_height"][lake_z, lake_x] = layers["filled_height"][16, lake_x]
+
+        cells, masks = build_cells(layers)
+
+        qa = masks["river_lake_transition_qa"]
+        self.assertGreater(qa["river_lake_boundary_pairs"], 0)
+        self.assertEqual(qa["river_lake_disconnected_pairs"], 0)
+        self.assertTrue(qa["river_lake_water_columns_connected"])
+        self.assertGreater(
+            min(cells["water"][15, lake_x], cells["water"][lake_z, lake_x])
+            - max(cells["ground"][15, lake_x], cells["ground"][lake_z, lake_x]),
+            0,
+        )
+
+    def test_river_lake_boundary_rejects_waterfall_without_shared_water_block(self):
+        layers = sample_layers()
+        lake_z, lake_x = 14, 10
+        layers["lake_mask"][lake_z, lake_x] = True
+        layers["height"][lake_z, lake_x] = 13.5
+        layers["filled_height"][lake_z, lake_x] = 17.0
+
+        with self.assertRaisesRegex(ValueError, "no shared water block"):
+            build_cells(layers)
+
+    def test_river_lake_transition_qa_allows_unconnected_features(self):
+        layers = sample_layers()
+        _, masks = build_cells(layers)
+        qa = masks["river_lake_transition_qa"]
+        self.assertEqual(qa["river_lake_boundary_pairs"], 0)
+        self.assertTrue(qa["river_lake_water_columns_connected"])
+
     def test_river_water_surface_follows_nearest_centerline_profile(self):
         layers = sample_layers()
         cells, _ = build_cells(layers)

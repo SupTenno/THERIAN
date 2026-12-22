@@ -87,6 +87,59 @@ def choose_spawn(height, land, river, lake, trees):
     return int(x), int(z), float(slope[z, x]), float(fresh_distance[z, x])
 
 
+def validate_river_lake_water_transitions(
+    river: np.ndarray,
+    lake: np.ndarray,
+    ground: np.ndarray,
+    water: np.ndarray,
+) -> dict:
+    """Require every face-adjacent river/lake pair to share a water block."""
+    arrays = (river, lake, ground, water)
+    if any(array.ndim != 2 for array in arrays) or any(
+        array.shape != river.shape for array in arrays
+    ) or not river.size:
+        raise ValueError("River/lake transition inputs must be matching non-empty 2D arrays")
+    if any(array.dtype.kind != "b" for array in (river, lake)):
+        raise ValueError("River and lake masks must use boolean dtypes")
+    if ground.dtype.kind not in "iu" or water.dtype.kind not in "iu":
+        raise ValueError("River/lake ground and water levels must use integer dtypes")
+    if np.any(river & lake):
+        raise ValueError("River and lake masks must not overlap")
+
+    pair_count = 0
+    disconnected_count = 0
+    max_level_difference = 0
+    for first, second in (
+        ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+        ((slice(None), slice(None, -1)), (slice(None), slice(1, None))),
+    ):
+        forward = river[first] & lake[second]
+        reverse = lake[first] & river[second]
+        for pairs in (forward, reverse):
+            if not np.any(pairs):
+                continue
+            first_ground = ground[first][pairs]
+            second_ground = ground[second][pairs]
+            first_water = water[first][pairs]
+            second_water = water[second][pairs]
+            pair_count += int(pairs.sum())
+            shared_water_top = np.minimum(first_water, second_water)
+            shared_ground_top = np.maximum(first_ground, second_ground)
+            disconnected_count += int(np.count_nonzero(shared_water_top <= shared_ground_top))
+            max_level_difference = max(
+                max_level_difference,
+                int(np.max(np.abs(first_water.astype(np.int64) - second_water.astype(np.int64)))),
+            )
+
+    return {
+        "river_lake_boundary_pairs": pair_count,
+        "river_lake_connected_pairs": pair_count - disconnected_count,
+        "river_lake_disconnected_pairs": disconnected_count,
+        "river_lake_max_surface_step": max_level_difference,
+        "river_lake_water_columns_connected": disconnected_count == 0,
+    }
+
+
 def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     int32 = np.iinfo(np.int32)
     if any(value < int32.min or value > int32.max for value in (sea_level, min_y, max_y)):
@@ -189,6 +242,14 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     if np.any(water[wet] < int16_min) or np.any(water[wet] > int16_max):
         raise ValueError("Water elevation cannot be represented as int16")
 
+    river_lake_transition_qa = validate_river_lake_water_transitions(
+        river, lake, ground, water
+    )
+    if not river_lake_transition_qa["river_lake_water_columns_connected"]:
+        raise ValueError(
+            "River/lake boundary contains adjacent water columns with no shared water block"
+        )
+
     flags = np.zeros(shape, dtype=np.uint8)
     flags[land] |= FLAG_LAND
     flags[wet] |= FLAG_WATER
@@ -205,6 +266,7 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     return cells, {
         "land": land, "river": river, "lake": lake, "trees": trees,
         "height": height, "filled": filled,
+        "river_lake_transition_qa": river_lake_transition_qa,
     }
 
 
@@ -336,6 +398,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         "ocean_cells": int((~masks["land"]).sum()),
         "river_cells": int(masks["river"].sum()),
         "lake_cells": int(masks["lake"].sum()),
+        **masks["river_lake_transition_qa"],
         "tree_candidates": int(masks["trees"].sum()),
         "runtime_safe_tree_candidates": runtime_safe_tree_candidates,
         "limitations": [

@@ -3,6 +3,8 @@ package net.therian.worldgen;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -31,12 +33,24 @@ final class TerrainBundleIntegrity {
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
         TerrainBundlePathSafety.rejectSymbolicLinks(checksum);
         byte[] checksumBytes = readBoundedChecksum(checksum);
-        String checksumText = new String(checksumBytes, StandardCharsets.UTF_8);
+        String checksumText = decodeStrictUtf8(checksumBytes);
         Matcher matcher = CHECKSUM_LINE.matcher(checksumText);
         if (!matcher.matches() || !matcher.group(2).equals(bundle.getFileName().toString())) {
             throw new IOException("Terrain bundle SHA-256 sidecar has an invalid format or filename");
         }
         return HexFormat.of().parseHex(matcher.group(1));
+    }
+
+    private static String decodeStrictUtf8(byte[] bytes) throws IOException {
+        try {
+            return StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes))
+                    .toString();
+        } catch (CharacterCodingException exception) {
+            throw new IOException("Terrain bundle SHA-256 sidecar is not valid UTF-8", exception);
+        }
     }
 
     /**

@@ -115,6 +115,8 @@ assert qa["region_weights_valid"] is True
 assert qa["lake_candidate_components"] >= qa["accepted_lakes"]
 assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0 and bundle["tree_candidates"] > 0
 assert bundle["runtime_safe_tree_candidates"] > 0
+assert bundle["river_lake_water_columns_connected"]
+assert bundle["river_lake_disconnected_pairs"] == 0
 checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii").strip()
 digest, filename = checksum.split("  ", 1)
 assert digest == bundle["sha256"] and filename == "terrain.bundle"
