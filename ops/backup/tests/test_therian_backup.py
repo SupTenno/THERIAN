@@ -83,6 +83,26 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             restore_backup(self.archive, target)
 
+    def test_restore_refuses_broken_destination_symlink(self):
+        self.make_backup()
+        target = self.root / "restore-link"
+        try:
+            target.symlink_to(self.root / "missing-target", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(BackupError):
+            restore_backup(self.archive, target)
+
+    def test_verify_refuses_archive_symlink(self):
+        self.make_backup()
+        link = self.root / "backup-link.zip"
+        try:
+            link.symlink_to(self.archive)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(BackupError):
+            verify_archive(link)
+
     def test_verify_detects_sha256_mismatch(self):
         self.make_backup()
         with zipfile.ZipFile(self.archive, "a") as zf:
