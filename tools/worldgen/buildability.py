@@ -62,7 +62,7 @@ def _stable_id(site_type: str, x: int, z: int) -> str:
     return f"SITE-{site_type.upper()}-{hashlib.sha256(raw).hexdigest()[:12].upper()}"
 
 
-def _footprint_metrics(
+def _footprint_metrics_with_reasons(
     height: np.ndarray,
     slope: np.ndarray,
     land: np.ndarray,
@@ -72,22 +72,27 @@ def _footprint_metrics(
     spec: SiteSpec,
     x: int,
     z: int,
-) -> dict[str, float] | None:
+) -> tuple[dict[str, float] | None, list[str]]:
     half_w, half_d = spec.width // 2, spec.depth // 2
     x0, x1 = x - half_w, x - half_w + spec.width
     z0, z1 = z - half_d, z - half_d + spec.depth
     if x0 < 0 or z0 < 0 or x1 > height.shape[1] or z1 > height.shape[0]:
-        return None
+        return None, ["footprint_outside_raster"]
 
     h = height[z0:z1, x0:x1]
     s = slope[z0:z1, x0:x1]
     l = land[z0:z1, x0:x1]
     wet = freshwater_mask[z0:z1, x0:x1]
     if h.size != spec.width * spec.depth:
-        return None
-    land_ratio = float(np.mean(l))
-    if not np.all(l) or np.any(wet):
-        return None
+        return None, ["incomplete_footprint"]
+
+    reasons: list[str] = []
+    if not np.all(l):
+        reasons.append("contains_non_land")
+    if np.any(wet):
+        reasons.append("intersects_freshwater")
+    if reasons:
+        return None, reasons
 
     p05, median, p95 = (float(v) for v in np.percentile(h, [5, 50, 95]))
     relief = p95 - p05
@@ -97,19 +102,25 @@ def _footprint_metrics(
     freshwater = float(np.min(freshwater_distance[z0:z1, x0:x1]))
     coast = float(np.min(coast_distance[z0:z1, x0:x1]))
 
-    if (slope_p95 > spec.max_p95_slope or slope_max > spec.max_slope
-            or relief > spec.max_relief or roughness > spec.max_roughness
-            or roughness < spec.min_roughness
-            or freshwater < spec.min_freshwater_distance
-            or freshwater > spec.max_freshwater_distance
-            or coast > spec.max_coast_distance):
-        return None
+    checks = (
+        (slope_p95 > spec.max_p95_slope, "p95_slope_exceeded"),
+        (slope_max > spec.max_slope, "maximum_slope_exceeded"),
+        (relief > spec.max_relief, "relief_exceeded"),
+        (roughness > spec.max_roughness, "roughness_above_limit"),
+        (roughness < spec.min_roughness, "roughness_below_minimum"),
+        (freshwater < spec.min_freshwater_distance, "too_close_to_freshwater"),
+        (freshwater > spec.max_freshwater_distance, "too_far_from_freshwater"),
+        (coast > spec.max_coast_distance, "too_far_from_coast"),
+    )
+    reasons.extend(reason for failed, reason in checks if failed)
+    if reasons:
+        return None, reasons
 
     cut = np.maximum(h - median, 0.0)
     fill = np.maximum(median - h, 0.0)
     cell_area = 1.0  # One raster cell is one horizontal block; volume is in block^3.
     return {
-        "land_ratio": land_ratio,
+        "land_ratio": float(np.mean(l)),
         "slope_p95": slope_p95,
         "slope_max": slope_max,
         "elevation_p05": p05,
@@ -123,15 +134,32 @@ def _footprint_metrics(
         "estimated_fill_blocks3": float(np.sum(fill) * cell_area),
         "estimated_total_earthworks_blocks3": float((np.sum(cut) + np.sum(fill)) * cell_area),
         "grading_reference_elevation": median,
-    }
+    }, []
 
+
+def _footprint_metrics(
+    height: np.ndarray,
+    slope: np.ndarray,
+    land: np.ndarray,
+    freshwater_mask: np.ndarray,
+    freshwater_distance: np.ndarray,
+    coast_distance: np.ndarray,
+    spec: SiteSpec,
+    x: int,
+    z: int,
+) -> dict[str, float] | None:
+    metrics, _ = _footprint_metrics_with_reasons(
+        height, slope, land, freshwater_mask, freshwater_distance,
+        coast_distance, spec, x, z
+    )
+    return metrics
 
 def analyze_buildability(
     layers: dict[str, np.ndarray],
     *,
     origin_x: int | None = None,
     origin_z: int | None = None,
-    max_per_type: int = 3,
+    max_per_type: int = 20,
     candidate_stride: int = 4,
     shortlist_per_type: int = 500,
 ) -> dict[str, Any]:
@@ -151,6 +179,8 @@ def analyze_buildability(
     features: list[dict[str, Any]] = []
     occupied_bounds: list[tuple[int, int, int, int]] = []
     rejected = {site_type: 0 for site_type in SITE_SPECS}
+    rejected_reasons: dict[str, dict[str, int]] = {site_type: {} for site_type in SITE_SPECS}
+    search_diagnostics: dict[str, dict[str, int | bool]] = {}
     for site_type, spec in SITE_SPECS.items():
         half_w, half_d = spec.width // 2, spec.depth // 2
         valid_centres = land.copy()
@@ -175,23 +205,39 @@ def analyze_buildability(
         sampled &= valid_centres
         coords = np.argwhere(sampled)
         if coords.size == 0:
+            search_diagnostics[site_type] = {
+                "candidate_centres_total": 0,
+                "shortlist_evaluated": 0,
+                "shortlist_limit_reached": False,
+                "candidate_limit": max_per_type,
+                "stopped_at_candidate_limit": False,
+                "accepted_count": 0,
+            }
             continue
         scores = centre_score[coords[:, 0], coords[:, 1]]
         order = np.argsort(-scores, kind="stable")[:shortlist_per_type]
         accepted: list[tuple[int, int, float]] = []
+        shortlist_evaluated = 0
+        stopped_at_candidate_limit = False
         for index in order:
+            shortlist_evaluated += 1
             z, x = (int(v) for v in coords[index])
-            metrics = _footprint_metrics(
-                height, slope, land, freshwater_mask, freshwater_distance, coast_distance, spec, x, z
+            metrics, reasons = _footprint_metrics_with_reasons(
+                height, slope, land, freshwater_mask, freshwater_distance,
+                coast_distance, spec, x, z
             )
             if metrics is None:
                 rejected[site_type] += 1
+                for reason in reasons:
+                    rejected_reasons[site_type][reason] = rejected_reasons[site_type].get(reason, 0) + 1
                 continue
             x0, x1 = x - half_w - 4, x - half_w + spec.width + 4
             z0, z1 = z - half_d - 4, z - half_d + spec.depth + 4
             if any(x0 < ox1 and x1 > ox0 and z0 < oz1 and z1 > oz0
                    for ox0, oz0, ox1, oz1 in occupied_bounds):
                 rejected[site_type] += 1
+                reason = "overlaps_reserved_candidate_buffer"
+                rejected_reasons[site_type][reason] = rejected_reasons[site_type].get(reason, 0) + 1
                 continue
 
             slope_score = max(0.0, 1.0 - metrics["slope_p95"] / max(spec.max_p95_slope, 1e-6))
@@ -201,7 +247,17 @@ def analyze_buildability(
             accepted.append((x, z, float(score)))
             occupied_bounds.append((x0, z0, x1, z1))
             if len(accepted) >= max_per_type:
+                stopped_at_candidate_limit = True
                 break
+
+        search_diagnostics[site_type] = {
+            "candidate_centres_total": int(coords.shape[0]),
+            "shortlist_evaluated": shortlist_evaluated,
+            "shortlist_limit_reached": bool(coords.shape[0] > len(order)),
+            "candidate_limit": max_per_type,
+            "stopped_at_candidate_limit": stopped_at_candidate_limit,
+            "accepted_count": len(accepted),
+        }
 
         for rank, (x, z, score) in enumerate(accepted, start=1):
             metrics = _footprint_metrics(
@@ -256,6 +312,8 @@ def analyze_buildability(
             "grading_model": "balanced_cut_fill_to_footprint_median_estimate_only",
             "site_type_limits": {key: max_per_type for key in SITE_SPECS},
             "rejected_candidate_counts": rejected,
+            "rejected_candidate_reasons": rejected_reasons,
+            "candidate_search_diagnostics": search_diagnostics,
         },
         "features": features,
     }
