@@ -78,6 +78,19 @@ public final class SkillCombatService implements Listener {
         if (wolf != null && wolf.isValid()) wolf.remove();
     }
 
+    /**
+     * Removes transient combat entities before the plugin is disabled.
+     * Bukkit cancels delayed tasks on disable, so relying on the 30-second
+     * task alone could otherwise leave a summoned wolf saved in the world.
+     */
+    public void shutdown() {
+        for (Wolf wolf : summonedWolves.values()) {
+            if (wolf.isValid()) wolf.remove();
+        }
+        summonedWolves.clear();
+        cooldowns.clear();
+    }
+
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
         long now = System.currentTimeMillis();
         String key = key(player.getUniqueId(), skill.id());
