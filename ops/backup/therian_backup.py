@@ -271,11 +271,17 @@ def _metadata(path: Path) -> dict[str, int]:
     return {"mode": stat.S_IMODE(info.st_mode) & 0o777, "mtime_ns": info.st_mtime_ns}
 
 
-def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
+def _apply_metadata(
+    path: Path, metadata: dict[str, Any], *, descriptor: int | None = None
+) -> None:
     # Set timestamps before restrictive permissions (notably read-only on Windows).
-    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
+    target: Any = descriptor if descriptor is not None else path
+    os.utime(target, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
     if os.name == "posix":
-        os.chmod(path, metadata["mode"])
+        if descriptor is not None:
+            os.fchmod(descriptor, metadata["mode"])
+        else:
+            os.chmod(path, metadata["mode"])
 
 
 def _make_staging_tree_writable(directory_fd: int) -> None:
@@ -394,6 +400,68 @@ def _verify_staging_path(
                 raise BackupError(f"Компонент пути staging не является каталогом: {current}")
         elif leaf_type == "file" and not stat.S_ISREG(info.st_mode):
             raise BackupError(f"Файл внутри staging имеет неподдерживаемый тип: {current}")
+
+
+def _supports_staging_directory_descriptors() -> bool:
+    """Whether this POSIX runtime supports no-follow directory-relative staging I/O."""
+    return (
+        os.name == "posix"
+        and bool(getattr(os, "O_DIRECTORY", 0))
+        and bool(getattr(os, "O_NOFOLLOW", 0))
+        and os.open in os.supports_dir_fd
+        and os.mkdir in os.supports_dir_fd
+        and os.stat in os.supports_dir_fd
+        and os.stat in os.supports_follow_symlinks
+    )
+
+
+def _open_staging_directory_fd(
+    staging: Path,
+    expected_identity: tuple[int, int],
+    relative: str,
+    *,
+    create_missing: bool = False,
+) -> int:
+    """Open a staging directory by walking from its owned root without following links."""
+    if not _supports_staging_directory_descriptors():
+        raise BackupError("Безопасное открытие каталогов staging через дескрипторы недоступно.")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    current_fd = os.open(staging, flags)
+    try:
+        root_info = os.fstat(current_fd)
+        if (
+            _is_link_or_reparse_point(root_info)
+            or not stat.S_ISDIR(root_info.st_mode)
+            or (root_info.st_dev, root_info.st_ino) != expected_identity
+        ):
+            raise BackupError("Корневой каталог staging был заменён во время распаковки.")
+        parts = () if not relative else _safe_relative_path(relative).parts
+        for part in parts:
+            child_fd = -1
+            try:
+                try:
+                    child_fd = os.open(part, flags, dir_fd=current_fd)
+                except FileNotFoundError:
+                    if not create_missing:
+                        raise
+                    try:
+                        os.mkdir(part, 0o700, dir_fd=current_fd)
+                    except FileExistsError:
+                        pass
+                    child_fd = os.open(part, flags, dir_fd=current_fd)
+                child_info = os.fstat(child_fd)
+                if _is_link_or_reparse_point(child_info) or not stat.S_ISDIR(child_info.st_mode):
+                    raise BackupError(f"Компонент staging не является обычным каталогом: {part}")
+                os.close(current_fd)
+                current_fd = child_fd
+                child_fd = -1
+            finally:
+                if child_fd >= 0:
+                    os.close(child_fd)
+        return current_fd
+    except BaseException:
+        os.close(current_fd)
+        raise
 
 
 def _cleanup_staging(
