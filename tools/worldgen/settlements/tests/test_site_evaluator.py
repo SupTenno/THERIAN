@@ -43,6 +43,17 @@ class SiteEvaluatorTests(unittest.TestCase):
         self.assertFalse(result.accepted)
         self.assertEqual(result.reasons, ("terrain_data_missing",))
 
+    def test_water_clearance_uses_nearest_footprint_edge(self):
+        terrain = flat_terrain(x0=-12, x1=12, z0=-12, z1=12)
+        # The centre is far enough away, but the edge of this wide footprint
+        # is too close to the water feature.
+        terrain[(6, 0)] = TerrainCell(6, 0, 63, "river", water=True)
+        result = assess_footprint(
+            0, 0, 9, 3, terrain,
+            SiteRules(min_water_clearance=4, max_water_distance=96),
+        )
+        self.assertIn("water_clearance_too_small", result.reasons)
+
     def test_rejects_disallowed_biome_and_flood_risk(self):
         terrain = flat_terrain()
         terrain[(0, 0)] = TerrainCell(0, 0, 64, "swamp", flood_risk=True)
