@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
-from tools.worldgen.raster_contract import validate_metadata, validate_raster_array
+from tools.worldgen.raster_contract import validate_npz_archive
 from scipy.special import expit
 
 SIZE=1200
@@ -151,23 +151,9 @@ def main():
     encoded=np.asarray(Image.open(args.heightmap))
     height=-100.0+encoded.astype(np.float32)/65535.0*250.0
     with np.load(args.layers, allow_pickle=False) as data:
-        if "raster_metadata" not in data.files:
-            raise ValueError("Natural-layer NPZ is missing required raster_metadata; rebuild it with build_natural_layers.py")
-        try:
-            raster_metadata=json.loads(str(data["raster_metadata"].item()))
-        except (ValueError, TypeError, json.JSONDecodeError) as exc:
-            raise ValueError("Natural-layer NPZ has invalid raster_metadata") from exc
-        metadata_errors=validate_metadata(raster_metadata)
-        if metadata_errors:
-            raise ValueError("Invalid natural-layer raster metadata: "+"; ".join(metadata_errors))
-        required_arrays=("land","river_mask","lake_mask")
-        missing=[name for name in required_arrays if name not in data.files]
-        if missing:
-            raise ValueError("Natural-layer NPZ missing arrays: "+", ".join(missing))
-        for array_name in required_arrays:
-            array_errors=validate_raster_array(data[array_name],array_name)
-            if array_errors:
-                raise ValueError("; ".join(array_errors))
+        _, archive_errors=validate_npz_archive(data,("land","river_mask","lake_mask"))
+        if archive_errors:
+            raise ValueError("Invalid natural-layer NPZ: "+"; ".join(archive_errors))
         land=data["land"].astype(bool)
         river=data["river_mask"].astype(bool)
         lake=data["lake_mask"].astype(bool)
