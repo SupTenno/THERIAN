@@ -12,8 +12,8 @@ import random
 from pathlib import Path
 from typing import Mapping
 
-from tools.worldgen.settlements.bridge_planner import build_road_profile
-from tools.worldgen.settlements.road_router import RoadRules, find_road_route
+from tools.worldgen.settlements.bridge_planner import RoadProfile, build_road_profile
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
@@ -58,12 +58,14 @@ def _plaza_goals(
         [(cx - radius, z) for z in range(cz - radius + 1, cz + radius)],
         [(cx + radius, z) for z in range(cz - radius + 1, cz + radius)],
     ]
-    distance = lambda point: abs(point[0] - start[0]) + abs(point[1] - start[1])
+    def distance(point: tuple[int, int]) -> int:
+        return abs(point[0] - start[0]) + abs(point[1] - start[1])
+
     for side in sides:
         side.sort(key=lambda point: (distance(point), point))
     sides.sort(key=lambda side: (distance(side[0]), side[0]))
 
-    result = []
+    result: list[tuple[int, int]] = []
     depth = 0
     while len(result) < limit and any(depth < len(side) for side in sides):
         for side in sides:
