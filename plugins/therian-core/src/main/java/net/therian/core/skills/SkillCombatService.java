@@ -10,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -67,6 +68,13 @@ public final class SkillCombatService implements Listener {
                 logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
             }
         });
+    }
+
+    @EventHandler
+    public void onSummonedWolfDeath(EntityDeathEvent event) {
+        if (!(event.getEntity() instanceof Wolf wolf)) return;
+        // Remove only the exact entity tracked as a summoned companion.
+        summonedWolves.entrySet().removeIf(entry -> entry.getValue() == wolf);
     }
 
     @EventHandler
