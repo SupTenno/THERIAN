@@ -14,11 +14,14 @@
 ## Этап 1. Согласование контрактов данных
 
 1. Зафиксировать THERIAN1 v1 header/cell layout; менять только с явной новой версией.
-2. Довести coordinate contract: LOCAL_XZ ↔ MINECRAFT_BLOCK_XZ, origin, dimensions, fingerprint, overflow.
-3. Добавить coordinate metadata/fingerprint к spatial annotations и settlement plans.
-4. Обеспечить, чтобы planner и exporter использовали одну функцию `build_cells()`.
-5. Зафиксировать stable IDs для регионов, площадок, зданий, предметов и навыков.
-6. Добавить consumer tests на несовпадение версии, origin, dimensions, fingerprint и координатные границы.
+2. Settlement adapter должен передавать UNKNOWN flood status для bundle v1; неизвестное не равно безопасному.
+3. Settlement plan schema v3 должен хранить SHA-256 исходного NPZ, contract version, origin, dimensions, requested bounds и пару LOCAL_XZ/world coordinates.
+4. Не разрешать автоматическую вставку plan до target-world binding и runtime fingerprint check.
+5. Довести coordinate contract: LOCAL_XZ ↔ MINECRAFT_BLOCK_XZ, origin, dimensions, fingerprint, overflow.
+6. Добавить coordinate metadata/fingerprint к spatial annotations и settlement plans.
+7. Обеспечить, чтобы planner и exporter использовали одну функцию `build_cells()`.
+8. Зафиксировать stable IDs для регионов, площадок, зданий, предметов и навыков.
+9. Добавить consumer tests на несовпадение версии, origin, dimensions, fingerprint и координатные границы.
 
 **Gate:** WorldGen, settlement planner и Structures должны читать один и тот же источник координат/terrain identity; ни один consumer не может угадывать origin.
 
