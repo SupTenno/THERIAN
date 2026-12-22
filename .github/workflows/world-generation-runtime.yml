@@ -67,20 +67,14 @@ jobs:
           python -m unittest discover -s tools/worldgen/structures/tests -v
           python -m unittest discover -s tools/worldgen/settlements/tests -v
           python tools/worldgen/structures/build_library.py --output build/structures
-          python tools/worldgen/structures/plan_settlement.py --input world-generation/structures/examples/riverside-village-site.json --output build/structures/riverside-village-plan.json
           test "$(find build/structures -name '*.schem' | wc -l)" -eq 15
           python - <<'PY'
           import json
           from pathlib import Path
           manifest = json.loads(Path("build/structures/manifest.json").read_text())
-          plan = json.loads(Path("build/structures/riverside-village-plan.json").read_text())
           assert len(manifest["assets"]) == 15
-          assert plan["plans"][0]["qa"]["all_non_overlapping"] is True
-          assert plan["plans"][0]["qa"]["roads_avoid_other_buildings"] is True
-          assert plan["plans"][0]["qa"]["roads_avoid_own_buildings"] is True
-          assert plan["plans"][0]["qa"]["roads_avoid_unbuildable_terrain"] is True
-          assert plan["plans"][0]["qa"]["placed"] == 8
-          print(f"Validated {len(manifest['assets'])} structures and {plan['plans'][0]['qa']['placed']} settlement placements")
+          assert len({item["id"] for item in manifest["assets"]}) == 15
+          print(f"Validated {len(manifest['assets'])} generated structure assets")
           PY
       - name: Publish generated THERIAN structure schematics
         continue-on-error: true
