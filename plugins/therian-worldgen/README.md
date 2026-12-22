@@ -20,8 +20,8 @@ python tools/worldgen/export_terrain_bundle.py
 The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
 sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
 candidate and feature counts. The Paper plugin verifies the sidecar before loading
-the bundle; do not copy the bundle without its matching checksum file.
-The sidecar is limited to 256 bytes and read through one non-symlink file descriptor.
+the bundle; do not copy the bundle without its matching checksum file. The sidecar
+is limited to 256 bytes and read through one non-symlink file descriptor.
 
 ## Build the plugin
 
@@ -160,3 +160,9 @@ This is the first real chunk-generation stage for one local continent prototype.
 It is not yet the final seven-continent world and has not received human visual
 acceptance. Review coastlines, river widths, slopes, tree appearance and spawn
 surroundings in Minecraft before promoting the result.
+
+### Защита существующих миров без bundle pin
+
+При первом создании pin плагин теперь проверяет папку `region`. Если pin отсутствует, а в ней уже есть файлы регионов, загрузка отклоняется: это может быть мир, ранее созданный другой версией terrain bundle. Пустая папка `region` допускается для нового мира. Символическая ссылка или объект неправильного типа на месте каталога регионов также отклоняются. Это предотвращает молчаливое продолжение старого мира с новой картой; автоматическая миграция старых миров не выполняется.
+
+Добавлены тесты для нового мира с пустым каталогом регионов, старого мира с существующим region-файлом и небезопасного symlink-каталога.

@@ -174,6 +174,41 @@ class TerrainBundlePinTest {
         assertFalse(TerrainBundlePin.sameDirectoryIdentity(expectedKey, differentKey));
     }
 
+    @Test
+    void allowsPinningAnUninitializedWorldWithAnEmptyRegionDirectory() throws Exception {
+        Files.createDirectory(directory.resolve("region"));
+
+        TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
+
+        assertTrue(Files.isRegularFile(directory.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
+    void rejectsLegacyWorldWithRegionDataAndNoBundlePin() throws Exception {
+        Path region = Files.createDirectory(directory.resolve("region"));
+        Files.writeString(region.resolve("r.0.0.mca"), "existing chunk data", StandardCharsets.UTF_8);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v2")));
+        assertTrue(Files.exists(region.resolve("r.0.0.mca")));
+        assertTrue(Files.notExists(directory.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
+    void rejectsSymbolicLinkRegionDirectoryForUnpinnedWorld() throws Exception {
+        Path outside = Files.createDirectory(directory.resolve("outside"));
+        Path regionLink = directory.resolve("region");
+        try {
+            Files.createSymbolicLink(regionLink, outside);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+    }
+
     private static final class StubDirectoryAttributes implements BasicFileAttributes {
         private final Object key;
         private final FileTime creationTime;
