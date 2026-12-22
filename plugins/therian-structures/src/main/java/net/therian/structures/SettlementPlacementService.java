@@ -24,7 +24,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -470,8 +470,8 @@ final class SettlementPlacementService {
         if (format == null) {
             throw new IOException("WorldEdit не распознал " + file.getName());
         }
-        try (FileInputStream input = new FileInputStream(file);
-             ClipboardReader reader = format.getReader(input)) {
+        byte[] schematicBytes = PlacementPlanFiles.read(file.toPath(), MAX_SCHEMATIC_BYTES);
+        try (ClipboardReader reader = format.getReader(new ByteArrayInputStream(schematicBytes))) {
             return reader.read();
         }
     }
