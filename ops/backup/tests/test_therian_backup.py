@@ -1048,6 +1048,21 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    def test_restore_publication_fails_closed_on_unsupported_platform(self):
+        import therian_backup
+
+        staging = self.root / "staging"
+        staging.mkdir()
+        (staging / "payload.txt").write_text("complete", encoding="utf-8")
+        target = self.root / "target"
+
+        with patch("therian_backup.sys.platform", "darwin"):
+            with self.assertRaisesRegex(BackupError, "не реализована для платформы"):
+                therian_backup._publish_directory_noreplace(staging, target)
+
+        self.assertTrue((staging / "payload.txt").is_file())
+        self.assertFalse(target.exists())
+
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
         target = self.root / "existing"
