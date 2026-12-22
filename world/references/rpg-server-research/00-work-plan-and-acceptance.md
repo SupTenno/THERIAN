@@ -692,3 +692,14 @@ CI route report: ROUTE-01 land sample 100%, slope 0.139; ROUTE-02 100%, slope 0.
 Readback проверяет единичные samples, не всю карту. Run относится к Java 26.3, не Paper 1.21.11. Никакие исходники/карты не менялись.
 
 Также исправлен аудит 37: фактический surface-first producer найден, его [-100,150] encoding согласован с consumers; legacy [-150,220] — отдельный профиль и другой output path.
+
+
+## 57. Аудит A* торговых маршрутов (22.12.2026)
+
+Проверен `astar_land()` в `build_spatial_annotations.py`. Добавлен `39-astar-route-corner-cutting-audit.md`.
+
+A* проверяет land у стартовой, конечной и каждой следующей клетки, но разрешает 8-neighbour diagonal move без проверки двух ортогональных соседей. В узком углу воды маршрут может срезать угол и геометрически пересечь water cells, хотя все узлы пути land. Требуется corner-cutting prevention либо явная bridge/ford edge.
+
+Slope влияет на cost, но hard maximum отсутствует. CI показал ROUTE-02 revised max slope 0.2998, однако лимит не утверждён. Land sample share 76.47% у ROUTE-03 относится к исходной conceptual route; A* derived candidate проверяет land cells. В report отсутствует отдельная revised land share и structured failure reason.
+
+Исходник не менялся; фактический corner-cutting на существующих путях не установлен.
