@@ -53,9 +53,24 @@ def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9
 def plan_settlement(
     site: Mapping,
     terrain: Mapping[tuple[int, int], TerrainCell],
+    *,
+    source_metadata: Mapping | None = None,
 ) -> dict:
     """Plan a settlement against the full supplied terrain window."""
     kind = site["type"]
+    if source_metadata is not None:
+        if source_metadata.get("coordinate_contract_version") != 1:
+            raise ValueError("unsupported terrain coordinate contract version")
+        if source_metadata.get("world_coordinate_system") != "MINECRAFT_BLOCK_XZ":
+            raise ValueError("terrain source must declare MINECRAFT_BLOCK_XZ world coordinates")
+        digest = source_metadata.get("sha256", "")
+        if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise ValueError("terrain source must provide a lowercase SHA-256 fingerprint")
+        resolution = source_metadata.get("resolution")
+        if not isinstance(resolution, list) or len(resolution) != 2 or any(int(v) <= 0 for v in resolution):
+            raise ValueError("terrain source must provide positive raster dimensions")
+    origin_x = int(source_metadata.get("origin_x", 0)) if source_metadata else 0
+    origin_z = int(source_metadata.get("origin_z", 0)) if source_metadata else 0
     if kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
     cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
@@ -161,14 +176,36 @@ def plan_settlement(
         if chosen is None:
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
+    # The planner evaluates Minecraft block coordinates internally, but the
+    # interchange plan uses raster-local coordinates and preserves world values.
+    local_placements = []
+    for placement in placed:
+        item = dict(placement)
+        item["world_x"], item["world_z"] = placement["x"], placement["z"]
+        item["x"], item["z"] = placement["x"] - origin_x, placement["z"] - origin_z
+        item["road_connection_world"] = [list(point) for point in placement["road_connection"]]
+        item["road_connection"] = [[x - origin_x, z - origin_z]
+                                   for x, z in placement["road_connection"]]
+        item["bridge_cells_world"] = [list(point) for point in placement["bridge_cells"]]
+        item["bridge_cells"] = [[x - origin_x, z - origin_z]
+                                for x, z in placement["bridge_cells"]]
+        local_placements.append(item)
+
     return {
-        "schema_version": 2,
+        "schema_version": 3,
+        "plan_status": "candidate_only",
+        "coordinate_contract_version": 1,
+        "coordinate_system": "LOCAL_XZ",
+        "source_terrain": dict(source_metadata) if source_metadata is not None else None,
+        "target_world_key": site.get("target_world_key"),
         "generator": "tools/worldgen/settlements/planner.py",
         "site_id": str(site["id"]),
         "type": kind,
-        "center": {"x": cx, "z": cz},
-        "public_square": {"x": cx, "z": cz, "clear_radius": 9},
-        "placements": placed,
+        "center": {"x": cx - origin_x, "z": cz - origin_z},
+        "center_world": {"x": cx, "z": cz},
+        "public_square": {"x": cx - origin_x, "z": cz - origin_z, "clear_radius": 9},
+        "public_square_world": {"x": cx, "z": cz, "clear_radius": 9},
+        "placements": local_placements,
         "rejected_candidates": rejected,
         "roads": {
             "method": "terrain_aware_a_star_to_public_square",
@@ -219,6 +256,9 @@ def plan_settlement(
             "requires_flood_review": any(
                 c.flood_status is FloodStatus.UNKNOWN for c in terrain.values()
             ),
+            "source_fingerprint_present": source_metadata is not None,
+            "target_world_key_present": bool(site.get("target_world_key")),
+            "runtime_placement_enabled": False,
             "needs_world_runtime_validation": True,
         },
     }
@@ -237,13 +277,21 @@ def main():
     from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_terrain_cells
 
     config = json.loads(args.input.read_text(encoding="utf-8"))
+    if config.get("coordinate_contract_version") != 1:
+        raise ValueError("input must declare coordinate_contract_version=1")
+    if config.get("coordinate_system") != "MINECRAFT_BLOCK_XZ":
+        raise ValueError("input coordinate_system must be MINECRAFT_BLOCK_XZ")
     site = config["site"]
     bounds = tuple(config["bounds"])
+    from tools.worldgen.settlements.terrain_bundle_adapter import describe_terrain_source
+    source_metadata = describe_terrain_source(
+        args.layers, bounds=bounds, origin_x=args.origin_x, origin_z=args.origin_z,
+    )
     terrain = load_canonical_terrain_cells(
         args.layers, bounds=bounds, origin_x=args.origin_x,
         origin_z=args.origin_z, sea_level=args.sea_level,
     )
-    result = plan_settlement(site, terrain)
+    result = plan_settlement(site, terrain, source_metadata=source_metadata)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Planned {result['qa']['placed']}/{result['qa']['requested']} buildings")
