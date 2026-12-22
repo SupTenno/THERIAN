@@ -27,5 +27,6 @@ replay_pid*
 world-generation/output/
 world-generation/build/
 
-# Generated resource pack archive
+# Generated resource pack archive and checksum
 resource-pack/build/*.zip
+resource-pack/build/*.zip.sha1
