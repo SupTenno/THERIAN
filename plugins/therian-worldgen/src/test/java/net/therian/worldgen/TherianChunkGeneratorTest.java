@@ -1,10 +1,21 @@
 package net.therian.worldgen;
 
+import org.bukkit.World;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TherianChunkGeneratorTest {
+    @Test
+    void acceptsOnlyNormalWorldEnvironment() {
+        assertDoesNotThrow(() ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.NORMAL));
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.NETHER));
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.THE_END));
+    }
+
     @Test
     void canopyMustRemainInsideChunkLocalCoordinates() {
         assertFalse(TherianChunkGenerator.treeCanopyFitsChunk(0, 8));
