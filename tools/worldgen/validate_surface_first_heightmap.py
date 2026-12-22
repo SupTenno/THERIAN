@@ -28,14 +28,25 @@ def load_land_mask(outline_path: Path, size: int) -> np.ndarray:
 
 def validate(heightmap_path: Path, outline_path: Path) -> list[str]:
     errors: list[str] = []
-    image = Image.open(heightmap_path)
-    values = np.asarray(image)
+    try:
+        with Image.open(heightmap_path) as image:
+            values = np.asarray(image).copy()
+    except (OSError, ValueError) as exc:
+        return [f"Cannot read heightmap image: {exc}"]
     if values.shape != (1200, 1200):
         return [f"Expected 1200x1200 heightmap, got {values.shape}"]
     if values.dtype != np.uint16:
         errors.append(f"Expected 16-bit unsigned image, got {values.dtype}")
 
-    land = load_land_mask(outline_path, 1200)
+    try:
+        land = load_land_mask(outline_path, 1200)
+    except (OSError, UnicodeError, json.JSONDecodeError, KeyError, IndexError, TypeError, ValueError) as exc:
+        return [f"Cannot read source coastline: {exc}"]
+    if not np.any(land):
+        return ["Source coastline contains no land pixels"]
+    if np.all(land):
+        return ["Source coastline leaves no ocean pixels"]
+
     heights = -100.0 + values.astype(np.float32) / 65535.0 * 250.0
     land_heights = heights[land]
     sea_heights = heights[~land]
