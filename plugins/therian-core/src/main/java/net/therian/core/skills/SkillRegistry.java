@@ -1,6 +1,9 @@
 package net.therian.core.skills;
 
+import java.util.ArrayDeque;
 import java.util.Collection;
+import java.util.Deque;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,28 +60,49 @@ public final class SkillRegistry {
             }
         }
 
-        Map<String, Integer> visitStates = new LinkedHashMap<>();
-        for (String id : candidate.keySet()) {
-            visitPrerequisites(id, candidate, visitStates);
-        }
+        validateAcyclic(candidate);
 
         skills.putAll(candidate);
     }
 
-    private static void visitPrerequisites(
-            String id, Map<String, SkillDefinition> definitions, Map<String, Integer> states) {
-        int state = states.getOrDefault(id, 0);
-        if (state == 1) {
-            throw new IllegalArgumentException("Cyclic skill prerequisite dependency at " + id);
-        }
-        if (state == 2) return;
+    private static void validateAcyclic(Map<String, SkillDefinition> definitions) {
+        Map<String, Integer> states = new LinkedHashMap<>();
+        Deque<TraversalFrame> stack = new ArrayDeque<>();
 
-        states.put(id, 1);
-        for (String prerequisite : definitions.get(id).prerequisites()) {
-            visitPrerequisites(prerequisite, definitions, states);
+        for (String id : definitions.keySet()) {
+            if (states.getOrDefault(id, 0) == 2) {
+                continue;
+            }
+
+            states.put(id, 1);
+            stack.push(new TraversalFrame(id, definitions.get(id).prerequisites().iterator()));
+            while (!stack.isEmpty()) {
+                TraversalFrame frame = stack.peek();
+                if (!frame.prerequisites().hasNext()) {
+                    states.put(frame.skillId(), 2);
+                    stack.pop();
+                    continue;
+                }
+
+                String prerequisite = frame.prerequisites().next();
+                int state = states.getOrDefault(prerequisite, 0);
+                if (state == 1) {
+                    throw new IllegalArgumentException(
+                            "Cyclic skill prerequisite dependency at " + prerequisite);
+                }
+                if (state == 2) {
+                    continue;
+                }
+
+                states.put(prerequisite, 1);
+                stack.push(new TraversalFrame(
+                        prerequisite, definitions.get(prerequisite).prerequisites().iterator()));
+            }
         }
-        states.put(id, 2);
     }
+
+    private record TraversalFrame(String skillId, Iterator<String> prerequisites) {}
+
 
     public SkillDefinition get(String id) { return skills.get(id); }
     public Collection<SkillDefinition> all() { return List.copyOf(skills.values()); }
