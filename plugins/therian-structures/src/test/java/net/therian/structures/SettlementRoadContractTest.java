@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SettlementRoadContractTest {
@@ -80,6 +81,42 @@ class SettlementRoadContractTest {
                 SettlementRoadContract.validateFootprintWithinSiteRadius(20, 0, 5, 5, 0, 0, 20));
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateFootprintWithinSiteRadius(20, 0, 3, 3, 0, 0, 11));
+    }
+
+    @Test
+    void footprintRadiusCheckMatchesEveryCellForOddAndEvenDimensions() {
+        for (int x = -14; x <= 14; x += 2) {
+            for (int z = -14; z <= 14; z += 2) {
+                for (int width = 1; width <= 7; width++) {
+                    for (int length = 1; length <= 7; length++) {
+                        for (int radius = 12; radius <= 18; radius++) {
+                            long minX = (long) x - (width - 1L) / 2L;
+                            long minZ = (long) z - (length - 1L) / 2L;
+                            boolean expected = true;
+                            for (long blockX = minX; blockX < minX + width; blockX++) {
+                                for (long blockZ = minZ; blockZ < minZ + length; blockZ++) {
+                                    if (Math.hypot((double) blockX, (double) blockZ) > radius) {
+                                        expected = false;
+                                    }
+                                }
+                            }
+
+                            boolean actual;
+                            try {
+                                SettlementRoadContract.validateFootprintWithinSiteRadius(
+                                        x, z, width, length, 0, 0, radius);
+                                actual = true;
+                            } catch (IllegalArgumentException exception) {
+                                actual = false;
+                            }
+                            assertEquals(expected, actual,
+                                    "footprint x=" + x + ", z=" + z + ", width=" + width
+                                            + ", length=" + length + ", radius=" + radius);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @Test
