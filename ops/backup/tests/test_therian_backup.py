@@ -71,6 +71,23 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    def test_backup_aborts_if_source_file_changes_during_read(self):
+        target = self.source / "world" / "level.dat"
+        target.write_bytes(b"before-change")
+        import therian_backup
+        original_hash_stream = therian_backup._hash_stream
+
+        def mutate_after_read(stream, output=None, max_bytes=None):
+            result = original_hash_stream(stream, output, max_bytes)
+            target.write_bytes(b"after-change")
+            return result
+
+        with patch("therian_backup._hash_stream", side_effect=mutate_after_read):
+            with self.assertRaisesRegex(BackupError, "изменился во время резервного копирования"):
+                self.make_backup()
+        self.assertFalse(self.archive.exists())
+        self.assertFalse(any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp")) if self.archive.parent.exists() else False)
+
     def test_backup_hashes_and_archives_the_same_open_file_stream(self):
         target = self.source / "world" / "level.dat"
         target.write_bytes(b"original-payload")
