@@ -17,7 +17,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         9,
-        10,
+        11,
         11
       ],
       "footprint": [
@@ -74,7 +74,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         9,
-        10,
+        11,
         13
       ],
       "footprint": [
@@ -131,7 +131,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         11,
-        11,
+        12,
         11
       ],
       "footprint": [
@@ -188,7 +188,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         11,
-        13,
+        15,
         13
       ],
       "footprint": [
@@ -245,7 +245,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         13,
-        13,
+        16,
         15
       ],
       "footprint": [
@@ -300,7 +300,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         15,
-        15,
+        17,
         15
       ],
       "footprint": [
@@ -356,7 +356,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         11,
-        11,
+        12,
         13
       ],
       "footprint": [
@@ -469,7 +469,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         9,
-        10,
+        11,
         11
       ],
       "footprint": [
@@ -525,7 +525,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         9,
-        10,
+        11,
         13
       ],
       "footprint": [
@@ -581,7 +581,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         11,
-        13,
+        12,
         15
       ],
       "footprint": [
@@ -636,7 +636,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         15,
-        16,
+        17,
         17
       ],
       "footprint": [
@@ -692,7 +692,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         7,
-        14,
+        16,
         7
       ],
       "footprint": [
@@ -748,7 +748,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         9,
-        16,
+        17,
         9
       ],
       "footprint": [
@@ -805,7 +805,7 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         17,
-        17,
+        18,
         19
       ],
       "footprint": [
