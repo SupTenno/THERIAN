@@ -162,8 +162,8 @@ final class TherianChunkGenerator extends ChunkGenerator {
     }
 
     private int groundY(int x, int z, int minY, int maxY) {
-        boolean wet = (data.flagsAt(x, z) & WorldGenData.FLAG_WATER) != 0;
-        int highestGroundY = wet ? maxY - 2 : maxY - 1;
+        // Keep at least one in-world air block above every terrain surface.
+        int highestGroundY = maxY - 2;
         return clamp(data.seaLevel() + data.groundAt(x, z), minY + 5, highestGroundY);
     }
 
