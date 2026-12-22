@@ -44,6 +44,29 @@ class TrainingTransactionJournalTest {
     }
 
     @Test
+    void persistsRefundPendingAndOnlySettlesAfterVerifiedAbort() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+        journal.create(prepared);
+
+        TrainingTransactionRecord reserved = prepared.transitionTo(
+                TrainingTransactionState.RESERVED, "resource reserved");
+        journal.update(reserved);
+        TrainingTransactionRecord refundPending = reserved.transitionTo(
+                TrainingTransactionState.REFUND_PENDING, "profile confirms skill absent");
+        journal.update(refundPending);
+        assertEquals(Optional.of(refundPending), journal.load(prepared.transactionId()));
+        assertEquals(List.of(refundPending), journal.findUnresolved(prepared.playerId()));
+
+        TrainingTransactionRecord aborted = refundPending.transitionTo(
+                TrainingTransactionState.ABORTED, "before snapshot restored and verified");
+        journal.update(aborted);
+
+        assertEquals(Optional.of(aborted), journal.load(prepared.transactionId()));
+        assertTrue(journal.findUnresolved(prepared.playerId()).isEmpty());
+    }
+
+    @Test
     void refusesInvalidTransitionsAndChangesToReservationEvidence() throws IOException {
         TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
         TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
