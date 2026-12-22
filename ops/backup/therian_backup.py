@@ -1825,6 +1825,26 @@ def _file_identity(path: Path) -> tuple[int, int, int, int, int]:
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
+def _file_identity_at(
+    directory_fd: int, name: str
+) -> tuple[int, int, int, int, int]:
+    try:
+        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except OSError as exc:
+        raise BackupError(
+            f"Не удалось проверить архив в открытом каталоге хранения: {name}: {exc}"
+        ) from exc
+    if _is_link_or_reparse_point(info) or not stat.S_ISREG(info.st_mode):
+        raise BackupError(f"Ожидался обычный ZIP-файл без ссылок: {name}")
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
 def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
     if keep < 1:
         raise BackupError("Параметр --keep должен быть не меньше 1.")
@@ -1849,6 +1869,65 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     ):
         raise BackupError("Каталог резервных копий был заменён во время проверки пути.")
 
+    directory_fd: int | None = None
+    if os.name == "posix":
+        if (
+            not getattr(os, "O_DIRECTORY", 0)
+            or not getattr(os, "O_NOFOLLOW", 0)
+            or os.open not in os.supports_dir_fd
+            or os.stat not in os.supports_dir_fd
+            or os.stat not in os.supports_follow_symlinks
+            or os.unlink not in os.supports_dir_fd
+            or os.scandir not in os.supports_fd
+        ):
+            raise BackupError(
+                "Эта POSIX-система не поддерживает безопасную ротацию через "
+                "directory descriptors; --apply/проверка отменены."
+            )
+        flags = (
+            os.O_RDONLY
+            | os.O_DIRECTORY
+            | os.O_NOFOLLOW
+            | getattr(os, "O_CLOEXEC", 0)
+        )
+        try:
+            directory_fd = os.open(directory, flags)
+            opened_info = os.fstat(directory_fd)
+        except OSError as exc:
+            if directory_fd is not None:
+                os.close(directory_fd)
+            raise BackupError(
+                f"Не удалось безопасно открыть каталог резервных копий: {exc}"
+            ) from exc
+        if (
+            _is_link_or_reparse_point(opened_info)
+            or not stat.S_ISDIR(opened_info.st_mode)
+            or (opened_info.st_dev, opened_info.st_ino) != directory_identity
+        ):
+            os.close(directory_fd)
+            raise BackupError(
+                "Каталог резервных копий был заменён при открытии для ротации."
+            )
+
+    try:
+        return _prune_backups_in_directory(
+            directory, keep, apply, directory_identity, directory_fd
+        )
+    finally:
+        if directory_fd is not None:
+            try:
+                os.close(directory_fd)
+            except OSError:
+                pass
+
+
+def _prune_backups_in_directory(
+    directory: Path,
+    keep: int,
+    apply: bool,
+    directory_identity: tuple[int, int],
+    directory_fd: int | None,
+) -> dict[str, Any]:
     def verify_backup_directory() -> None:
         try:
             current_info = directory.lstat()
@@ -1860,24 +1939,52 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             or (current_info.st_dev, current_info.st_ino) != directory_identity
         ):
             raise BackupError("Каталог резервных копий был заменён во время ротации.")
+        if directory_fd is not None:
+            opened_info = os.fstat(directory_fd)
+            if (
+                _is_link_or_reparse_point(opened_info)
+                or not stat.S_ISDIR(opened_info.st_mode)
+                or (opened_info.st_dev, opened_info.st_ino) != directory_identity
+            ):
+                raise BackupError(
+                    "Открытый каталог резервных копий изменил identity во время ротации."
+                )
 
     verified: list[tuple[datetime, Path, tuple[int, int, int, int, int]]] = []
     skipped: list[str] = []
     verify_backup_directory()
     try:
-        candidates = sorted(directory.iterdir(), key=lambda item: item.name)
+        if directory_fd is not None:
+            with os.scandir(directory_fd) as entries:
+                candidate_names = sorted(entry.name for entry in entries)
+        else:
+            candidate_names = sorted(item.name for item in directory.iterdir())
     except OSError as exc:
         raise BackupError(f"Не удалось прочитать каталог резервных копий: {exc}") from exc
     verify_backup_directory()
-    for candidate in candidates:
+
+    for candidate_name in candidate_names:
         verify_backup_directory()
+        candidate = directory / candidate_name
         if candidate.suffix.lower() != ".zip":
             continue
         try:
-            identity_before = _file_identity(candidate)
-            manifest = verify_archive(candidate)
+            identity_before = (
+                _file_identity_at(directory_fd, candidate_name)
+                if directory_fd is not None
+                else _file_identity(candidate)
+            )
+            manifest = (
+                verify_archive(candidate, directory_fd=directory_fd)
+                if directory_fd is not None
+                else verify_archive(candidate)
+            )
             verify_backup_directory()
-            identity_after = _file_identity(candidate)
+            identity_after = (
+                _file_identity_at(directory_fd, candidate_name)
+                if directory_fd is not None
+                else _file_identity(candidate)
+            )
             if identity_before != identity_after:
                 raise BackupError("Архив изменился во время проверки.")
             created = _parse_utc_timestamp(manifest["created_utc"])
@@ -1887,7 +1994,8 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             # storage directory. Do not misreport that path change as merely
             # one corrupt archive, especially when this is the last candidate.
             verify_backup_directory()
-            skipped.append(candidate.name)
+            skipped.append(candidate_name)
+
     verified.sort(key=lambda item: (item[0], item[1].name), reverse=True)
     obsolete = verified[keep:]
     removed: list[str] = []
@@ -1895,17 +2003,34 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
         for _, candidate, expected_identity in obsolete:
             try:
                 verify_backup_directory()
-                # Recheck identity and archive contents immediately before deletion.
-                if _file_identity(candidate) != expected_identity:
+                # Recheck the exact archive in the held directory immediately before deletion.
+                current_identity = (
+                    _file_identity_at(directory_fd, candidate.name)
+                    if directory_fd is not None
+                    else _file_identity(candidate)
+                )
+                if current_identity != expected_identity:
                     raise BackupError("Архив был заменён после составления плана ротации.")
-                verify_archive(candidate)
-                if _file_identity(candidate) != expected_identity:
-                    raise BackupError("Архив был заменён во время повторной проверки.")
+                if directory_fd is not None:
+                    verify_archive(candidate, directory_fd=directory_fd)
+                    if _file_identity_at(directory_fd, candidate.name) != expected_identity:
+                        raise BackupError("Архив был заменён во время повторной проверки.")
+                else:
+                    verify_archive(candidate)
+                    if _file_identity(candidate) != expected_identity:
+                        raise BackupError("Архив был заменён во время повторной проверки.")
                 verify_backup_directory()
-                candidate.unlink()
+                if directory_fd is not None:
+                    # The name is resolved only inside the directory originally
+                    # opened and verified above; a replacement at the old path
+                    # cannot redirect this unlink to another directory.
+                    os.unlink(candidate.name, dir_fd=directory_fd)
+                else:
+                    candidate.unlink()
                 removed.append(candidate.name)
             except (BackupError, OSError):
                 skipped.append(candidate.name)
+
     return {
         "verified_count": len(verified),
         "kept": [path.name for _, path, _ in verified[:keep]],
@@ -1914,6 +2039,7 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
         "skipped": skipped,
         "applied": apply,
     }
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Резервное копирование остановленного сервера THERIAN.")
