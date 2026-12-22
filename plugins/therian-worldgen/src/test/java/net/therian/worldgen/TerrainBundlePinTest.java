@@ -74,6 +74,23 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void rejectsSymbolicLinkPinForExistingWorld() throws Exception {
+        Path target = directory.resolve("external-pin.txt");
+        Files.writeString(target, java.util.HexFormat.of().formatHex(digest("bundle-v1")) + "\n",
+                StandardCharsets.US_ASCII);
+        Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+        try {
+            Files.createSymbolicLink(pin, target);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+    }
+
+    @Test
     void rejectsRegionSymlinkEvenWhenWorldAlreadyHasMatchingPin() throws Exception {
         TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
         Path region = Files.createDirectory(directory.resolve("region"));
