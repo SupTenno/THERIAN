@@ -89,6 +89,27 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "tree candidate.*species"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_biome_code_before_uint8_wraparound(self):
+        layers = sample_layers()
+        layers["biome_code"] = layers["biome_code"].astype(np.uint16)
+        layers["biome_code"][10, 10] = 256
+        with self.assertRaisesRegex(ValueError, "Unknown biome code"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_tree_species_before_uint8_wraparound(self):
+        layers = sample_layers()
+        layers["tree_species"] = layers["tree_species"].astype(np.uint16)
+        layers["tree_species"][20, 20] = 256
+        with self.assertRaisesRegex(ValueError, "Unknown tree species"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_negative_flow_accumulation(self):
+        layers = sample_layers()
+        layers["flow_accumulation"] = layers["flow_accumulation"].astype(np.int64)
+        layers["flow_accumulation"][16, 10] = -1
+        with self.assertRaisesRegex(ValueError, "Flow accumulation.*uint32"):
+            build_cells(layers)
+
 
 if __name__ == "__main__":
     unittest.main()
