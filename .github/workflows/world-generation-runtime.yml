@@ -99,6 +99,8 @@ jobs:
           from pathlib import Path
           report = json.loads(Path("build/natural-layers/natural-layers-qa.json").read_text())
           bundle = json.loads(Path("build/worldgen/terrain.bundle.json").read_text())
+          checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii")
+          assert checksum == bundle["sha256"] + "  terrain.bundle\\n"
           assert report["all_land_cells_have_drainage"] is True
           assert report["uphill_flow_violations"] == 0
           assert report["river_mouths_reach_coast"] is True
