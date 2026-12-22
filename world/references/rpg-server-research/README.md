@@ -141,3 +141,5 @@
 - [50. Worldgen atomic output writes](50-worldgen-atomic-output-writes.md) — per-file atomic replacement and its multi-file transaction limitation.
 
 - [51. Worldgen input provenance contract](51-worldgen-input-provenance-contract.md) — SHA-256 binding between natural-layer archives and their source inputs.
+
+- [52. Spatial annotation region loop and QA loader](52-spatial-annotation-region-loop-and-qa-loader.md) — fixes the undefined region collection and hardens NPZ QA loading.
