@@ -86,6 +86,23 @@ class SchematicFilesTest {
     }
 
     @Test
+    void rejectsSymbolicLinkInSchematicDirectoryAndItsAncestors() throws IOException {
+        Path realDirectory = Files.createDirectory(tempDirectory.resolve("real-schematics"));
+        Files.writeString(realDirectory.resolve("house.schem"), "schematic");
+        Path linkedDirectory = tempDirectory.resolve("linked-schematics");
+        try {
+            Files.createSymbolicLink(linkedDirectory, realDirectory);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            assumeTrue(false, "Directory symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class, () -> SchematicFiles.list(linkedDirectory.toFile()));
+        assertThrows(IOException.class, () -> SchematicFiles.resolve(
+                linkedDirectory.toFile(), linkedDirectory.resolve("house.schem").toFile()));
+    }
+
+    @Test
     void resolvesOnlyRegularFilesDirectlyInsideTheSchematicDirectory() throws IOException {
         Path directory = Files.createDirectory(tempDirectory.resolve("schematics"));
         Path inside = Files.writeString(directory.resolve("house.schem"), "schematic");
