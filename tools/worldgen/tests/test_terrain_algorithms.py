@@ -13,6 +13,7 @@ from build_natural_layers import (
     coastal_land_mask,
     drainage_accumulation,
     extract_lakes,
+    normalize_region_weights,
     priority_flood,
     trace_rivers,
 )
@@ -156,6 +157,48 @@ class HydrologyTests(unittest.TestCase):
             extract_lakes(
                 np.zeros((4, 4)), np.zeros((4, 5)), np.ones((4, 4), dtype=bool)
             )
+
+
+    def test_region_weights_sum_to_one_on_land(self) -> None:
+        weights = np.array([
+            [[0.2, 0.0], [0.1, 0.0]],
+            [[0.8, 0.0], [0.9, 0.0]],
+        ], dtype=np.float32)
+        ids = np.array([[0, 1], [1, 0]], dtype=np.uint8)
+        land = np.array([[True, True], [True, False]])
+
+        result = normalize_region_weights(weights, ids, land)
+
+        np.testing.assert_allclose(result[:, land].sum(axis=0), 1.0)
+        self.assertTrue(np.all(result[:, ~land] == 0.0))
+
+    def test_region_weights_fall_back_to_nearest_region_on_zero_sum(self) -> None:
+        weights = np.zeros((3, 2, 2), dtype=np.float32)
+        ids = np.array([[2, 1], [0, 2]], dtype=np.uint8)
+        land = np.ones((2, 2), dtype=bool)
+
+        result = normalize_region_weights(weights, ids, land)
+
+        for z in range(2):
+            for x in range(2):
+                self.assertEqual(float(result[ids[z, x], z, x]), 1.0)
+                self.assertEqual(float(result[:, z, x].sum()), 1.0)
+
+    def test_region_weights_reject_invalid_region_id_on_land(self) -> None:
+        weights = np.zeros((2, 2, 2), dtype=np.float32)
+        ids = np.array([[0, 2], [1, 0]], dtype=np.uint8)
+        land = np.ones((2, 2), dtype=bool)
+
+        with self.assertRaisesRegex(ValueError, "existing region ID"):
+            normalize_region_weights(weights, ids, land)
+
+    def test_region_weights_reject_mismatched_shapes(self) -> None:
+        weights = np.zeros((2, 2, 2), dtype=np.float32)
+        ids = np.zeros((2, 2), dtype=np.uint8)
+        land = np.ones((2, 3), dtype=bool)
+
+        with self.assertRaisesRegex(ValueError, "shape"):
+            normalize_region_weights(weights, ids, land)
 
 
 class PathfindingTests(unittest.TestCase):
