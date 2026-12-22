@@ -21,7 +21,7 @@ The profile file and player inventory remain separate persistence systems. The j
 The following transaction components now exist (the state, record, journal and snapshot codec are Bukkit-free):
 
 - `TrainingTransactionState`: validates the only allowed forward transitions. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal.
-- `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, opaque before/after inventory snapshots, and last transition reason.
+- `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, validated encoded before/after inventory snapshots covering the same slots, and last transition reason.
 - `TrainingTransactionJournal`: per-transaction versioned Properties files. It writes to a temporary file, forces file contents, and requires an atomic move for create/update. If the filesystem does not support atomic move, the operation fails instead of silently falling back to a non-atomic replacement.
 - `TrainingTransactionService`: serializes journal operations on a dedicated worker, exposes futures instead of blocking calls, rejects new work during shutdown, drains accepted work, and completes queued futures exceptionally if shutdown times out. `TherianPlugin` owns its initialization and shutdown.
 - `TrainingInventorySnapshot`: immutable, versioned codec for affected storage-slot indexes and serialized item bytes. It validates ordering, duplicate slots, payload size, truncation and trailing data.
@@ -88,7 +88,7 @@ The coordinator runs this recovery on `PlayerJoinEvent`. The player is blocked f
 4. If it exactly matches the post-reservation snapshot, treat the resource as reserved and inspect the persisted profile.
 5. If it matches neither snapshot, do not guess. Mark `RECOVERY_REQUIRED` and retain the evidence for administrator reconciliation.
 6. If the profile already contains the skill, advance to `PROFILE_COMMITTED` and then `SETTLED`; never refund.
-7. If the profile does not contain the skill and the reservation is confirmed, move to `REFUND_PENDING`. Restore the before-snapshot only if the affected slots still match the after-snapshot; then persist `ABORTED`. If the slots already match the before-snapshot on a later recovery pass, the refund happened before a crash and the transaction can be marked `ABORTED`. If neither snapshot matches, move to `RECOVERY_REQUIRED`.
+7. If the profile does not contain the skill and the transaction is `RESERVED`, move to `REFUND_PENDING`. Restore the before-snapshot only if the affected slots still match the after-snapshot; then persist `ABORTED`. If the slots already match the before-snapshot on a later recovery pass, the refund happened before a crash and the transaction can be marked `ABORTED`. If neither snapshot matches, move to `RECOVERY_REQUIRED`. A `REFUND_PENDING` record whose profile unexpectedly contains the skill is treated as conflicting evidence and requires administrator review.
 
 The comparison is intentionally limited to affected inventory slots so unrelated inventory changes do not invalidate the whole inventory. If another plugin changes those slots before reconciliation, the result is ambiguous and must fail closed.
 
@@ -97,12 +97,12 @@ The comparison is intentionally limited to affected inventory slots so unrelated
 - Bukkit inventory reads/mutations, entity lookups and item drops stay on the server thread.
 - Journal I/O and profile I/O stay off the server thread.
 - The journal write of `PREPARED` must complete before removing any resource.
-- After returning to the server thread, re-check player session identity and the expected inventory snapshot before mutation.
+- Before inventory mutation, resolve the current online player by UUID and re-check the exact affected-slot before-snapshot.
 - A durable state transition must complete before the next transaction stage is considered committed.
 - A player with an unresolved transaction cannot start another mentor/scroll transaction.
 - Shutdown must stop new reservations and wait for accepted journal/profile operations within a bounded timeout.
 - No async callback may access Bukkit objects directly.
-- Profile learning needs an idempotent operation for recovery (for example, one that reports `ADDED` or `ALREADY_LEARNED` without adding the skill twice).
+- Recovery never retries profile learning. It reads the persisted profile and either settles the existing skill or enters the refund path, so a duplicate recovery pass cannot learn the skill a second time.
 
 The inventory and profile are not a shared transactional database. The before/after slot comparison plus `REFUND_PENDING` is the planned idempotency boundary: restoring the exact before-snapshot is safe only when the current affected slots still equal the recorded after-snapshot. If they already equal before, the restore has already happened. Any other state must remain `RECOVERY_REQUIRED`; do not silently mint a second resource or discard evidence.
 
@@ -133,7 +133,7 @@ Implemented:
 - `PREPARED` before resource mutation, `RESERVED` before profile learning, profile verification after ambiguous save errors, and `PROFILE_COMMITTED -> SETTLED` on success;
 - `REFUND_PENDING` exact-slot restoration with before/after comparison and `ABORTED` only after restore verification;
 - join-time recovery gate that blocks new training while unresolved records remain;
-- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, service lifecycle and snapshot codec validation.
+- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched snapshots, service lifecycle and snapshot codec validation.
 
 Locally verified with Java 21:
 - a Java 21 local harness for the state/record/journal contracts, covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
