@@ -213,3 +213,5 @@
 - `62-settlement-site-access-connectivity.md` — land-only A* доступность площадок-кандидатов до существующих поселений; draft мосты не считаются готовыми.
 
 - `63-water-aware-settlement-and-route-connectivity.md` — land-only доступность площадок и запрет маршрутам пересекать реки/озёра без модели переправ.
+
+- `64-atlas-bridge-crossing-alignment-audit.md` — проверка трёх реальных пересечений trade routes/rivers относительно draft bridge markers.
