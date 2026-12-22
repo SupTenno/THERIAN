@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Mapping
 
 from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
+from tools.worldgen.coordinate_contract import load_bundle_coordinate_manifest
 from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
@@ -348,27 +349,78 @@ def plan_settlement(
     }
 
 
+def validate_coordinate_input(config: Mapping, contract: Mapping) -> None:
+    """Require world-block site coordinates to match the exact bundle raster."""
+    if not isinstance(config, Mapping):
+        raise ValueError("settlement input must be an object")
+    version = _require_int(config.get("coordinate_contract_version"), "coordinate_contract_version")
+    if version != 1:
+        raise ValueError("coordinate_contract_version must be 1")
+    if config.get("coordinate_system") != "MINECRAFT_BLOCK_XZ":
+        raise ValueError("settlement input coordinate_system must be MINECRAFT_BLOCK_XZ")
+
+    bounds = config.get("bounds")
+    if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
+        raise ValueError("bounds must be [min_world_x, min_world_z, max_world_x_exclusive, max_world_z_exclusive]")
+    min_x, min_z, max_x, max_z = (
+        _require_int(value, f"bounds[{index}]") for index, value in enumerate(bounds)
+    )
+    origin_x = _require_int(contract.get("origin_x"), "bundle origin_x")
+    origin_z = _require_int(contract.get("origin_z"), "bundle origin_z")
+    width = _require_int(contract.get("width"), "bundle width")
+    height = _require_int(contract.get("height"), "bundle height")
+    raster_max_x = origin_x + width
+    raster_max_z = origin_z + height
+    if (min_x < origin_x or min_z < origin_z
+            or max_x > raster_max_x or max_z > raster_max_z):
+        raise ValueError(
+            "site bounds are outside the terrain bundle world-coordinate raster; "
+            f"bundle bounds are [{origin_x}, {origin_z}, {raster_max_x}, {raster_max_z}]"
+        )
+
+    site = config.get("site")
+    if not isinstance(site, Mapping):
+        raise ValueError("site must be an object")
+    center = site.get("center")
+    if not isinstance(center, Mapping):
+        raise ValueError("site.center must be an object")
+    center_x = _require_int(center.get("x"), "site.center.x")
+    center_z = _require_int(center.get("z"), "site.center.z")
+    if not (min_x <= center_x < max_x and min_z <= center_z < max_z):
+        raise ValueError("site.center must be inside the declared world-coordinate bounds")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True, help="JSON containing site and terrain NPZ window")
     parser.add_argument("--layers", type=Path, required=True, help="canonical natural-layer NPZ")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--origin-x", type=int, default=0)
-    parser.add_argument("--origin-z", type=int, default=0)
+    parser.add_argument("--bundle", type=Path, required=True,
+                        help="THERIAN1 bundle whose manifest controls origin and fingerprints")
     parser.add_argument("--sea-level", type=int, default=63)
     args = parser.parse_args()
 
     from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_terrain_cells
 
     config = json.loads(args.input.read_text(encoding="utf-8"))
+    contract = load_bundle_coordinate_manifest(args.bundle, args.layers)
+    validate_coordinate_input(config, contract)
     site = config["site"]
     bounds = tuple(config["bounds"])
     validate_site_bounds(site, bounds)
     terrain = load_canonical_terrain_cells(
-        args.layers, bounds=bounds, origin_x=args.origin_x,
-        origin_z=args.origin_z, sea_level=args.sea_level,
+        args.layers, bounds=bounds, origin_x=contract["origin_x"],
+        origin_z=contract["origin_z"], sea_level=args.sea_level,
     )
     result = plan_settlement(site, terrain)
+    result.update({
+        "coordinate_contract_version": contract["coordinate_contract_version"],
+        "coordinate_system": contract["coordinate_system"],
+        "origin_status": contract["origin_status"],
+        "terrain_origin": {"x": contract["origin_x"], "z": contract["origin_z"]},
+        "terrain_resolution": {"width": contract["width"], "height": contract["height"]},
+        "source_bundle_sha256": contract["source_bundle_sha256"],
+    })
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Planned {result['qa']['placed']}/{result['qa']['requested']} buildings")
