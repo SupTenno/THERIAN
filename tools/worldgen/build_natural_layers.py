@@ -35,8 +35,10 @@ def read_heightmap(path: Path) -> np.ndarray:
     return -100.0 + encoded.astype(np.float32) / 65535.0 * 250.0
 
 
-def raster_polygon(coords: list, size: int = SIZE) -> np.ndarray:
-    im = Image.new("L", (size, size), 0)
+def raster_polygon(coords: list, size: int | tuple[int, int] = SIZE) -> np.ndarray:
+    """Rasterize polygon coordinates into a square or (width, height) mask."""
+    image_size = (size, size) if isinstance(size, int) else size
+    im = Image.new("L", image_size, 0)
     ImageDraw.Draw(im).polygon([(int(round(x)), int(round(z))) for x,z in coords], fill=1)
     return np.asarray(im, dtype=np.uint8).astype(bool)
 
@@ -161,24 +163,38 @@ def blend_region_ids(weights: np.ndarray, land: np.ndarray,
     return ids
 
 
-def region_map(atlas: dict, land: np.ndarray):
+def region_map(atlas: dict, land: np.ndarray, feather_sigma: float = 18.0,
+               transition_seed: int = 20261212,
+               transition_noise_sigma: float = 12.0):
+    if land.ndim != 2 or not land.size:
+        raise ValueError("Land mask must be a non-empty two-dimensional raster")
+    if not np.isfinite(feather_sigma) or feather_sigma <= 0:
+        raise ValueError("Region feather sigma must be finite and positive")
     masks=[]
     for rid, name, biome in REGIONS:
         feature=next((f for f in atlas["features"] if f.get("properties",{}).get("id")==rid),None)
         if feature is None:
             raise ValueError(f"Missing atlas region {rid}")
-        masks.append(raster_polygon(feature["geometry"]["coordinates"][0]))
+        masks.append(raster_polygon(
+            feature["geometry"]["coordinates"][0],
+            size=(land.shape[1], land.shape[0]),
+        ))
     # Region interiors win; uncovered land is assigned to the nearest polygon.
     distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
     ids=np.argmin(distances,axis=0).astype(np.uint8)
     covered=np.any(np.stack(masks,axis=0),axis=0)
     # Feather region borders over 28 blocks to avoid hard biome seams.
-    weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
+    weights=np.stack([
+        gaussian_filter(m.astype(np.float32), sigma=feather_sigma)
+        for m in masks
+    ], axis=0)
     weights[:,~land]=0
     weights = normalize_region_weights(weights, ids, land)
     # A smooth, deterministic dither turns the weighted border band into
     # coherent biome patches instead of a hard categorical polygon seam.
-    ids = blend_region_ids(weights, land)
+    ids = blend_region_ids(
+        weights, land, seed=transition_seed, noise_sigma=transition_noise_sigma
+    )
     return ids, weights, covered
 
 
