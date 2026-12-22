@@ -4,7 +4,7 @@
 
 ## 1. Инвентаризация GitHub
 
-Staging PR #173: head `7e255e14476848ec51b4e0afd4cd66736e07382b`, base `b34e2d69828e3066cf4f3cdad6fe048d34c3ab8e`, 48 changed files, Draft/mergeable. Combined workflow now includes Core build + `/therian`, WorldGen `/therianworldgen verify` and Structures validation.
+Staging PR #173: latest code-tested HEAD `e2ecc49a0cdf06db4a904b99a282c936927fc9ca`, base `b34e2d69828e3066cf4f3cdad6fe048d34c3ab8e`, 48 changed files, Draft/mergeable. Combined workflow now includes Core build + `/therian`, WorldGen `/therianworldgen verify` and Structures validation.
 
 На момент снимка GitHub API показывал:
 
@@ -91,7 +91,7 @@ PR #148–#152 образуют линейную цепочку на отдел�
 
 - Run `51015812785` подтвердил отказ GitHub artifact upload: `Artifact storage quota has been hit`. В PR #153 загрузка schematics и test-world переведена в best-effort. `continue-on-error` применяется только к upload-artifact; compile, JUnit, terrain QA и Paper assertions остаются обязательными.
 - Несколько последних jobs в независимых workflows завершаются до первого шага: `runner_id=0`, пустой `steps`, отсутствуют логи. Это не свидетельство ошибки кода. GitHub Status page на момент проверки показывала operational: https://www.githubstatus.com/. Точная причина назначения runner недоступна в job logs; владельцу репозитория нужно проверить Actions usage/billing limits и job annotations.
-- Staging PR #173: последний полный набор runs на code HEAD `68b0654e` — `51154736449` (Core smoke), `51154736450` (combined Core + WorldGen Paper runtime) и `51154736469` (repository quality); все завершились до первого шага с `runner_id=0`, `steps=[]`, без логов. После doc-only обновлений HEAD переместился на `7e255e14`; repository-quality run `51154964192` также завершился с `runner_id=0`, `steps=[]`. До восстановления runner allocation текущий staging не имеет подтверждённых Gradle/JUnit/Paper результатов.
+- Staging PR #173: последний полный набор runs на code HEAD `68b0654e` — `51155126770` (Core smoke), `51155126607` (combined Core + WorldGen Paper runtime) и `51155126611` (repository quality); все завершились до первого шага с `runner_id=0`, `steps=[]`, без логов. После doc-only обновлений HEAD переместился на `7e255e14`; repository-quality run `51154964192` также завершился с `runner_id=0`, `steps=[]`. До восстановления runner allocation текущий staging не имеет подтверждённых Gradle/JUnit/Paper результатов.
 
 ## 5. Core и WorldGen: согласованная граница
 
