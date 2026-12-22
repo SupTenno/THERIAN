@@ -29,6 +29,8 @@
 - [Сводные принципы мира THERIAN](../world/references/THERIAN-generation-principles.md).
 - [Техническая спецификация переноса исследований в генерацию](research/RESEARCH_TO_GENERATION_SPEC.md).
 - [Разделение работ двух разработчиков](research/WORK_SPLIT.md).
+- [ТЗ разработчику №1 — World Generation Core](research/DEVELOPER-1-WORLDGEN-TZ.md).
+- [ТЗ разработчику №2 — Settlements & Structures](research/DEVELOPER-2-SETTLEMENTS-TZ.md).
 
 Исследовательские выводы являются входными требованиями и не заменяют географические данные, технические контракты или тестирование на Paper. Не копировать защищённые локации и дизайн произведений.
 
