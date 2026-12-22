@@ -220,7 +220,22 @@ public final class ProfileService implements AutoCloseable {
             return supplyAsync(() -> {
                 try {
                     PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
-                    storage.save(updated);
+                    try {
+                        storage.save(updated);
+                    } catch (IOException | RuntimeException saveError) {
+                        // A repository may finish replacing the profile and still report
+                        // an error afterwards. Re-read before deciding whether the update
+                        // failed, and never leave a stale cache for the next mastery award.
+                        try {
+                            PlayerProfile persisted = storage.load(playerId, playerName);
+                            cache.put(playerId, persisted);
+                            if (persisted.equals(updated)) return persisted;
+                        } catch (IOException | RuntimeException verifyError) {
+                            cache.remove(playerId);
+                            saveError.addSuppressed(verifyError);
+                        }
+                        throw saveError;
+                    }
                     cache.put(playerId, updated);
                     return updated;
                 } catch (IOException | RuntimeException exception) {
