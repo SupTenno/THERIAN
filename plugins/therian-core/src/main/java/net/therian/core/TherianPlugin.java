@@ -13,6 +13,9 @@ import net.therian.core.skills.SkillCombatService;
 import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillScrollListener;
+import net.therian.core.skills.TrainingTransactionCoordinator;
+import net.therian.core.skills.TrainingTransactionJournal;
+import net.therian.core.skills.TrainingTransactionService;
 import net.therian.core.skills.WeaponMasteryListener;
 import net.therian.core.ui.MainMenuListener;
 import net.therian.core.ui.MainMenuService;
@@ -29,12 +32,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.logging.Level;
+import java.util.UUID;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
     private SkillCombatService combat;
     private ItemRegistry itemRegistry;
     private ItemIdentityService itemIdentity;
+    private TrainingTransactionService trainingTransactions;
 
     @Override
     public void onEnable() {
@@ -89,6 +94,17 @@ public final class TherianPlugin extends JavaPlugin {
                 Duration.ofSeconds(shutdownTimeout)
         );
 
+        Path journalPath = dataDirectory.resolve("training-transactions").normalize();
+        if (!journalPath.startsWith(dataDirectory) || Files.isSymbolicLink(journalPath)) {
+            throw new IllegalArgumentException("training journal path must stay inside the THERIAN data folder");
+        }
+        trainingTransactions = new TrainingTransactionService(
+                new TrainingTransactionJournal(journalPath),
+                Duration.ofSeconds(shutdownTimeout)
+        );
+        TrainingTransactionCoordinator trainingCoordinator =
+                new TrainingTransactionCoordinator(this, profiles, trainingTransactions);
+
         saveResource("items.yml", false);
         try {
             itemRegistry = ItemCatalogLoader.load(
@@ -101,9 +117,10 @@ public final class TherianPlugin extends JavaPlugin {
         EquipmentService equipment = new EquipmentService(itemIdentity);
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
-        MentorListener mentors = new MentorListener(this, profiles, skills);
+        MentorListener mentors = new MentorListener(this, profiles, skills, trainingCoordinator);
         combat = new SkillCombatService(this, profiles, equipment);
-        SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
+        SkillScrollListener scrollListener = new SkillScrollListener(
+                this, profiles, skills, scrolls, trainingCoordinator);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
         MenuNavigationState menuNavigation = new MenuNavigationState();
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles, menuNavigation);
@@ -112,6 +129,7 @@ public final class TherianPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         getServer().getPluginManager().registerEvents(mentors, this);
+        getServer().getPluginManager().registerEvents(trainingCoordinator, this);
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
@@ -127,6 +145,11 @@ public final class TherianPlugin extends JavaPlugin {
                 profileMenus, mainMenus, skillMenus);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
+
+        // Recover records for players already online when this plugin is enabled.
+        for (org.bukkit.entity.Player online : getServer().getOnlinePlayers()) {
+            trainingCoordinator.recover(online);
+        }
 
         getLogger().info("THERIAN Core " + getPluginMeta().getVersion() + " загружен.");
     }
@@ -152,12 +175,20 @@ public final class TherianPlugin extends JavaPlugin {
         if (combat != null) {
             combat.close();
         }
-        if (profiles == null) return;
-        try {
-            profiles.close();
-            getLogger().info("THERIAN Core остановлен.");
-        } catch (RuntimeException exception) {
-            getLogger().log(Level.SEVERE, "Остановка THERIAN Core завершилась с ошибками.", exception);
+        if (profiles != null) {
+            try {
+                profiles.close();
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Ошибка сохранения профилей при остановке THERIAN Core.", exception);
+            }
         }
+        if (trainingTransactions != null) {
+            try {
+                trainingTransactions.close();
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Ошибка завершения журнала транзакций THERIAN.", exception);
+            }
+        }
+        getLogger().info("THERIAN Core остановлен.");
     }
 }
