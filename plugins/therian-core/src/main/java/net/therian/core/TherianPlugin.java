@@ -112,8 +112,13 @@ public final class TherianPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (combat != null) {
-            combat.shutdown();
-            combat = null;
+            try {
+                combat.shutdown();
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Очистка боевой подсистемы завершилась с ошибками.", exception);
+            } finally {
+                combat = null;
+            }
         }
         // Drain profile operations first: their completion callbacks may still
         // need to persist the final training transaction state in the journal.
