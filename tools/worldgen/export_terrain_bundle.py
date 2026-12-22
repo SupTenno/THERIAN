@@ -102,6 +102,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Unknown biome code in natural layer")
     if np.any((species > 3) | (species < 0)):
         raise ValueError("Unknown tree species code")
+    if np.any(trees & (species == 0)):
+        raise ValueError("Every tree candidate must have a valid nonzero species code")
     if not np.isfinite(height).all() or not np.isfinite(filled).all():
         raise ValueError("Terrain contains NaN or infinite elevations")
     if not centerline.any() or np.any(accumulation[centerline] == 0):
