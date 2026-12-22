@@ -17,11 +17,71 @@ from build_natural_layers import (
     blend_region_ids,
     normalize_region_weights,
     priority_flood,
+    REGIONS,
+    region_map,
     trace_rivers,
 )
 
 
 class NaturalLayerRegionTests(unittest.TestCase):
+    @staticmethod
+    def region_atlas(width, height):
+        features = []
+        stripe_width = width // len(REGIONS)
+        for index, (region_id, _, _) in enumerate(REGIONS):
+            x0 = index * stripe_width + 2
+            x1 = (index + 1) * stripe_width - 3
+            coordinates = [[
+                [x0, 2], [x1, 2], [x1, height - 3],
+                [x0, height - 3], [x0, 2],
+            ]]
+            features.append({
+                "type": "Feature",
+                "properties": {"id": region_id},
+                "geometry": {"type": "Polygon", "coordinates": coordinates},
+            })
+        return {"type": "FeatureCollection", "features": features}
+
+    def test_region_map_integrates_polygons_weights_and_deterministic_transition(self):
+        land = np.ones((48, 80), dtype=bool)
+        land[:, :2] = False
+        atlas = self.region_atlas(80, 48)
+
+        ids, weights, covered = region_map(
+            atlas, land, feather_sigma=2.5,
+            transition_seed=73, transition_noise_sigma=2.0,
+        )
+        repeated_ids, repeated_weights, repeated_covered = region_map(
+            atlas, land, feather_sigma=2.5,
+            transition_seed=73, transition_noise_sigma=2.0,
+        )
+
+        self.assertEqual(ids.shape, land.shape)
+        self.assertEqual(weights.shape, (len(REGIONS), *land.shape))
+        self.assertEqual(covered.shape, land.shape)
+        self.assertEqual(set(np.unique(ids[land])), set(range(len(REGIONS))))
+        self.assertFalse(np.any(covered[~land]))
+        self.assertTrue(np.all(weights[:, ~land] == 0))
+        np.testing.assert_allclose(weights[:, land].sum(axis=0), 1.0, atol=1e-5)
+        np.testing.assert_array_equal(ids, repeated_ids)
+        np.testing.assert_array_equal(weights, repeated_weights)
+        np.testing.assert_array_equal(covered, repeated_covered)
+
+    def test_region_map_rejects_invalid_feather_sigma(self):
+        land = np.ones((16, 16), dtype=bool)
+        atlas = self.region_atlas(16, 16)
+
+        with self.assertRaisesRegex(ValueError, "feather sigma"):
+            region_map(atlas, land, feather_sigma=float("nan"))
+
+    def test_region_map_rejects_missing_region_polygon(self):
+        land = np.ones((16, 16), dtype=bool)
+        atlas = self.region_atlas(16, 16)
+        atlas["features"].pop()
+
+        with self.assertRaisesRegex(ValueError, "Missing atlas region"):
+            region_map(atlas, land)
+
     def test_region_weights_are_normalized_and_ocean_is_zeroed(self):
         land = np.array([[True, True, False], [True, False, True]])
         nearest = np.array([[0, 1, 0], [1, 0, 1]], dtype=np.uint8)
