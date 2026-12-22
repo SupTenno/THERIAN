@@ -36,5 +36,15 @@ class CrossLayerIdTests(unittest.TestCase):
         result = audit([{"features":[feature("SET-ADV")]}], {}, [None])
         self.assertTrue(any("skipped" in x for x in result["warnings"]))
 
+    def test_registry_and_atlas_type_mismatch_is_error(self):
+        result = audit([{"features":[feature("SET-ADV",kind="landmark")]}], {"SET-ADV":"Город авантюристов"})
+        self.assertTrue(any("registry type" in x for x in result["errors"]))
+
+    def test_missing_feature_type_is_error(self):
+        item = feature("SET-ADV")
+        del item["properties"]["type"]
+        result = audit([{"features":[item]}], {})
+        self.assertTrue(any("missing feature type" in x for x in result["errors"]))
+
 if __name__ == "__main__":
     unittest.main()
