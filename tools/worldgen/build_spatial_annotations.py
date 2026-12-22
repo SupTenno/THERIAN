@@ -11,6 +11,41 @@ from region_contract import REGION_IDS, region_features_by_id
 
 SIZE=1200
 
+def validate_spatial_inputs(heightmap: np.ndarray, layers: dict, size: int = SIZE) -> dict[str, np.ndarray]:
+    if not isinstance(heightmap, np.ndarray) or heightmap.shape != (size, size):
+        raise ValueError(f"Heightmap must have shape {size}x{size}")
+    if heightmap.dtype != np.uint16:
+        raise ValueError("Heightmap must use uint16 encoding")
+    if not isinstance(layers, dict):
+        raise ValueError("Natural layers must be provided as an array mapping")
+    required = ("land", "river_mask", "lake_mask", "region_id")
+    missing = [key for key in required if key not in layers]
+    if missing:
+        raise ValueError(f"Natural layers are missing arrays: {missing}")
+    validated = {}
+    for key in required:
+        array = layers[key]
+        if not isinstance(array, np.ndarray) or array.shape != (size, size):
+            raise ValueError(f"Natural layer {key} must have shape {size}x{size}")
+        if key == "region_id":
+            if not np.issubdtype(array.dtype, np.integer):
+                raise ValueError("Natural layer region_id must use an integer dtype")
+            if np.any(array < 0) or np.any(array >= len(REGION_IDS)):
+                raise ValueError("Natural layer region_id contains an unknown code")
+        elif array.dtype != np.bool_:
+            raise ValueError(f"Natural layer {key} must use boolean dtype")
+        validated[key] = array
+    land = validated["land"]
+    if np.any(validated["river_mask"] & ~land):
+        raise ValueError("Natural layer river_mask contains cells outside land")
+    if np.any(validated["lake_mask"] & ~land):
+        raise ValueError("Natural layer lake_mask contains cells outside land")
+    return {
+        "height": -100.0 + heightmap.astype(np.float32) / 65535.0 * 250.0,
+        **validated,
+    }
+
+
 def polygon_centroid(ring):
     pts=ring[:-1] if ring[0]==ring[-1] else ring
     a=cx=cz=0.0
@@ -82,9 +117,14 @@ def main():
     args=ap.parse_args()
     from PIL import Image
     encoded=np.asarray(Image.open(args.heightmap))
-    height=-100.0+encoded.astype(np.float32)/65535.0*250.0
-    data=np.load(args.layers)
-    land=data["land"].astype(bool); river=data["river_mask"].astype(bool); lake=data["lake_mask"].astype(bool)
+    with np.load(args.layers, allow_pickle=False) as archive:
+        data = {key: archive[key] for key in archive.files}
+    validated = validate_spatial_inputs(encoded, data)
+    height = validated["height"]
+    land = validated["land"]
+    river = validated["river_mask"]
+    lake = validated["lake_mask"]
+    region_id = validated["region_id"]
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
     region_features_by_id(atlas)
     freshwater=river|lake
@@ -105,7 +145,7 @@ def main():
         reg = region_features[rid]
         # Reuse existing atlas polygons as natural-region boundaries.
         features.append({"type":"Feature","properties":{"id":rid,"annotation":"natural_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":reg["geometry"]})
-        mask=data["region_id"]==region_index_by_id[rid]
+        mask=region_id==region_index_by_id[rid]
         # Greedy separated candidates, ranked by gentle relief and freshwater access.
         score=np.where(land & mask,settle_score,-1)
         chosen=[]
