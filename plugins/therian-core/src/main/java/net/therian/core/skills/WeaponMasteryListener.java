@@ -68,37 +68,41 @@ public final class WeaponMasteryListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onDamage(EntityDamageByEntityEvent event) {
-        Player player;
-        WeaponFamily family;
-        if (event.getDamager() instanceof Player direct) {
-            player = direct;
-            family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
-        } else if (event.getDamager() instanceof Projectile projectile
-                && projectile.getShooter() instanceof Player shooter) {
-            player = shooter;
-            String familyId = projectile.getPersistentDataContainer()
-                    .get(projectileFamilyKey, PersistentDataType.STRING);
-            family = familyFromId(familyId);
-        } else {
-            return;
-        }
+        WeaponHit hit = resolveHit(event);
+        if (hit == null) return;
 
-        if (family == null) return;
-        UUID id = player.getUniqueId();
-        // Do not apply bonuses or award progress until this connection's profile snapshot is ready.
+        UUID id = hit.player().getUniqueId();
+        // Do not apply bonuses until this connection's profile snapshot is ready.
+        if (!sessions.containsKey(id) || !mastery.containsKey(id)) return;
+        Map<String, Integer> values = mastery.get(id);
+        int current = values == null ? 0 : values.getOrDefault(hit.family().id(), 0);
+        double damage = event.getDamage();
+        if (!Double.isFinite(damage) || damage <= 0.0) return;
+        event.setDamage(damage * WeaponMasteryRules.damageMultiplier(current));
+    }
+
+    /**
+     * Award progress only after all ordinary damage handlers have had a chance
+     * to cancel the hit or reduce its final damage to zero.
+     */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDamageConfirmed(EntityDamageByEntityEvent event) {
+        if (!WeaponMasteryRules.isSuccessfulHit(event.isCancelled(), event.getFinalDamage())) return;
+        WeaponHit hit = resolveHit(event);
+        if (hit == null) return;
+
+        UUID id = hit.player().getUniqueId();
         if (!sessions.containsKey(id) || !mastery.containsKey(id)) return;
         long session = sessions.get(id);
-        Map<String, Integer> values = mastery.get(id);
-        int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
-        event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
 
-        String throttleKey = id + ":" + family.id();
-        long now = System.currentTimeMillis();
-        if (now - lastGain.getOrDefault(throttleKey, 0L) < 1000L) return;
+        String throttleKey = id + ":" + hit.family().id();
+        long now = System.nanoTime();
+        Long previous = lastGain.get(throttleKey);
+        if (previous != null && now - previous < 1_000_000_000L) return;
         lastGain.put(throttleKey, now);
 
-        profiles.addWeaponMastery(id, player.getName(), family.id(), 1).whenComplete((updated, error) ->
-                runOnServer(() -> {
+        profiles.addWeaponMastery(id, hit.player().getName(), hit.family().id(), 1)
+                .whenComplete((updated, error) -> runOnServer(() -> {
                     if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
                     if (error != null) {
                         logger.warning("Could not save weapon mastery for " + id + ": " + error.getMessage());
@@ -117,6 +121,21 @@ public final class WeaponMasteryListener implements Listener {
         lastGain.keySet().removeIf(key -> key.startsWith(prefix));
     }
 
+    private WeaponHit resolveHit(EntityDamageByEntityEvent event) {
+        if (event.getDamager() instanceof Player direct) {
+            WeaponFamily family = WeaponFamily.from(direct.getInventory().getItemInMainHand().getType());
+            return family == null ? null : new WeaponHit(direct, family);
+        }
+        if (event.getDamager() instanceof Projectile projectile
+                && projectile.getShooter() instanceof Player shooter) {
+            String familyId = projectile.getPersistentDataContainer()
+                    .get(projectileFamilyKey, PersistentDataType.STRING);
+            WeaponFamily family = familyFromId(familyId);
+            return family == null ? null : new WeaponHit(shooter, family);
+        }
+        return null;
+    }
+
     private void runOnServer(Runnable task) {
         try {
             scheduler.runTask(plugin, task);
@@ -132,4 +151,6 @@ public final class WeaponMasteryListener implements Listener {
         }
         return null;
     }
+
+    private record WeaponHit(Player player, WeaponFamily family) {}
 }
