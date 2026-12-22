@@ -74,6 +74,67 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(staging.exists())
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup is not available")
+    def test_cleanup_staging_preserves_replacement_directory(self):
+        import therian_backup
+
+        staging = self.root / "staging-replaced-directory"
+        staging.mkdir()
+        (staging / "original.txt").write_text("original", encoding="utf-8")
+        moved = self.root / "staging-original-directory"
+        original_helper = therian_backup._make_staging_tree_writable
+        replacement_created = False
+
+        def replace_staging_after_open(directory_fd):
+            nonlocal replacement_created
+            if not replacement_created:
+                replacement_created = True
+                staging.rename(moved)
+                staging.mkdir()
+                (staging / "replacement.txt").write_text("replacement", encoding="utf-8")
+            return original_helper(directory_fd)
+
+        with patch(
+            "therian_backup._make_staging_tree_writable",
+            side_effect=replace_staging_after_open,
+        ):
+            self.assertFalse(_cleanup_staging(staging))
+
+        self.assertTrue((moved / "original.txt").is_file())
+        self.assertEqual((staging / "replacement.txt").read_text(encoding="utf-8"), "replacement")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup is not available")
+    def test_cleanup_staging_unlinks_symlink_replaced_during_permission_reset(self):
+        import therian_backup
+
+        staging = self.root / "staging-replaced-link"
+        staging.mkdir()
+        external = self.root / "external-replaced-link-target"
+        external.mkdir()
+        payload = external / "keep.txt"
+        payload.write_text("keep", encoding="utf-8")
+        moved = self.root / "staging-before-link-replacement"
+        original_helper = therian_backup._make_staging_tree_writable
+        replaced = False
+
+        def replace_staging_with_link(directory_fd):
+            nonlocal replaced
+            if not replaced:
+                replaced = True
+                staging.rename(moved)
+                staging.symlink_to(external, target_is_directory=True)
+            return original_helper(directory_fd)
+
+        with patch(
+            "therian_backup._make_staging_tree_writable",
+            side_effect=replace_staging_with_link,
+        ):
+            self.assertTrue(_cleanup_staging(staging))
+
+        self.assertFalse(os.path.lexists(staging))
+        self.assertTrue((moved / "keep.txt").exists() is False)
+        self.assertEqual(payload.read_text(encoding="utf-8"), "keep")
+
     def test_cleanup_staging_unlinks_symlink_without_changing_target(self):
         external = self.root / "external-staging-target"
         external.mkdir()
