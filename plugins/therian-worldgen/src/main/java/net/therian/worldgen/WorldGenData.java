@@ -188,7 +188,9 @@ final class WorldGenData {
             int localZ = i / width;
             int chunkX = Math.floorMod(originX + localX, 16);
             int chunkZ = Math.floorMod(originZ + localZ, 16);
-            if (TherianChunkGenerator.treeCanopyFitsChunk(chunkX, chunkZ)) return i;
+            long groundY = (long) seaLevel + ground[i];
+            if (groundY + 8L < maxY
+                    && TherianChunkGenerator.treeCanopyFitsChunk(chunkX, chunkZ)) return i;
         }
         return -1;
     }
