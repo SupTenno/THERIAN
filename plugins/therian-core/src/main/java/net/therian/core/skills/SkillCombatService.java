@@ -141,12 +141,20 @@ public final class SkillCombatService implements Listener {
      * task alone could otherwise leave a summoned wolf saved in the world.
      */
     public void shutdown() {
-        for (Wolf wolf : summonedWolves.all()) {
-            if (wolf.isValid()) wolf.remove();
+        try {
+            for (Wolf wolf : summonedWolves.all()) {
+                try {
+                    if (wolf.isValid()) wolf.remove();
+                } catch (RuntimeException exception) {
+                    logger.log(java.util.logging.Level.WARNING,
+                            "Could not remove summoned wolf during combat shutdown.", exception);
+                }
+            }
+        } finally {
+            summonedWolves.clear();
+            cooldowns.clear();
+            pendingCasts.clear();
         }
-        summonedWolves.clear();
-        cooldowns.clear();
-        pendingCasts.clear();
     }
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
