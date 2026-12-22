@@ -213,7 +213,7 @@ def plan_settlement(
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
         "site_id": str(site["id"]),
         "type": kind,
