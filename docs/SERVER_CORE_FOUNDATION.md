@@ -46,6 +46,7 @@
 - TherianCommand — команды и Tab Completion.
 - ProfileListener — события входа и выхода.
 - ProfileService — сериализация операций и кеш профилей.
+- ProfileRepository — контракт хранения профиля.
 - ProfileStorage — файловое хранение.
 - PlayerProfile — неизменяемая модель профиля.
 
