@@ -119,6 +119,35 @@ def region_map(atlas: dict, land: np.ndarray):
     return ids, weights, covered
 
 
+
+def extract_lakes(filled: np.ndarray, elevation: np.ndarray, land: np.ndarray,
+                  min_depth: float = 2.5, min_area: int = 24):
+    """Return depression-based lake candidates and metadata; not confirmed lakes."""
+    if filled.shape != elevation.shape or land.shape != elevation.shape:
+        raise ValueError("Filled height, elevation and land mask must have identical shapes")
+    if min_depth < 0 or min_area < 1:
+        raise ValueError("Lake minimum depth must be non-negative and area must be positive")
+    depression = np.maximum(filled - elevation, 0)
+    candidates = land & (depression >= min_depth)
+    labels, count = label(candidates, structure=np.ones((3, 3), dtype=np.uint8))
+    lakes = np.zeros_like(land, dtype=bool)
+    features = []
+    for component_id in range(1, count + 1):
+        cells = labels == component_id
+        area = int(cells.sum())
+        if area < min_area:
+            continue
+        lakes |= cells
+        zz, xx = np.nonzero(cells)
+        features.append({
+            "id": f"LAKE-{len(features) + 1:02d}",
+            "area_blocks": area,
+            "centroid_xz": [float(xx.mean()), float(zz.mean())],
+            "max_fill_depth": float(depression[cells].max()),
+        })
+    return lakes, features, depression
+
+
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                  threshold: int, major_threshold: int):
     h,w=acc.shape
@@ -181,20 +210,7 @@ def main():
     river_radius=np.where(nearest_acc>=args.major_threshold,2.0,
                           np.where(nearest_acc>=8000,1.0,0.0))
     river_mask=land & (stream_distance<=river_radius)
-    depression=np.maximum(filled-height,0)
-    lake_candidates=land & (depression>=2.5)
-    lake_labels,count=label(lake_candidates,structure=np.ones((3,3),dtype=np.uint8))
-    lakes=np.zeros_like(land)
-    lake_features=[]
-    for k in range(1,count+1):
-        cells=lake_labels==k
-        area=int(cells.sum())
-        if area<24: continue
-        lakes|=cells
-        zz,xx=np.nonzero(cells)
-        lake_features.append({"id":f"LAKE-{len(lake_features)+1:02d}","area_blocks":area,
-                              "centroid_xz":[float(xx.mean()),float(zz.mean())],
-                              "max_fill_depth":float(depression[cells].max())})
+    lakes,lake_features,depression=extract_lakes(filled,height,land)
     river_mask &= ~lakes
     region_ids,weights,covered=region_map(atlas,land)
     # Elevation/shore modifiers preserve regional identity while introducing
