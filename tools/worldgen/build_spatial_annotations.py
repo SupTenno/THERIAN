@@ -9,7 +9,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 try:
     from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
-    from raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive
+    from raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint
 from scipy.special import expit
 
 SIZE=1200
