@@ -579,45 +579,46 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     try:
         temp_info = os.fstat(fd)
         temp_identity = (temp_info.st_dev, temp_info.st_ino)
-        os.close(fd)
+        temp_stream = os.fdopen(fd, "w+b")
         fd = -1
-        with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for directory_path, relative in directories:
-                verify_source_directories(relative)
-                metadata = _metadata(directory_path)
-                entry = zipfile.ZipInfo(relative + "/")
-                entry.create_system = 3
-                entry.external_attr = (stat.S_IFDIR | metadata["mode"]) << 16
-                archive.writestr(entry, b"")
-                manifest["directories"].append({"path": relative, **metadata})
-            for file_path, relative in files:
-                verify_source_directories(relative)
-                source_stream, opened_info = _open_source_file(file_path)
-                with source_stream:
-                    metadata = _source_metadata(opened_info)
-                    entry = zipfile.ZipInfo(relative)
+        with temp_stream:
+            with zipfile.ZipFile(temp_stream, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+                for directory_path, relative in directories:
+                    verify_source_directories(relative)
+                    metadata = _metadata(directory_path)
+                    entry = zipfile.ZipInfo(relative + "/")
                     entry.create_system = 3
-                    entry.compress_type = zipfile.ZIP_DEFLATED
-                    entry.file_size = opened_info.st_size
-                    entry.external_attr = (stat.S_IFREG | metadata["mode"]) << 16
-                    with archive.open(entry, "w") as archive_stream:
-                        size, digest = _hash_stream(source_stream, archive_stream)
-                    final_info = os.fstat(source_stream.fileno())
-                    stable_before = (
-                        opened_info.st_dev, opened_info.st_ino, opened_info.st_size,
-                        opened_info.st_mtime_ns, opened_info.st_ctime_ns,
-                    )
-                    stable_after = (
-                        final_info.st_dev, final_info.st_ino, final_info.st_size,
-                        final_info.st_mtime_ns, final_info.st_ctime_ns,
-                    )
-                    if stable_before != stable_after or size != opened_info.st_size:
-                        raise BackupError(f"Исходный файл изменился во время резервного копирования: {relative}")
-                manifest["files"].append({"path": relative, "size": size, "sha256": digest, **metadata})
-            archive.writestr(
-                MANIFEST_NAME,
-                json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-            )
+                    entry.external_attr = (stat.S_IFDIR | metadata["mode"]) << 16
+                    archive.writestr(entry, b"")
+                    manifest["directories"].append({"path": relative, **metadata})
+                for file_path, relative in files:
+                    verify_source_directories(relative)
+                    source_stream, opened_info = _open_source_file(file_path)
+                    with source_stream:
+                        metadata = _source_metadata(opened_info)
+                        entry = zipfile.ZipInfo(relative)
+                        entry.create_system = 3
+                        entry.compress_type = zipfile.ZIP_DEFLATED
+                        entry.file_size = opened_info.st_size
+                        entry.external_attr = (stat.S_IFREG | metadata["mode"]) << 16
+                        with archive.open(entry, "w") as archive_stream:
+                            size, digest = _hash_stream(source_stream, archive_stream)
+                        final_info = os.fstat(source_stream.fileno())
+                        stable_before = (
+                            opened_info.st_dev, opened_info.st_ino, opened_info.st_size,
+                            opened_info.st_mtime_ns, opened_info.st_ctime_ns,
+                        )
+                        stable_after = (
+                            final_info.st_dev, final_info.st_ino, final_info.st_size,
+                            final_info.st_mtime_ns, final_info.st_ctime_ns,
+                        )
+                        if stable_before != stable_after or size != opened_info.st_size:
+                            raise BackupError(f"Исходный файл изменился во время резервного копирования: {relative}")
+                    manifest["files"].append({"path": relative, "size": size, "sha256": digest, **metadata})
+                archive.writestr(
+                    MANIFEST_NAME,
+                    json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                )
         # Verify the same temporary file that mkstemp created. A path swap
         # during verification must never be accepted for publication.
         _verify_temporary_archive_identity(temp_path, temp_identity)
