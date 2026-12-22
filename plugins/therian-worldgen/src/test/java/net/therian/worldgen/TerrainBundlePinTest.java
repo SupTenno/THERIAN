@@ -254,6 +254,39 @@ class TerrainBundlePinTest {
         assertTrue(Files.notExists(actualWorld.resolve("therian-worldgen.bundle.sha256")));
     }
 
+    @Test
+    void rejectsSymbolicLinkWorldFolder() throws Exception {
+        Path target = Files.createDirectory(directory.resolve("real-world"));
+        Path link = directory.resolve("linked-world");
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(link, digest("bundle-v1")));
+        assertTrue(Files.notExists(target.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
+    void rejectsSymbolicLinkPinForExistingWorld() throws Exception {
+        Path target = directory.resolve("external-pin.txt");
+        Files.writeString(target, java.util.HexFormat.of().formatHex(digest("bundle-v1")) + "\n",
+                StandardCharsets.US_ASCII);
+        Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+        try {
+            Files.createSymbolicLink(pin, target);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+    }
+
     private static final class StubDirectoryAttributes implements BasicFileAttributes {
         private final Object key;
         private final FileTime creationTime;
