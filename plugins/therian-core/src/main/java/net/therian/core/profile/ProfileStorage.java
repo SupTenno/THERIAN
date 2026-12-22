@@ -214,11 +214,16 @@ public final class ProfileStorage implements ProfileRepository {
     }
 
     private void validateDirectory(boolean create) throws IOException {
+        boolean directoryExisted = Files.exists(directory, LinkOption.NOFOLLOW_LINKS);
         if (create) Files.createDirectories(directory);
         if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) return;
         if (Files.isSymbolicLink(directory)
                 || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Profile storage directory must be a non-symlink directory: " + directory);
+        }
+        if (create && !directoryExisted && directory.getParent() != null) {
+            // Persist the parent entry for a lazily created profile directory.
+            forceDirectory(directory.getParent());
         }
     }
 
