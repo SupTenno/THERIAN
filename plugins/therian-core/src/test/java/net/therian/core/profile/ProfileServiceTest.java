@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -44,6 +45,36 @@ class ProfileServiceTest {
             } finally {
                 restoredService.close();
             }
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void serviceLoadMigratesLegacyProfileBeforePublishingReadyState() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Path legacyFile = directory.resolve(playerId + ".properties");
+        Files.writeString(legacyFile, "schema=1\\n"
+                + "uuid=" + playerId + "\\n"
+                + "name=LegacyPlayer\\n"
+                + "level=2\\n"
+                + "experience=75\\n"
+                + "strength=6\\n"
+                + "vitality=7\\n"
+                + "agility=8\\n"
+                + "intelligence=9\\n");
+
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            PlayerProfile loaded = service.load(playerId, "ReturningPlayer").join();
+
+            assertEquals(2, loaded.level());
+            assertEquals(75, loaded.experience());
+            assertEquals(ProfileState.READY, service.state(playerId));
+            assertTrue(Files.readString(legacyFile).contains("schema=2"),
+                    "The service must persist the migrated format before publishing the profile");
+            assertTrue(Files.readString(legacyFile).contains("weapon_mastery="));
         } finally {
             service.close();
         }
