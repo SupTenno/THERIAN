@@ -215,3 +215,42 @@ GitHub compare показал:
 5. Только после успешных разрешений зависимостей сгенерировать и проверить Gradle lockfiles и dependency verification metadata; отдельно закрепить Python transitive dependencies и hashes.
 
 Ни один из перечисленных PR не объединён этим обновлением. `main` и чужие ветки не изменялись.
+
+## 9. Core и WorldGen: проверка переносимости — 22.12.2026
+
+### 9.1. Core: PR #173 нельзя переносить целиком
+
+Сравнение фактических файлов `build/platform-unified-wrapper-v3` и `integration/core-worldgen-staging` показало, что это не две одинаковые реализации Core.
+
+| Область | Unified platform (#170) | Core/WorldGen staging (#173) | Решение |
+|---|---|---|---|
+| ProfileService | Содержит `readPersisted`, `saveAndReconcile`, обработку отказа постановки задач и более полный shutdown path | Есть load/snapshot/learnSkill/unload, но отсутствуют `readPersisted` и reconciliation helper | Сохранить unified ProfileService; переносить только нужные новые доменные изменения |
+| Training transactions | Есть `TrainingTransactionService`, `TrainingTransactionJournal`, `TrainingTransactionCoordinator`, ownership/recovery flow | Эти классы отсутствуют в изменённых файлах и не подключены в `TherianPlugin` | Не принимать scroll/mentor flow без durable transaction journal |
+| Skill scroll | Резервирование инвентаря, durable PREPARED/RESERVED состояния, reconciliation через чтение persisted profile, recovery-required блокировка | In-memory pending set, удаление предмета, затем `learnSkill`; при ошибке — возврат предмета | Старый flow не переносить: неоднозначный результат записи может вернуть расходник при уже сохранённом навыке; после рестарта нет журнала для разрешения такого исхода |
+| ProfileStorage | Schema v2, backup handling, path validation, NOFOLLOW checks и `StoragePathLocks` | Schema v2 и backup handling есть, но в файле нет `StoragePathLocks` и проверок `NOFOLLOW_LINKS` | Сохранить безопасную реализацию unified; отдельно сравнить тесты миграции/backup |
+| Plugin lifecycle | Проверяет command/config paths до регистрации, поднимает profile и transaction services, корректно завершает оба executor | Создаёт только ProfileService; transaction service отсутствует | Сохранять unified lifecycle и порядок shutdown |
+
+Ключевой источник риска — старый `SkillScrollListener` в #173: он удаляет свиток до асинхронного сохранения навыка и при ошибке возвращает свиток. Если запись профиля фактически успела попасть на диск, но операция сообщила об ошибке, компенсация может создать одновременно сохранённый навык и возвращённый свиток. В unified линии этот класс операций проходит через durable journal и сверку фактически сохранённого профиля.
+
+В #173 есть полезные изменения ProfileService и тесты его lifecycle, но их нельзя считать заменой транзакционного протокола. Перед интеграцией нужно перенести только отсутствующие доменные функции в unified Core, сохранив journal/coordinator и добавить regression tests для всех источников обучения: mentor, scroll и иные будущие расходники.
+
+### 9.2. WorldGen: совместить создание каталога и повторную проверку pin
+
+В WorldGen найдены две взаимодополняющие реализации:
+
+- PR #164, являющийся base для #173, добавляет `TerrainBundlePathSafety.createDirectChildDirectory`. Helper проверяет символические ссылки, проверяет identity родительского каталога до и после создания и вызывается в `getDefaultWorldGenerator`. Для него есть unit tests.
+- Unified platform (#170) переносит проверку пути в `TerrainBundlePin.resolveWorldFolder` и выполняет `pinWorld` из генератора. `TherianChunkGenerator` перепроверяет identity каталога мира при генерации, чтобы обнаружить замену папки после первоначального pin.
+
+При этом unified `getDefaultWorldGenerator` вызывает `resolveWorldFolder`, но не вызывает явное создание каталога; сам `TerrainBundlePin.verifyOrCreate` требует уже существующую папку. Вызов pin происходит позже из генератора. Это не доказывает runtime-дефект: Paper может создать каталог до первого вызова генерации. Но это отличие от #164, и его нельзя оставлять без проверки на реальном Paper 1.21.11.
+
+Решение для переноса:
+1. Сохранить unified per-world pin и повторную проверку identity при генерации.
+2. Проверить жизненный цикл каталога в реальном Paper: момент вызова `getDefaultWorldGenerator`, создание world folder и первый `generateNoise`.
+3. Если Paper не гарантирует каталог к первому вызову генератора, перенести проверенный direct-child helper из #164 в unified `TerrainBundlePathSafety`, не ослабляя текущие traversal/symlink проверки.
+4. Добавить runtime acceptance для нового мира, существующего unpinned мира с region data, замены каталога между генерацией чанков и повторного запуска сервера.
+
+### 9.3. Итог переносимости
+
+- **Core:** основой оставить unified platform; из #173 не переносить ProfileService/ProfileStorage/scroll listener целиком. Изменения должны быть точечными и проходить через транзакционный coordinator.
+- **WorldGen:** основой оставить unified pin replacement guard; из #164/#173 перенести и согласовать безопасное создание прямого дочернего каталога после проверки runtime lifecycle.
+- **Текущий статус:** это статический аудит кода и тестовых сценариев. Никакие unit tests или Paper runtime acceptance для этих новых сравнений не запускались из-за runner allocation blocker.
