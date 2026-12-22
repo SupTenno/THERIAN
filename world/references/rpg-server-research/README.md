@@ -141,3 +141,5 @@
 - `34-natural-resources-and-vegetation-export-audit.md` — аудит отсутствующих ore/deposit layers, региональной вероятности деревьев, species mapping, пересечений крон и biome quart export.
 
 - `35-resource-stock-and-harvesting-contract.md` — будущий контракт ResourceOccurrence/Stock/HarvestOperation/ResourceLot, единиц запасов, атомарности добычи и regeneration.
+
+- `36-world-export-target-compatibility-audit.md` — проверка Java 26.3 exporter против production target Paper 1.21.11/Java 21, горизонтальной и вертикальной адресации и требований к readback.
