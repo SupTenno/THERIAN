@@ -266,6 +266,21 @@ class ProfileStorageTest {
     }
 
     @Test
+    void rejectsSymbolicLinkInParentDirectoryOfStorageDirectory() throws IOException {
+        Path realParent = directory.resolve("real-parent");
+        Files.createDirectories(realParent.resolve("players"));
+        Path linkedParent = directory.resolve("linked-parent");
+        createSymbolicLinkOrSkip(linkedParent, realParent);
+
+        ProfileStorage storage = new ProfileStorage(linkedParent.resolve("players"));
+        UUID playerId = UUID.randomUUID();
+
+        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+        assertThrows(IOException.class,
+                () -> storage.save(PlayerProfile.create(playerId, "Adventurer")));
+    }
+
+    @Test
     void rejectsSymbolicLinkStorageDirectory() throws IOException {
         Path realDirectory = directory.resolve("real");
         Files.createDirectories(realDirectory);
