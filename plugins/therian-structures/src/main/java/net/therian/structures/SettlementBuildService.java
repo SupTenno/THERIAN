@@ -223,20 +223,24 @@ final class SettlementBuildService {
     }
 
     private void validateBuildingTerrain(World world, Building building) {
-        int minX = building.x - (building.width - 1) / 2;
-        int minZ = building.z - (building.length - 1) / 2;
-        for (int x = minX; x < minX + building.width; x++) {
-            for (int z = minZ; z < minZ + building.length; z++) {
-                int actualY = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
+        long minX = (long) building.x - (building.width - 1L) / 2L;
+        long minZ = (long) building.z - (building.length - 1L) / 2L;
+        long endX = minX + building.width;
+        long endZ = minZ + building.length;
+        for (long x = minX; x < endX; x++) {
+            for (long z = minZ; z < endZ; z++) {
+                int blockX = (int) x;
+                int blockZ = (int) z;
+                int actualY = world.getHighestBlockYAt(blockX, blockZ, HeightMap.WORLD_SURFACE);
                 if (actualY != building.y) {
                     throw new IllegalArgumentException("Рельеф мира не совпадает с планом под "
-                            + building.schematicId + " в " + x + "," + z
+                            + building.schematicId + " в " + blockX + "," + blockZ
                             + ": ожидалась поверхность Y=" + building.y + ", получена Y=" + actualY + ".");
                 }
-                Material ground = world.getBlockAt(x, building.y, z).getType();
+                Material ground = world.getBlockAt(blockX, building.y, blockZ).getType();
                 if (!ground.isSolid() || ground == Material.WATER) {
                     throw new IllegalArgumentException("Под основанием " + building.schematicId
-                            + " отсутствует твёрдая сухая опора в " + x + "," + z + ".");
+                            + " отсутствует твёрдая сухая опора в " + blockX + "," + blockZ + ".");
                 }
             }
         }
@@ -259,10 +263,12 @@ final class SettlementBuildService {
     private void validateRoads(World world, SettlementPlan plan) {
         Set<String> footprint = new LinkedHashSet<>();
         for (Building building : plan.buildings) {
-            int minX = building.x - (building.width - 1) / 2;
-            int minZ = building.z - (building.length - 1) / 2;
-            for (int x = minX; x < minX + building.width; x++) {
-                for (int z = minZ; z < minZ + building.length; z++) footprint.add(key(x, z));
+            long minX = (long) building.x - (building.width - 1L) / 2L;
+            long minZ = (long) building.z - (building.length - 1L) / 2L;
+            long endX = minX + building.width;
+            long endZ = minZ + building.length;
+            for (long x = minX; x < endX; x++) {
+                for (long z = minZ; z < endZ; z++) footprint.add(key((int) x, (int) z));
             }
         }
         WorldBorder border = world.getWorldBorder();
