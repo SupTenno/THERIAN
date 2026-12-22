@@ -52,6 +52,17 @@ py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep
 - отклоняет архивы с путями, совпадающими без учёта регистра, чтобы не допустить коллизий при восстановлении на Windows;
 - переименовывает staging в итоговый каталог только после успешной проверки.
 
+## Ротация резервных копий
+
+Команда работает в режиме предварительного просмотра, если не указан `--apply`:
+
+```bash
+python ops/backup/therian_backup.py prune --directory /srv/backups --keep 7
+python ops/backup/therian_backup.py prune --directory /srv/backups --keep 7 --apply
+```
+
+Она учитывает только ZIP-архивы с корректным manifest, ZIP CRC и SHA-256. Повреждённые архивы и symlink пропускаются. `--keep` не может быть меньше 1. Перед использованием `--apply` проверьте список `would_remove` в dry-run.
+
 ## Тесты
 
 ```bash
