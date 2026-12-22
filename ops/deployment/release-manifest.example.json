@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "release_id": "YYYY-MM-DD_NNN",
+  "created_utc": "YYYY-MM-DDTHH:MM:SSZ",
+  "source": {
+    "repository": "SupTenno/THERIAN",
+    "commit": "FULL_GIT_COMMIT_SHA"
+  },
+  "runtime": {
+    "minecraft": "1.21.11",
+    "paper_build": "EXACT_PAPER_BUILD",
+    "java": "21"
+  },
+  "artifacts": [
+    {
+      "name": "paper.jar",
+      "version": "EXACT_BUILD",
+      "sha256": "64_LOWERCASE_HEX_CHARACTERS"
+    }
+  ],
+  "plugins": [],
+  "resource_pack": null,
+  "config_changes": [],
+  "data_migrations": [],
+  "rollback": {
+    "previous_release_id": "PREVIOUS_RELEASE_ID",
+    "requires_data_restore": false,
+    "notes": "State whether the previous release can read data written by this release."
+  }
+}
