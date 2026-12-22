@@ -199,8 +199,8 @@ class TherianChunkGeneratorTest {
                     for (int iteration = 0; iteration < 500; iteration++) {
                         assertEquals(52, generator.getBaseHeight(worldInfo, random, 0, 0, HeightMap.OCEAN_FLOOR));
                         assertEquals(63, generator.getBaseHeight(worldInfo, random, 0, 0, HeightMap.WORLD_SURFACE));
-                        assertEquals(82, generator.getBaseHeight(null, random, 5, 5, HeightMap.WORLD_SURFACE));
-                        assertEquals(88, generator.getBaseHeight(null, random, 6, 5, HeightMap.MOTION_BLOCKING));
+                        assertEquals(82, generator.getBaseHeight(testWorldInfo(-64, 320), random, 5, 5, HeightMap.WORLD_SURFACE));
+                        assertEquals(88, generator.getBaseHeight(testWorldInfo(-64, 320), random, 6, 5, HeightMap.MOTION_BLOCKING));
                         assertEquals(Biome.OCEAN, biomes.getBiome(null, 0, 53, 0));
                         assertEquals(Biome.TAIGA, biomes.getBiome(null, 5, 83, 5));
                     }
@@ -220,24 +220,24 @@ class TherianChunkGeneratorTest {
 
         // At the noise stage, stone ends one block below the future terrain surface.
         // Ocean-floor maps exclude fluid; surface and motion-blocking maps include it.
-        assertEquals(52, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR));
-        assertEquals(52, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR_WG));
-        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE));
-        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE_WG));
-        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.MOTION_BLOCKING));
-        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES));
+        assertEquals(52, generator.getBaseHeight(testWorldInfo(-64, 320), random, 0, 0, HeightMap.OCEAN_FLOOR));
+        assertEquals(52, generator.getBaseHeight(testWorldInfo(-64, 320), random, 0, 0, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(63, generator.getBaseHeight(testWorldInfo(-64, 320), random, 0, 0, HeightMap.WORLD_SURFACE));
+        assertEquals(63, generator.getBaseHeight(testWorldInfo(-64, 320), random, 0, 0, HeightMap.WORLD_SURFACE_WG));
+        assertEquals(63, generator.getBaseHeight(testWorldInfo(-64, 320), random, 0, 0, HeightMap.MOTION_BLOCKING));
+        assertEquals(63, generator.getBaseHeight(testWorldInfo(-64, 320), random, 0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES));
 
         // Dry land has stone up to groundY - 1 during noise generation.
         for (HeightMap map : HeightMap.values()) {
-            assertEquals(82, generator.getBaseHeight(null, random, 5, 5, map));
+            assertEquals(82, generator.getBaseHeight(testWorldInfo(-64, 320), random, 5, 5, map));
         }
 
         // Freshwater is represented as water over land: ocean-floor maps use
         // the noise-stage stone bed, while other maps include the water surface.
-        assertEquals(82, generator.getBaseHeight(null, random, 6, 5, HeightMap.OCEAN_FLOOR));
-        assertEquals(88, generator.getBaseHeight(null, random, 6, 5, HeightMap.WORLD_SURFACE));
-        assertEquals(82, generator.getBaseHeight(null, random, 7, 5, HeightMap.OCEAN_FLOOR_WG));
-        assertEquals(87, generator.getBaseHeight(null, random, 7, 5, HeightMap.MOTION_BLOCKING));
+        assertEquals(82, generator.getBaseHeight(testWorldInfo(-64, 320), random, 6, 5, HeightMap.OCEAN_FLOOR));
+        assertEquals(88, generator.getBaseHeight(testWorldInfo(-64, 320), random, 6, 5, HeightMap.WORLD_SURFACE));
+        assertEquals(82, generator.getBaseHeight(testWorldInfo(-64, 320), random, 7, 5, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(87, generator.getBaseHeight(testWorldInfo(-64, 320), random, 7, 5, HeightMap.MOTION_BLOCKING));
     }
 
     private Path writeTerrainBundle() throws IOException {
