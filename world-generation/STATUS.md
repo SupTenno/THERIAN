@@ -22,6 +22,12 @@ beach и freshwater river. `BIOME_COUNT=9` соответствует Java-ма�
 В focused harness проверены успешная прямоугольная карта и три отказа:
 пустое покрытие, отсутствующий регион, некорректный sigma — все прошли.
 
+Региональные helper-функции дополнительно требуют boolean dtype для land mask.
+Без этого инверсия `~land` на uint8-маске превращалась бы в числовые индексы,
+а не в логическую маску океана. Добавлены проверки типов в normalize/blend/map
+и assertions для невалидного типа. Focused harness повторно прошёл: интеграция,
+отрицательные случаи и boolean dtype validation — **PASS**.
+
 ## Проверка соответствия биомов суше и океану
 
 На стыке exporter и Paper обнаружен ещё один пробел в проверке bundle:
@@ -38,7 +44,7 @@ beach и freshwater river. `BIOME_COUNT=9` соответствует Java-ма�
 Добавлены два Python regression tests и два Java tests для обеих сторон
 несоответствия. Обновлён тестовый fixture экспортёра: океанские клетки
 теперь явно имеют код 0, как и production natural-layer output. Сейчас:
-`test_natural_layers.py` — 21 уникальный тест;
+`test_natural_layers.py` — 22 уникальных теста;
 `test_terrain_bundle.py` — 32 уникальных теста;
 `WorldGenDataTest.java` — 14 JUnit-тестов.
 
