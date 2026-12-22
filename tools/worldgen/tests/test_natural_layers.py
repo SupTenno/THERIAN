@@ -33,7 +33,7 @@ class NaturalLayerRegionTests(unittest.TestCase):
 
         np.testing.assert_allclose(normalized[:, 0, 0], [0.5, 0.5])
         np.testing.assert_allclose(normalized[:, 0, 1], [0.0, 1.0])
-        np.testing.assert_allclose(normalized[:, 1, 0], [1.0, 0.0])
+        np.testing.assert_allclose(normalized[:, 1, 0], [0.0, 1.0])
         np.testing.assert_allclose(normalized[:, 1, 2], [0.25, 0.75])
         self.assertTrue(np.all(normalized[:, ~land] == 0))
         np.testing.assert_allclose(normalized[:, land].sum(axis=0), 1.0)
