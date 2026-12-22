@@ -18,7 +18,8 @@ public enum WeaponFamily {
         if (material == Material.BOW) return BOW;
         if (material == Material.CROSSBOW) return CROSSBOW;
         if (material == Material.TRIDENT) return TRIDENT;
-        if (name.endsWith("_ROD")) return STAFF;
+        // Fishing rods and utility rods are not combat staves.
+        // Custom staves need an explicit PDC weapon-family marker.
         return null;
     }
 }
