@@ -82,7 +82,7 @@ def load_canonical_terrain_cells(
                     flood_risk=bool(flood_risk_mask[z, x]),
                     buildable=bool(flags & FLAG_LAND) and not water,
                     water_surface_height=(
-                        sea_level + int(encoded["water"][z, x]) if water else None
+                        sea_level + int(encoded["water"][z, x]) if water or bool(flags & FLAG_RIVER) else None
                     ),
                 )
     return result
