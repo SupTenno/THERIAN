@@ -4,13 +4,12 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.Callable;
 
 /**
  * Asynchronous boundary for the file-backed training journal.
@@ -71,31 +70,27 @@ public final class TrainingTransactionService implements AutoCloseable {
     }
 
     private <T> CompletableFuture<T> submit(Callable<T> operation) {
+        CompletableFuture<T> future = new CompletableFuture<>();
+        PendingTask<T> task = new PendingTask<>(operation, future);
         synchronized (lifecycleLock) {
-            if (closing) return failed(new IllegalStateException("Training transaction service is shutting down"));
+            if (closing) {
+                future.completeExceptionally(
+                        new IllegalStateException("Training transaction service is shutting down"));
+                return future;
+            }
             try {
-                return CompletableFuture.supplyAsync(() -> {
-                    try {
-                        return operation.call();
-                    } catch (Exception exception) {
-                        throw new java.util.concurrent.CompletionException(exception);
-                    }
-                }, executor);
+                executor.execute(task);
             } catch (RejectedExecutionException exception) {
-                return failed(exception);
+                future.completeExceptionally(exception);
             }
         }
-    }
-
-    private static <T> CompletableFuture<T> failed(Throwable exception) {
-        CompletableFuture<T> future = new CompletableFuture<>();
-        future.completeExceptionally(exception);
         return future;
     }
 
     /**
      * Stops accepting operations and waits for every accepted journal task.
-     * On timeout, queued tasks are cancelled and the failure is surfaced.
+     * If the timeout expires, queued tasks are completed exceptionally rather
+     * than being silently removed with permanently incomplete futures.
      */
     @Override
     public void close() {
@@ -105,13 +100,47 @@ public final class TrainingTransactionService implements AutoCloseable {
         }
         try {
             if (!executor.awaitTermination(shutdownTimeout.toNanos(), TimeUnit.NANOSECONDS)) {
-                executor.shutdownNow();
+                rejectQueued(executor.shutdownNow(),
+                        new RejectedExecutionException("Training journal shutdown timed out"));
                 throw new IllegalStateException("Training journal executor did not stop before timeout");
             }
         } catch (InterruptedException exception) {
-            executor.shutdownNow();
+            rejectQueued(executor.shutdownNow(),
+                    new RejectedExecutionException("Training journal shutdown was interrupted", exception));
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while stopping training journal executor", exception);
+        }
+    }
+
+    private static void rejectQueued(List<Runnable> tasks, RejectedExecutionException reason) {
+        for (Runnable task : tasks) {
+            if (task instanceof PendingTask<?> pending) {
+                pending.reject(reason);
+            }
+        }
+    }
+
+    private static final class PendingTask<T> implements Runnable {
+        private final Callable<T> operation;
+        private final CompletableFuture<T> future;
+
+        private PendingTask(Callable<T> operation, CompletableFuture<T> future) {
+            this.operation = operation;
+            this.future = future;
+        }
+
+        @Override
+        public void run() {
+            if (future.isDone()) return;
+            try {
+                future.complete(operation.call());
+            } catch (Throwable exception) {
+                future.completeExceptionally(exception);
+            }
+        }
+
+        private void reject(RejectedExecutionException exception) {
+            future.completeExceptionally(exception);
         }
     }
 }
