@@ -136,7 +136,7 @@ def make_build(spec):
     elif kind=="chapel":
         b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
         b.set(cx,2,2,"minecraft:candle[candles=3,lit=true,waterlogged=false]")
-        b.set(cx,wall_top,cz,"minecraft:bell[attachment=floor,facing=north,powered=false]")
+        b.set(cx,2,cz,"minecraft:bell[attachment=floor,facing=north,powered=false]")
     elif kind=="townhall":
         b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
         b.set(2,2,2,"minecraft:bookshelf")
