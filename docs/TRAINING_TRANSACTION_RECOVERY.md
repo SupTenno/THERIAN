@@ -61,6 +61,7 @@ The record stores the encoded snapshot strings. The Paper adapter now captures s
 | `PREPARED` | Durable intent written; inventory has not yet been mutated by the transaction. |
 | `RESERVED` | Resource removal was confirmed and the post-reservation snapshot was recorded. |
 | `PROFILE_COMMITTED` | The profile contains the learned skill and its save completed successfully. |
+| `REFUND_PENDING` | The profile is verified not to contain the skill; restore the exact before-snapshot only while the current slots still match the after-snapshot. |
 | `SETTLED` | Transaction is closed; no refund or further profile mutation is allowed. |
 | `RECOVERY_REQUIRED` | Inventory/profile evidence is ambiguous; automatic mutation is prohibited. |
 | `ABORTED` | The resource was not reserved and no skill was learned. |
@@ -71,7 +72,10 @@ Allowed transitions:
 - `PREPARED -> ABORTED`
 - `PREPARED -> RECOVERY_REQUIRED`
 - `RESERVED -> PROFILE_COMMITTED`
+- `RESERVED -> REFUND_PENDING`
 - `RESERVED -> RECOVERY_REQUIRED`
+- `REFUND_PENDING -> ABORTED`
+- `REFUND_PENDING -> RECOVERY_REQUIRED`
 - `PROFILE_COMMITTED -> SETTLED`
 
 A save error alone is not enough to authorize a refund. First determine whether the profile actually contains the skill. If the result is uncertain, preserve the journal and move to `RECOVERY_REQUIRED`.
@@ -88,7 +92,7 @@ When the player next joins, before allowing another training attempt:
 4. If it exactly matches the post-reservation snapshot, treat the resource as reserved and inspect the persisted profile.
 5. If it matches neither snapshot, do not guess. Mark `RECOVERY_REQUIRED` and retain the evidence for administrator reconciliation.
 6. If the profile already contains the skill, advance to `PROFILE_COMMITTED` and then `SETTLED`; never refund.
-7. If the profile does not contain the skill and the reservation is confirmed, keep the transaction recoverable until a refund is durably acknowledged. Do not delete the journal merely because a refund callback was scheduled.
+7. If the profile does not contain the skill and the reservation is confirmed, move to `REFUND_PENDING`. Restore the before-snapshot only if the affected slots still match the after-snapshot; then persist `ABORTED`. If the slots already match the before-snapshot on a later recovery pass, the refund happened before a crash and the transaction can be marked `ABORTED`. If neither snapshot matches, move to `RECOVERY_REQUIRED`.
 
 The comparison is intentionally limited to affected inventory slots so unrelated inventory changes do not invalidate the whole inventory. If another plugin changes those slots before reconciliation, the result is ambiguous and must fail closed.
 
@@ -104,7 +108,7 @@ The comparison is intentionally limited to affected inventory slots so unrelated
 - No async callback may access Bukkit objects directly.
 - Profile learning needs an idempotent operation for recovery (for example, one that reports `ADDED` or `ALREADY_LEARNED` without adding the skill twice).
 
-The inventory and profile are not a shared transactional database. A refund that is only an in-memory callback cannot be exactly-once across a process crash. Until durable, idempotent refund delivery is implemented, ambiguous cases must remain `RECOVERY_REQUIRED`; do not silently mint a second resource or discard evidence.
+The inventory and profile are not a shared transactional database. The before/after slot comparison plus `REFUND_PENDING` is the planned idempotency boundary: restoring the exact before-snapshot is safe only when the current affected slots still equal the recorded after-snapshot. If they already equal before, the restore has already happened. Any other state must remain `RECOVERY_REQUIRED`; do not silently mint a second resource or discard evidence.
 
 ## 7. Acceptance tests before live integration is considered complete
 
