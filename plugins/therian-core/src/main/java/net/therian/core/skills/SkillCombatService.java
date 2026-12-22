@@ -31,6 +31,7 @@ public final class SkillCombatService implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<String, Long> cooldowns = new HashMap<>();
+    private final SkillCastGate pendingCasts = new SkillCastGate();
     private final Map<UUID, Wolf> activeSummons = new HashMap<>();
 
     public SkillCombatService(Plugin plugin, ProfileService profiles, EquipmentService equipment) {
@@ -60,19 +61,29 @@ public final class SkillCombatService implements Listener {
         }
 
         UUID playerId = player.getUniqueId();
+        Object requestToken = pendingCasts.begin(key);
+        if (requestToken == null) return;
+
         profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
             try {
                 scheduler.runTask(plugin, () -> {
-                    Player online = Bukkit.getPlayer(playerId);
-                    if (online == null || online != player) return;
-                    if (error != null || profile == null || !profile.learnedSkills().contains(skill.id())) {
-                        online.sendMessage(Component.text("Вы ещё не изучили это умение."));
-                        if (error != null) logger.warning("Could not read profile before skill cast: " + error.getMessage());
-                        return;
+                    try {
+                        Player online = Bukkit.getPlayer(playerId);
+                        if (online == null || online != player) return;
+                        if (error != null || profile == null || !profile.learnedSkills().contains(skill.id())) {
+                            online.sendMessage(Component.text("Вы ещё не изучили это умение."));
+                            if (error != null) {
+                                logger.warning("Could not read profile before skill cast: " + error.getMessage());
+                            }
+                            return;
+                        }
+                        execute(online, skill, profile);
+                    } finally {
+                        pendingCasts.complete(key, requestToken);
                     }
-                    execute(online, skill, profile);
                 });
             } catch (RuntimeException exception) {
+                pendingCasts.complete(key, requestToken);
                 logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
             }
         });
@@ -83,6 +94,7 @@ public final class SkillCombatService implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+        pendingCasts.removePlayer(playerId);
         removeSummon(playerId);
     }
 
@@ -92,6 +104,7 @@ public final class SkillCombatService implements Listener {
             removeSummon(playerId);
         }
         cooldowns.clear();
+        pendingCasts.clear();
     }
 
     private void removeSummon(UUID playerId) {
