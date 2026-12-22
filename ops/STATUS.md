@@ -11,6 +11,7 @@
 - [x] Реализованы offline backup, manifest schema v2, потоковые verify/restore, SHA-256 и ZIP CRC.
 - [x] Реализовано восстановление в новый staging-каталог с отказом от перезаписи существующего назначения.
 - [x] Добавлены проверки путей, symlink, специальных файлов, Windows-имён, case/Unicode collisions, malformed ZIP/manifest и несоответствия размера.
+- [x] POSIX metadata сохраняет только rwx-биты; setuid/setgid/sticky не попадают в manifest и не применяются при restore. Добавлены тесты отклонения и очистки special bits.
 - [x] Windows path validation additionally rejects control characters, `< > : " | ? *`, CONIN$/CONOUT$ and COM/LPT aliases with superscript digits; dedicated regression cases added.
 - [x] Добавлена совместимость с legacy manifest schema v1.
 - [x] Добавлены сохранение пустых каталогов, POSIX mode и mtime_ns.
