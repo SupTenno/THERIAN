@@ -20,6 +20,16 @@ class WeaponMasteryRulesTest {
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.damageMultiplier(101));
         assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.masteryFromHit(1, -1));
     }
+    @Test void damageScalingUsesMasteryMultiplier() {
+        assertEquals(9.0, WeaponMasteryRules.scaleDamage(8.0, 50), 0.000001);
+    }
+    @Test void damageScalingFallsBackToFiniteBaseWhenBonusWouldOverflow() {
+        assertEquals(Double.MAX_VALUE, WeaponMasteryRules.scaleDamage(Double.MAX_VALUE, 100));
+    }
+    @Test void damageScalingRejectsInvalidBaseDamage() {
+        assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.scaleDamage(0.0, 10));
+        assertThrows(IllegalArgumentException.class, () -> WeaponMasteryRules.scaleDamage(Double.NaN, 10));
+    }
     @Test void cancelledHitDoesNotAwardMastery() {
         assertFalse(WeaponMasteryRules.isSuccessfulHit(true, 4.0));
     }
