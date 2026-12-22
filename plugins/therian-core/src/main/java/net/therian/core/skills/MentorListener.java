@@ -213,21 +213,22 @@ public final class MentorListener implements Listener {
                         reservation.state.complete(saveError == null);
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
+                            boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
                             if (saveError != null) {
-                                refundEmeralds(current == player ? current : null, reservation.location);
+                                refundEmeralds(currentSession ? current : null, reservation.location);
                                 if (isSkillLearningRejected(saveError)) {
                                     logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
-                                    if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
+                                    if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
                                 } else {
                                     logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
-                                    if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                                    if (currentSession) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
                                 }
-                            } else if (current == player) {
+                            } else if (currentSession) {
                                 current.sendMessage(Component.text("Изучено умение: " + skillId));
                             }
                             reservations.remove(playerId, reservation);
                             pending.remove(playerId);
-                            if (current != null) current.closeInventory();
+                            if (currentSession) current.closeInventory();
                         });
                     });
         }));
