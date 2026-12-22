@@ -173,7 +173,9 @@ public final class ProfileService implements AutoCloseable {
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
-                    return storage.load(playerId, playerName);
+                    PlayerProfile persisted = storage.load(playerId, playerName);
+                    cache.put(playerId, persisted);
+                    return persisted;
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not verify persisted profile " + playerId, exception);
                 } finally {
