@@ -294,10 +294,21 @@ def _plugin_inventory_from_directory_descriptors(
             )
         return jars
     finally:
-        if plugins_fd >= 0:
-            os.close(plugins_fd)
-        if server_fd >= 0:
-            os.close(server_fd)
+        close_error: OSError | None = None
+        for descriptor in (plugins_fd, server_fd):
+            if descriptor < 0:
+                continue
+            try:
+                os.close(descriptor)
+            except OSError as exc:
+                if close_error is None:
+                    close_error = exc
+        # Attempt both closes exactly once. If inventory is already failing,
+        # preserve its primary exception instead of masking it with cleanup.
+        if close_error is not None and sys.exc_info()[0] is None:
+            raise DiagnosticsError(
+                f"Не удалось закрыть дескриптор каталога при инвентаризации plugins: {close_error}"
+            ) from close_error
 
 
 def collect_report(
