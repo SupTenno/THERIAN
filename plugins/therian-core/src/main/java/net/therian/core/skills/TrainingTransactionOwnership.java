@@ -9,9 +9,18 @@ final class TrainingTransactionOwnership {
     private final Set<UUID> pending = new HashSet<>();
     private final Set<UUID> recoveryBlocked = new HashSet<>();
     private final Set<UUID> recovering = new HashSet<>();
+    private boolean accepting = true;
+
+    synchronized void stopAccepting() {
+        accepting = false;
+    }
+
+    synchronized boolean isAccepting() {
+        return accepting;
+    }
 
     synchronized boolean claim(UUID playerId) {
-        return playerId != null && !recoveryBlocked.contains(playerId)
+        return accepting && playerId != null && !recoveryBlocked.contains(playerId)
                 && !recovering.contains(playerId) && pending.add(playerId);
     }
 
@@ -29,7 +38,7 @@ final class TrainingTransactionOwnership {
     }
 
     synchronized boolean beginRecovery(UUID playerId) {
-        if (playerId == null || pending.contains(playerId) || !recovering.add(playerId)) return false;
+        if (!accepting || playerId == null || pending.contains(playerId) || !recovering.add(playerId)) return false;
         recoveryBlocked.add(playerId);
         return true;
     }
