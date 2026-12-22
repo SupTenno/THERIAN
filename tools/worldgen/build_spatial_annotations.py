@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 try:
-    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest
+    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest, validate_runtime_versions
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
     from raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest
 from scipy.special import expit
@@ -167,6 +167,7 @@ def main():
                 generation_manifest,
                 {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas},
             ))
+            archive_errors.extend(validate_runtime_versions(generation_manifest))
         if archive_errors:
             raise ValueError("Invalid natural-layer NPZ: "+"; ".join(archive_errors))
         fingerprint_errors=validate_source_fingerprint(raster_metadata,source_heightmap_sha256)
