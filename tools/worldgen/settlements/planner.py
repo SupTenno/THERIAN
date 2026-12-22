@@ -95,9 +95,20 @@ def _route_to_public_square(
     route_found = False
     profile_missing = False
     outside_radius = False
-    for goal in _plaza_goals(center, start):
+    cx, cz = center
+    plaza_radius = 9
+    for goal in _plaza_goals(center, start, radius=plaza_radius):
+        # Keep the plaza interior and every unselected perimeter cell reserved.
+        # A road may enter only at the goal currently being attempted.
+        route_blocked = set(blocked_cells)
+        route_blocked.update(
+            (px, pz)
+            for px in range(cx - plaza_radius, cx + plaza_radius + 1)
+            for pz in range(cz - plaza_radius, cz + plaza_radius + 1)
+            if (px, pz) != goal
+        )
         route = find_road_route(
-            start, goal, terrain, blocked_cells=blocked_cells, rules=rules,
+            start, goal, terrain, blocked_cells=route_blocked, rules=rules,
         )
         if route is None:
             continue
@@ -105,7 +116,8 @@ def _route_to_public_square(
         if any(math.hypot(px - center[0], pz - center[1]) > site_radius for px, pz in route.points):
             outside_radius = True
             continue
-        if set(route.points) & blocked_cells:
+        # Do not trust a future router to honour blocked_cells.
+        if set(route.points) & route_blocked:
             continue
         profile = build_road_profile(route, terrain)
         if profile is None:
