@@ -180,6 +180,21 @@ class TrainingTransactionJournalTest {
                 snapshot(new byte[]{2}),
                 "malformed snapshot"
         ));
+
+        assertThrows(IllegalArgumentException.class, () -> new TrainingTransactionRecord(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "therian:shadow_bolt",
+                TrainingTransactionRecord.Source.MENTOR,
+                TrainingTransactionRecord.ResourceKind.EMERALD,
+                5,
+                100L,
+                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                TrainingTransactionState.PREPARED,
+                snapshot(new byte[]{1}),
+                snapshot(new byte[]{1}),
+                "no-op reservation"
+        ));
     }
 
     @Test
