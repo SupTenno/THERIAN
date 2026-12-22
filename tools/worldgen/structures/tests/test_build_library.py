@@ -88,7 +88,7 @@ class SchematicTests(unittest.TestCase):
     # The original fixture at the old stair start must remain intact.
     expected_fixture=(lib.AIR if spec[1]=="townhouse"
                       else "minecraft:bookshelf")
-    self.assertEqual(blocks.get((2,2,2)),expected_fixture,spec[0])
+    self.assertEqual(blocks.get((2,2,2),lib.AIR),expected_fixture,spec[0])
 
  def test_generated_manifest_sha256_matches_schematic_files(self):
   with tempfile.TemporaryDirectory() as directory:
