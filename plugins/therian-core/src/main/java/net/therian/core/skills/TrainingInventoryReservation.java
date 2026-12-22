@@ -16,16 +16,25 @@ import java.util.List;
 public final class TrainingInventoryReservation {
     private final TrainingInventorySnapshot before;
     private final TrainingInventorySnapshot after;
+    private final TrainingTransactionRecord.ResourceKind resourceKind;
+    private final int resourceAmount;
 
     private TrainingInventoryReservation(
             TrainingInventorySnapshot before,
-            TrainingInventorySnapshot after
+            TrainingInventorySnapshot after,
+            TrainingTransactionRecord.ResourceKind resourceKind,
+            int resourceAmount
     ) {
         if (before == null || after == null || !before.slots().equals(after.slots())) {
             throw new IllegalArgumentException("Before/after snapshots must cover the same slots");
         }
+        if (resourceKind == null || resourceAmount <= 0) {
+            throw new IllegalArgumentException("Resource kind and positive amount are required");
+        }
         this.before = before;
         this.after = after;
+        this.resourceKind = resourceKind;
+        this.resourceAmount = resourceAmount;
     }
 
     public static TrainingInventoryReservation emeralds(ItemStack[] storageContents, int amount) {
@@ -53,7 +62,8 @@ public final class TrainingInventoryReservation {
             else item.setAmount(item.getAmount() - taken);
             remaining -= taken;
         }
-        return create(storageContents, afterContents, affected);
+        return create(storageContents, afterContents, affected,
+                TrainingTransactionRecord.ResourceKind.EMERALD, amount);
     }
 
     public static TrainingInventoryReservation scroll(
@@ -72,7 +82,8 @@ public final class TrainingInventoryReservation {
             ItemStack reserved = afterContents[slot];
             if (reserved.getAmount() == 1) afterContents[slot] = null;
             else reserved.setAmount(reserved.getAmount() - 1);
-            return create(storageContents, afterContents, List.of(slot));
+            return create(storageContents, afterContents, List.of(slot),
+                    TrainingTransactionRecord.ResourceKind.SKILL_SCROLL, 1);
         }
         return null;
     }
@@ -80,11 +91,13 @@ public final class TrainingInventoryReservation {
     private static TrainingInventoryReservation create(
             ItemStack[] beforeContents,
             ItemStack[] afterContents,
-            List<Integer> affected
+            List<Integer> affected,
+            TrainingTransactionRecord.ResourceKind resourceKind,
+            int resourceAmount
     ) {
         TrainingInventorySnapshot before = PaperInventorySnapshotAdapter.capture(beforeContents, affected);
         TrainingInventorySnapshot after = PaperInventorySnapshotAdapter.capture(afterContents, affected);
-        return new TrainingInventoryReservation(before, after);
+        return new TrainingInventoryReservation(before, after, resourceKind, resourceAmount);
     }
 
     private static ItemStack[] cloneContents(ItemStack[] contents) {
@@ -95,6 +108,14 @@ public final class TrainingInventoryReservation {
 
     public List<Integer> affectedSlots() {
         return before.slots();
+    }
+
+    public TrainingTransactionRecord.ResourceKind resourceKind() {
+        return resourceKind;
+    }
+
+    public int resourceAmount() {
+        return resourceAmount;
     }
 
     public String beforeSnapshot() {
