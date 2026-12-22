@@ -1056,7 +1056,10 @@ def _verify_temporary_archive_identity(
 
 
 def _fsync_parent_directory(
-    directory: Path, expected_identity: tuple[int, int]
+    directory: Path,
+    expected_identity: tuple[int, int],
+    *,
+    directory_fd: int | None = None,
 ) -> None:
     """Persist the published entry and newly created parent directories on POSIX."""
     if os.name != "posix":
@@ -1077,7 +1080,7 @@ def _fsync_parent_directory(
     )
     current_fd = -1
     try:
-        current_fd = os.open(directory, flags)
+        current_fd = os.dup(directory_fd) if directory_fd is not None else os.open(directory, flags)
         current_info = os.fstat(current_fd)
         if (
             _is_link_or_reparse_point(current_info)
@@ -1473,7 +1476,10 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 f"оставлен для проверки: {temp_path}"
             )
         if os.name == "posix":
-            _fsync_parent_directory(output.parent, output_parent_identity)
+            _fsync_parent_directory(
+                output.parent, output_parent_identity,
+                directory_fd=output_parent_fd if output_parent_fd >= 0 else None,
+            )
         publication_durable = True
         try:
             if output_parent_fd >= 0:
