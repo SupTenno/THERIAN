@@ -168,6 +168,14 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
     return stream, features
 
 
+def write_natural_layers_archive(path: Path, **arrays) -> None:
+    """Atomically serialize named layer arrays into a compressed NPZ archive."""
+    atomic_write(
+        path,
+        lambda output_stream: np.savez_compressed(output_stream, **arrays),
+    )
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
@@ -240,11 +248,12 @@ def main():
     tree_species[tree_mask & (region_ids==4)]=3
 
     args.output.mkdir(parents=True,exist_ok=True)
-    atomic_write(args.output/"therian-natural-layers.npz", lambda stream: np.savez_compressed(stream,
+    write_natural_layers_archive(
+        args.output/"therian-natural-layers.npz",
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
-        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species))
+        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species)
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
