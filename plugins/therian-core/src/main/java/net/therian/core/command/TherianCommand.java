@@ -14,7 +14,6 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import java.util.concurrent.CompletionException;
 
 public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final JavaPlugin plugin;
