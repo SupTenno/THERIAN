@@ -82,8 +82,17 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     if land.ndim != 2 or min(land.shape) < 16:
         raise ValueError("land mask must be a two-dimensional raster of at least 16x16")
     shape = land.shape
-    height = _require_array(data, "height", shape, "fiu").astype(np.float32)
-    filled = _require_array(data, "filled_height", shape, "fiu").astype(np.float32)
+    height_raw = _require_array(data, "height", shape, "fiu")
+    filled_raw = _require_array(data, "filled_height", shape, "fiu")
+    int16_min = np.iinfo(np.int16).min + 1  # Reserve NO_WATER for the water sentinel.
+    int16_max = np.iinfo(np.int16).max
+    if not np.isfinite(height_raw).all() or not np.isfinite(filled_raw).all():
+        raise ValueError("Terrain contains NaN or infinite elevations")
+    if (np.any(height_raw < int16_min) or np.any(height_raw > int16_max)
+            or np.any(filled_raw < int16_min) or np.any(filled_raw > int16_max)):
+        raise ValueError("Terrain elevations cannot be represented as int16")
+    height = height_raw.astype(np.float32)
+    filled = filled_raw.astype(np.float32)
     river = _require_array(data, "river_mask", shape, "biu").astype(bool)
     lake = _require_array(data, "lake_mask", shape, "biu").astype(bool)
     biome_raw = _require_array(data, "biome_code", shape, "iu")
@@ -109,8 +118,6 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Water and tree masks overlap")
     if np.any(trees & (species == 0)):
         raise ValueError("Every tree candidate must have a valid nonzero species code")
-    if not np.isfinite(height).all() or not np.isfinite(filled).all():
-        raise ValueError("Terrain contains NaN or infinite elevations")
     if not centerline.any() or np.any(accumulation[centerline] == 0):
         raise ValueError("River centreline is missing valid drainage accumulation")
 
@@ -143,7 +150,7 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Water surface lies outside the configured Minecraft height range")
     if np.any(ground < np.iinfo(np.int16).min + 1) or np.any(ground > np.iinfo(np.int16).max):
         raise ValueError("Ground elevation cannot be represented as int16")
-    if np.any(water[wet] > np.iinfo(np.int16).max):
+    if np.any(water[wet] < int16_min) or np.any(water[wet] > int16_max):
         raise ValueError("Water elevation cannot be represented as int16")
 
     flags = np.zeros(shape, dtype=np.uint8)
