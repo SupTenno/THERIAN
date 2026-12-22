@@ -32,7 +32,7 @@ final class TerrainBundlePin {
             throw new IOException("Terrain bundle digest must contain exactly 32 bytes");
         }
         BasicFileAttributes directoryAttributes = verifyWorldFolder(worldFolder);
-        validateRegionDirectory(worldFolder);
+        validateWorldStorageDirectories(worldFolder);
 
         Path pin = worldFolder.resolve(FILE_NAME);
         String expected = HexFormat.of().formatHex(digest) + "\n";
@@ -98,28 +98,35 @@ final class TerrainBundlePin {
         }
     }
 
-    private static void validateRegionDirectory(Path worldFolder) throws IOException {
-        Path regionDirectory = worldFolder.resolve("region");
-        if (Files.exists(regionDirectory, LinkOption.NOFOLLOW_LINKS)
-                && (Files.isSymbolicLink(regionDirectory)
-                || !Files.isDirectory(regionDirectory, LinkOption.NOFOLLOW_LINKS))) {
-            throw new IOException("World has an unsafe region storage path");
+    private static final java.util.List<String> WORLD_STORAGE_DIRECTORIES =
+            java.util.List.of("region", "entities", "poi");
+
+    private static void validateWorldStorageDirectories(Path worldFolder) throws IOException {
+        for (String directoryName : WORLD_STORAGE_DIRECTORIES) {
+            Path storageDirectory = worldFolder.resolve(directoryName);
+            if (Files.exists(storageDirectory, LinkOption.NOFOLLOW_LINKS)
+                    && (Files.isSymbolicLink(storageDirectory)
+                    || !Files.isDirectory(storageDirectory, LinkOption.NOFOLLOW_LINKS))) {
+                throw new IOException("World has an unsafe " + directoryName + " storage path");
+            }
         }
     }
 
     private static void rejectUnpinnedExistingChunks(Path worldFolder) throws IOException {
-        Path regionDirectory = worldFolder.resolve("region");
-        if (!Files.exists(regionDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            return;
-        }
-        if (Files.isSymbolicLink(regionDirectory)
-                || !Files.isDirectory(regionDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Unpinned world has an unsafe region storage path");
-        }
-        try (var entries = Files.newDirectoryStream(regionDirectory)) {
-            if (entries.iterator().hasNext()) {
-                throw new IOException("World already contains region data but has no THERIAN bundle pin; "
-                        + "refusing to mix chunks generated from different terrain bundles");
+        for (String directoryName : WORLD_STORAGE_DIRECTORIES) {
+            Path storageDirectory = worldFolder.resolve(directoryName);
+            if (!Files.exists(storageDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                continue;
+            }
+            if (Files.isSymbolicLink(storageDirectory)
+                    || !Files.isDirectory(storageDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Unpinned world has an unsafe " + directoryName + " storage path");
+            }
+            try (var entries = Files.newDirectoryStream(storageDirectory)) {
+                if (entries.iterator().hasNext()) {
+                    throw new IOException("World already contains " + directoryName
+                            + " data but has no THERIAN bundle pin; refusing to mix world data");
+                }
             }
         }
     }
