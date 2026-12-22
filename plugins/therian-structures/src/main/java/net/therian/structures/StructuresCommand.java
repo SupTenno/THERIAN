@@ -21,7 +21,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -139,9 +139,8 @@ final class StructuresCommand implements CommandExecutor {
                 failed = true;
                 continue;
             }
-            try (FileInputStream input = new FileInputStream(file);
-                 ClipboardReader reader = format.getReader(input)) {
-                Clipboard clipboard = reader.read();
+            try {
+                Clipboard clipboard = readClipboard(file, format);
                 long volume = clipboard.getRegion().getVolume();
                 if (volume <= 0 || volume > MAX_VOLUME) {
                     sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
@@ -162,6 +161,14 @@ final class StructuresCommand implements CommandExecutor {
         }
     }
 
+    private static Clipboard readClipboard(File file, ClipboardFormat format)
+            throws IOException, WorldEditException {
+        byte[] schematicBytes = PlacementPlanFiles.read(file.toPath(), MAX_FILE_BYTES);
+        try (ClipboardReader reader = format.getReader(new ByteArrayInputStream(schematicBytes))) {
+            return reader.read();
+        }
+    }
+
     private void paste(Player player, World world, File file, int x, int y, int z) {
         if (file.length() > MAX_FILE_BYTES) {
             player.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB.");
@@ -172,8 +179,8 @@ final class StructuresCommand implements CommandExecutor {
             player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
             return;
         }
-        try (FileInputStream input = new FileInputStream(file); ClipboardReader reader = format.getReader(input)) {
-            Clipboard clipboard = reader.read();
+        try {
+            Clipboard clipboard = readClipboard(file, format);
             long volume = clipboard.getRegion().getVolume();
             int structureWidth = clipboard.getRegion().getWidth();
             int structureHeight = clipboard.getRegion().getHeight();
