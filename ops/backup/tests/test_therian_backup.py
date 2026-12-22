@@ -408,6 +408,31 @@ class TherianBackupTests(unittest.TestCase):
             [],
         )
 
+    def test_backup_refuses_temp_path_replaced_immediately_before_hard_link(self):
+        original_link = os.link
+        displaced = self.root / "verified-temp-archive-displaced.zip"
+
+        def replace_temp_before_link(source, destination):
+            source_path = Path(source)
+            source_path.rename(displaced)
+            source_path.write_bytes(b"foreign replacement")
+            original_link(source_path, destination)
+
+        with patch("therian_backup.os.link", side_effect=replace_temp_before_link):
+            with self.assertRaisesRegex(
+                BackupError, "не ссылается на проверенный временный ZIP"
+            ) as raised:
+                self.make_backup()
+
+        self.assertIn("Не используйте этот файл", str(raised.exception))
+        self.assertTrue(self.archive.is_file())
+        self.assertEqual(self.archive.read_bytes(), b"foreign replacement")
+        self.assertTrue(displaced.is_file())
+        self.assertTrue(list(self.archive.parent.glob(f".{self.archive.name}.*.tmp")))
+        self.archive.unlink()
+        next(self.archive.parent.glob(f".{self.archive.name}.*.tmp")).unlink()
+        displaced.unlink()
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
