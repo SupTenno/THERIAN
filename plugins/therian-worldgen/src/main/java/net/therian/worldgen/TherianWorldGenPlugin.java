@@ -261,11 +261,18 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
 
                 int boundaryX = nearestChunkBoundary(x);
                 int boundaryZ = nearestChunkBoundary(z);
-                verifyPoint(world, boundaryX - 1, z, visitedChunks, chunkTimings);
+                if (boundaryX > Integer.MIN_VALUE) {
+                    verifyPoint(world, boundaryX - 1, z, visitedChunks, chunkTimings);
+                    points++;
+                }
                 verifyPoint(world, boundaryX, z, visitedChunks, chunkTimings);
-                verifyPoint(world, x, boundaryZ - 1, visitedChunks, chunkTimings);
+                points++;
+                if (boundaryZ > Integer.MIN_VALUE) {
+                    verifyPoint(world, x, boundaryZ - 1, visitedChunks, chunkTimings);
+                    points++;
+                }
                 verifyPoint(world, x, boundaryZ, visitedChunks, chunkTimings);
-                points += 4;
+                points++;
             }
         }
         return new GridResult(points, visitedChunks.size(), System.nanoTime() - started, chunkTimings[0], chunkTimings[1]);
@@ -277,7 +284,9 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
 
     static int nearestChunkBoundary(int coordinate) {
         int chunkBase = Math.floorDiv(coordinate, 16) * 16;
-        return Math.floorMod(coordinate, 16) <= 8 ? chunkBase : chunkBase + 16;
+        if (Math.floorMod(coordinate, 16) <= 8) return chunkBase;
+        long upperBoundary = (long) chunkBase + 16L;
+        return upperBoundary > Integer.MAX_VALUE ? chunkBase : (int) upperBoundary;
     }
 
     private void verifyPoint(World world, int x, int z, Set<Long> visitedChunks, long[] chunkTimings) {
