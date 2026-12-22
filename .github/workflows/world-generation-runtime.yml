@@ -59,6 +59,7 @@ jobs:
           python -m compileall -q tools
           python -m unittest discover -s tools/worldgen/tests -v
           python -m unittest discover -s tools/worldgen/structures/tests -v
+          python -m unittest tools.worldgen.settlements.tests.test_site_evaluator -v
           python tools/worldgen/structures/build_library.py --output build/structures
           python tools/worldgen/structures/plan_settlement.py --input world-generation/structures/examples/riverside-village-site.json --output build/structures/riverside-village-plan.json
           test "$(find build/structures -name '*.schem' | wc -l)" -eq 15
