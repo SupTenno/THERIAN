@@ -60,3 +60,8 @@ gradle --no-daemon clean build
 Результат появится в `plugins/therian-core/build/libs/`.
 
 Успешная сборка подтверждает компиляцию, но не заменяет запуск на Paper 1.21.11 и игровые тесты. Не устанавливать непроверенные сборки на основной сервер.
+
+
+## Дополнение: freshness gate пространственных annotations
+- Добавлен `53-spatial-annotations-output-freshness-gate.md`: результат связан SHA-256 с точными snapshots heightmap, atlas и NPZ; CI проверяет metadata результата и provenance NPZ.
+- Добавлены synthetic tests на изменение каждого источника и отсутствие fingerprints.
