@@ -14,10 +14,64 @@ from build_natural_layers import (
     diagonal_flow_connectors,
     drainage_accumulation,
     extract_lakes,
+    blend_region_ids,
+    normalize_region_weights,
     priority_flood,
     trace_rivers,
 )
 
+
+class NaturalLayerRegionTests(unittest.TestCase):
+    def test_region_weights_are_normalized_and_ocean_is_zeroed(self):
+        land = np.array([[True, True, False], [True, False, True]])
+        nearest = np.array([[0, 1, 0], [1, 0, 1]], dtype=np.uint8)
+        weights = np.zeros((2, 2, 3), dtype=np.float32)
+        weights[:, 0, 0] = [2.0, 2.0]
+        weights[:, 1, 2] = [0.25, 0.75]
+
+        normalized = normalize_region_weights(weights, nearest, land)
+
+        np.testing.assert_allclose(normalized[:, 0, 0], [0.5, 0.5])
+        np.testing.assert_allclose(normalized[:, 0, 1], [0.0, 1.0])
+        np.testing.assert_allclose(normalized[:, 1, 0], [1.0, 0.0])
+        np.testing.assert_allclose(normalized[:, 1, 2], [0.25, 0.75])
+        self.assertTrue(np.all(normalized[:, ~land] == 0))
+        np.testing.assert_allclose(normalized[:, land].sum(axis=0), 1.0)
+
+    def test_region_weight_normalization_rejects_invalid_inputs(self):
+        land = np.ones((2, 2), dtype=bool)
+        nearest = np.zeros((2, 2), dtype=np.uint8)
+        weights = np.ones((2, 2, 2), dtype=np.float32)
+
+        with self.assertRaisesRegex(ValueError, "finite and nonnegative"):
+            invalid = weights.copy()
+            invalid[0, 0, 0] = np.nan
+            normalize_region_weights(invalid, nearest, land)
+        with self.assertRaisesRegex(ValueError, "shapes must match"):
+            normalize_region_weights(weights, np.zeros((1, 2)), land)
+
+    def test_weighted_region_transition_is_deterministic_and_uses_both_regions(self):
+        land = np.ones((64, 64), dtype=bool)
+        weights = np.zeros((2, 64, 64), dtype=np.float32)
+        weights[0, :, :32] = 1.0
+        weights[1, :, 32:] = 1.0
+        weights[0, :, 24:40] = np.linspace(1.0, 0.0, 16, dtype=np.float32)
+        weights[1, :, 24:40] = 1.0 - weights[0, :, 24:40]
+
+        first = blend_region_ids(weights, land, seed=41, noise_sigma=4.0)
+        second = blend_region_ids(weights, land, seed=41, noise_sigma=4.0)
+
+        np.testing.assert_array_equal(first, second)
+        self.assertEqual(set(np.unique(first)), {0, 1})
+        self.assertTrue(np.all(first[:, :20] == 0))
+        self.assertTrue(np.all(first[:, 44:] == 1))
+
+    def test_weighted_region_transition_rejects_land_without_weights(self):
+        land = np.ones((3, 3), dtype=bool)
+        weights = np.zeros((2, 3, 3), dtype=np.float32)
+
+        with self.assertRaisesRegex(ValueError, "at least one region weight"):
+            blend_region_ids(weights, land)
 
 class NaturalLayerHydrologyTests(unittest.TestCase):
     def test_coastal_land_mask_does_not_wrap_across_raster_edges(self):
