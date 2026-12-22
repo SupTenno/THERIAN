@@ -219,4 +219,45 @@ class ProfileStorageTest {
         assertThrows(IOException.class,
                 () -> new ProfileStorage(directory).load(playerId, "Player"));
     }
+
+    @Test
+    void rejectsSymbolicLinksForPrimaryAndBackupFiles() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "Adventurer");
+        storage.save(original);
+
+        Path primary = directory.resolve(playerId + ".properties");
+        Path backup = directory.resolve(playerId + ".properties.bak");
+        Path external = directory.resolve("external-profile.properties");
+        Files.copy(primary, external);
+
+        Files.delete(primary);
+        Files.delete(backup);
+        Files.createSymbolicLink(primary, external);
+
+        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+        assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+
+        Files.delete(primary);
+        Files.createSymbolicLink(backup, external);
+
+        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+        assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+    }
+
+    @Test
+    void rejectsSymbolicLinkStorageDirectory() throws IOException {
+        Path realDirectory = directory.resolve("real");
+        Files.createDirectories(realDirectory);
+        Path linkedDirectory = directory.resolve("linked");
+        Files.createSymbolicLink(linkedDirectory, realDirectory);
+
+        ProfileStorage storage = new ProfileStorage(linkedDirectory);
+        UUID playerId = UUID.randomUUID();
+
+        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+        assertThrows(IOException.class,
+                () -> storage.save(PlayerProfile.create(playerId, "Adventurer")));
+    }
 }
