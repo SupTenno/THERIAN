@@ -39,6 +39,23 @@ class SettlementRoadContractTest {
     }
 
     @Test
+    void rejectsRouteThatCrossesThePublicSquareBeforeItsFinalPerimeterPoint() {
+        List<SettlementRoadContract.Point> route = new ArrayList<>();
+        for (int z = 14; z >= 0; z--) {
+            route.add(new SettlementRoadContract.Point(9, z));
+        }
+        for (int x = 8; x >= 0; x--) {
+            route.add(new SettlementRoadContract.Point(x, 0));
+        }
+        for (int z = 1; z <= 9; z++) {
+            route.add(new SettlementRoadContract.Point(0, z));
+        }
+
+        assertThrows(IllegalArgumentException.class, () ->
+                SettlementRoadContract.validateRoute(9, 20, 11, 0, 0, route));
+    }
+
+    @Test
     void rejectsDiscontinuousOrRepeatedRouteCoordinates() {
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateRoute(
