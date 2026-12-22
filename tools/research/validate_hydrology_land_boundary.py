@@ -139,7 +139,7 @@ def analyze(rivers_data: Any, outline_data: Any):
     result["summary"]["outside_vertices"] = sum(x["outside_vertices"] for x in result["rivers"])
     if outline_data.get("status") not in ("approved", "confirmed"):
         result["warnings"].append("land outline is not approved; shoreline classifications are draft-only")
-    if any(x["status"] != "approved" for x in (f.get("properties",{}) for f in features if isinstance(f,dict)) if x.get("type") in ("river","hydrology_candidate") or str(x.get("id","")).startswith("RIVER-CAND-")):
+    if any(x.get("status") != "approved" for x in (f.get("properties",{}) for f in features if isinstance(f,dict)) if x.get("type") in ("river","hydrology_candidate") or str(x.get("id","")).startswith("RIVER-CAND-")):
         result["warnings"].append("one or more river features are not approved")
     result["evaluated"] = True
     return result
