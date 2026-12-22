@@ -17,7 +17,7 @@ final class MentorMenuPaging {
             throw new IllegalArgumentException("Requested mentor page is outside the catalogue");
         }
         int start = requestedPage * SKILLS_PER_PAGE;
-        int end = Math.min(totalSkills, start + SKILLS_PER_PAGE);
+        int end = (int) Math.min((long) totalSkills, (long) start + SKILLS_PER_PAGE);
         return new PageRange(start, end, requestedPage, pageCount);
     }
 
