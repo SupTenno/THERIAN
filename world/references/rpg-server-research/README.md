@@ -147,3 +147,5 @@
 - `37-heightmap-input-integrity-and-encoding-audit.md` — проверка формул uint16 heightmap, fingerprint источников и валидации GeoJSON между producer, natural layers и exporter.
 
 - `38-surface-first-ci-run-and-route-gates-audit.md` — разбор успешного Actions run 49020727929, route sample metrics, ограничений readback и отсутствующих route acceptance gates.
+
+- `39-astar-route-corner-cutting-audit.md` — аудит 8-neighbour A*: диагональное срезание углов водных клеток, отсутствие hard slope cap и неполный отчёт derived route.
