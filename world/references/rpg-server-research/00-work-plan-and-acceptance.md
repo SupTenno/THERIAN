@@ -942,3 +942,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 В `build_natural_layers.py` добавлен `normalize_region_weights`. Исправлен случай, когда Gaussian-smoothed слои имеют нулевую сумму на land cell: теперь веса получают one-hot fallback по nearest-region ID. Добавлены проверки форм массивов, целочисленных/допустимых ID, конечности и неотрицательности весов. На суше сумма весов гарантируется равной 1, на воде — 0. `region_map` использует helper.
 
 Добавлено 5 синтетических тестов. Файл `test_terrain_algorithms.py` содержит 26 методов. Пять lake и пять region-weight сценариев локально выполнены на NumPy/SciPy и дали ожидаемые результаты. Это не полный запуск committed unittest suite; CI не подтверждён. Все atlas natural regions остаются proposed. Отчёт 59.
+
+
+## 85. Детерминированный tree candidate layer (22.12.2026)
+
+В `build_natural_layers.py` выделен `build_tree_layers`, основной генератор использует helper. Сохранены прежние пороги высоты 8..58, slope <0.14, water buffer >4, chunk-safe 3..12 внутри 16×16, региональные вероятности и seed 20261212. Добавлены проверки форм массивов и region IDs 0..4. Добавлены 4 теста: детерминизм, исключение воды/рек/озёр/chunk edges, пороги высоты и склона, invalid region ID. В тестовом файле 30 уникальных методов.
+
+Четыре синтетических сценария локально выполнены с NumPy/SciPy — все ожидаемые результаты получены. Исходник и тесты перечитаны из GitHub; вызов helper и тестовые методы подтверждены. Полный committed unittest suite/Actions пока не подтверждён. Отчёт 60.
