@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
-    HEADER, build_cells, choose_spawn,
+    HEADER, build_cells, choose_spawn, export_bundle,
 )
 
 
@@ -82,6 +83,18 @@ class TerrainBundleTests(unittest.TestCase):
         layers["river_mask"][0, 3] = True
         with self.assertRaisesRegex(ValueError, "contained by land"):
             build_cells(layers)
+
+    def test_export_writes_matching_sha256_sidecar(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            layers_path = root / "layers.npz"
+            bundle_path = root / "terrain.bundle"
+            np.savez_compressed(layers_path, **sample_layers())
+            metadata = export_bundle(layers_path, bundle_path)
+            sidecar = bundle_path.with_suffix(".bundle.sha256")
+            expected = __import__("hashlib").sha256(bundle_path.read_bytes()).hexdigest()
+            self.assertEqual(metadata["sha256"], expected)
+            self.assertEqual(sidecar.read_text(encoding="ascii"), f"{expected}  terrain.bundle\\n")
 
 
 if __name__ == "__main__":
