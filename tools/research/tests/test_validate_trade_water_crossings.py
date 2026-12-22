@@ -59,6 +59,31 @@ class TradeWaterCrossingTests(unittest.TestCase):
         report=audit_trade_water_crossings(atlas)
         self.assertEqual(report["summary"]["unbridged"],1)
 
+    def test_shared_bridge_dependency_is_reported_across_routes(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("ROUTE-B","trade_route",[[0,6],[10,6]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[5,5.5],"approved","Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertEqual(1, report["summary"]["shared_bridge_count"])
+        dependency=report["shared_bridge_dependencies"][0]
+        self.assertEqual("BRIDGE-A", dependency["bridge_id"])
+        self.assertEqual(["ROUTE-A","ROUTE-B"], dependency["route_ids"])
+        self.assertTrue(dependency["is_confirmed"])
+
+    def test_bridge_used_by_one_route_is_not_shared(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[5,5],"proposed","Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertEqual(0, report["summary"]["shared_bridge_count"])
+        self.assertEqual(["ROUTE-A"], report["bridge_dependencies"][0]["route_ids"])
+        self.assertFalse(report["bridge_dependencies"][0]["is_confirmed"])
+
     def test_invalid_atlas_fails_clearly(self):
         with self.assertRaises(ValueError):
             audit_trade_water_crossings({"features":[]})
