@@ -1,0 +1,53 @@
+import unittest
+
+from tools.worldgen.settlements.planner import plan_settlement
+from tools.worldgen.settlements.site_evaluator import TerrainCell
+
+
+def flat_window(size=141):
+    half = size // 2
+    return {
+        (x, z): TerrainCell(x, z, 70, "code:1")
+        for x in range(-half, half + 1)
+        for z in range(-half, half + 1)
+    }
+
+
+class SettlementPlannerTests(unittest.TestCase):
+    def test_creates_non_overlapping_plan_on_complete_flat_terrain(self):
+        terrain = flat_window()
+        site = {
+            "id": "test_village", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 5, "radius": 48,
+            "min_water_clearance": 2,
+        }
+        result = plan_settlement(site, terrain)
+        self.assertGreater(result["qa"]["placed"], 0)
+        self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
+        self.assertTrue(result["qa"]["all_placements_non_overlapping"])
+        self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
+
+    def test_rejects_incomplete_footprints(self):
+        terrain = flat_window()
+        del terrain[(0, 0)]
+        site = {
+            "id": "test_village", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 3, "radius": 24,
+        }
+        result = plan_settlement(site, terrain)
+        self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
+
+    def test_is_deterministic(self):
+        terrain = flat_window()
+        site = {
+            "id": "test_village", "type": "hamlet",
+            "center": {"x": 0, "z": 0}, "seed": 17,
+            "building_count": 3, "radius": 40,
+        }
+        self.assertEqual(plan_settlement(site, terrain), plan_settlement(site, terrain))
+
+
+if __name__ == "__main__":
+    unittest.main()
