@@ -6,11 +6,14 @@ import org.bukkit.entity.Mob;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
+import java.util.List;
+
 /** Binds an NPC definition to an existing persistent world mob using entity PDC. */
 public final class NpcService {
     private final NpcRegistry registry;
     private final NamespacedKey npcIdKey;
     private final NamespacedKey previousPersistenceKey;
+    private final NamespacedKey previousDespawnKey;
 
     public NpcService(Plugin plugin, NpcRegistry registry) {
         if (plugin == null || registry == null) {
@@ -19,6 +22,7 @@ public final class NpcService {
         this.registry = registry;
         this.npcIdKey = new NamespacedKey(plugin, "npc_id");
         this.previousPersistenceKey = new NamespacedKey(plugin, "npc_previous_persistence");
+        this.previousDespawnKey = new NamespacedKey(plugin, "npc_previous_despawn");
     }
 
     public NpcDefinition bind(Mob mob, String id) {
@@ -35,8 +39,10 @@ public final class NpcService {
         }
 
         data.set(previousPersistenceKey, PersistentDataType.BYTE, (byte) (mob.isPersistent() ? 1 : 0));
+        data.set(previousDespawnKey, PersistentDataType.BYTE, (byte) (mob.getRemoveWhenFarAway() ? 1 : 0));
         data.set(npcIdKey, PersistentDataType.STRING, definition.id());
         mob.setPersistent(true);
+        mob.setRemoveWhenFarAway(false);
         return definition;
     }
 
@@ -46,11 +52,12 @@ public final class NpcService {
         if (!data.has(npcIdKey, PersistentDataType.STRING)) return false;
 
         Byte previousPersistence = data.get(previousPersistenceKey, PersistentDataType.BYTE);
+        Byte previousDespawn = data.get(previousDespawnKey, PersistentDataType.BYTE);
         data.remove(npcIdKey);
         data.remove(previousPersistenceKey);
-        if (previousPersistence != null) {
-            mob.setPersistent(previousPersistence == 1);
-        }
+        data.remove(previousDespawnKey);
+        if (previousPersistence != null) mob.setPersistent(previousPersistence == 1);
+        if (previousDespawn != null) mob.setRemoveWhenFarAway(previousDespawn == 1);
         return true;
     }
 
