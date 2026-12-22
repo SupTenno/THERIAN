@@ -137,7 +137,7 @@ public final class SkillCombatService implements Listener {
 
     /** Removes temporary summons while the plugin is being disabled or reloaded. */
     public void close() {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("SkillCombatService");
         for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
             removeSummon(playerId);
         }
