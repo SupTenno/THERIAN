@@ -139,7 +139,7 @@ PR #96 перенаправлен непосредственно в `integration
 | #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
 | #129 | #115 → `fix/empty-settlement-plan-qa-v3-rebased` | Open, Draft, mergeable | Повторно перенесён empty-plan QA на актуальный head #115; сохранены все router-contract проверки |
 | #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Closed, superseded | Устаревшая база после изменений planner в #115; перенесено в #129 |
-| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; свеча сохраняется; двухэтажные townhouse/townhall имеют три ступени и двухблочный проход через перекрытие; добавлены регрессионные проверки |
+| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; свеча сохраняется; двухэтажные townhouse/townhall имеют три ступени и двухблочный проход через перекрытие; все 15 построек сохраняют внутренний фонарь с опорой; добавлены регрессионные проверки |
 | #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Перенесено через #116 в #129; старую ветку не интегрировать |
 | #106 | `integration/settlement-runtime-v2` → `docs/settlement-runtime-followup-map` | Open, Draft, mergeable | Эта карта зависимостей и статуса проверок |
 
@@ -162,7 +162,7 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #96: `51117587067`, `51117587070`.
 - PR #101: `51117796992`.
 - PR #102: `51131516671`, `51131516761`.
-- PR #103: `51140729807` (current head after staircase collision/headroom fixes; job `157935433693` завершился до первого шага).
+- PR #103: `51141071318` (current head after staircase/headroom and all-structure lighting fixes; job `157936628346` завершился до первого шага).
 - PR #106: `51138825392` (current docs head; job `157928769337` завершился до первого шага; предыдущий head — `51138353721`).
 - PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
 - PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
