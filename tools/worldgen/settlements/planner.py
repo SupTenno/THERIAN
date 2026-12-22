@@ -12,6 +12,7 @@ import random
 from pathlib import Path
 from typing import Mapping
 
+from tools.worldgen.settlements.bridge_planner import build_road_profile
 from tools.worldgen.settlements.road_router import RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
@@ -166,6 +167,12 @@ def plan_settlement(
                     rejected.append({"building_id": building_id, "x": x, "z": z,
                                      "reasons": ["road_route_unavailable"]})
                 continue
+            road_profile = build_road_profile(route, terrain)
+            if road_profile is None:
+                if len(rejected) < 500:
+                    rejected.append({"building_id": building_id, "x": x, "z": z,
+                                     "reasons": ["road_or_bridge_profile_unavailable"]})
+                continue
             if any(math.hypot(px - cx, pz - cz) > radius for px, pz in route.points):
                 if len(rejected) < 500:
                     rejected.append({"building_id": building_id, "x": x, "z": z,
@@ -188,6 +195,19 @@ def plan_settlement(
                     "water_distance": assessment.water_distance,
                 },
                 "road_connection": [list(p) for p in route.points],
+                "road_profile": [
+                    {"x": point.x, "z": point.z, "y": point.y, "kind": point.kind}
+                    for point in road_profile.points
+                ],
+                "bridge_segments": [
+                    {
+                        "start": list(bridge.start),
+                        "end": list(bridge.end),
+                        "deck_y": bridge.deck_y,
+                        "support_points": [list(point) for point in bridge.support_points],
+                    }
+                    for bridge in road_profile.bridges
+                ],
                 "bridge_cells": [list(p) for p in route.bridge_cells],
             }
             occupied.update(cells)
