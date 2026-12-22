@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://therian.local/schema/world-manifest-1.0.0.schema.json",
+  "title": "THERIAN World Manifest",
+  "description": "Versioned index joining the source heightmap, natural layers, spatial annotations, buildability analysis and Paper terrain bundle.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "world_id",
+    "continent_id",
+    "seed",
+    "coordinate_system",
+    "vertical_reference",
+    "regions",
+    "artifacts",
+    "quality",
+    "status"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "world_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+    },
+    "continent_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,63}$"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "coordinate_system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "world",
+        "raster",
+        "origin_x",
+        "origin_z",
+        "width",
+        "height",
+        "cell_size_blocks",
+        "column_axis",
+        "row_axis",
+        "origin_status"
+      ],
+      "properties": {
+        "world": {
+          "const": "MINECRAFT_XZ"
+        },
+        "raster": {
+          "const": "LOCAL_XZ"
+        },
+        "origin_x": {
+          "type": "integer"
+        },
+        "origin_z": {
+          "type": "integer"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cell_size_blocks": {
+          "const": 1
+        },
+        "column_axis": {
+          "const": "positive_x"
+        },
+        "row_axis": {
+          "const": "positive_z"
+        },
+        "origin_status": {
+          "enum": [
+            "provisional_local_origin",
+            "approved_world_origin"
+          ]
+        }
+      }
+    },
+    "vertical_reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "axis",
+        "sea_level_y",
+        "min_y",
+        "max_y_exclusive",
+        "terrain_heights"
+      ],
+      "properties": {
+        "axis": {
+          "const": "MINECRAFT_Y"
+        },
+        "sea_level_y": {
+          "type": "integer"
+        },
+        "min_y": {
+          "type": "integer"
+        },
+        "max_y_exclusive": {
+          "type": "integer"
+        },
+        "terrain_heights": {
+          "const": "relative_to_sea_level"
+        }
+      }
+    },
+    "regions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "region_id",
+          "name",
+          "base_biome"
+        ],
+        "properties": {
+          "region_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "base_biome": {
+            "type": "string",
+            "pattern": "^minecraft:[a-z0-9_]+$"
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "heightmap",
+        "heightmap_metadata",
+        "natural_layers",
+        "natural_layers_qa",
+        "derived_rivers",
+        "spatial_annotations",
+        "buildability_sites",
+        "terrain_bundle",
+        "terrain_bundle_manifest"
+      ],
+      "properties": {
+        "heightmap": {
+          "$ref": "#/$defs/artifact"
+        },
+        "heightmap_metadata": {
+          "$ref": "#/$defs/artifact"
+        },
+        "natural_layers": {
+          "$ref": "#/$defs/artifact"
+        },
+        "natural_layers_qa": {
+          "$ref": "#/$defs/artifact"
+        },
+        "derived_rivers": {
+          "$ref": "#/$defs/artifact"
+        },
+        "spatial_annotations": {
+          "$ref": "#/$defs/artifact"
+        },
+        "buildability_sites": {
+          "$ref": "#/$defs/artifact"
+        },
+        "terrain_bundle": {
+          "$ref": "#/$defs/artifact"
+        },
+        "terrain_bundle_manifest": {
+          "$ref": "#/$defs/artifact"
+        }
+      }
+    },
+    "quality": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "all_land_cells_have_drainage",
+        "river_mouths_reach_coast",
+        "uphill_flow_violations",
+        "buildability_status",
+        "spatial_status",
+        "paper_bundle_format_version"
+      ],
+      "properties": {
+        "all_land_cells_have_drainage": {
+          "type": "boolean"
+        },
+        "river_mouths_reach_coast": {
+          "type": "boolean"
+        },
+        "uphill_flow_violations": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "buildability_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spatial_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "paper_bundle_format_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      }
+    },
+    "status": {
+      "const": "candidate_only"
+    }
+  },
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}
