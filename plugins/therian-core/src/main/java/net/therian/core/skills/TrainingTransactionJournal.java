@@ -1,0 +1,225 @@
+package net.therian.core.skills;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.UUID;
+
+/**
+ * Versioned, per-transaction file journal.
+ *
+ * All methods perform blocking disk I/O and must be called off the Paper
+ * server thread. A single journal instance should be owned by one serialized
+ * storage executor; synchronization protects calls within that instance.
+ */
+public final class TrainingTransactionJournal {
+    private static final String FILE_SUFFIX = ".training.properties";
+    private final Path directory;
+
+    public TrainingTransactionJournal(Path directory) {
+        if (directory == null) throw new IllegalArgumentException("directory cannot be null");
+        this.directory = directory.toAbsolutePath().normalize();
+    }
+
+    /**
+     * Persists the initial intent before the caller mutates the inventory.
+     */
+    public synchronized void create(TrainingTransactionRecord record) throws IOException {
+        if (record == null) throw new IllegalArgumentException("record cannot be null");
+        if (record.state() != TrainingTransactionState.PREPARED) {
+            throw new IllegalArgumentException("A new transaction must start in PREPARED");
+        }
+        Path target = path(record.transactionId());
+        if (Files.exists(target)) {
+            throw new IOException("Training transaction already exists: " + record.transactionId());
+        }
+        writeAtomically(record, target, false);
+    }
+
+    /**
+     * Persists exactly one legal state transition. Immutable transaction data
+     * and inventory snapshots cannot be replaced by an update.
+     */
+    public synchronized void update(TrainingTransactionRecord updated) throws IOException {
+        if (updated == null) throw new IllegalArgumentException("updated record cannot be null");
+        Path target = path(updated.transactionId());
+        if (!Files.isRegularFile(target)) {
+            throw new IOException("Training transaction does not exist: " + updated.transactionId());
+        }
+
+        TrainingTransactionRecord current = readFile(target);
+        if (!sameReservation(current, updated)) {
+            throw new IOException("Immutable training transaction data cannot be changed: "
+                    + updated.transactionId());
+        }
+        if (current.equals(updated)) return;
+        try {
+            current.state().transitionTo(updated.state());
+        } catch (IllegalStateException exception) {
+            throw new IOException("Invalid training transaction update for " + updated.transactionId(), exception);
+        }
+        writeAtomically(updated, target, true);
+    }
+
+    public synchronized Optional<TrainingTransactionRecord> load(UUID transactionId) throws IOException {
+        if (transactionId == null) throw new IllegalArgumentException("transactionId cannot be null");
+        Path target = path(transactionId);
+        if (!Files.exists(target)) return Optional.empty();
+        if (!Files.isRegularFile(target)) {
+            throw new IOException("Training transaction path is not a regular file: " + transactionId);
+        }
+        TrainingTransactionRecord record = readFile(target);
+        if (!record.transactionId().equals(transactionId)) {
+            throw new IOException("Training transaction ID does not match its file name: " + transactionId);
+        }
+        return Optional.of(record);
+    }
+
+    /**
+     * Returns all unresolved records for a player in creation order.
+     * RECOVERY_REQUIRED records are intentionally included.
+     */
+    public synchronized List<TrainingTransactionRecord> findUnresolved(UUID playerId) throws IOException {
+        if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
+        if (!Files.exists(directory)) return List.of();
+
+        List<TrainingTransactionRecord> result = new ArrayList<>();
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, "*" + FILE_SUFFIX)) {
+            for (Path file : files) {
+                if (!Files.isRegularFile(file)) continue;
+                TrainingTransactionRecord record = readFile(file);
+                if (record.playerId().equals(playerId) && record.isUnresolved()) {
+                    result.add(record);
+                }
+            }
+        }
+        result.sort(Comparator.comparingLong(TrainingTransactionRecord::createdAtEpochMillis)
+                .thenComparing(record -> record.transactionId().toString()));
+        return List.copyOf(result);
+    }
+
+    private void writeAtomically(TrainingTransactionRecord record, Path target, boolean replace)
+            throws IOException {
+        Files.createDirectories(directory);
+        Path temporary = Files.createTempFile(directory,
+                record.transactionId() + ".", ".training.tmp");
+        try {
+            Properties data = toProperties(record);
+            try (OutputStream output = Files.newOutputStream(temporary)) {
+                data.store(output, "THERIAN training transaction");
+            }
+            try (FileChannel channel = FileChannel.open(temporary, StandardOpenOption.WRITE)) {
+                channel.force(true);
+            }
+
+            if (replace) {
+                moveReplace(temporary, target);
+            } else {
+                try {
+                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
+                } catch (AtomicMoveNotSupportedException exception) {
+                    Files.move(temporary, target);
+                }
+            }
+        } finally {
+            try {
+                Files.deleteIfExists(temporary);
+            } catch (IOException | SecurityException ignored) {
+                // The committed journal record must not be reported as failed
+                // solely because best-effort temporary-file cleanup failed.
+            }
+        }
+    }
+
+    private static void moveReplace(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException exception) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static Properties toProperties(TrainingTransactionRecord record) {
+        Properties data = new Properties();
+        data.setProperty("schema", Integer.toString(record.schemaVersion()));
+        data.setProperty("transaction_id", record.transactionId().toString());
+        data.setProperty("player_id", record.playerId().toString());
+        data.setProperty("skill_id", record.skillId());
+        data.setProperty("source", record.source().name());
+        data.setProperty("resource_kind", record.resourceKind().name());
+        data.setProperty("resource_amount", Integer.toString(record.resourceAmount()));
+        data.setProperty("created_at_epoch_ms", Long.toString(record.createdAtEpochMillis()));
+        data.setProperty("state", record.state().name());
+        data.setProperty("before_snapshot", record.beforeSnapshot());
+        data.setProperty("after_snapshot", record.afterSnapshot());
+        data.setProperty("last_reason", record.lastReason());
+        return data;
+    }
+
+    private static TrainingTransactionRecord readFile(Path file) throws IOException {
+        Properties data = new Properties();
+        try (InputStream input = Files.newInputStream(file)) {
+            data.load(input);
+        }
+
+        try {
+            int schema = Integer.parseInt(required(data, "schema"));
+            if (schema != TrainingTransactionRecord.CURRENT_SCHEMA_VERSION) {
+                throw new IOException("Unsupported training transaction schema " + schema + " in " + file);
+            }
+            return new TrainingTransactionRecord(
+                    UUID.fromString(required(data, "transaction_id")),
+                    UUID.fromString(required(data, "player_id")),
+                    required(data, "skill_id"),
+                    TrainingTransactionRecord.Source.valueOf(required(data, "source")),
+                    TrainingTransactionRecord.ResourceKind.valueOf(required(data, "resource_kind")),
+                    Integer.parseInt(required(data, "resource_amount")),
+                    Long.parseLong(required(data, "created_at_epoch_ms")),
+                    schema,
+                    TrainingTransactionState.valueOf(required(data, "state")),
+                    required(data, "before_snapshot"),
+                    required(data, "after_snapshot"),
+                    required(data, "last_reason")
+            );
+        } catch (IllegalArgumentException exception) {
+            throw new IOException("Invalid training transaction data in " + file, exception);
+        }
+    }
+
+    private static String required(Properties data, String key) throws IOException {
+        String value = data.getProperty(key);
+        if (value == null || value.isBlank()) {
+            throw new IOException("Missing training transaction property: " + key);
+        }
+        return value;
+    }
+
+    private static boolean sameReservation(TrainingTransactionRecord left, TrainingTransactionRecord right) {
+        return left.transactionId().equals(right.transactionId())
+                && left.playerId().equals(right.playerId())
+                && left.skillId().equals(right.skillId())
+                && left.source() == right.source()
+                && left.resourceKind() == right.resourceKind()
+                && left.resourceAmount() == right.resourceAmount()
+                && left.createdAtEpochMillis() == right.createdAtEpochMillis()
+                && left.schemaVersion() == right.schemaVersion()
+                && left.beforeSnapshot().equals(right.beforeSnapshot())
+                && left.afterSnapshot().equals(right.afterSnapshot());
+    }
+
+    private Path path(UUID transactionId) {
+        return directory.resolve(transactionId + FILE_SUFFIX);
+    }
+}
