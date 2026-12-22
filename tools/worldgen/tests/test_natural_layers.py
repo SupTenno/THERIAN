@@ -13,6 +13,7 @@ from build_natural_layers import (
     coastal_land_mask,
     diagonal_flow_connectors,
     drainage_accumulation,
+    validate_drainage_accumulation,
     extract_lakes,
     blend_region_ids,
     normalize_region_weights,
@@ -233,6 +234,39 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         for z, x in zip(*np.nonzero(land & (parent >= 0))):
             pz, px = divmod(int(parent[z, x]), land.shape[1])
             self.assertGreaterEqual(accumulation[pz, px], accumulation[z, x])
+
+    def test_flow_accumulation_qa_confirms_conservation_and_downstream_growth(self):
+        land = np.zeros((9, 9), dtype=bool)
+        land[1:8, 1:8] = True
+        elevation = np.zeros(land.shape, dtype=np.float32)
+        _, parent, order = priority_flood(elevation, land)
+        accumulation = drainage_accumulation(parent, order, land)
+
+        qa = validate_drainage_accumulation(accumulation, parent, land)
+
+        self.assertTrue(qa["flow_parent_links_valid"])
+        self.assertEqual(qa["flow_parent_accumulation_violations"], 0)
+        self.assertEqual(qa["flow_outlet_accumulation_cells"], int(land.sum()))
+        self.assertTrue(qa["flow_accumulation_conserved"])
+        self.assertTrue(qa["flow_accumulation_cells_valid"])
+
+    def test_flow_accumulation_qa_detects_broken_parent_accumulation(self):
+        land = np.zeros((9, 9), dtype=bool)
+        land[1:8, 1:8] = True
+        elevation = np.zeros(land.shape, dtype=np.float32)
+        _, parent, order = priority_flood(elevation, land)
+        accumulation = drainage_accumulation(parent, order, land)
+        child_z, child_x = next(
+            (z, x) for z, x in zip(*np.nonzero(land & (parent >= 0)))
+        )
+        parent_index = int(parent[child_z, child_x])
+        parent_z, parent_x = divmod(parent_index, land.shape[1])
+        accumulation[parent_z, parent_x] = 0
+
+        qa = validate_drainage_accumulation(accumulation, parent, land)
+
+        self.assertGreater(qa["flow_parent_accumulation_violations"], 0)
+        self.assertFalse(qa["flow_accumulation_cells_valid"])
 
     def test_traced_river_network_splits_at_confluences_without_duplicate_edges(self):
         land = np.ones((5, 5), dtype=bool)
