@@ -48,7 +48,7 @@ public final class MentorListener implements Listener {
         entity.setCustomNameVisible(true);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onMentorInteract(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) return;
         String raw = event.getRightClicked().getPersistentDataContainer().get(mentorKey, PersistentDataType.STRING);
