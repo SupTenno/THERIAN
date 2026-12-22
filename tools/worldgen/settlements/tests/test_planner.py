@@ -250,6 +250,42 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "radius must be an integer"):
             validate_site_bounds(site, (520, 520, 680, 680))
 
+    def test_rejects_allowed_biomes_string_instead_of_array(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": "code:1",
+        }
+        with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_null_allowed_biomes(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": None,
+        }
+        with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_non_string_allowed_biome_entries(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": ["code:1", 2],
+        }
+        with self.assertRaisesRegex(ValueError, "only non-empty strings"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_blank_allowed_biome_entries(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": ["code:1", "  "],
+        }
+        with self.assertRaisesRegex(ValueError, "only non-empty strings"):
+            plan_settlement(site, flat_window())
+
     def test_rejects_non_object_site(self):
         with self.assertRaisesRegex(ValueError, "settlement site must be an object"):
             plan_settlement(None, flat_window())
