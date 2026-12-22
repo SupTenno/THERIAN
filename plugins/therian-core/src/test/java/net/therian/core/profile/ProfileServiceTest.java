@@ -485,6 +485,38 @@ class ProfileServiceTest {
     }
 
     @Test
+    void readPersistedBypassesCacheWithoutReplacingCachedProfile() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> disk =
+                new java.util.concurrent.atomic.AtomicReference<>(PlayerProfile.create(playerId, "Adventurer"));
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = disk.get();
+                return current.playerName().equals(name) ? current : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                disk.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            PlayerProfile cached = service.load(playerId, "Adventurer").join();
+            PlayerProfile persisted = cached.learnSkill("therian:arcane_bolt");
+            disk.set(persisted); // Simulate a save that reached disk but reported an ambiguous failure.
+
+            assertEquals(persisted, service.readPersisted(playerId, "Adventurer").join());
+            assertEquals(cached, service.snapshot(playerId, "Adventurer").join(),
+                    "A reconciliation read must not silently replace the live cache");
+            assertEquals(ProfileState.READY, service.state(playerId));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
