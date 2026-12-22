@@ -176,8 +176,8 @@ class TerrainBundleTests(unittest.TestCase):
 
     def test_export_bundle_rejects_vertical_range_too_short_for_bedrock_and_water(self):
         layers = sample_layers()
-        with self.assertRaisesRegex(ValueError, "at least seven blocks"):
-            build_cells(layers, sea_level=-62, min_y=-64, max_y=-58)
+        with self.assertRaisesRegex(ValueError, "at least eight blocks"):
+            build_cells(layers, sea_level=-62, min_y=-64, max_y=-57)
 
     def test_export_bundle_rejects_ground_inside_bedrock_foundation_band(self):
         layers = sample_layers()
