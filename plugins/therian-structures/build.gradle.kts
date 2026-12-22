@@ -17,6 +17,10 @@ repositories {
     }
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
     compileOnly(libs.paper.api)
     compileOnly(libs.worldedit.bukkit)
