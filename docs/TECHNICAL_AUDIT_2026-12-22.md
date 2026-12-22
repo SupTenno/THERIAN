@@ -240,5 +240,5 @@ Acceptance workflow теперь проверяет:
 
 PR #100 и #108 оба меняют `ProfileMenuService`; их нельзя переносить параллельно. #108 включает исходную защиту open/close/session из #100 и дополнительно защищает attribute allocation от смены Inventory. Для интеграции выбирать один согласованный вариант, предпочтительно #108 после CI.
 
-CI #108: оба check завершились failure (`validate` и `build-and-smoke-test`); у обоих jobs `runner_id=0`, `steps=[]`. Ни Gradle, ни JUnit, ни Paper smoke test не запускались. Это инфраструктурный отказ назначения runner, а не доказанный исходниковый failure. Mergeability GitHub на момент проверки — true, но PR остаётся Draft.
+CI первой ревизии #108 завершился failure без runner (`runner_id=0`, `steps=[]`) на обоих jobs. После последнего test-only commit `8c441785` созданы новые runs `51133091208` (validate) и `51133091049` (build-and-smoke-test); оба пока queued, runner не назначен и steps отсутствуют. Gradle/JUnit/Paper runtime не подтверждены. PR остаётся Draft.
 
