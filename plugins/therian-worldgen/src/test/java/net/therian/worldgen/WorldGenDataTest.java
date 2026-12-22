@@ -133,6 +133,24 @@ class WorldGenDataTest {
     }
 
     @Test
+    void outsideRasterCoordinatesUseOceanFlagsAndClampedEdgeBed() throws IOException {
+        WorldGenData data = WorldGenData.load(writeBundle(true, true));
+
+        int[][] outside = {
+                {-1, 5}, {16, 5}, {5, -1}, {5, 16},
+        };
+        for (int[] point : outside) {
+            int x = point[0];
+            int z = point[1];
+            assertEquals(WorldGenData.FLAG_WATER, data.flagsAt(x, z));
+            assertEquals(0, data.waterAt(x, z));
+            assertEquals(0, data.biomeAt(x, z));
+            assertEquals(0, data.treeSpeciesAt(x, z));
+            assertEquals(-10, data.groundAt(x, z));
+        }
+    }
+
+    @Test
     void rejectsInvalidSignature() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(false, true)));
     }
