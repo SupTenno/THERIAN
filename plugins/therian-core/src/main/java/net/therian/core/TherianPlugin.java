@@ -28,6 +28,8 @@ import java.util.logging.Level;
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
     private SkillCombatService combat;
+    private MentorListener mentors;
+    private SkillScrollListener scrollListener;
     private ItemRegistry itemRegistry;
     private ItemIdentityService itemIdentity;
 
@@ -104,9 +106,9 @@ public final class TherianPlugin extends JavaPlugin {
                 Duration.ofSeconds(shutdownTimeout)
         );
 
-        MentorListener mentors = new MentorListener(this, profiles, skills);
+        mentors = new MentorListener(this, profiles, skills);
         combat = new SkillCombatService(this, profiles, equipment);
-        SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
+        scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
 
@@ -145,12 +147,29 @@ public final class TherianPlugin extends JavaPlugin {
         if (combat != null) {
             combat.close();
         }
-        if (profiles == null) return;
-        try {
-            profiles.close();
+
+        boolean profileOperationsDrained = false;
+        if (profiles != null) {
+            try {
+                // Drain accepted persistence operations before resolving resource escrow.
+                profiles.close();
+                profileOperationsDrained = true;
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Остановка THERIAN Core завершилась с ошибками.", exception);
+            }
+        }
+
+        // These methods run on the server thread. Only confirmed failed saves
+        // are refunded; unknown outcomes are retained in logs to avoid duplication.
+        if (scrollListener != null) {
+            scrollListener.close();
+        }
+        if (mentors != null) {
+            mentors.close();
+        }
+
+        if (profileOperationsDrained) {
             getLogger().info("THERIAN Core остановлен.");
-        } catch (RuntimeException exception) {
-            getLogger().log(Level.SEVERE, "Остановка THERIAN Core завершилась с ошибками.", exception);
         }
     }
 }
