@@ -69,7 +69,7 @@ public final class ProfileService implements AutoCloseable {
             }
             cache.put(playerId, profile);
             return profile;
-        }, executor);
+        });
     }
 
     public CompletableFuture<PlayerProfile> addExperience(UUID playerId, String playerName, long amount) {
@@ -79,7 +79,7 @@ public final class ProfileService implements AutoCloseable {
         if (closing.get()) {
             return failed(new IllegalStateException("Profile service is shutting down"));
         }
-        return CompletableFuture.supplyAsync(() -> {
+        return supplyAsync(() -> {
             try {
                 PlayerProfile current = cache.get(playerId);
                 if (current == null) {
@@ -94,7 +94,7 @@ public final class ProfileService implements AutoCloseable {
             } catch (IOException | RuntimeException exception) {
                 throw failure("Could not update profile " + playerId, exception);
             }
-        }, executor);
+        });
     }
 
     /**
@@ -117,7 +117,7 @@ public final class ProfileService implements AutoCloseable {
                 cache.put(playerId, profile);
                 throw failure("Could not save profile while unloading " + playerId, exception);
             }
-        }, executor);
+        });
     }
 
     /**
