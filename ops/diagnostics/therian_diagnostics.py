@@ -583,6 +583,53 @@ def _remove_owned_report_temp(path: Path, expected: tuple[int, int]) -> None:
         raise DiagnosticsError(f"Не удалось удалить временный отчёт: {path}: {exc}") from exc
 
 
+def _report_entry_identity_at(
+    name: str, directory_fd: int, expected: tuple[int, int]
+) -> os.stat_result:
+    try:
+        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except OSError as exc:
+        raise DiagnosticsError(
+            f"Временный отчёт недоступен в открытом каталоге: {exc}"
+        ) from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected
+    ):
+        raise DiagnosticsError(
+            "Временный отчёт не ссылается на проверенный JSON в открытом каталоге."
+        )
+    return info
+
+
+def _remove_owned_report_temp_at(
+    name: str, directory_fd: int, expected: tuple[int, int]
+) -> None:
+    try:
+        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise DiagnosticsError(
+            f"Не удалось проверить временный отчёт в открытом каталоге: {exc}"
+        ) from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected
+    ):
+        raise DiagnosticsError(
+            "Временная запись отчёта заменена; посторонний файл оставлен без изменений."
+        )
+    try:
+        os.unlink(name, dir_fd=directory_fd)
+    except OSError as exc:
+        raise DiagnosticsError(
+            f"Не удалось удалить временный отчёт из открытого каталога: {exc}"
+        ) from exc
+
+
 def _fsync_report_parent_directory(
     directory: Path, expected_identity: tuple[int, int]
 ) -> None:
@@ -701,12 +748,39 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
     )
     temp_path = Path(temp_name)
     temp_identity: tuple[int, int] | None = None
+    output_parent_fd = -1
     published = False
     published_verified = False
     publication_durable = os.name != "posix"
     try:
+        if os.name == "posix":
+            required_dir_fd_apis = (os.open, os.stat, os.link, os.unlink)
+            if (
+                not getattr(os, "O_DIRECTORY", 0)
+                or not getattr(os, "O_NOFOLLOW", 0)
+                or any(api not in os.supports_dir_fd for api in required_dir_fd_apis)
+            ):
+                raise DiagnosticsError(
+                    "POSIX-система не поддерживает descriptor-relative публикацию отчёта."
+                )
+            directory_flags = (
+                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+                | getattr(os, "O_CLOEXEC", 0)
+            )
+            output_parent_fd = os.open(output.parent, directory_flags)
+            opened_parent_info = os.fstat(output_parent_fd)
+            if (
+                _is_link_or_reparse_point(opened_parent_info)
+                or not stat.S_ISDIR(opened_parent_info.st_mode)
+                or (opened_parent_info.st_dev, opened_parent_info.st_ino) != output_parent_identity
+            ):
+                raise DiagnosticsError(
+                    "Каталог отчёта был заменён до открытия безопасного дескриптора."
+                )
         temp_info = os.fstat(fd)
         temp_identity = _require_path_identity(temp_info, "временный диагностический отчёт")
+        if output_parent_fd >= 0:
+            _report_entry_identity_at(temp_path.name, output_parent_fd, temp_identity)
         stream = os.fdopen(fd, "w", encoding="utf-8")
         fd = -1
         with stream:
@@ -715,14 +789,26 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             stream.flush()
             os.fsync(stream.fileno())
         _report_temp_identity(temp_path, temp_identity)
+        if output_parent_fd >= 0:
+            _report_entry_identity_at(temp_path.name, output_parent_fd, temp_identity)
         try:
             # The final path becomes visible only after the JSON has been written and fsynced.
-            os.link(temp_path, output)
+            if output_parent_fd >= 0:
+                os.link(
+                    temp_path.name, output.name,
+                    src_dir_fd=output_parent_fd, dst_dir_fd=output_parent_fd,
+                    follow_symlinks=False,
+                )
+            else:
+                os.link(temp_path, output)
         except FileExistsError as exc:
             raise DiagnosticsError(f"Файл отчёта уже существует: {output}") from exc
         published = True
         try:
-            final_info = output.lstat()
+            final_info = (
+                os.stat(output.name, dir_fd=output_parent_fd, follow_symlinks=False)
+                if output_parent_fd >= 0 else output.lstat()
+            )
         except OSError as exc:
             raise DiagnosticsError(
                 f"Диагностический отчёт опубликован, но его identity не удалось проверить: "
@@ -742,7 +828,10 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
         if os.name == "posix":
             _fsync_report_parent_directory(output.parent, output_parent_identity)
         publication_durable = True
-        _remove_owned_report_temp(temp_path, temp_identity)
+        if output_parent_fd >= 0:
+            _remove_owned_report_temp_at(temp_path.name, output_parent_fd, temp_identity)
+        else:
+            _remove_owned_report_temp(temp_path, temp_identity)
     except BaseException as original_error:
         if fd >= 0:
             try:
@@ -759,7 +848,10 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             ) from original_error
         if not published:
             try:
-                final_info = output.lstat()
+                final_info = (
+                    os.stat(output.name, dir_fd=output_parent_fd, follow_symlinks=False)
+                    if output_parent_fd >= 0 else output.lstat()
+                )
             except OSError:
                 final_info = None
             if (
@@ -784,7 +876,10 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             ) from original_error
         if published:
             try:
-                _remove_owned_report_temp(temp_path, temp_identity)
+                if output_parent_fd >= 0:
+                    _remove_owned_report_temp_at(temp_path.name, output_parent_fd, temp_identity)
+                else:
+                    _remove_owned_report_temp(temp_path, temp_identity)
             except DiagnosticsError as cleanup_error:
                 raise DiagnosticsError(
                     f"Диагностический отчёт опубликован: {output}. "
@@ -796,13 +891,27 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             ) from original_error
         else:
             try:
-                _remove_owned_report_temp(temp_path, temp_identity)
+                if output_parent_fd >= 0:
+                    _remove_owned_report_temp_at(temp_path.name, output_parent_fd, temp_identity)
+                else:
+                    _remove_owned_report_temp(temp_path, temp_identity)
             except DiagnosticsError as cleanup_error:
                 raise DiagnosticsError(
                     f"Отчёт не опубликован; временный файл не удалось безопасно удалить: "
                     f"{temp_path}: {cleanup_error}"
                 ) from original_error
         raise
+    finally:
+        if output_parent_fd >= 0:
+            closing_parent_fd = output_parent_fd
+            output_parent_fd = -1
+            try:
+                os.close(closing_parent_fd)
+            except OSError as close_error:
+                if sys.exc_info()[0] is None:
+                    raise DiagnosticsError(
+                        f"Не удалось закрыть дескриптор каталога отчёта: {close_error}"
+                    ) from close_error
     return output
 
 
