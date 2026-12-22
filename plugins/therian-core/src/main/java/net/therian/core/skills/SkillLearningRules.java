@@ -8,7 +8,7 @@ public final class SkillLearningRules {
     private SkillLearningRules() {}
 
     public static boolean meetsRequirements(PlayerProfile profile, SkillDefinition skill, Set<String> learned) {
-        if (profile == null || skill == null || learned == null) return false;
+        if (profile == null || skill == null || learned == null || learned.contains(skill.id())) return false;
         return profile.level() >= skill.requiredLevel()
                 && profile.agility() >= skill.requiredAgility()
                 && profile.strength() >= skill.requiredStrength()
