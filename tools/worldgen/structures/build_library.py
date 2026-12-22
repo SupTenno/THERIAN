@@ -213,6 +213,7 @@ def encode(build):
     ])
     root=NBT.compound([
         NBT.tag(NBT.INT,"Version",struct.pack(">i",2)),
+        NBT.tag(NBT.INT,"DataVersion",struct.pack(">i",4671)),
         NBT.tag(NBT.SHORT,"Width",struct.pack(">h",build.width)),
         NBT.tag(NBT.SHORT,"Height",struct.pack(">h",build.height)),
         NBT.tag(NBT.SHORT,"Length",struct.pack(">h",build.length)),
@@ -241,7 +242,7 @@ def main():
           "status":"generated_prototype","validation":{"nbt":True,"palette_varints":True,
           "minecraft_1_21_11_import":"pending","visual_review":"pending","navigation":"pending"}})
     (args.output/"manifest.json").write_text(json.dumps({"schema_version":1,
-      "generator":"tools/worldgen/structures/build_library.py","minecraft_target":"Java 1.21.11",
+      "generator":"tools/worldgen/structures/build_library.py","minecraft_target":"Java 1.21.11","data_version":4671,
       "format":"Sponge Schematic v2","assets":manifest},ensure_ascii=False,indent=2)+"\n")
     print(f"Generated {len(manifest)} original THERIAN structures in {args.output}")
 
