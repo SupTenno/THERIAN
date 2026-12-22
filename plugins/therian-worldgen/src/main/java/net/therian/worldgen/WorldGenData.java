@@ -133,6 +133,10 @@ final class WorldGenData {
                 if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
                     throw new IOException("Unknown biome or tree code at cell " + i);
                 }
+                int biomeCode = Byte.toUnsignedInt(biome[i]);
+                if ((isLand && biomeCode == 0) || (!isLand && biomeCode != 0)) {
+                    throw new IOException("Land/ocean biome code mismatch at cell " + i);
+                }
                 long groundY = (long) seaLevel + ground[i];
                 if (groundY <= minY || groundY >= (long) maxY - 1L) {
                     throw new IOException("Ground outside world height at cell " + i);
