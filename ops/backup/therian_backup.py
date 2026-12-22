@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import stat
 import sys
@@ -2391,6 +2392,77 @@ def _file_identity_at(
     )
 
 
+def _rename_entry_noreplace_at(
+    source_name: str, destination_name: str, directory_fd: int
+) -> None:
+    """Atomically move one entry within a held directory without replacing a name."""
+    if not sys.platform.startswith("linux"):
+        raise BackupError(
+            "Безопасное перемещение записи ротации требует Linux renameat2(RENAME_NOREPLACE)."
+        )
+    try:
+        renameat2 = getattr(ctypes.CDLL(None, use_errno=True), "renameat2")
+    except (AttributeError, OSError) as exc:
+        raise BackupError(
+            "Для безопасной ротации недоступен renameat2(RENAME_NOREPLACE)."
+        ) from exc
+    renameat2.argtypes = [
+        ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint
+    ]
+    renameat2.restype = ctypes.c_int
+    result = renameat2(
+        directory_fd, os.fsencode(source_name),
+        directory_fd, os.fsencode(destination_name), 1,
+    )
+    if result != 0:
+        error_number = ctypes.get_errno() or errno.EIO
+        if error_number == errno.EEXIST:
+            raise FileExistsError(
+                error_number, os.strerror(error_number), destination_name
+            )
+        raise OSError(error_number, os.strerror(error_number), source_name)
+
+
+def _unlink_verified_archive_at(
+    name: str,
+    directory_fd: int,
+    expected_identity: tuple[int, int, int, int, int],
+) -> None:
+    """Quarantine an entry atomically, then unlink only after identity verification."""
+    quarantine_name = (
+        f".therian-prune-{os.getpid()}-{secrets.token_hex(16)}.tmp"
+    )
+    _rename_entry_noreplace_at(name, quarantine_name, directory_fd)
+    try:
+        quarantined = os.stat(
+            quarantine_name, dir_fd=directory_fd, follow_symlinks=False
+        )
+        if (
+            _is_link_or_reparse_point(quarantined)
+            or not stat.S_ISREG(quarantined.st_mode)
+            or (quarantined.st_dev, quarantined.st_ino) != expected_identity[:2]
+        ):
+            try:
+                _rename_entry_noreplace_at(
+                    quarantine_name, name, directory_fd
+                )
+            except OSError as restore_error:
+                raise BackupError(
+                    "Запись архива была заменена перед карантинным перемещением; "
+                    f"посторонний объект оставлен под именем {quarantine_name}: "
+                    f"{restore_error}"
+                ) from restore_error
+            raise BackupError(
+                "Архив был заменён непосредственно перед карантинным перемещением; "
+                "посторонний объект восстановлен на исходное имя."
+            )
+        os.unlink(quarantine_name, dir_fd=directory_fd)
+    except BaseException:
+        # Never delete an unverified quarantine entry. If it still exists, leave
+        # it for operator inspection rather than risk unlinking a replacement.
+        raise
+
+
 def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
     if keep < 1:
         raise BackupError("Параметр --keep должен быть не меньше 1.")
@@ -2399,6 +2471,12 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             "Безопасное удаление старых архивов на Windows временно недоступно: "
             "handle-relative удаление файлов ещё не реализовано. Используйте "
             "dry-run без --apply для предварительного просмотра."
+        )
+    if apply and os.name == "posix" and not sys.platform.startswith("linux"):
+        raise BackupError(
+            "Безопасная ротация на этой POSIX-платформе временно недоступна: "
+            "атомарное карантинное перемещение через renameat2(RENAME_NOREPLACE) "
+            "не реализовано. Dry-run остаётся доступен."
         )
     directory = directory.expanduser()
     _reject_reparse_path_components(directory, "Каталог резервных копий")
@@ -2586,10 +2664,13 @@ def _prune_backups_in_directory(
                         raise BackupError("Архив был заменён во время повторной проверки.")
                 verify_backup_directory()
                 if directory_fd is not None:
-                    # The name is resolved only inside the directory originally
-                    # opened and verified above; a replacement at the old path
-                    # cannot redirect this unlink to another directory.
-                    os.unlink(candidate.name, dir_fd=directory_fd)
+                    # Move the entry atomically to a private no-replace name,
+                    # then verify the moved inode before unlinking that name.
+                    # A last-moment replacement of the original name is restored
+                    # instead of being deleted as if it were the verified archive.
+                    _unlink_verified_archive_at(
+                        candidate.name, directory_fd, expected_identity
+                    )
                 else:
                     candidate.unlink()
                 removed.append(candidate.name)
