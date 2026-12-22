@@ -32,7 +32,7 @@ py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep
 py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep 7 --apply
 ```
 
-Выходной путь архива не может быть символической ссылкой; существующий файл также не перезаписывается.
+Выходной путь архива не может быть символической ссылкой или Windows reparse point (включая directory junction); существующий файл также не перезаписывается.
 
 Флаг `--server-stopped` — явное подтверждение оператора, а не автоматическое обнаружение процесса. Утилита не умеет безопасно снимать snapshot работающего мира. Для работающего Paper-сервера потребуется отдельный согласованный механизм snapshot с корректным сохранением миров и данных плагинов. На Windows дополнительно ограничьте доступ к каталогу резервных копий через NTFS ACL: `os.chmod` не заменяет настройку ACL и не гарантирует приватность архива.
 
@@ -110,7 +110,7 @@ python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian --output
 Процедура измерения производительности и шаблон базовой линии: [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).  
 Шаблон отчёта об инциденте: [INCIDENT_REPORT_TEMPLATE.md](INCIDENT_REPORT_TEMPLATE.md).
 
-**Ограничение:** символические ссылки намеренно запрещены. На Windows POSIX-права не применяются, поскольку модель ACL отличается; защищайте каталог архивов средствами NTFS ACL. Это не образ диска и не сохраняет ACL, владельцев, alternate data streams или hard links.
+**Ограничение:** символические ссылки и Windows reparse points (включая directory junctions) намеренно запрещены в исходном дереве и каталогах резервного копирования. На Windows POSIX-права не применяются, поскольку модель ACL отличается; защищайте каталог архивов средствами NTFS ACL. Это не образ диска и не сохраняет ACL, владельцев, alternate data streams или hard links.
 
 ## Изолированное тестовое окружение
 
