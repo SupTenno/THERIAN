@@ -1,6 +1,7 @@
 package net.therian.core.items;
 
 import net.therian.core.profile.CharacterAttribute;
+import net.therian.core.skills.WeaponFamily;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -86,14 +87,32 @@ public final class ItemCatalogLoader {
             EquipmentSlot slot = parseEnum(EquipmentSlot.class, slotName, file, entryKey, "slot");
             Map<CharacterAttribute, Integer> bonuses = readBonuses(item.getConfigurationSection("bonuses"),
                     file, entryKey);
+            String weaponFamilyId = optionalWeaponFamily(item, file, entryKey);
+            if (weaponFamilyId != null && slot != EquipmentSlot.MAIN_HAND) {
+                throw invalid(file, entryKey, "'weapon-family' is currently supported only for MAIN_HAND items");
+            }
 
             try {
-                registry.register(new ItemDefinition(id, name, material, slot, bonuses));
+                registry.register(new ItemDefinition(id, name, material, slot, bonuses, weaponFamilyId));
             } catch (IllegalArgumentException exception) {
                 throw invalid(file, entryKey, exception.getMessage(), exception);
             }
         }
         return registry;
+    }
+
+    private static String optionalWeaponFamily(
+            ConfigurationSection item, Path file, String entryKey) throws IOException {
+        Object rawValue = item.get("weapon-family");
+        if (rawValue == null) return null;
+        if (!(rawValue instanceof String value) || value.isBlank()) {
+            throw invalid(file, entryKey, "'weapon-family' must be a non-empty family ID");
+        }
+        String familyId = value.trim();
+        if (WeaponFamily.fromId(familyId) == null) {
+            throw invalid(file, entryKey, "unknown weapon family: " + familyId);
+        }
+        return familyId;
     }
 
     private static Map<CharacterAttribute, Integer> readBonuses(

@@ -6,6 +6,7 @@ import net.therian.core.items.EquipmentService.CharacterStats;
 import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -143,9 +144,10 @@ public final class SkillCombatService implements Listener {
             return;
         }
 
-        RayTraceResult trace = player.getWorld().rayTraceEntities(
+        RayTraceResult trace = player.getWorld().rayTrace(
                 player.getEyeLocation(), player.getEyeLocation().getDirection(),
-                20.0, 0.6, BukkitCombatTargetPolicy::canBeSkillTarget);
+                20.0, FluidCollisionMode.NEVER, true, 0.6,
+                BukkitCombatTargetPolicy::canBeSkillTarget);
         Entity hit = trace == null ? null : trace.getHitEntity();
         if (!(hit instanceof LivingEntity target) || !BukkitCombatTargetPolicy.canBeSkillTarget(target)) {
             player.sendMessage(Component.text("Нет цели перед вами."));

@@ -109,7 +109,7 @@ public final class TherianPlugin extends JavaPlugin {
         mentors = new MentorListener(this, profiles, skills);
         combat = new SkillCombatService(this, profiles, equipment);
         scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
-        WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
+        WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles, itemIdentity);
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
 
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
