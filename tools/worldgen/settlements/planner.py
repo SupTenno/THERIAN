@@ -113,6 +113,18 @@ def _route_to_public_square(
         if route is None:
             continue
         route_found = True
+        # Treat the router as a boundary: every segment must be one cardinal
+        # step, and the returned path must connect the requested endpoints.
+        if (
+            len(route.points) < 2
+            or route.points[0] != start
+            or route.points[-1] != goal
+            or any(
+                abs(first[0] - second[0]) + abs(first[1] - second[1]) != 1
+                for first, second in zip(route.points, route.points[1:])
+            )
+        ):
+            continue
         if any(math.hypot(px - center[0], pz - center[1]) > site_radius for px, pz in route.points):
             outside_radius = True
             continue
