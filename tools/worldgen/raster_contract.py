@@ -142,3 +142,52 @@ def validate_source_fingerprint(metadata: Any, expected_sha256: str) -> list[str
     if actual.lower() != expected_sha256.lower():
         return ["source heightmap fingerprint does not match natural-layer archive"]
     return []
+
+
+def build_generation_manifest(source_files: dict[str, str | Path], parameters: dict[str, Any]) -> dict[str, Any]:
+    """Build deterministic provenance from named input-file hashes and parameters."""
+    import json
+
+    sources = {name: sha256_file(path) for name, path in sorted(source_files.items())}
+    payload = {
+        "schema_version": 1,
+        "grid": canonical_metadata(),
+        "sources": sources,
+        "parameters": parameters,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return {**payload, "manifest_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest()}
+
+
+def validate_generation_manifest(
+    manifest: Any,
+    expected_sources: dict[str, str | Path] | None = None,
+    expected_parameters: dict[str, Any] | None = None,
+) -> list[str]:
+    """Validate manifest structure, self-hash, and optional current source inputs."""
+    import json
+
+    if not isinstance(manifest, dict):
+        return ["generation manifest must be an object"]
+    required = {"schema_version", "grid", "sources", "parameters", "manifest_sha256"}
+    missing = sorted(required - set(manifest))
+    if missing:
+        return ["generation manifest missing fields: " + ", ".join(missing)]
+    if manifest["schema_version"] != 1:
+        return ["unsupported generation manifest schema_version"]
+    if manifest["grid"] != canonical_metadata():
+        return ["generation manifest grid does not match canonical raster contract"]
+    if not isinstance(manifest["sources"], dict) or not isinstance(manifest["parameters"], dict):
+        return ["generation manifest sources and parameters must be objects"]
+    payload = {key: manifest[key] for key in ("schema_version", "grid", "sources", "parameters")}
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    if manifest["manifest_sha256"] != digest:
+        return ["generation manifest self-hash mismatch"]
+    if expected_sources is not None:
+        expected = {name: sha256_file(path) for name, path in sorted(expected_sources.items())}
+        if manifest["sources"] != expected:
+            return ["generation manifest source files do not match current inputs"]
+    if expected_parameters is not None and manifest["parameters"] != expected_parameters:
+        return ["generation manifest parameters do not match current configuration"]
+    return []
