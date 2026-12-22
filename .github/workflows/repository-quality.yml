@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - server/paper-rpg-1.21.11
+      - integration/core-worldgen-staging
     paths:
       - "**.md"
       - "**.json"
