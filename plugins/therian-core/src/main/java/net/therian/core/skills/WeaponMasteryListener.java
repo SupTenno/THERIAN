@@ -150,10 +150,6 @@ public final class WeaponMasteryListener implements Listener {
     }
 
     private static WeaponFamily familyFromId(String id) {
-        if (id == null) return null;
-        for (WeaponFamily family : WeaponFamily.values()) {
-            if (family.id().equals(id)) return family;
-        }
-        return null;
+        return WeaponFamily.fromId(id);
     }
 }
