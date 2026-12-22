@@ -156,6 +156,35 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void noiseStageKeepsHighFreshwaterInsideExclusiveWorldCeiling() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(
+                WorldGenData.load(writeTerrainBundle(true)));
+        List<int[]> regions = new ArrayList<>();
+        ChunkGenerator.ChunkData chunkData = (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
+                ChunkGenerator.ChunkData.class.getClassLoader(),
+                new Class<?>[] {ChunkGenerator.ChunkData.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getMinHeight")) return -64;
+                    if (method.getName().equals("getMaxHeight")) return 100;
+                    if (method.getName().equals("setRegion")) {
+                        regions.add(new int[] {
+                                (int) args[0], (int) args[1], (int) args[2],
+                                (int) args[3], (int) args[4], (int) args[5]
+                        });
+                    }
+                    return null;
+                });
+
+        generator.generateNoise(null, new Random(1), 0, 0, chunkData);
+
+        assertTrue(regions.stream().allMatch(region -> region[4] <= 100));
+        assertTrue(regions.stream().anyMatch(region ->
+                region[0] == 6 && region[2] == 5
+                        && region[3] == 7 && region[5] == 6
+                        && region[1] == 99 && region[4] == 100));
+    }
+
+    @Test
     void vanillaGenerationStagesRemainDisabled() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
 
@@ -181,6 +210,11 @@ class TherianChunkGeneratorTest {
                 shallowWorld, new Random(1), 0, 0, HeightMap.WORLD_SURFACE));
         assertEquals(52, generator.getBaseHeight(
                 shallowWorld, new Random(1), 0, 0, HeightMap.OCEAN_FLOOR));
+        // A high riverbed must leave one valid water block below maxHeight.
+        assertEquals(99, generator.getBaseHeight(
+                shortWorld, new Random(1), 6, 5, HeightMap.WORLD_SURFACE));
+        assertEquals(97, generator.getBaseHeight(
+                shortWorld, new Random(1), 6, 5, HeightMap.OCEAN_FLOOR));
     }
 
     @Test
@@ -263,8 +297,11 @@ class TherianChunkGeneratorTest {
                     boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
                     boolean river = x == 6 && z == 5;
                     boolean lake = x == 7 && z == 5;
-                    short ground = (short) (ocean ? -10 : includeHighGround && x == 8 && z == 8 ? 255 : 20);
-                    short water = (short) (ocean ? 0 : river ? 25 : lake ? 24 : Short.MIN_VALUE);
+                    boolean highCell = includeHighGround
+                            && ((x == 8 && z == 8) || (river && x == 6 && z == 5));
+                    short ground = (short) (ocean ? -10 : highCell ? 255 : 20);
+                    short water = (short) (ocean ? 0 : river ? (includeHighGround ? 256 : 25)
+                            : lake ? 24 : Short.MIN_VALUE);
                     int flags = ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND;
                     if (river) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_RIVER;
                     if (lake) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_LAKE;
