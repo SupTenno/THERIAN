@@ -104,6 +104,8 @@ Settlement adapter импортирует `build_cells()` из exporter, поэ�
 
 Bundle v1 не содержит flood-risk field. Поэтому settlement adapter выставляет `unknown`, а не `false`. По умолчанию неизвестная оценка блокирует размещение; явный override разрешает только provisional candidate и сохраняет `requires_flood_review=true`. Это не заменяет гидрологическую оценку.
 
+Входной JSON CLI явно объявляет `coordinate_contract_version=1` и `coordinate_system=MINECRAFT_BLOCK_XZ`; центр и bounds входа интерпретируются в Minecraft block coordinates. Выход переводит все координаты в `LOCAL_XZ` и сохраняет соответствующие world values рядом. Все rejected candidate coordinates также имеют обе формы. Источник fingerprint берётся с NPZ потоковым SHA-256; requested bounds должны целиком помещаться в raster, а центр должен находиться внутри заявленного окна. План остаётся `candidate_only`, а runtime placement явно выключен.
+
 Перед runtime placement план должен дополнительно нести:
 - coordinate contract version/system;
 - source terrain bundle SHA-256 или точный fingerprint слоёв;
