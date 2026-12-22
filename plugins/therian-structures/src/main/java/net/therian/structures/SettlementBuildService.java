@@ -17,6 +17,7 @@ import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import org.bukkit.ChatColor;
+import org.bukkit.HeightMap;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
@@ -65,17 +66,21 @@ final class SettlementBuildService {
             byte[] bytes = Files.readAllBytes(planFile.toPath());
             String hash = sha256(bytes);
             SettlementPlan plan = parsePlan(new String(bytes, StandardCharsets.UTF_8));
-            List<PreparedBuilding> buildings = prepareBuildings(world, plan);
-            validateRoads(world, plan);
-
             Progress progress = loadProgress(hash, world.getUID());
             if (progress.complete) {
                 sender.sendMessage(ChatColor.YELLOW + "Этот план уже размещён в данном мире.");
                 return false;
             }
-            if (progress.nextBuilding > buildings.size() || progress.nextRoad > plan.roads.size()) {
+            if (progress.nextBuilding > plan.buildings.size() || progress.nextRoad > plan.roads.size()) {
                 throw new IllegalArgumentException("Файл прогресса не соответствует плану; удалите settlement-progress.yml после ручной проверки мира.");
             }
+
+            // A matching checkpoint means earlier placements may already have
+            // changed the surface. Validate only buildings after the in-progress
+            // building; that one is safely re-pasted and verified on resume.
+            int firstTerrainCheckIndex = progress.started ? progress.nextBuilding + 1 : 0;
+            List<PreparedBuilding> buildings = prepareBuildings(world, plan, firstTerrainCheckIndex);
+            validateRoads(world, plan);
 
             saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false);
             sender.sendMessage(ChatColor.GREEN + "План проверен: " + buildings.size()
@@ -137,9 +142,10 @@ final class SettlementBuildService {
         }
     }
 
-    private List<PreparedBuilding> prepareBuildings(World world, SettlementPlan plan) throws IOException, WorldEditException {
+    private List<PreparedBuilding> prepareBuildings(World world, SettlementPlan plan, int firstTerrainCheckIndex) throws IOException, WorldEditException {
         List<PreparedBuilding> prepared = new ArrayList<>();
-        for (Building building : plan.buildings) {
+        for (int index = 0; index < plan.buildings.size(); index++) {
+            Building building = plan.buildings.get(index);
             if (!SAFE_ID.matcher(building.schematicId).matches()) {
                 throw new IllegalArgumentException("Недопустимый ID постройки: " + building.schematicId);
             }
@@ -188,6 +194,7 @@ final class SettlementBuildService {
             BlockVector3 targetMin = BlockVector3.at((int) targetMinX, (int) targetMinY, (int) targetMinZ);
             BlockVector3 targetMax = BlockVector3.at((int) targetMaxX, (int) targetMaxY, (int) targetMaxZ);
             validateBounds(world, targetMin, targetMax, file.getName());
+            if (index >= firstTerrainCheckIndex) validateBuildingTerrain(world, building);
 
             long nonAir = 0;
             for (BlockVector3 point : region) {
@@ -197,6 +204,26 @@ final class SettlementBuildService {
                     targetMin, targetMax, nonAir));
         }
         return prepared;
+    }
+
+    private void validateBuildingTerrain(World world, Building building) {
+        int minX = building.x - (building.width - 1) / 2;
+        int minZ = building.z - (building.length - 1) / 2;
+        for (int x = minX; x < minX + building.width; x++) {
+            for (int z = minZ; z < minZ + building.length; z++) {
+                int actualY = world.getHighestBlockYAt(x, z, HeightMap.WORLD_SURFACE);
+                if (actualY != building.y) {
+                    throw new IllegalArgumentException("Рельеф мира не совпадает с планом под "
+                            + building.schematicId + " в " + x + "," + z
+                            + ": ожидалась поверхность Y=" + building.y + ", получена Y=" + actualY + ".");
+                }
+                Material ground = world.getBlockAt(x, building.y, z).getType();
+                if (!ground.isSolid() || ground == Material.WATER) {
+                    throw new IllegalArgumentException("Под основанием " + building.schematicId
+                            + " отсутствует твёрдая сухая опора в " + x + "," + z + ".");
+                }
+            }
+        }
     }
 
     private void validateBounds(World world, BlockVector3 min, BlockVector3 max, String label) {
@@ -271,8 +298,18 @@ final class SettlementBuildService {
 
     private void placeRoadBlock(World world, RoadPoint point) {
         Material road = point.bridge ? Material.OAK_PLANKS : Material.COARSE_DIRT;
+        Block surface = world.getBlockAt(point.x, point.surfaceY, point.z);
+        if (!surface.getType().isSolid()) {
+            throw new IllegalStateException("Под дорогой отсутствует твёрдая опора на " + point.x + "," + point.z);
+        }
         Block target = world.getBlockAt(point.x, point.surfaceY + 1, point.z);
         if (target.getType() == road) return;
+        int actualSurfaceY = world.getHighestBlockYAt(point.x, point.z, HeightMap.WORLD_SURFACE);
+        if (actualSurfaceY != point.surfaceY) {
+            throw new IllegalStateException("Рельеф под дорогой не совпадает с планом на "
+                    + point.x + "," + point.z + ": ожидалась Y=" + point.surfaceY
+                    + ", получена Y=" + actualSurfaceY + ".");
+        }
         if (!target.getType().isAir() && !target.isPassable()) {
             throw new IllegalStateException("Дорога заблокирована на " + point.x + "," + point.z);
         }
@@ -389,9 +426,9 @@ final class SettlementBuildService {
             throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml.");
         }
         if (storedHash.equals(hash) && storedWorld.equals(worldId.toString())) {
-            return new Progress(yaml.getInt("next_building", 0), yaml.getInt("next_road", 0), complete);
+            return new Progress(yaml.getInt("next_building", 0), yaml.getInt("next_road", 0), complete, true);
         }
-        return new Progress(0, 0, false);
+        return new Progress(0, 0, false, false);
     }
 
     private void saveProgress(String hash, UUID worldId, int nextBuilding, int nextRoad, boolean complete) throws IOException {
@@ -464,5 +501,5 @@ final class SettlementBuildService {
     private record PreparedBuilding(Building source, String fileName, Clipboard clipboard,
                                     BlockVector3 targetOrigin, BlockVector3 targetMin,
                                     BlockVector3 targetMax, long expectedNonAir) {}
-    private record Progress(int nextBuilding, int nextRoad, boolean complete) {}
+    private record Progress(int nextBuilding, int nextRoad, boolean complete, boolean started) {}
 }
