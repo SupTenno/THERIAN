@@ -178,7 +178,8 @@ jobs:
           (root / "worldedit-bukkit.jar").write_bytes(we_jar)
           print(f"Prepared WorldEdit {we_version.get('version_number')} ({we_sha})")
           PY
-          mkdir -p plugins/THERIANWorldGen
+          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics
+          cp "${{ github.workspace }}"/build/structures/*.schem plugins/THERIANStructures/schematics/
           cp worldedit-bukkit.jar plugins/worldedit-bukkit.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
@@ -201,6 +202,14 @@ jobs:
           done
           if [ "$ready" != true ]; then cat paper-worldgen.log; echo "Paper startup timeout"; exit 1; fi
           if ! grep -Fq "Loaded THERIAN structure service" paper-worldgen.log; then cat paper-worldgen.log; echo "THERIANStructures did not enable"; exit 1; fi
+          printf 'therianstructures validate\n' >&3
+          structures_validated=false
+          for attempt in $(seq 1 30); do
+            if grep -Fq "Validated 15 THERIAN schematics with WorldEdit." paper-worldgen.log; then structures_validated=true; break; fi
+            if grep -Fq "Schematic validation failed" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
+            sleep 2
+          done
+          if [ "$structures_validated" != true ]; then cat paper-worldgen.log; echo "THERIAN schematic validation timeout"; exit 1; fi
           printf 'therianworldgen verify\n' >&3
           verified=false
           for attempt in $(seq 1 30); do
