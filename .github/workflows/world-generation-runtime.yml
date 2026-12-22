@@ -1,6 +1,7 @@
 name: THERIAN terrain bundle and Paper runtime verification
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - world/generation-pipeline-hardening
