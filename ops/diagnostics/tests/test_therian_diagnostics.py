@@ -316,6 +316,15 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaises(OSError):
             os.fstat(opened_descriptors[0])
 
+    def test_report_writer_cleans_partial_file_when_interrupted(self):
+        output = self.root / "interrupted-report.json"
+
+        with patch("therian_diagnostics.json.dump", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                write_report({"partial": True}, output)
+
+        self.assertFalse(output.exists())
+
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
         write_report({"safe": True}, output)
