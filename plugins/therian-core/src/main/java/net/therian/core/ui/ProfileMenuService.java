@@ -34,20 +34,28 @@ public final class ProfileMenuService {
         if (player == null) throw new IllegalArgumentException("Player cannot be null");
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        Inventory requestedInventory = player.getOpenInventory().getTopInventory();
 
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
-            runOnMainThread(playerId, online -> {
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                // Log storage failures before the session/view guard or Bukkit scheduling can suppress the GUI callback.
+                plugin.getLogger().log(Level.SEVERE,
+                        "Profile menu load failed for " + playerId, error);
+            }
+            runOnMainThread(playerId, player, online -> {
+                if (!ProfileMenuRequestGuard.isSameSessionAndView(
+                        player, online, requestedInventory,
+                        online.getOpenInventory().getTopInventory())) {
+                    return;
+                }
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
-                    if (error != null) {
-                        plugin.getLogger().log(Level.SEVERE,
-                                "Profile menu load failed for " + playerId, error);
-                    }
                     return;
                 }
                 online.openInventory(createInventory(profile));
-            }));
+            });
+        });
     }
 
     public void close(Player player) {
@@ -56,8 +64,12 @@ public final class ProfileMenuService {
             throw new IllegalArgumentException("Player cannot be null");
         }
         UUID playerId = player.getUniqueId();
-        runOnMainThread(playerId, online -> {
-            if (isProfileMenuOpen(online)) {
+        Inventory requestedInventory = player.getOpenInventory().getTopInventory();
+        runOnMainThread(playerId, player, online -> {
+            if (ProfileMenuRequestGuard.isSameSessionAndView(
+                    player, online, requestedInventory,
+                    online.getOpenInventory().getTopInventory())
+                    && isProfileMenuOpen(online)) {
                 online.closeInventory();
             }
         });
@@ -77,11 +89,27 @@ public final class ProfileMenuService {
             return;
         }
 
+        if (!isProfileMenuOpen(player)) {
+            return;
+        }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        Inventory requestedInventory = player.getOpenInventory().getTopInventory();
         profiles.allocateAttributePoint(playerId, playerName, attribute)
-                .whenComplete((profile, error) ->
-                    runOnMainThread(playerId, online -> {
+                .whenComplete((profile, error) -> {
+                    Throwable cause = error == null ? null : rootCause(error);
+                    if (error != null && !(cause instanceof InsufficientAttributePointsException)) {
+                        // Log persistence failures even when the request's profile view is stale.
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Attribute allocation failed for " + playerId, error);
+                    }
+                    runOnMainThread(playerId, player, online -> {
+                        if (!ProfileMenuRequestGuard.isSameSessionAndView(
+                                player, online, requestedInventory,
+                                online.getOpenInventory().getTopInventory())
+                                || !isProfileMenuOpen(online)) {
+                            return;
+                        }
                         if (error != null) {
                             Throwable cause = rootCause(error);
                             if (cause instanceof InsufficientAttributePointsException) {
@@ -89,8 +117,6 @@ public final class ProfileMenuService {
                             } else {
                                 online.sendMessage(Component.text(
                                         "Не удалось распределить очко. Сообщите администратору."));
-                                plugin.getLogger().log(Level.SEVERE,
-                                        "Attribute allocation failed for " + playerId, error);
                             }
                             if (isProfileMenuOpen(online)) {
                                 open(online);
@@ -101,7 +127,8 @@ public final class ProfileMenuService {
                         if (isProfileMenuOpen(online)) {
                             online.openInventory(createInventory(profile));
                         }
-                    }));
+                    });
+                });
     }
 
     private Inventory createInventory(PlayerProfile profile) {
@@ -171,14 +198,15 @@ public final class ProfileMenuService {
         return player.getOpenInventory().getTopInventory().getHolder(false) instanceof ProfileMenuHolder;
     }
 
-    private void runOnMainThread(UUID playerId, java.util.function.Consumer<Player> action) {
+    private void runOnMainThread(
+            UUID playerId, Player expectedPlayer, java.util.function.Consumer<Player> action) {
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (!plugin.isEnabled()) {
                     return;
                 }
                 Player online = Bukkit.getPlayer(playerId);
-                if (online != null) {
+                if (ProfileMenuRequestGuard.isCurrentSession(expectedPlayer, online)) {
                     action.accept(online);
                 }
             });
