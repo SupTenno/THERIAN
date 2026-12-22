@@ -426,14 +426,22 @@ class TherianBackupTests(unittest.TestCase):
             return original_link(src, dst, **kwargs)
 
         with patch("therian_backup.os.link", side_effect=replace_parent_before_link):
-            with patch("therian_backup._fsync_parent_directory"):
+            with self.assertRaisesRegex(
+                BackupError, "сохранение записи каталога не подтверждено"
+            ):
                 create_backup(self.source, self.archive, [], server_stopped=True)
 
         published_in_original = displaced_parent / self.archive.name
         self.assertTrue(published_in_original.is_file())
         self.assertEqual(verify_archive(published_in_original)["file_count"], 2)
         self.assertFalse(self.archive.exists())
-        self.assertEqual(list(displaced_parent.glob(f".{self.archive.name}.*.tmp")), [])
+        temporary = next(displaced_parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(
+            temporary.stat().st_ino,
+            published_in_original.stat().st_ino,
+        )
+        published_in_original.unlink()
+        temporary.unlink()
         shutil.rmtree(displaced_parent)
         shutil.rmtree(replacement_parent)
 
