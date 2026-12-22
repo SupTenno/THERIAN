@@ -97,14 +97,23 @@ def collect_report(
 
     if server_dir is not None:
         candidate = server_dir.expanduser()
-        if candidate.is_symlink():
-            raise DiagnosticsError("Каталог сервера не должен быть символической ссылкой.")
+        try:
+            candidate_info = candidate.lstat()
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось проверить каталог сервера: {exc}") from exc
+        if not stat.S_ISDIR(candidate_info.st_mode):
+            raise DiagnosticsError("Каталог сервера должен быть обычным каталогом, не ссылкой.")
+        candidate_identity = (candidate_info.st_dev, candidate_info.st_ino)
         try:
             resolved = candidate.resolve(strict=True)
+            resolved_info = resolved.lstat()
         except OSError as exc:
             raise DiagnosticsError(f"Не удалось открыть каталог сервера: {exc}") from exc
-        if not resolved.is_dir():
-            raise DiagnosticsError("Указанный путь не является каталогом.")
+        if (
+            not stat.S_ISDIR(resolved_info.st_mode)
+            or (resolved_info.st_dev, resolved_info.st_ino) != candidate_identity
+        ):
+            raise DiagnosticsError("Каталог сервера был заменён во время проверки пути.")
         try:
             usage = shutil.disk_usage(resolved)
         except OSError as exc:
@@ -152,6 +161,15 @@ def collect_report(
                 or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
             ):
                 raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
+        try:
+            current_server_info = resolved.lstat()
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось повторно проверить каталог сервера: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_server_info.st_mode)
+            or (current_server_info.st_dev, current_server_info.st_ino) != candidate_identity
+        ):
+            raise DiagnosticsError("Каталог сервера был заменён во время сбора диагностики.")
         report["plugin_inventory"] = {
             "jar_count": len(plugin_jars),
             "jars": plugin_jars,
