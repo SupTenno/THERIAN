@@ -222,6 +222,12 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Terrain elevations.*int16"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_filled_elevation_below_original_terrain(self):
+        layers = sample_layers()
+        layers["filled_height"][10, 10] = layers["height"][10, 10] - 0.5
+        with self.assertRaisesRegex(ValueError, "cannot be below terrain height"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_unrepresentable_filled_elevation(self):
         layers = sample_layers()
         layers["filled_height"] = layers["filled_height"].astype(np.float64)
