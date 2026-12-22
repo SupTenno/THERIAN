@@ -159,6 +159,24 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
+    public CompletableFuture<PlayerProfile> grantAttributePoints(UUID id,String name,int amount){
+        if(id==null||name==null||name.isBlank()||amount<=0)return failed(new IllegalArgumentException("Invalid attribute point grant"));
+        synchronized(lifecycleLock){if(closing)return failed(new IllegalStateException("Profile service is shutting down"));registerOperation(id);
+            return supplyAsync(()->{try{PlayerProfile p=currentProfile(id,name).grantAttributePoints(amount);storage.save(p);cache.put(id,p);return p;}
+            catch(IOException|RuntimeException e){throw failure("Could not grant attribute points for profile "+id,e);}
+            finally{completeOperation(id,ProfileState.FAILED);}});
+        }
+    }
+
+    public CompletableFuture<PlayerProfile> allocateAttributePoint(UUID id,String name,CharacterAttribute attribute){
+        if(id==null||name==null||name.isBlank()||attribute==null)return failed(new IllegalArgumentException("Invalid attribute allocation"));
+        synchronized(lifecycleLock){if(closing)return failed(new IllegalStateException("Profile service is shutting down"));registerOperation(id);
+            return supplyAsync(()->{try{PlayerProfile p=currentProfile(id,name).allocateAttributePoint(attribute);storage.save(p);cache.put(id,p);return p;}
+            catch(IOException|RuntimeException e){throw failure("Could not allocate attribute point for profile "+id,e);}
+            finally{completeOperation(id,ProfileState.FAILED);}});
+        }
+    }
+
     public CompletableFuture<PlayerProfile> learnSkill(UUID playerId, String playerName, String skillId) {
         if (playerId == null || playerName == null || playerName.isBlank()
                 || skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
