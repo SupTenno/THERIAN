@@ -217,6 +217,7 @@ jobs:
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
+          cp "${{ github.workspace }}/build/worldgen/terrain.bundle.sha256" plugins/THERIANWorldGen/terrain.bundle.sha256
       - name: Start Paper, verify WorldGen and place the canonical settlement plan
         working-directory: ${{ runner.temp }}
         run: |
