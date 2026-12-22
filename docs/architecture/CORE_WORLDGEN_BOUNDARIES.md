@@ -65,7 +65,7 @@
 - `DECISIONS.md` — ADR-001/002/003: Paper 1.21.11, THERIAN Core и отдельная генерация мира.
 - `COMPATIBILITY.md` — платформа и политика зависимостей.
 - `docs/INTEGRATION_PLAN.md` — порядок Core, WorldGen, Settlements и общей интеграции.
-- `world-generation/INTEGRATION_CONTRACT.md` — канонический data flow WorldGen/Settlements/Structures и координатный контракт.
+- PR #12 — отдельный Draft-контракт WorldGen/Settlements/Structures; его файл пока не включён в эту интеграционную ветку.
 - `plugins/therian-core/README.md` и `plugins/therian-worldgen/README.md` — фактические команды, данные и ограничения модулей.
 
 Этот документ фиксирует границу ответственности. Он не делает Core или WorldGen статусом Verified и не заменяет runtime acceptance.
