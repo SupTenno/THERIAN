@@ -37,7 +37,7 @@ Python-код загружает каталог через `tools/worldgen/struc
 3. Оценивает каждую клетку footprint, уклон, воду, flood risk и биом.
 4. Строит маршруты A* к общественной площади.
 5. Проверяет пересечения зданий и дорог.
-6. Выдаёт детерминированный JSON план с `schema_id: therian:settlement-plan`, `schema_version: 2` и SHA-256 источника terrain bundle.
+6. Выдаёт детерминированный JSON план с `schema_id: therian:settlement-plan`, `schema_version: 2`, `site_radius`, целочисленными координатами и SHA-256 источника terrain bundle.
 
 Запуск:
 
@@ -45,7 +45,7 @@ Python-код загружает каталог через `tools/worldgen/struc
 python -m tools.worldgen.settlements.planner \
   --input world-generation/settlements/examples/riverside-village-site.json \
   --layers build/natural-layers/therian-natural-layers.npz \
-  --terrain-bundle build/worldgen/terrain.bundle \\
+  --terrain-bundle build/worldgen/terrain.bundle \
   --output build/settlements/riverside-village-plan.json \
   --origin-x 0 --origin-z 0 --sea-level 63
 ```
@@ -63,6 +63,16 @@ python -m tools.worldgen.settlements.planner \
 
 ## Размещение в Minecraft
 
-Плагин `THERIANStructures` проверяет схемы через WorldEdit. Это не доказательство работы полного settlement pipeline. Для приёмки нужен runtime путь: один canonical terrain bundle → один canonical settlement plan → размещение зданий и дорог в том же Paper world → сохранение → перезапуск → повторная проверка координат и блоков.
+Плагин `THERIANStructures` проверяет схемы через WorldEdit и выполняет
+`/therianstructures build <world> <plan-file>`. Runtime принимает только
+canonical schema v2 и сверяет SHA-256 плана с bundle, загруженным WorldGen.
+Он повторно проверяет site radius, footprint/road geometry, размеры схем и
+реальные блоки в мире; прогресс сохраняется в checkpoint для безопасного
+resume. Bridges и terraforming пока не поддерживаются.
+
+Для приёмки используется один canonical terrain bundle → один canonical
+settlement plan → размещение зданий и дорог в том же Paper world → сохранение
+→ остановка → проверка checkpoint/region files. Это воспроизводимая проверка,
+но не заменяет человеческий визуальный review.
 
 Текущие runtime acceptance результаты публикуются в GitHub Actions. Пока полный цикл не пройден на реальном Paper 1.21.11 staging, автоматическое размещение поселений не объявляется готовым.
