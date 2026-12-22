@@ -103,6 +103,29 @@ class ProfileStorageTest {
     }
 
     @Test
+    void doesNotReplaceValidPrimaryWhenBackupRefreshFails() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "Adventurer");
+        storage.save(original);
+        storage.save(original.addExperience(25));
+
+        Path primary = directory.resolve(playerId + ".properties");
+        Path backup = directory.resolve(playerId + ".properties.bak");
+        Path backupTemporary = directory.resolve(playerId + ".properties.bak.tmp");
+        String primaryBefore = Files.readString(primary);
+        String backupBefore = Files.readString(backup);
+        Files.createDirectory(backupTemporary);
+
+        assertThrows(IOException.class,
+                () -> storage.save(original.addExperience(50)));
+
+        assertEquals(primaryBefore, Files.readString(primary));
+        assertEquals(backupBefore, Files.readString(backup));
+        assertFalse(Files.exists(backupTemporary));
+    }
+
+    @Test
     void rejectsUnsupportedSchema() throws IOException {
         UUID playerId = UUID.randomUUID();
         Files.createDirectories(directory);
