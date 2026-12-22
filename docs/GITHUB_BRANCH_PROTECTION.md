@@ -20,7 +20,10 @@
 - `THERIAN integration / repository-quality`;
 - `THERIAN integration / gradle-build`;
 - `THERIAN integration / worldgen-python`;
-- `THERIAN terrain bundle and Paper runtime verification / generate-and-run` после включения runtime workflow.
+- `THERIAN integration / operations-tests`;
+- `THERIAN operations checks / ops-tests (ubuntu-latest)`;
+- `THERIAN operations checks / ops-tests (windows-latest)`;
+- `THERIAN terrain bundle and Paper runtime verification / generate-and-run`.
 
 Для `main` дополнительно требуются проверки релизной сборки, Paper 1.21.11 smoke test и проверка восстановления staging backup.
 
