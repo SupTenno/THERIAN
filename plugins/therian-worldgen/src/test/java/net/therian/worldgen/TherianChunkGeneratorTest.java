@@ -160,6 +160,7 @@ class TherianChunkGeneratorTest {
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getMinHeight" -> minHeight;
                     case "getMaxHeight" -> maxHeight;
+                    case "getEnvironment" -> World.Environment.NORMAL;
                     default -> null;
                 });
     }
