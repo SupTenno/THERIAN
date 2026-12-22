@@ -9,8 +9,8 @@
 
 ## Снимок состояния
 
-- 114 веток; все возвращённые refs имеют `protected: false`.
-- 88 открытых Pull Request; все 88 находятся в Draft.
+- 116 веток; все проверенные ранее refs имели `protected: false` (актуальное чтение branch protection по-прежнему ограничено правами API).
+- 89 открытых Pull Request; все 89 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -63,7 +63,8 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets |
 | #84 | `fix/schematic-list-valid-paths` → `feat/settlement-alternate-plaza-entries-v2` | Альтернативные входы площади в v2 planner |
 | #87 | `feat/settlement-alternate-plaza-entries-v2` → `fix/strict-settlement-planner-v2-inputs` | Строгая валидация входных данных planner v2; портировано в integration |
-| #96 | `fix/strict-settlement-planner-v2-inputs` → `fix/strict-settlement-site-metadata` | Строгая валидация site metadata до planning |
+| #96 | `fix/strict-settlement-planner-v2-inputs` → `fix/strict-settlement-site-metadata` | Строгая валидация site metadata до planning; изменения planner портированы в integration |
+| #101 | `fix/strict-settlement-site-metadata` → `fix/runtime-reject-plaza-transit` | Запрет транзита дороги через площадь на Paper runtime; такой контракт уже присутствует в integration, отдельный перенос не требуется |
 | #94 | `fix/strict-settlement-planner-v2-inputs` → `fix/plaza-route-approach-v2` | Не пропускать дороги через внутреннюю площадь; портировано в integration |
 | #90 | `fix/strict-settlement-planner-v2-inputs` → `docs/current-settlement-runtime-compatibility` | Документация синхронизации planner v2 с Paper runtime
 | #77 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-sidecar-bounded-read` | Ограничение sidecar, атомарный pin digest мира; портировано в integration |
@@ -106,6 +107,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #92 | `fix/profile-menu-click-safety` → `fix/mentor-menu-click-filter` | Запрет случайных покупок навыков от нестандартных кликов
 | #97 | `fix/shared-bukkit-thread-guard` → `fix/mentor-menu-pagination` | Пагинация каталога навыков наставника без усечения |
 | #98 | `fix/mentor-menu-pagination` → `fix/mentor-shutdown-thread-guard` | Проверка main-thread guard при shutdown наставника |
+| #100 | `fix/mentor-shutdown-thread-guard` → `fix/profile-menu-stale-callback-guard` | Не применять устаревшие GUI callbacks после rejoin/смены окна; зависит от Core/UI цепочки |
 | #95 | `fix/mentor-menu-click-filter` → `fix/shared-bukkit-thread-guard` | Единый main-thread guard для skill, scroll, mentor и profile UI API; отложено до интеграции Core цепочки |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
@@ -165,7 +167,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 
 ## Очередь интеграции
 
-1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 114 веток и 88 открытых Draft PR.
+1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 116 веток и 89 открытых Draft PR.
 2. Интегрировать корневую сборку и quality gates в `integration/repository-stabilization`.
 3. Принимать Core/WorldGen только через отдельные PR с привязкой к конкретному head SHA.
 4. Для каждого PR выполнять compare, review diff, тесты и проверку файлов-владельцев.
@@ -213,3 +215,11 @@ Workflow подготовлен, но GitHub Actions jobs пока заверш�
 - PR #87: координаты, границы и числовые параметры принимаются только как реальные целые JSON-числа; лимит зданий согласован с Paper runtime — перенесено, добавлены негативные tests.
 
 Исходные ветки PR не переписывались. Перенос означает кодовую интеграцию в эту ветку, а не принятие или закрытие исходных PR.
+
+## Повторная сверка GitHub — 22.12.2026, 20:00 UTC
+
+- Ветка содержит 116 refs; открытых PR — 89, из них 89 Draft.
+- PR #96: site metadata validation и проверка структуры ответа A* перенесены в канонический planner; исходная ветка PR не изменялась.
+- PR #101: runtime запрет транзита через внутренность площади уже присутствует в `SettlementRoadContract` интеграционной ветки; отдельный перенос не выполнялся.
+- PR #100: stale callback guard для Profile GUI оставлен в исходной цепочке #98; он не переносился без всей зависимости Core/UI.
+- Дополнительная проверка CI для текущего push: jobs завершаются с failure до первого шага (`steps=[]`); тесты и Paper runtime не исполнялись.
