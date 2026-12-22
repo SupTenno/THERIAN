@@ -879,12 +879,11 @@ def _publish_directory_noreplace(staging: Path, destination: Path) -> None:
                 raise FileExistsError(
                     error_number, os.strerror(error_number), os.fspath(destination)
                 )
-            unsupported_errors = {
-                errno.ENOSYS,
-                errno.EINVAL,
-                getattr(errno, "EOPNOTSUPP", errno.ENOTSUP),
-                getattr(errno, "ENOTSUP", errno.EOPNOTSUPP),
-            }
+            unsupported_errors = {errno.ENOSYS, errno.EINVAL}
+            for error_name in ("EOPNOTSUPP", "ENOTSUP"):
+                error_value = getattr(errno, error_name, None)
+                if error_value is not None:
+                    unsupported_errors.add(error_value)
             if error_number in unsupported_errors:
                 raise BackupError(
                     "Ядро Linux или файловая система не поддерживает атомарную "
