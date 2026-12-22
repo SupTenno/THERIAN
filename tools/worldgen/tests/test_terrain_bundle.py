@@ -120,16 +120,11 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertTrue(qa["river_lake_water_columns_connected"])
 
     def test_connected_lake_component_requires_one_water_surface_level(self):
-        lake = np.zeros((6, 6), dtype=bool)
-        lake[1:4, 1:4] = True
-        water = np.zeros((6, 6), dtype=np.int32)
-        water[lake] = 12
-        water[2, 2] = 13
+        layers = sample_layers()
+        layers["filled_height"][9, 9] += 1.0
 
         with self.assertRaisesRegex(ValueError, "multiple water surface levels"):
-            qa = validate_lake_surface_levels(lake, water)
-            if not qa["lake_surfaces_level"]:
-                raise ValueError("multiple water surface levels")
+            build_cells(layers)
 
     def test_separate_lakes_may_have_different_water_surface_levels(self):
         lake = np.zeros((8, 8), dtype=bool)
