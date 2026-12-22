@@ -140,6 +140,37 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void bedrockUsesOnlyTheBottomFourWorldLayers() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+        int[][] firstPass = new int[16][16];
+        int[][] secondPass = new int[16][16];
+
+        generator.generateBedrock(null, new Random(7123), 0, 0, bedrockChunk(firstPass));
+        generator.generateBedrock(null, new Random(7123), 0, 0, bedrockChunk(secondPass));
+
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                assertTrue(firstPass[z][x] >= 1 && firstPass[z][x] <= 4);
+                assertEquals(firstPass[z][x], secondPass[z][x]);
+            }
+        }
+    }
+
+    private ChunkGenerator.ChunkData bedrockChunk(int[][] counts) {
+        return (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
+                ChunkGenerator.ChunkData.class.getClassLoader(),
+                new Class<?>[] {ChunkGenerator.ChunkData.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getMinHeight")) return -64;
+                    if (method.getName().equals("getMaxHeight")) return 320;
+                    if (method.getName().equals("setBlock") && args[3] == Material.BEDROCK) {
+                        counts[(int) args[2]][(int) args[0]]++;
+                    }
+                    return null;
+                });
+    }
+
+    @Test
     void rejectsWorldWithInsufficientOverlappingVerticalRange() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
         WorldInfo narrowWorld = testWorldInfo(-64, -62);
