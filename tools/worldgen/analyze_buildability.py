@@ -23,7 +23,7 @@ def main() -> int:
     )
     parser.add_argument("--origin-x", type=int)
     parser.add_argument("--origin-z", type=int)
-    parser.add_argument("--max-per-type", type=int, default=3)
+    parser.add_argument("--max-per-type", type=int, default=20)
     args = parser.parse_args()
 
     if (args.origin_x is None) != (args.origin_z is None):
@@ -51,6 +51,7 @@ def main() -> int:
         "counts_by_type": counts,
         "world_origin": result["metadata"]["world_origin"],
         "status": result["metadata"]["status"],
+        "search_diagnostics": result["metadata"]["candidate_search_diagnostics"],
     }, ensure_ascii=False, indent=2))
     return 0
 
