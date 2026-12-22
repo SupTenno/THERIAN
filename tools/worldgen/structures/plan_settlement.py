@@ -77,8 +77,11 @@ def plan(site):
             sample=nearest_sample(samples,x,z)
             if sample.get("slope",999)>site.get("max_slope",0.12):
                 rejected.append({"building":building,"x":x,"z":z,"reason":"slope"}); continue
-            if sample.get("water_distance",999)<site.get("min_water_clearance",5) and building not in ("watermill_riverside_a",):
+            water_distance=sample.get("water_distance",999)
+            if water_distance<site.get("min_water_clearance",5) and building!="watermill_riverside_a":
                 rejected.append({"building":building,"x":x,"z":z,"reason":"water_clearance"}); continue
+            if building=="watermill_riverside_a" and water_distance>site.get("max_mill_water_distance",20):
+                rejected.append({"building":building,"x":x,"z":z,"reason":"water_source_too_far"}); continue
             candidate={"id":f"{building}_{idx+1:02d}","building_id":building,"x":x,"z":z,
                        "y":round(sample["height"]),"width":w,"length":l,"rotation":0,
                        "biome":sample.get("biome","unknown")}
@@ -99,7 +102,7 @@ def plan(site):
     return {"schema_version":1,"site_id":site["id"],"type":kind,"center":{"x":cx,"z":cz},
       "public_square":{"x":cx,"z":cz,"clear_radius":9},
       "placements":placements,"rejected_candidates":rejected,
-      "roads":{"method":"deterministic_manhattan_paths_to_public_square","connections":len(placements)},
+      "roads":{"method":"deterministic_bfs_paths_to_public_square_avoiding_building_footprints","connections":len(placements)},
       "qa":{"requested":count,"placed":len(placements),"all_non_overlapping":not any(
        intersects(a,b,margin=2) for i,a in enumerate(placements) for b in placements[i+1:]),
        "terrain_samples_used":len(samples),"needs_world_runtime_validation":True}}
