@@ -142,6 +142,7 @@ def make_build(spec):
         b.set(w-3,2,2,"minecraft:bookshelf")
     elif kind in {"watchtower","mage_tower","keep"}:
         b.set(cx,2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+        b.set(cx,3,cz,"minecraft:ladder[facing=north,waterlogged=false]")
         b.set(2,2,2,"minecraft:chest[facing=north,type=single]")
         if kind=="mage_tower":
             b.set(2,2,l-3,"minecraft:enchanting_table")
