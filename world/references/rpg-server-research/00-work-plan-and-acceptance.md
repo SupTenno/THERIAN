@@ -749,3 +749,12 @@ Slope влияет на cost, но hard maximum отсутствует. CI по�
 Для draft atlas v0.2 описана conceptual segmentation: ROUTE-01 — два участка через Каменный Предел; ROUTE-02 — Каменный Предел → Соляная Гавань; ROUTE-03 — Город авантюристов → Лесная Долина. Это пример топологии, не runtime graph.
 
 TradeNetwork ссылается на разрешённые travel connections, но не владеет геометрией. Направление торговли отдельно от двусторонней транспортной проходимости.
+
+
+## 62. Разграничение устойчивости TradeEdge и физических маршрутов (22.12.2026)
+
+В `validate_directed_trade_flow.py` уточнён смысл max-flow результата. Единичная пропускная способность относится к TradeEdge ID. Разные торговые рёбра могут использовать одну физическую дорогу, поэтому число edge-disjoint paths не является числом независимых физических маршрутов.
+
+Добавлены поля `edge_disjoint_path_scope=trade_edge_ids_only`, `physical_route_independence_proven=false`, `shared_route_dependency_detected`; предупреждение при общих route refs в minimum cut. Поле physical independence остаётся false даже при отсутствии общих refs: без segment-level physical dependency model это нельзя доказать.
+
+Добавлены 2 тестовых метода; всего в `test_validate_directed_trade_flow.py` 20 методов. Добавлен `44-trade-edge-vs-physical-route-resilience.md`. Тестовый запуск и CI для текущего HEAD не подтверждены.
