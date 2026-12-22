@@ -202,7 +202,8 @@ def analyze_buildability(
 
         for rank, (x, z, score) in enumerate(accepted, start=1):
             metrics = _footprint_metrics(
-                height, slope, land, freshwater_distance, coast_distance, spec, x, z
+                height, slope, land, freshwater_mask, freshwater_distance,
+                coast_distance, spec, x, z
             )
             assert metrics is not None
             x0, x1 = x - half_w, x - half_w + spec.width
