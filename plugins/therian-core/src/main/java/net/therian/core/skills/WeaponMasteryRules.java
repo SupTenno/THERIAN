@@ -1,5 +1,7 @@
 package net.therian.core.skills;
 
+import org.bukkit.GameMode;
+
 /** Weapon families are independent of training disciplines. */
 public final class WeaponMasteryRules {
     private WeaponMasteryRules() {}
@@ -25,5 +27,9 @@ public final class WeaponMasteryRules {
 
     public static boolean isSuccessfulHit(boolean cancelled, double finalDamage) {
         return !cancelled && Double.isFinite(finalDamage) && finalDamage > 0.0;
+    }
+
+    public static boolean canEarnMastery(GameMode gameMode) {
+        return gameMode == GameMode.SURVIVAL || gameMode == GameMode.ADVENTURE;
     }
 }
