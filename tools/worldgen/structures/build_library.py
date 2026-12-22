@@ -80,9 +80,8 @@ def make_build(name: str, kind: str, width: int, length: int, wall: str, roof: s
     door_x = cx
     for y in range(2, height - (3 if kind == "keep" else 2)):
         for x in range(1, width - 1):
-            if not (z := 1) == -1:
-                if not (x == door_x and z == 1 and y in (2, 3)):
-                    b.set(x, y, 1, wall)
+            if not (x == door_x and y in (2, 3)):
+                b.set(x, y, 1, wall)
             b.set(x, y, length - 2, wall)
         for z in range(2, length - 2):
             b.set(1, y, z, wall)
@@ -186,7 +185,7 @@ def main() -> None:
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     specs = [
-        ("house_rural_small_a", "house", 9, 11, "minecraft:oak_planks", "minecraft:spruce_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]"),
+        ("house_rural_small_a", "house", 9, 11, "minecraft:oak_planks", "minecraft:spruce_planks"),
         ("tavern_village_a", "tavern", 13, 15, "minecraft:oak_planks", "minecraft:dark_oak_planks"),
         ("blacksmith_town_a", "smithy", 11, 13, "minecraft:stone_bricks", "minecraft:deepslate_tiles"),
         ("watchtower_border_a", "tower", 7, 7, "minecraft:stone_bricks", "minecraft:stone_bricks"),
