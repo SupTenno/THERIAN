@@ -28,8 +28,11 @@ public final class ProfileMenuService {
     public void open(Player player) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
-                Bukkit.getScheduler().runTask(plugin, () -> {
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (!plugin.isEnabled()) {
+                return;
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
                     Player online = Bukkit.getPlayer(playerId);
                     if (online == null) {
                         return;
@@ -41,7 +44,8 @@ public final class ProfileMenuService {
                         return;
                     }
                     online.openInventory(createInventory(profile));
-                }));
+                });
+        });
     }
 
     private Inventory createInventory(PlayerProfile profile) {
