@@ -104,6 +104,7 @@ public final class SkillCombatService implements Listener {
             cooldowns.put(key, now + COOLDOWN_MILLIS);
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
             wolf.setOwner(player);
+            wolf.setPersistent(false);
             wolf.customName(Component.text("Призванный волк"));
             wolf.setCustomNameVisible(true);
             summonedWolves.put(playerId, wolf);
