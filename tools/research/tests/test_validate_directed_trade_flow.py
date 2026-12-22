@@ -161,6 +161,9 @@ class DirectedTradeFlowTests(unittest.TestCase):
         result = analyze(data, "A", "A")
         self.assertTrue(result["target_reachable"])
         self.assertEqual(0, result["edge_disjoint_path_count"])
+        self.assertFalse(result["shared_route_dependency_detected"])
+        self.assertFalse(result["physical_route_independence_proven"])
+
     def test_missing_optional_input_is_warning(self):
         result = analyze()
         self.assertTrue(result["warnings"])
