@@ -120,9 +120,10 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                     action.accept(online);
                 }
             });
-        } catch (IllegalStateException exception) {
+        } catch (RuntimeException exception) {
             if (plugin.isEnabled()) {
-                throw exception;
+                plugin.getLogger().warning("Не удалось отправить ответ игроку " + playerId
+                        + ": " + rootMessage(exception));
             }
         }
     }
