@@ -114,6 +114,8 @@ def normalize_region_weights(weights: np.ndarray, nearest_ids: np.ndarray,
         raise ValueError("At least one region weight layer is required")
     if not np.isfinite(weights).all() or np.any(weights < 0):
         raise ValueError("Region weights must be finite and nonnegative")
+    if nearest_ids.dtype.kind not in "iu":
+        raise ValueError("Nearest-region IDs must use an integer dtype")
     if np.any((nearest_ids < 0) | (nearest_ids >= weights.shape[0])):
         raise ValueError("Nearest-region IDs are outside the available region range")
 
@@ -137,8 +139,8 @@ def blend_region_ids(weights: np.ndarray, land: np.ndarray,
         raise ValueError("Region weights must have shape (regions, height, width)")
     if not np.isfinite(weights).all() or np.any(weights < 0):
         raise ValueError("Region weights must be finite and nonnegative")
-    if noise_sigma <= 0:
-        raise ValueError("Region transition noise sigma must be positive")
+    if not np.isfinite(noise_sigma) or noise_sigma <= 0:
+        raise ValueError("Region transition noise sigma must be finite and positive")
     totals = weights.sum(axis=0)
     if np.any(land & (totals <= 0)):
         raise ValueError("Every land cell must have at least one region weight")
