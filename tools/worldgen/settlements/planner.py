@@ -12,7 +12,7 @@ import random
 from pathlib import Path
 from typing import Mapping
 
-from tools.worldgen.settlements.road_router import RoadRules, find_road_route
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
@@ -40,14 +40,79 @@ def _intersects(a: set[tuple[int, int]], b: set[tuple[int, int]], margin: int = 
     )
 
 
-def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9):
+def _plaza_goals(
+    center: tuple[int, int],
+    start: tuple[int, int],
+    radius: int = 9,
+    limit: int = 16,
+) -> tuple[tuple[int, int], ...]:
+    """Return deterministic access points around all plaza sides, nearest sides first."""
+    if radius < 1 or limit < 1:
+        raise ValueError("plaza radius and goal limit must be positive")
     cx, cz = center
-    candidates = []
-    for x in range(cx - radius, cx + radius + 1):
-        candidates.extend(((x, cz - radius), (x, cz + radius)))
-    for z in range(cz - radius + 1, cz + radius):
-        candidates.extend(((cx - radius, z), (cx + radius, z)))
-    return min(candidates, key=lambda p: (abs(p[0] - start[0]) + abs(p[1] - start[1]), p))
+    sides = [
+        [(x, cz - radius) for x in range(cx - radius, cx + radius + 1)],
+        [(x, cz + radius) for x in range(cx - radius, cx + radius + 1)],
+        [(cx - radius, z) for z in range(cz - radius + 1, cz + radius)],
+        [(cx + radius, z) for z in range(cz - radius + 1, cz + radius)],
+    ]
+
+    def distance(point: tuple[int, int]) -> int:
+        return abs(point[0] - start[0]) + abs(point[1] - start[1])
+
+    for side in sides:
+        side.sort(key=lambda point: (distance(point), point))
+    sides.sort(key=lambda side: (distance(side[0]), side[0]))
+
+    result: list[tuple[int, int]] = []
+    depth = 0
+    while len(result) < limit and any(depth < len(side) for side in sides):
+        for side in sides:
+            if depth < len(side):
+                result.append(side[depth])
+                if len(result) >= limit:
+                    break
+        depth += 1
+    return tuple(result)
+
+
+def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9):
+    """Backward-compatible nearest plaza access point."""
+    return _plaza_goals(center, start, radius=radius, limit=1)[0]
+
+
+def _route_to_public_square(
+    start: tuple[int, int],
+    center: tuple[int, int],
+    terrain: Mapping[tuple[int, int], TerrainCell],
+    *,
+    blocked_cells: set[tuple[int, int]],
+    rules: RoadRules,
+    site_radius: int,
+) -> tuple[RoadRoute | None, str | None]:
+    """Try several plaza access points so one blocked edge does not reject a valid building."""
+    route_found = False
+    outside_radius = False
+    for goal in _plaza_goals(center, start):
+        route = find_road_route(
+            start, goal, terrain, blocked_cells=blocked_cells, rules=rules,
+        )
+        if route is None:
+            continue
+        route_found = True
+        if any(math.hypot(px - center[0], pz - center[1]) > site_radius
+               for px, pz in route.points):
+            outside_radius = True
+            continue
+        if set(route.points) & blocked_cells:
+            continue
+        return route, None
+
+    if not route_found:
+        return None, "road_route_unavailable"
+    if outside_radius:
+        return None, "road_route_outside_site_radius"
+    return None, "road_route_unavailable"
 
 
 def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> None:
@@ -157,9 +222,8 @@ def plan_settlement(
                 continue
 
             road_start = (x, z - (depth - 1) // 2 - 1)
-            road_goal = _plaza_goal((cx, cz), road_start)
-            route = find_road_route(
-                road_start, road_goal, terrain,
+            route, route_failure = _route_to_public_square(
+                road_start, (cx, cz), terrain,
                 blocked_cells=occupied | cells,
                 rules=RoadRules(
                     max_adjacent_height_delta=road_max_height_delta,
@@ -168,27 +232,12 @@ def plan_settlement(
                     # emitting a visually plausible but unsupported plank strip.
                     allow_bridges=False,
                 ),
+                site_radius=radius,
             )
             if route is None:
                 if len(rejected) < 500:
                     rejected.append({"building_id": building_id, "x": x, "z": z,
-                                     "reasons": ["road_route_unavailable"]})
-                continue
-            if any(math.hypot(px - cx, pz - cz) > radius for px, pz in route.points):
-                if len(rejected) < 500:
-                    rejected.append({"building_id": building_id, "x": x, "z": z,
-                                     "reasons": ["road_route_outside_site_radius"]})
-                continue
-            if any(
-                (terrain[(px, pz)].water or terrain[(px, pz)].river)
-                and terrain[(px, pz)].water_surface is None
-                for px, pz in route.points
-            ):
-                if len(rejected) < 500:
-                    rejected.append({"building_id": building_id, "x": x, "z": z,
-                                     "reasons": ["bridge_surface_missing"]})
-                continue
-            if set(route.points) & (occupied | cells):
+                                     "reasons": [route_failure or "road_route_unavailable"]})
                 continue
             chosen = {
                 "id": f"{building_id}_{index:02d}",
