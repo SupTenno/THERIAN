@@ -28,7 +28,6 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -168,7 +167,11 @@ final class SettlementBuildService {
             if (!SAFE_ID.matcher(building.schematicId).matches()) {
                 throw new IllegalArgumentException("Недопустимый ID постройки: " + building.schematicId);
             }
-            File file = new File(plugin.getSchematicsDirectory(), building.schematicId + ".schem").getCanonicalFile();
+            File candidate = new File(plugin.getSchematicsDirectory(), building.schematicId + ".schem");
+            if (Files.isSymbolicLink(candidate.toPath())) {
+                throw new IllegalArgumentException("Символические ссылки на схемы запрещены: " + candidate.getName());
+            }
+            File file = candidate.getCanonicalFile();
             if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getCanonicalFile()) || !file.isFile()) {
                 throw new IllegalArgumentException("Не найдена схема " + building.schematicId + ".schem");
             }
@@ -182,7 +185,7 @@ final class SettlementBuildService {
                 if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
                 Clipboard clipboard;
-                try (FileInputStream input = new FileInputStream(file);
+                try (var input = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS);
                      ClipboardReader reader = format.getReader(input)) {
                     clipboard = reader.read();
                 }
