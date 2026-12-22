@@ -89,6 +89,21 @@ class ItemCatalogLoaderTest {
         assertThrows(IOException.class, () -> ItemCatalogLoader.load(fractional));
     }
 
+    @Test
+    void rejectsSymbolicLinksAndPathsOutsideAllowedRoot() throws IOException {
+        Path target = write("items: {}\\n");
+        Path link = temporaryDirectory.resolve("linked-items.yml");
+        try {
+            Files.createSymbolicLink(link, target.getFileName());
+        } catch (UnsupportedOperationException | SecurityException exception) {
+            return;
+        }
+        assertThrows(IOException.class, () -> ItemCatalogLoader.load(link));
+
+        Path allowedRoot = Files.createDirectory(temporaryDirectory.resolve("allowed"));
+        assertThrows(IOException.class, () -> ItemCatalogLoader.load(target, allowedRoot));
+    }
+
     private Path write(String content) throws IOException {
         Path file = temporaryDirectory.resolve("items-" + System.nanoTime() + ".yml");
         Files.writeString(file, content);
