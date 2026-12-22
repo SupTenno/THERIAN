@@ -22,7 +22,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## Структура
 
-- `plugins/therian-core/` — профили, предметы, навыки, NPC и общие RPG-сервисы.
+- `plugins/therian-core/` — текущая основа профилей и прогрессии (ProfileService/ProfileStorage); предметы, навыки, NPC и GUI из отдельных PR пока не перенесены в эту интеграционную ветку.
 - `plugins/therian-worldgen/` — Paper ChunkGenerator, BiomeProvider и runtime terrain bundle.
 - `plugins/therian-structures/` — административная проверка и размещение структур.
 - `tools/worldgen/` — генерация природных данных, экспортёр и settlement planner.
