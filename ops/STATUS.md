@@ -360,3 +360,11 @@ Windows restore останется недоступным до реализац�
 - Добавлены `test_open_zip_archive_converts_struct_error_from_zipfile_constructor` и `test_verify_archive_converts_struct_error_from_directory_listing`; повторно перечитаны соответствующие обработчики и тестовые импорты.
 - Статическая инвентаризация: 214 методов — 157 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри каждого тестового модуля нет. Это не фактический запуск.
 - Предыдущий run `51144076837` завершился failure до шагов на Ubuntu и Windows (`steps: []`). Для текущего code HEAD `12c906c9a474b4767bd867ac7798268880c27c6a` workflow run пока не возвращён; выполнение тестов не подтверждено.
+
+
+## Restore duplicate-descriptor close failure — latest code change
+
+- В descriptor-relative restore при ошибке `os.fdopen(duplicate_fd, "wb")` раньше вызывался прямой `os.close()`. Если и закрытие возвращало ошибку, она могла скрыть исходную ошибку создания потока. Теперь дескриптор передаётся в `_close_descriptors_once()`; при двойной ошибке формируется `BackupError` с обеими причинами, а повторного close нет.
+- Добавлен `test_restore_preserves_fdopen_error_when_duplicate_close_fails`: инъецирует ошибку fdopen и неоднозначную ошибку close, проверяет сохранение обеих причин и отсутствие опубликованного назначения/остаточного staging.
+- Статическая инвентаризация после перечитывания всех трёх тестовых модулей: 215 методов — 158 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри модулей нет. Тесты не запускались.
+- CI run `51144473494` для предыдущего HEAD завершился failure до первого шага на Ubuntu и Windows; оба step endpoint вернули пустые списки. Фактический checkout/compile/unittest не подтверждён.
