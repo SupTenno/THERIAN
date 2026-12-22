@@ -41,9 +41,10 @@ class TerrainBundleAdapterTests(unittest.TestCase):
             path = Path(temp) / "layers.npz"
             self.make_layers(path)
             cells = load_canonical_terrain_cells(
-                path, origin_x=1200, origin_z=-400, sea_level=63
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388), sea_level=63
             )
-        self.assertEqual(len(cells), 256)
+        self.assertEqual(len(cells), 64)
         self.assertEqual(cells[(1208, -392)].height, 71)
         self.assertEqual(cells[(1208, -392)].river, True)
         self.assertEqual(cells[(1208, -392)].water, True)
@@ -55,7 +56,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
             path = Path(temp) / "invalid.npz"
             np.savez_compressed(path, land=np.ones((4, 4), dtype=bool))
             with self.assertRaises(ValueError):
-                load_canonical_terrain_cells(path)
+                load_canonical_terrain_cells(path, bounds=(0, 0, 8, 8))
 
 
 if __name__ == "__main__":
