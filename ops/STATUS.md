@@ -12,8 +12,9 @@
 - [x] Реализовано восстановление в новый staging-каталог с отказом от перезаписи существующего назначения.
 - [x] Добавлены проверки путей, symlink, специальных файлов, Windows-имён, case/Unicode collisions, malformed ZIP/manifest и несоответствия размера.
 - [x] POSIX metadata сохраняет только rwx-биты; setuid/setgid/sticky не попадают в manifest и не применяются при restore. Добавлены тесты отклонения и очистки special bits.
-- [x] Windows path validation additionally rejects control characters, `< > : " | ? *`, CONIN$/CONOUT$ and COM/LPT aliases with superscript digits; dedicated regression cases added.
+- [x] Проверка Windows-путей отклоняет управляющие символы, `< > : " | ? *`, CONIN$/CONOUT$ и варианты COM/LPT с надстрочными цифрами; добавлены регрессионные тесты.
 - [x] Добавлена совместимость с legacy manifest schema v1.
+- [x] Устранено повторное имя тестового метода для legacy restore: оба сценария теперь имеют уникальные имена и не переопределяют друг друга в Python-классе.
 - [x] Добавлены сохранение пустых каталогов, POSIX mode и mtime_ns.
 - [x] Добавлена ротация проверенных архивов: dry-run по умолчанию, явный `--apply`, минимум одна копия.
 - [x] Добавлена предварительная проверка свободного места перед restore staging (best-effort, не гарантия при параллельном заполнении диска).
@@ -22,8 +23,9 @@
 - [x] Добавлена одиночная TCP-проверка явно указанного host/port; она подтверждает только TCP-соединение.
 - [x] Подготовлены staging runbook, restore drill, performance baseline и incident report template.
 - [x] Добавлен отдельный workflow Linux/Windows для backup и diagnostics tests.
+- [x] Backup открывает исходные файлы с защитой от конечных symlink, архивирует и хеширует один и тот же поток, проверяет стабильность размера/inode/mtime/ctime; добавлены тесты symlink, совпадения digest и изменения файла во время чтения.
 - [x] Добавлен сквозной acceptance fixture `test_restore_acceptance.py`: создаёт представительную структуру мира/игрока/плагинов/конфигурации, выполняет backup → verify → restore и сравнивает SHA-256 каждого ожидаемого файла; отдельно проверяет пустые каталоги и исключение корневых логов.
-- [ ] Unit и acceptance tests фактически не подтверждены запуском. Последний run `51075574819` завершился failure на Ubuntu и Windows без доступных steps/logs (`steps: null`, `404 BlobNotFound`). Повторные запуски предыдущих runs также не дали проверяемых шагов. Это не доказывает ни успех, ни провал тестового кода.
+- [ ] Unit и acceptance tests фактически не подтверждены запуском. Последний run `51076435727` завершился failure на Ubuntu и Windows без доступных steps/logs (`steps: null`, `404 BlobNotFound`). Причина не установлена; кодовые тесты не подтверждены запуском. Это не доказывает ни успех, ни провал тестового кода.
 - [ ] Не выполнен реальный runtime restore drill на отдельном Paper 1.21.11 / Java 21.
 - [ ] Не выполнены реальные измерения производительности и проверка на целевых Windows/Linux хостах.
 
