@@ -7,8 +7,11 @@ description: Core plugin for the THERIAN RPG server.
 commands:
   therian:
     description: THERIAN Core commands.
-    usage: /therian <profile|xp>
+    usage: /therian <profile|xp|backup>
 permissions:
   therian.admin:
     description: Allows administrative THERIAN commands, including test XP grants.
+    default: op
+  therian.backup:
+    description: Allows RCON-controlled profile flush barriers for consistent live backups.
     default: op
