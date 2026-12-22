@@ -61,7 +61,8 @@ public final class PaperInventorySnapshotAdapter {
             if (slot >= contents.length) {
                 throw new IllegalArgumentException("Snapshot slot is outside current inventory: " + slot);
             }
-            contents[slot] = selected[index] == null ? null : selected[index].clone();
+            ItemStack item = selected[index];
+            contents[slot] = item == null || item.isEmpty() ? null : item.clone();
         }
         inventory.setStorageContents(contents);
     }
