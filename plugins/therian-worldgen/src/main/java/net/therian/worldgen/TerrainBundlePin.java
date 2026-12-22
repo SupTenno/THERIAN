@@ -11,7 +11,9 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Pins the terrain bundle version used to generate a world.
@@ -66,6 +68,9 @@ final class TerrainBundlePin {
             return;
         }
 
+        // Never attach a new bundle identity to a world that already contains
+        // chunks. Their terrain may have been generated from a different bundle.
+        rejectExistingChunkStorage(worldFolder);
         publishPin(worldFolder, pin, expected, directoryAttributes);
         verifyExistingPin(pin, expected);
         verifyWorldFolderUnchanged(worldFolder, directoryAttributes);
@@ -113,6 +118,27 @@ final class TerrainBundlePin {
                 // Once the final hard link exists, a leftover temporary name is harmless.
                 if (!published && !Files.exists(pin, LinkOption.NOFOLLOW_LINKS)) {
                     throw cleanupFailure;
+                }
+            }
+        }
+    }
+
+    private static void rejectExistingChunkStorage(Path worldFolder) throws IOException {
+        for (String directoryName : List.of("region", "entities", "poi")) {
+            Path storage = worldFolder.resolve(directoryName);
+            if (!Files.exists(storage, LinkOption.NOFOLLOW_LINKS)) {
+                continue;
+            }
+            TerrainBundlePathSafety.rejectSymbolicLinks(storage);
+            BasicFileAttributes attributes = Files.readAttributes(
+                    storage, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+            if (!attributes.isDirectory() || attributes.isSymbolicLink()) {
+                throw new IOException("World chunk storage path is not a regular directory: " + storage);
+            }
+            try (Stream<Path> entries = Files.list(storage)) {
+                if (entries.findAny().isPresent()) {
+                    throw new IOException("World already contains chunk storage without a THERIAN bundle pin: "
+                            + storage + "; refusing to mix terrain generations");
                 }
             }
         }
