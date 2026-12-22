@@ -6,6 +6,11 @@ import java.util.Map;
 
 /** Immutable equipment contribution to a character's four base attributes. */
 public record EquipmentStats(long strength, long vitality, long agility, long intelligence) {
+    /** Source-compatible constructor for callers using integer attribute bonuses. */
+    public EquipmentStats(int strength, int vitality, int agility, int intelligence) {
+        this((long) strength, vitality, agility, intelligence);
+    }
+
     public static EquipmentStats from(Map<EquipmentSlot, ItemDefinition> equipped) {
         if (equipped == null) throw new IllegalArgumentException("Equipped items cannot be null");
         EquipmentStats result = empty();
