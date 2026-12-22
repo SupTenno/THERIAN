@@ -142,7 +142,7 @@ Locally verified with Java 21:
 - snapshot codec and adapter contract harness using a local ItemStack stub. This verifies the codec and slot mapping, not Paper's actual NBT implementation.
 
 Not yet implemented or verified:
-- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; the latest GitHub Actions runs are queued and have not produced a result yet);
+- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; the latest coordinator commits currently have no GitHub Actions run or combined status reported);
 - Paper runtime validation of the shared coordinator and real NBT snapshot adapter;
 - automated crash-window tests covering process termination between every journal, inventory and profile boundary;
 - administrator tooling to inspect and resolve `RECOVERY_REQUIRED` records;
