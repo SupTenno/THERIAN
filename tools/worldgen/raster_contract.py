@@ -222,3 +222,13 @@ def runtime_versions() -> dict[str, str]:
         "scipy": scipy.__version__,
         "pillow": PIL.__version__,
     }
+
+
+def validate_runtime_versions(manifest: Any) -> list[str]:
+    """Reject a manifest produced with a different Python/numerical stack."""
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("parameters"), dict):
+        return ["generation manifest parameters are missing"]
+    recorded = manifest["parameters"].get("runtime")
+    if recorded != runtime_versions():
+        return ["generation runtime versions do not match current environment"]
+    return []
