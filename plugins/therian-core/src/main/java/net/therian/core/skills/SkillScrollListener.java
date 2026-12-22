@@ -93,7 +93,7 @@ public final class SkillScrollListener implements Listener {
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
                             if (saveError != null) {
-                                refundScroll(current == player ? current : null,
+                                refundScroll(current,
                                         reservation.location, reservation.item);
                                 if (isSkillLearningRejected(saveError)) {
                                     if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
@@ -137,7 +137,7 @@ public final class SkillScrollListener implements Listener {
             if (!reservations.remove(playerId, reservation)) continue;
             if (reservation.state.shouldRefund()) {
                 Player online = Bukkit.getPlayer(playerId);
-                refundScroll(online == reservation.owner ? online : null,
+                refundScroll(online,
                         reservation.location, reservation.item);
             } else if (reservation.state.isPending()) {
                 logger.severe("Skill scroll reservation outcome is unknown during shutdown for " + playerId
