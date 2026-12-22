@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood
+from build_natural_layers import coastal_land_mask, priority_flood, region_mask_metrics
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -36,6 +36,24 @@ class HydrologyTests(unittest.TestCase):
         self.assertTrue(np.all(rank.flat[parent.flat[children]] < rank.flat[children]))
         self.assertTrue(np.all(filled[land] >= elevation[land]))
 
+
+
+class RegionMaskMetricTests(unittest.TestCase):
+    def test_overlap_uncovered_and_outside_land_are_counted(self):
+        land = np.ones((3, 3), dtype=bool)
+        first = np.zeros((3, 3), dtype=bool)
+        second = np.zeros((3, 3), dtype=bool)
+        first[0:2, 0:2] = True
+        second[1:3, 1:3] = True
+        land[2, 2] = False
+        metrics = region_mask_metrics([first, second], land)
+        self.assertEqual(metrics["overlap_land_cells"], 1)
+        self.assertEqual(metrics["uncovered_land_cells"], 3)
+        self.assertEqual(metrics["polygon_cells_outside_land"], 1)
+
+    def test_region_masks_must_match_land_shape(self):
+        with self.assertRaisesRegex(ValueError, "match the land raster shape"):
+            region_mask_metrics([np.ones((2, 2), dtype=bool)], np.ones((3, 3), dtype=bool))
 
 class PathfindingTests(unittest.TestCase):
     def test_line_sampling_never_exceeds_requested_step(self) -> None:
