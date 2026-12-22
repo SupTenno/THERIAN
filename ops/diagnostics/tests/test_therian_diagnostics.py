@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import socket
 import sys
 import tempfile
@@ -53,7 +54,7 @@ class DiagnosticsTests(unittest.TestCase):
         server = self.root / "server"
         server.mkdir()
         moved_server = self.root / "server-original"
-        original_disk_usage = __import__("shutil").disk_usage
+        original_disk_usage = shutil.disk_usage
 
         def replace_server_directory(_path):
             server.rename(moved_server)
