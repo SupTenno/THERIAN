@@ -225,11 +225,23 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
     source = source.expanduser()
-    if source.is_symlink():
-        raise BackupError("Каталог исходного сервера не должен быть символической ссылкой.")
-    source = source.resolve(strict=True)
-    if not source.is_dir():
-        raise BackupError(f"Каталог сервера не найден: {source}")
+    try:
+        source_info = source.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить каталог исходного сервера: {exc}") from exc
+    if not stat.S_ISDIR(source_info.st_mode):
+        raise BackupError("Каталог исходного сервера должен быть обычным каталогом, не ссылкой.")
+    source_identity = (source_info.st_dev, source_info.st_ino)
+    try:
+        source = source.resolve(strict=True)
+        resolved_source_info = source.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось открыть каталог исходного сервера: {exc}") from exc
+    if (
+        not stat.S_ISDIR(resolved_source_info.st_mode)
+        or (resolved_source_info.st_dev, resolved_source_info.st_ino) != source_identity
+    ):
+        raise BackupError("Каталог исходного сервера был заменён во время проверки пути.")
     output = output.expanduser()
     # Reject the final symlink before resolve(), which would otherwise follow it.
     if output.is_symlink():
@@ -298,6 +310,15 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             )
         # Verify the completed temporary archive before making it visible.
         verify_archive(temp_path)
+        try:
+            current_source_info = source.lstat()
+        except OSError as exc:
+            raise BackupError(f"Не удалось повторно проверить каталог исходного сервера: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_source_info.st_mode)
+            or (current_source_info.st_dev, current_source_info.st_ino) != source_identity
+        ):
+            raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
         os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
         # Hard-link publication is exclusive and will not overwrite a concurrent output.
         try:
