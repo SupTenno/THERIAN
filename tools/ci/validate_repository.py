@@ -16,7 +16,7 @@ FENCED_BLOCK = re.compile(r"(?ms)^\s*```.*?^\s*```\s*$")
 
 def tracked_candidates(suffixes: set[str]):
     for path in ROOT.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in suffixes:
+        if (not path.is_file() and not path.is_symlink()) or path.suffix.lower() not in suffixes:
             continue
         if any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts):
             continue
@@ -26,6 +26,11 @@ def tracked_candidates(suffixes: set[str]):
 def validate_markdown_links() -> list[str]:
     errors: list[str] = []
     for source in tracked_candidates({".md"}):
+        if source.is_symlink():
+            errors.append(
+                f"{source.relative_to(ROOT)}: Markdown source must not be a symbolic link"
+            )
+            continue
         text = source.read_text(encoding="utf-8")
         text = FENCED_BLOCK.sub("", text)
         for match in MARKDOWN_LINK.finditer(text):
@@ -40,8 +45,15 @@ def validate_markdown_links() -> list[str]:
             target_text = unquote(parsed.path)
             target = (ROOT / target_text.lstrip("/")) if target_text.startswith("/") else (source.parent / target_text)
             target = target.resolve()
+            line = text.count("\n", 0, match.start()) + 1
+            try:
+                target.relative_to(ROOT)
+            except ValueError:
+                errors.append(
+                    f"{source.relative_to(ROOT)}:{line}: local link escapes repository: {raw}"
+                )
+                continue
             if not target.exists():
-                line = text.count("\n", 0, match.start()) + 1
                 errors.append(
                     f"{source.relative_to(ROOT)}:{line}: broken local link: {raw}"
                 )
@@ -51,6 +63,11 @@ def validate_markdown_links() -> list[str]:
 def validate_json_resources() -> list[str]:
     errors: list[str] = []
     for source in tracked_candidates({".json", ".geojson", ".mcmeta"}):
+        if source.is_symlink():
+            errors.append(
+                f"{source.relative_to(ROOT)}: JSON resource must not be a symbolic link"
+            )
+            continue
         try:
             json.loads(source.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:

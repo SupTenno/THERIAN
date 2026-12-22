@@ -27,8 +27,31 @@ REGIONS = (
 NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
 
+
+def lake_mask_invariants(
+    land: np.ndarray,
+    river_mask: np.ndarray,
+    lake_mask: np.ndarray,
+    minimum_area: int = 24,
+) -> bool:
+    """Check that accepted lake components are valid freshwater land features."""
+    if land.shape != river_mask.shape or land.shape != lake_mask.shape:
+        return False
+    if minimum_area < 1 or np.any(lake_mask & ~land) or np.any(lake_mask & river_mask):
+        return False
+    components, count = label(lake_mask, structure=np.ones((3, 3), dtype=np.uint8))
+    if count == 0:
+        return True
+    component_sizes = np.bincount(components.ravel())[1:]
+    return bool(np.all(component_sizes >= minimum_area))
+
+
 def read_heightmap(path: Path) -> np.ndarray:
-    encoded = np.asarray(Image.open(path))
+    try:
+        with Image.open(path) as image:
+            encoded = np.asarray(image).copy()
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot read heightmap image: {exc}") from exc
     if encoded.shape != (SIZE, SIZE) or encoded.dtype != np.uint16:
         raise ValueError("Heightmap must be 1200x1200 uint16 PNG")
     return -100.0 + encoded.astype(np.float32) / 65535.0 * 250.0
@@ -107,53 +130,94 @@ def region_map(atlas: dict, land: np.ndarray):
         if feature is None:
             raise ValueError(f"Missing atlas region {rid}")
         masks.append(raster_polygon(feature["geometry"]["coordinates"][0]))
-    # Region interiors win; uncovered land is assigned to the nearest polygon.
-    distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
+    # Prefer the deepest polygon interior where source regions overlap.
+    # Outside all polygons, retain nearest-polygon assignment for uncovered land.
+    region_distances=[]
+    for mask in masks:
+        outside_distance=distance_transform_edt(~mask)
+        inside_distance=distance_transform_edt(mask)
+        region_distances.append(np.where(mask,-inside_distance,outside_distance))
+    distances=np.stack(region_distances,axis=0)
     ids=np.argmin(distances,axis=0).astype(np.uint8)
     covered=np.any(np.stack(masks,axis=0),axis=0)
     # Feather region borders over 28 blocks to avoid hard biome seams.
     weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
     weights[:,~land]=0
     weights_sum=weights.sum(axis=0)
-    weights[:,land] /= np.maximum(weights_sum[land],1e-6)
+    has_blended_weights=land & (weights_sum>1e-6)
+    weights[:,has_blended_weights] /= weights_sum[has_blended_weights]
+    # Distant uncovered land can be outside every Gaussian filter's support.
+    # Give those cells a one-hot weight for their already selected nearest region.
+    fallback_z,fallback_x=np.nonzero(land & ~has_blended_weights)
+    weights[:,fallback_z,fallback_x]=0
+    weights[ids[fallback_z,fallback_x],fallback_z,fallback_x]=1.0
     return ids, weights, covered
+
+
+def validate_river_thresholds(threshold: int, major_threshold: int) -> None:
+    """Reject invalid accumulation thresholds before expensive terrain processing."""
+    if threshold < 1:
+        raise ValueError("River threshold must be a positive cell count")
+    if major_threshold < threshold:
+        raise ValueError("Major river threshold must be greater than or equal to river threshold")
 
 
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                  threshold: int, major_threshold: int):
-    h,w=acc.shape
-    stream=land & (acc>=threshold)
-    # Heads are stream cells without a stream neighbour flowing into them.
-    incoming=np.zeros((h,w),dtype=bool)
-    for z,x in zip(*np.nonzero(stream)):
-        p=int(parent[z,x])
-        if p>=0:
-            pz,px=divmod(p,w)
-            if stream[pz,px]:
-                incoming[pz,px]=True
-    heads=np.argwhere(stream & ~incoming)
-    features=[]
-    for z0,x0 in heads:
-        coords=[]
-        z,x=int(z0),int(x0)
-        steps=0
-        while z>=0 and steps < h*w:
-            coords.append([x,z])
-            steps+=1
-            p=int(parent[z,x])
-            if p<0: break
-            z,x=divmod(p,w)
-            if not land[z,x]:
-                coords.append([x,z])
+    """Build non-overlapping river segments between heads, confluences and outlets."""
+    h, w = acc.shape
+    stream = land & (acc >= threshold)
+    upstream_count = np.zeros((h, w), dtype=np.uint8)
+
+    for z, x in zip(*np.nonzero(stream)):
+        downstream = int(parent[z, x])
+        if downstream >= 0:
+            pz, px = divmod(downstream, w)
+            if stream[pz, px]:
+                upstream_count[pz, px] += 1
+
+    # A segment begins at every head and every confluence. It stops at the
+    # next confluence, so a downstream reach is emitted once, not once per head.
+    starts = np.argwhere(stream & (upstream_count != 1))
+    features = []
+    for z0, x0 in starts:
+        z, x = int(z0), int(x0)
+        coords = [[x, z]]
+        end_type = "outlet"
+        steps = 0
+        while steps < h * w:
+            steps += 1
+            downstream = int(parent[z, x])
+            if downstream < 0:
                 break
-        if len(coords)>=8:
-            peak=int(max(acc[cz,cx] for cx,cz in coords if 0<=cz<h and 0<=cx<w))
-            features.append({"type":"Feature","properties":{
-                "id":f"FLOW-{len(features)+1:03d}",
-                "class":"major" if peak>=major_threshold else "tributary",
-                "peak_accumulation_cells":peak,
-                "confidence":"derived_from_surface"
-            },"geometry":{"type":"LineString","coordinates":coords}})
+            z, x = divmod(downstream, w)
+            if not land[z, x]:
+                coords.append([x, z])
+                end_type = "water"
+                break
+            coords.append([x, z])
+            if not stream[z, x]:
+                end_type = "non_stream"
+                break
+            if upstream_count[z, x] != 1:
+                end_type = "outlet" if int(parent[z, x]) < 0 else "confluence"
+                break
+
+        # GeoJSON LineStrings need at least two coordinates. Keeping short
+        # branches prevents gaps in the derived network near confluences.
+        if len(coords) >= 2:
+            peak = int(max(acc[cz, cx] for cx, cz in coords if 0 <= cz < h and 0 <= cx < w))
+            features.append({
+                "type": "Feature",
+                "properties": {
+                    "id": f"FLOW-{len(features) + 1:03d}",
+                    "class": "major" if peak >= major_threshold else "tributary",
+                    "peak_accumulation_cells": peak,
+                    "confidence": "derived_from_surface",
+                    "end_type": end_type,
+                },
+                "geometry": {"type": "LineString", "coordinates": coords},
+            })
     return stream, features
 
 
@@ -166,6 +230,10 @@ def main():
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
     args=ap.parse_args()
+    try:
+        validate_river_thresholds(args.river_threshold,args.major_threshold)
+    except ValueError as exc:
+        ap.error(str(exc))
     height=read_heightmap(args.heightmap)
     outline=json.loads(args.outline.read_text(encoding="utf-8"))
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
@@ -261,13 +329,22 @@ def main():
         and np.all(coast[outlet_mask])
         and parent_order_valid
     )
-    river_mouths_reach_coast=bool(river_features) and all(
+    terminal_river_segments=[
+        feature for feature in river_features
+        if feature["properties"].get("end_type") == "outlet"
+    ]
+    river_segments_end_at_valid_nodes=all(
+        feature["properties"].get("end_type") in {"confluence", "outlet"}
+        for feature in river_features
+    )
+    river_mouths_reach_coast=bool(terminal_river_segments) and all(
         coast[int(round(feature["geometry"]["coordinates"][-1][1])),
               int(round(feature["geometry"]["coordinates"][-1][0]))]
         and parent[int(round(feature["geometry"]["coordinates"][-1][1])),
                    int(round(feature["geometry"]["coordinates"][-1][0]))] < 0
-        for feature in river_features
+        for feature in terminal_river_segments
     )
+    lake_masks_are_valid=lake_mask_invariants(land,river_mask,lakes)
     uphill_violations=0
     for idx in order:
         z,x=divmod(int(idx),SIZE)
@@ -281,10 +358,11 @@ def main():
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "river_segments":len(river_features),
         "tree_candidates":int(tree_mask.sum()),
-        "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
+        "lake_cells":int(lakes.sum()),"lake_candidates":int(count),\n        "lake_masks_are_valid":lake_masks_are_valid,
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
         "river_mouths_reach_coast":river_mouths_reach_coast,
+        "river_segments_end_at_valid_nodes":river_segments_end_at_valid_nodes,
         "all_land_cells_have_drainage":all_land_have_drainage,
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
                     "land_share":float(np.mean(region_ids[land]==i))} for i,r in enumerate(REGIONS)],

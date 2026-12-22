@@ -9,6 +9,16 @@ import net.therian.core.skills.SkillCombatService;
 import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillScrollListener;
+import net.therian.core.skills.TrainingTransactionJournal;
+import net.therian.core.skills.TrainingTransactionService;
+import net.therian.core.skills.TrainingTransactionCoordinator;
+import net.therian.core.ui.MainMenuListener;
+import net.therian.core.ui.MainMenuService;
+import net.therian.core.ui.MenuNavigationTracker;
+import net.therian.core.ui.ProfileMenuListener;
+import net.therian.core.ui.ProfileMenuService;
+import net.therian.core.ui.SkillMenuListener;
+import net.therian.core.ui.SkillMenuService;
 import net.therian.core.skills.WeaponMasteryListener;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -19,6 +29,9 @@ import java.util.logging.Level;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
+    private TrainingTransactionService trainingTransactions;
+    private TrainingTransactionCoordinator trainingCoordinator;
+    private SkillCombatService combat;
 
     @Override
     public void onEnable() {
@@ -26,16 +39,13 @@ public final class TherianPlugin extends JavaPlugin {
 
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
         String storageDirectory = getConfig().getString("profiles.directory", "players");
-        if (storageDirectory == null || storageDirectory.isBlank()) {
-            throw new IllegalArgumentException("profiles.directory must not be empty");
-        }
-        Path configuredDirectory = Path.of(storageDirectory);
-        if (configuredDirectory.isAbsolute()) {
-            throw new IllegalArgumentException("profiles.directory must be a relative path");
-        }
-        Path storagePath = dataDirectory.resolve(configuredDirectory).normalize();
-        if (!storagePath.startsWith(dataDirectory)) {
-            throw new IllegalArgumentException("profiles.directory must stay inside the THERIAN data folder");
+        Path storagePath;
+        Path transactionJournalPath;
+        try {
+            storagePath = PluginDataPaths.resolveDirectory(dataDirectory, storageDirectory);
+            transactionJournalPath = PluginDataPaths.resolveDirectory(dataDirectory, "training-transactions");
+        } catch (java.io.IOException | IllegalArgumentException exception) {
+            throw new IllegalStateException("Invalid THERIAN data directory configuration", exception);
         }
 
         long shutdownTimeout = getConfig().getLong("profiles.shutdown-timeout-seconds", 30L);
@@ -44,29 +54,55 @@ public final class TherianPlugin extends JavaPlugin {
             shutdownTimeout = 30;
         }
 
+        Duration storageShutdownTimeout = Duration.ofSeconds(shutdownTimeout);
         profiles = new ProfileService(
                 new ProfileStorage(storagePath),
-                Duration.ofSeconds(shutdownTimeout)
+                storageShutdownTimeout
+        );
+        trainingTransactions = new TrainingTransactionService(
+                new TrainingTransactionJournal(transactionJournalPath),
+                storageShutdownTimeout
         );
 
+        trainingCoordinator = new TrainingTransactionCoordinator(this, profiles, trainingTransactions);
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
-        MentorListener mentors = new MentorListener(this, profiles, skills);
-        SkillCombatService combat = new SkillCombatService(this, profiles);
-        SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
+        MentorListener mentors = new MentorListener(this, profiles, skills, trainingCoordinator);
+        combat = new SkillCombatService(this, profiles);
+        SkillScrollListener scrollListener = new SkillScrollListener(
+                this, profiles, skills, scrolls, trainingCoordinator);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
+        ProfileListener profileListener = new ProfileListener(this, profiles);
 
-        getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
+        MenuNavigationTracker menuNavigation = new MenuNavigationTracker();
+        ProfileMenuService profileMenus = new ProfileMenuService(this, profiles, menuNavigation);
+        SkillMenuService skillMenus = new SkillMenuService(this, profiles, skills, menuNavigation);
+        MainMenuService mainMenus = new MainMenuService(profileMenus, skillMenus, menuNavigation);
+
+        getServer().getPluginManager().registerEvents(profileListener, this);
+        getServer().getPluginManager().registerEvents(menuNavigation, this);
+        getServer().getPluginManager().registerEvents(masteryListener, this);
+        getServer().getPluginManager().registerEvents(new ProfileMenuListener(mainMenus), this);
+        getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
+        getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills, skillMenus), this);
         getServer().getPluginManager().registerEvents(mentors, this);
+        getServer().getPluginManager().registerEvents(trainingCoordinator, this);
+        // A plugin reload can leave players online; recover them as well as
+        // handling subsequent PlayerJoinEvent callbacks.
+        for (org.bukkit.entity.Player onlinePlayer : getServer().getOnlinePlayers()) {
+            profileListener.load(onlinePlayer);
+            masteryListener.load(onlinePlayer);
+            trainingCoordinator.recover(onlinePlayer);
+        }
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
-        getServer().getPluginManager().registerEvents(masteryListener, this);
 
         PluginCommand command = getCommand("therian");
         if (command == null) {
             throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
         }
-        TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls);
+        TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls,
+                profileMenus, mainMenus, skillMenus, trainingTransactions);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
 
@@ -75,12 +111,32 @@ public final class TherianPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (profiles == null) return;
-        try {
-            profiles.close();
-            getLogger().info("THERIAN Core остановлен.");
-        } catch (RuntimeException exception) {
-            getLogger().log(Level.SEVERE, "Остановка THERIAN Core завершилась с ошибками.", exception);
+        if (combat != null) {
+            combat.shutdown();
+            combat = null;
         }
+        // Drain profile operations first: their completion callbacks may still
+        // need to persist the final training transaction state in the journal.
+        if (profiles != null) {
+            try {
+                profiles.close();
+                getLogger().info("Хранилище профилей THERIAN остановлено.");
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Остановка хранилища профилей завершилась с ошибками.", exception);
+            } finally {
+                profiles = null;
+            }
+        }
+        if (trainingTransactions != null) {
+            try {
+                trainingTransactions.close();
+                getLogger().info("Журнал транзакций обучения остановлен.");
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Остановка журнала транзакций обучения завершилась с ошибками.", exception);
+            } finally {
+                trainingTransactions = null;
+            }
+        }
+        getLogger().info("THERIAN Core остановлен.");
     }
 }

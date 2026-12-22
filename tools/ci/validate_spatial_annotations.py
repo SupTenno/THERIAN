@@ -29,6 +29,64 @@ LAND_POINT_ANNOTATIONS = {
 }
 
 
+def load_source_layers(path: Path):
+    """Load required raster layers safely and reject incompatible dimensions."""
+    try:
+        with np.load(path, allow_pickle=False) as archive:
+            required = {"land", "region_id"}
+            missing = required - set(archive.files)
+            if missing:
+                raise ValueError(f"source layers are missing arrays: {sorted(missing)}")
+            land = np.array(archive["land"], copy=True)
+            region_id = np.array(archive["region_id"], copy=True)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"cannot read source layers: {exc}") from exc
+
+    expected_shape = (SIZE, SIZE)
+    if land.shape != expected_shape:
+        raise ValueError(
+            f"land raster must have shape {expected_shape}, got {land.shape}"
+        )
+    if region_id.shape != expected_shape:
+        raise ValueError(
+            f"region_id raster must have shape {expected_shape}, got {region_id.shape}"
+        )
+    if land.dtype != np.bool_ and not np.issubdtype(land.dtype, np.integer):
+        raise ValueError("land raster must contain boolean or binary integer values")
+    if np.any((land != 0) & (land != 1)):
+        raise ValueError("land raster must contain only binary values 0 and 1")
+    if not np.issubdtype(region_id.dtype, np.integer):
+        raise ValueError("region_id raster must contain integer region indexes")
+    land_mask = land.astype(bool)
+    if np.any((region_id[land_mask] < 0) | (region_id[land_mask] >= len(REGION_IDS))):
+        raise ValueError("land region indexes must be in the configured range 0..4")
+    return land_mask, region_id
+
+
+def validate_annotation_document(document) -> str | None:
+    """Return a readable error when the annotation document has invalid structure."""
+    if not isinstance(document, dict):
+        return "Spatial annotations root must be a JSON object"
+    if not isinstance(document.get("metadata"), dict):
+        return "Spatial annotations metadata must be a JSON object"
+    features = document.get("features")
+    if not isinstance(features, list):
+        return "Spatial annotations features must be an array"
+    for index, feature in enumerate(features):
+        if not isinstance(feature, dict):
+            return f"Spatial annotation feature {index} must be an object"
+        if not isinstance(feature.get("properties", {}), dict):
+            return f"Spatial annotation feature {index} properties must be an object"
+        if not isinstance(feature.get("geometry", {}), dict):
+            return f"Spatial annotation feature {index} geometry must be an object"
+    route_checks = document["metadata"].get("route_checks", [])
+    if not isinstance(route_checks, list) or any(
+        not isinstance(route, dict) for route in route_checks
+    ):
+        return "Spatial annotation route_checks must be an array of objects"
+    return None
+
+
 def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
     """Require one explicit A* outcome and one endpoint-matched path per source route."""
     errors: list[str] = []
@@ -99,11 +157,24 @@ def main() -> int:
         print("Spatial annotations or source layers are missing")
         return 1
 
-    data = np.load(LAYERS)
-    land = data["land"].astype(bool)
-    region_id = data["region_id"]
-    document = json.loads(OUTPUT.read_text(encoding="utf-8"))
-    metadata = document.get("metadata", {})
+    try:
+        land, region_id = load_source_layers(LAYERS)
+    except ValueError as exc:
+        print(exc)
+        return 1
+
+    try:
+        document = json.loads(OUTPUT.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        print(f"Cannot read spatial annotations: {exc}")
+        return 1
+    structure_error = validate_annotation_document(document)
+    if structure_error:
+        print(structure_error)
+        return 1
+    metadata = document["metadata"]
+    features = document["features"]
+
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
         print("Unexpected spatial annotation coordinate system")
         return 1
@@ -114,7 +185,6 @@ def main() -> int:
         print("Planning annotations must not claim that structures were generated")
         return 1
 
-    features = document.get("features", [])
     errors: list[str] = []
     settlement_regions: set[str] = set()
     natural_boundaries = {
@@ -180,10 +250,24 @@ def main() -> int:
         errors.append(f"Regions without settlement candidates: {sorted(missing_settlements)}")
 
     route_checks = metadata.get("route_checks", [])
-    atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    try:
+        atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        print(f"Cannot read source atlas: {exc}")
+        return 1
+    if not isinstance(atlas, dict) or not isinstance(atlas.get("features"), list):
+        print("Source atlas must contain a features array")
+        return 1
+
     expected_routes = {}
-    for source_feature in atlas.get("features", []):
+    for index, source_feature in enumerate(atlas["features"]):
+        if not isinstance(source_feature, dict):
+            print(f"Source atlas feature {index} must be an object")
+            return 1
         source_props = source_feature.get("properties", {})
+        if not isinstance(source_props, dict):
+            print(f"Source atlas feature {index} properties must be an object")
+            return 1
         if source_props.get("type") != "trade_route" or source_props.get("status") not in {"proposed", "approved"}:
             continue
         source_id = source_props.get("id")

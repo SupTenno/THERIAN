@@ -1,5 +1,6 @@
 package net.therian.core.profile;
 
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -20,8 +21,16 @@ public final class ProfileListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        UUID playerId = event.getPlayer().getUniqueId();
-        String playerName = event.getPlayer().getName();
+        load(event.getPlayer());
+    }
+
+    /**
+     * Loads a profile for a player who is already online when the plugin enables.
+     * PlayerJoinEvent is not replayed during a plugin-only reload.
+     */
+    public void load(Player player) {
+        UUID playerId = player.getUniqueId();
+        String playerName = player.getName();
         profiles.load(playerId, playerName).whenComplete((profile, error) -> {
             if (error != null) {
                 logger.severe("Не удалось загрузить профиль " + playerId + ": " + rootMessage(error));

@@ -3,10 +3,13 @@ package net.therian.core.profile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -20,24 +23,34 @@ import java.util.UUID;
  */
 public final class ProfileStorage implements ProfileRepository {
     private static final int SCHEMA_VERSION = 2;
+    private static final long MAX_PROFILE_FILE_BYTES = 1024L * 1024L;
+    private static final System.Logger LOGGER = System.getLogger(ProfileStorage.class.getName());
     private final Path directory;
 
     public ProfileStorage(Path directory) {
-        this.directory = directory;
+        if (directory == null) throw new IllegalArgumentException("directory cannot be null");
+        this.directory = directory.toAbsolutePath().normalize();
     }
 
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
+        validateDirectory(false);
+        if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
+            return PlayerProfile.create(playerId, playerName);
+        }
+
         Path primary = profilePath(playerId);
         Path backup = backupPath(playerId);
+        validateRegularFileIfPresent(primary);
+        validateRegularFileIfPresent(backup);
 
-        if (Files.exists(primary)) {
+        if (Files.exists(primary, LinkOption.NOFOLLOW_LINKS)) {
             try {
                 return readProfile(primary, playerId, playerName);
             } catch (UnsupportedProfileSchemaException exception) {
                 throw exception;
             } catch (IOException primaryFailure) {
-                if (!Files.exists(backup)) throw primaryFailure;
+                if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) throw primaryFailure;
                 try {
                     PlayerProfile recovered = readProfile(backup, playerId, playerName);
                     restoreBackup(backup, primary);
@@ -50,7 +63,7 @@ public final class ProfileStorage implements ProfileRepository {
             }
         }
 
-        if (Files.exists(backup)) {
+        if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
             PlayerProfile recovered = readProfile(backup, playerId, playerName);
             restoreBackup(backup, primary);
             return recovered;
@@ -59,8 +72,13 @@ public final class ProfileStorage implements ProfileRepository {
     }
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
+        validateRegularFileIfPresent(file);
+        long fileSize = Files.size(file);
+        if (fileSize <= 0 || fileSize > MAX_PROFILE_FILE_BYTES) {
+            throw new IOException("Profile file has an invalid size: " + file);
+        }
         Properties data = new Properties();
-        try (InputStream input = Files.newInputStream(file)) {
+        try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             data.load(input);
         }
 
@@ -105,10 +123,14 @@ public final class ProfileStorage implements ProfileRepository {
 
     @Override
     public void save(PlayerProfile profile) throws IOException {
-        Files.createDirectories(directory);
+        if (profile == null) throw new IllegalArgumentException("profile cannot be null");
+        validateDirectory(true);
         Path target = profilePath(profile.playerId());
-        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backup = backupPath(profile.playerId());
+        validateRegularFileIfPresent(target);
+        validateRegularFileIfPresent(backup);
+
+        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backupTemporary = null;
 
         Properties data = new Properties();
@@ -129,11 +151,16 @@ public final class ProfileStorage implements ProfileRepository {
                 .collect(java.util.stream.Collectors.joining(",")));
 
         try {
-            try (OutputStream output = Files.newOutputStream(temporary)) {
+            try (FileChannel channel = FileChannel.open(
+                    temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
+                    LinkOption.NOFOLLOW_LINKS)) {
+                OutputStream output = Channels.newOutputStream(channel);
                 data.store(output, "THERIAN player profile");
+                output.flush();
+                channel.force(true);
             }
 
-            if (Files.exists(target)) {
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
                 boolean primaryIsValid;
                 try {
                     readProfile(target, profile.playerId(), profile.playerName());
@@ -143,7 +170,7 @@ public final class ProfileStorage implements ProfileRepository {
                             + profile.playerId(), exception);
                 } catch (IOException primaryFailure) {
                     primaryIsValid = false;
-                    if (!Files.exists(backup)) {
+                    if (!Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
                         throw new IOException("Refusing to overwrite a damaged profile without a backup: "
                                 + profile.playerId(), primaryFailure);
                     }
@@ -160,28 +187,69 @@ public final class ProfileStorage implements ProfileRepository {
                     // Never replace the primary if refreshing its backup fails.
                     backupTemporary = Files.createTempFile(directory,
                             profile.playerId() + ".", ".properties.bak.tmp");
-                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING,
+                            LinkOption.NOFOLLOW_LINKS);
+                    forceFile(backupTemporary);
                     moveReplace(backupTemporary, backup);
                 }
-            } else if (Files.exists(backup)) {
+            } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
                 // Preserve and validate the backup before creating a missing primary.
                 readProfile(backup, profile.playerId(), profile.playerName());
             }
 
             moveReplace(temporary, target);
         } finally {
-            Files.deleteIfExists(temporary);
-            if (backupTemporary != null) Files.deleteIfExists(backupTemporary);
+            cleanupTemporary(temporary);
+            cleanupTemporary(backupTemporary);
         }
     }
 
     private void restoreBackup(Path backup, Path target) throws IOException {
+        validateRegularFileIfPresent(backup);
+        validateRegularFileIfPresent(target);
         Path temporary = Files.createTempFile(directory, target.getFileName().toString(), ".restore.tmp");
         try {
-            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
+            forceFile(temporary);
             moveReplace(temporary, target);
         } finally {
+            cleanupTemporary(temporary);
+        }
+    }
+
+    private void validateDirectory(boolean create) throws IOException {
+        boolean directoryExisted = Files.exists(directory, LinkOption.NOFOLLOW_LINKS);
+        if (create) Files.createDirectories(directory);
+        if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isSymbolicLink(directory)
+                || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Profile storage directory must be a non-symlink directory: " + directory);
+        }
+        if (create && !directoryExisted && directory.getParent() != null) {
+            // Persist the parent entry for a lazily created profile directory.
+            forceDirectory(directory.getParent());
+        }
+    }
+
+    private static void validateRegularFileIfPresent(Path file) throws IOException {
+        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) return;
+        if (Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Profile storage path must be a non-symlink regular file: " + file);
+        }
+    }
+
+    /**
+     * A cleanup failure must not turn a completed atomic profile replacement
+     * into a reported save failure. Callers use save failures to decide whether
+     * to refund training resources, so masking a successful commit is unsafe.
+     */
+    private static void cleanupTemporary(Path temporary) {
+        if (temporary == null) return;
+        try {
             Files.deleteIfExists(temporary);
+        } catch (IOException | SecurityException exception) {
+            LOGGER.log(System.Logger.Level.WARNING,
+                    "Could not remove temporary profile file " + temporary, exception);
         }
     }
 
@@ -216,11 +284,31 @@ public final class ProfileStorage implements ProfileRepository {
         return value != null && value.matches("[a-z0-9_.-]+:[a-z0-9_./-]+");
     }
 
+    private static void forceFile(Path file) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+            channel.force(true);
+        }
+    }
+
     private static void moveReplace(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException exception) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        // Profile data is authoritative. Never downgrade a failed atomic rename
+        // to a non-atomic replacement that could leave a truncated/missing file
+        // after a crash. On filesystems without atomic moves, fail closed and
+        // keep the previous primary/backup intact.
+        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        forceDirectory(target.getParent());
+    }
+
+    /**
+     * Directory channels are not supported by every filesystem/provider.
+     * File contents are forced before rename; directory sync is best effort.
+     */
+    private static void forceDirectory(Path directory) {
+        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            LOGGER.log(System.Logger.Level.WARNING,
+                    "Could not force profile storage directory metadata " + directory, exception);
         }
     }
 

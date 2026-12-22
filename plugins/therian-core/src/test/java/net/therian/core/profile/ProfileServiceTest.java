@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -44,6 +45,36 @@ class ProfileServiceTest {
             } finally {
                 restoredService.close();
             }
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void serviceLoadMigratesLegacyProfileBeforePublishingReadyState() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Path legacyFile = directory.resolve(playerId + ".properties");
+        Files.writeString(legacyFile, "schema=1\n"
+                + "uuid=" + playerId + "\n"
+                + "name=LegacyPlayer\n"
+                + "level=2\n"
+                + "experience=75\n"
+                + "strength=6\n"
+                + "vitality=7\n"
+                + "agility=8\n"
+                + "intelligence=9\n");
+
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            PlayerProfile loaded = service.load(playerId, "ReturningPlayer").join();
+
+            assertEquals(2, loaded.level());
+            assertEquals(75, loaded.experience());
+            assertEquals(ProfileState.READY, service.state(playerId));
+            assertTrue(Files.readString(legacyFile).contains("schema=2"),
+                    "The service must persist the migrated format before publishing the profile");
+            assertTrue(Files.readString(legacyFile).contains("weapon_mastery="));
         } finally {
             service.close();
         }
@@ -198,6 +229,92 @@ class ProfileServiceTest {
 
             assertEquals(first, second);
             assertEquals(1, saves.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void persistedReadFindsSkillWhenRepositoryWriteCompletedBeforeReportingFailure() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated ambiguous post-write failure");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            assertThrows(CompletionException.class,
+                    () -> service.learnSkill(playerId, "Adventurer", "therian:mage/arcane_bolt").join());
+
+            assertFalse(service.snapshot(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+            assertTrue(service.readPersisted(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+            assertTrue(service.snapshot(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+        } finally {
+            service.close();
+        }
+
+        ProfileService restoredService = new ProfileService(repository);
+        try {
+            assertTrue(restoredService.load(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+        } finally {
+            restoredService.close();
+        }
+    }
+
+    @Test
+    void persistedReadConfirmsSkillWasNotWrittenWhenSaveFailsBeforeCommit() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failBeforeWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (failBeforeWrite.getAndSet(false)) {
+                    throw new IOException("Simulated pre-write failure");
+                }
+                persisted.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failBeforeWrite.set(true);
+
+            assertThrows(CompletionException.class,
+                    () -> service.learnSkill(playerId, "Adventurer", "therian:mage/arcane_bolt").join());
+
+            assertFalse(service.readPersisted(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
         } finally {
             service.close();
         }
@@ -389,6 +506,54 @@ class ProfileServiceTest {
     }
 
     @Test
+    void forcedShutdownCompletesFuturesForQueuedOperations() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        CountDownLatch loadStarted = new CountDownLatch(1);
+        CountDownLatch allowLoadToFinish = new CountDownLatch(1);
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                loadStarted.countDown();
+                boolean interrupted = false;
+                while (true) {
+                    try {
+                        allowLoadToFinish.await();
+                        break;
+                    } catch (InterruptedException exception) {
+                        interrupted = true;
+                    }
+                }
+                if (interrupted) Thread.currentThread().interrupt();
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                // No-op: this test isolates executor queue shutdown behavior.
+            }
+        };
+        ProfileService service = new ProfileService(repository, Duration.ofMillis(100));
+        CompletableFuture<PlayerProfile> loading = service.load(playerId, "Adventurer");
+        assertTrue(loadStarted.await(2, TimeUnit.SECONDS));
+        CompletableFuture<PlayerProfile> queued =
+                service.addExperience(playerId, "Adventurer", 10);
+
+        try {
+            assertThrows(IllegalStateException.class, service::close);
+            assertTrue(queued.isCompletedExceptionally(),
+                    "A task removed from the executor queue must not leave its future pending");
+            assertThrows(IllegalStateException.class, service::close,
+                    "A repeated close must report that the original final-save task was cancelled");
+        } finally {
+            allowLoadToFinish.countDown();
+        }
+
+        assertEquals(playerId, loading.get(2, TimeUnit.SECONDS).playerId());
+        assertEquals(ProfileState.READY, service.state(playerId));
+        assertThrows(CompletionException.class, queued::join);
+    }
+
+    @Test
     void concurrentExperienceAwardsAreSerializedWithoutLostUpdates() {
         UUID playerId = UUID.randomUUID();
         ProfileService service = new ProfileService(new ProfileStorage(directory));
@@ -404,6 +569,241 @@ class ProfileServiceTest {
             PlayerProfile profile = service.load(playerId, "Adventurer").join();
             assertEquals(20, profile.experience());
         } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void failedWeaponMasteryWriteKeepsPersistedStateAvailableForRetry() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failBeforeWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (failBeforeWrite.getAndSet(false)) {
+                    throw new IOException("Simulated mastery write failure before commit");
+                }
+                persisted.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failBeforeWrite.set(true);
+
+            assertThrows(CompletionException.class,
+                    () -> service.addWeaponMastery(playerId, "Adventurer", "therian:sword", 1).join());
+            assertEquals(ProfileState.READY, service.state(playerId));
+
+            PlayerProfile retried = service.addWeaponMastery(
+                    playerId, "Adventurer", "therian:sword", 1).join();
+            assertEquals(1, retried.weaponMastery().get("therian:sword"));
+            assertEquals(retried, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void ambiguousExperienceWriteIsReconciledBeforeNextAward() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated experience write failure after commit");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            PlayerProfile reconciled = service.addExperience(playerId, "Adventurer", 10).join();
+            assertEquals(10, reconciled.experience());
+
+            PlayerProfile next = service.addExperience(playerId, "Adventurer", 15).join();
+            assertEquals(25, next.experience());
+            assertEquals(next, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void ambiguousSkillWriteIsReconciledBeforeAnotherProfileMutation() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated skill write failure after commit");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            PlayerProfile learned = service.learnSkill(
+                    playerId, "Adventurer", "therian:shadow_bolt").join();
+            assertTrue(learned.learnedSkills().contains("therian:shadow_bolt"));
+
+            PlayerProfile next = service.addExperience(playerId, "Adventurer", 10).join();
+            assertTrue(next.learnedSkills().contains("therian:shadow_bolt"));
+            assertEquals(next, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void ambiguousWeaponMasteryWriteIsReconciledBeforeNextAward() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated mastery write failure after commit");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            PlayerProfile reconciled = service.addWeaponMastery(
+                    playerId, "Adventurer", "therian:sword", 1).join();
+            assertEquals(1, reconciled.weaponMastery().get("therian:sword"));
+
+            PlayerProfile next = service.addWeaponMastery(
+                    playerId, "Adventurer", "therian:sword", 1).join();
+            assertEquals(2, next.weaponMastery().get("therian:sword"));
+            assertEquals(next, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void queuedMasteryAwardsDoNotLoseSequentialUpdates() {
+        UUID playerId = UUID.randomUUID();
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            service.load(playerId, "Adventurer").join();
+            List<CompletableFuture<PlayerProfile>> awards = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                awards.add(service.addWeaponMastery(playerId, "Adventurer", "therian:sword", 1));
+            }
+
+            CompletableFuture.allOf(awards.toArray(CompletableFuture[]::new)).join();
+
+            PlayerProfile profile = service.snapshot(playerId, "Adventurer").join();
+            assertEquals(20, profile.weaponMastery().get("therian:sword"));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void masteryAwardSubmittedBeforeQuitIsPersistedBeforeUnloadCompletes() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch masterySaveStarted = new CountDownLatch(1);
+        CountDownLatch allowMasterySave = new CountDownLatch(1);
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (saves.incrementAndGet() == 2) {
+                    masterySaveStarted.countDown();
+                    try {
+                        if (!allowMasterySave.await(2, TimeUnit.SECONDS)) {
+                            throw new IOException("Timed out waiting for mastery save release");
+                        }
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted", exception);
+                    }
+                }
+                persisted.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            CompletableFuture<PlayerProfile> award =
+                    service.addWeaponMastery(playerId, "Adventurer", "therian:sword", 1);
+            assertTrue(masterySaveStarted.await(2, TimeUnit.SECONDS));
+
+            CompletableFuture<Void> unloading = service.unload(playerId);
+            assertFalse(unloading.isDone(), "Unload must wait behind the accepted mastery save");
+
+            allowMasterySave.countDown();
+            assertEquals(1, award.join().weaponMastery().get("therian:sword"));
+            unloading.join();
+
+            ProfileService restoredService = new ProfileService(repository);
+            try {
+                PlayerProfile restored = restoredService.load(playerId, "Adventurer").join();
+                assertEquals(1, restored.weaponMastery().get("therian:sword"));
+            } finally {
+                restoredService.close();
+            }
+        } finally {
+            allowMasterySave.countDown();
             service.close();
         }
     }

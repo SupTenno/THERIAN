@@ -17,6 +17,7 @@ on:
   pull_request:
     branches:
       - world/surface-first-rebuild
+      - integration/core-skills-foundation
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
@@ -54,6 +55,8 @@ jobs:
         run: python tools/worldgen/build_natural_layers.py
       - name: Build kingdom and exploration annotations
         run: python tools/worldgen/build_spatial_annotations.py
+      - name: Test spatial annotation raster validation
+        run: python tools/ci/test_validate_spatial_annotations.py
       - name: Validate settlement and route annotations
         run: python tools/ci/validate_spatial_annotations.py
       - name: Validate drainage and regional layer invariants
@@ -69,6 +72,7 @@ jobs:
           assert report["river_cells"] >= 5000 and report["river_segments"] > 0
           assert report["tree_candidates"] >= 1000
           assert report["accepted_lakes"] > 0
+          assert report["lake_masks_are_valid"] is True
           assert len(report["regions"]) == 5
           assert abs(sum(region["land_share"] for region in report["regions"]) - 1.0) < 1e-6
           print("Drainage, lakes and five-region coverage invariants: OK")

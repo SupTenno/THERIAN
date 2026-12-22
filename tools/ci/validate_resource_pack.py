@@ -14,7 +14,14 @@ SAFE_PATH = re.compile(r"^[a-z0-9._/-]+$")
 
 
 def main() -> int:
+    if PACK_ROOT.is_symlink():
+        print("resource-pack must not be a symbolic link")
+        return 1
+
     metadata_path = PACK_ROOT / "pack.mcmeta"
+    if metadata_path.is_symlink():
+        print("resource-pack/pack.mcmeta must not be a symbolic link")
+        return 1
     if not metadata_path.is_file():
         print("Missing resource-pack/pack.mcmeta")
         return 1
@@ -50,20 +57,27 @@ def main() -> int:
         return 1
 
     assets_root = PACK_ROOT / "assets"
-    if not (assets_root / "therian").is_dir():
+    namespace_root = assets_root / "therian"
+    if assets_root.is_symlink() or namespace_root.is_symlink():
+        print("Resource-pack assets and namespace directories must not be symbolic links")
+        return 1
+    if not namespace_root.is_dir():
         print("Missing assets/therian namespace directory")
         return 1
 
     invalid_paths = []
     for path in assets_root.rglob("*"):
+        relative = path.relative_to(assets_root).as_posix()
+        if path.is_symlink():
+            invalid_paths.append(relative)
+            continue
         if not path.is_file() or path.name == ".gitkeep":
             continue
-        relative = path.relative_to(assets_root).as_posix()
         if not SAFE_PATH.fullmatch(relative):
             invalid_paths.append(relative)
 
     if invalid_paths:
-        print("Invalid resource paths (use lowercase ASCII, digits, '.', '_' or '-'): ")
+        print("Invalid resource paths (symlinks are forbidden; use lowercase ASCII, digits, '.', '_' or '-'): ")
         print("\n".join(invalid_paths))
         return 1
 

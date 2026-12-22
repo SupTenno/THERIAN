@@ -3,8 +3,10 @@ package net.therian.core.profile;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -14,6 +16,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 
 /**
  * Owns profile lifecycle and serializes all storage/cache access away from the
@@ -28,6 +32,7 @@ public final class ProfileService implements AutoCloseable {
     private final Map<UUID, Integer> pendingOperations = new HashMap<>();
     private final Object lifecycleLock = new Object();
     private boolean closing;
+    private Future<?> shutdownTask;
 
     public ProfileService(ProfileRepository storage) {
         this(storage, Duration.ofSeconds(30));
@@ -96,7 +101,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -121,15 +126,13 @@ public final class ProfileService implements AutoCloseable {
                         current = current.withName(playerName);
                     }
                     PlayerProfile updated = current.addExperience(amount);
-                    storage.save(updated);
-                    cache.put(playerId, updated);
-                    return updated;
+                    return saveAndReconcile(updated);
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not update profile " + playerId, exception);
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -155,7 +158,33 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
+        }
+    }
+
+    /**
+     * Reads the persisted profile directly from the repository, bypassing and then
+     * refreshing the in-memory cache. This resolves an ambiguous save result
+     * before a caller compensates an external resource reservation.
+     */
+    public CompletableFuture<PlayerProfile> readPersisted(UUID playerId, String playerName) {
+        if (playerId == null || playerName == null || playerName.isBlank()) {
+            return failed(new IllegalArgumentException("playerId and playerName are required"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile persisted = storage.load(playerId, playerName);
+                    cache.put(playerId, persisted);
+                    return persisted;
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not verify persisted profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -170,15 +199,13 @@ public final class ProfileService implements AutoCloseable {
             return supplyAsync(() -> {
                 try {
                     PlayerProfile updated = currentProfile(playerId, playerName).learnSkill(skillId);
-                    storage.save(updated);
-                    cache.put(playerId, updated);
-                    return updated;
+                    return saveAndReconcile(updated);
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not learn skill for profile " + playerId, exception);
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -194,16 +221,37 @@ public final class ProfileService implements AutoCloseable {
             return supplyAsync(() -> {
                 try {
                     PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
-                    storage.save(updated);
-                    cache.put(playerId, updated);
-                    return updated;
+                    return saveAndReconcile(updated);
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not update weapon mastery for profile " + playerId, exception);
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
+    }
+
+    /**
+     * Reconciles ambiguous repository failures before another queued mutation can
+     * use the cache. A save may replace the primary file and still report failure.
+     */
+    private PlayerProfile saveAndReconcile(PlayerProfile updated) throws IOException {
+        try {
+            storage.save(updated);
+        } catch (IOException | RuntimeException saveError) {
+            try {
+                PlayerProfile persisted = storage.load(updated.playerId(), updated.playerName());
+                cache.put(updated.playerId(), persisted);
+                if (persisted.equals(updated)) return persisted;
+            } catch (IOException | RuntimeException verifyError) {
+                cache.remove(updated.playerId());
+                saveError.addSuppressed(verifyError);
+            }
+            if (saveError instanceof IOException ioException) throw ioException;
+            throw (RuntimeException) saveError;
+        }
+        cache.put(updated.playerId(), updated);
+        return updated;
     }
 
     private PlayerProfile currentProfile(UUID playerId, String playerName) throws IOException {
@@ -241,7 +289,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.NOT_LOADED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.NOT_LOADED));
         }
     }
 
@@ -293,18 +341,21 @@ public final class ProfileService implements AutoCloseable {
             if (remaining <= 0
                     ? !executor.isTerminated()
                     : !executor.awaitTermination(remaining, TimeUnit.NANOSECONDS)) {
-                executor.shutdownNow();
+                stopNowAndRejectQueuedTasks();
                 throw new IllegalStateException("Profile storage executor did not stop before timeout");
             }
         } catch (InterruptedException exception) {
-            executor.shutdownNow();
+            stopNowAndRejectQueuedTasks();
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while saving profiles during shutdown", exception);
         } catch (ExecutionException exception) {
-            executor.shutdownNow();
+            stopNowAndRejectQueuedTasks();
             throw new IllegalStateException("Failed to save profiles during shutdown", exception.getCause());
+        } catch (CancellationException exception) {
+            stopNowAndRejectQueuedTasks();
+            throw new IllegalStateException("Final profile save was cancelled during shutdown", exception);
         } catch (TimeoutException exception) {
-            executor.shutdownNow();
+            stopNowAndRejectQueuedTasks();
             throw new IllegalStateException("Timed out while saving profiles during shutdown", exception);
         }
     }
@@ -317,10 +368,10 @@ public final class ProfileService implements AutoCloseable {
     private Future<?> beginShutdown() {
         synchronized (lifecycleLock) {
             if (closing) {
-                return null;
+                return shutdownTask;
             }
             closing = true;
-            var finalSave = executor.submit(() -> {
+            shutdownTask = executor.submit(() -> {
                 RuntimeException saveFailure = null;
                 for (PlayerProfile profile : cache.values()) {
                     try {
@@ -340,23 +391,74 @@ public final class ProfileService implements AutoCloseable {
                 }
             });
             executor.shutdown();
-            return finalSave;
+            return shutdownTask;
         }
     }
 
-    private <T> CompletableFuture<T> supplyAsync(java.util.function.Supplier<T> task) {
-        try {
-            return CompletableFuture.supplyAsync(task, executor);
-        } catch (RejectedExecutionException exception) {
-            return failed(exception);
+    private void stopNowAndRejectQueuedTasks() {
+        List<Runnable> neverStarted = executor.shutdownNow();
+        RejectedExecutionException rejection =
+                new RejectedExecutionException("Profile operation was not started because the service stopped");
+        for (Runnable task : neverStarted) {
+            if (task instanceof ProfileTask<?> profileTask) {
+                profileTask.rejectBeforeStart(rejection);
+            } else if (task instanceof Future<?> future) {
+                future.cancel(false);
+            }
         }
     }
 
-    private CompletableFuture<Void> runAsync(Runnable task) {
+    private <T> CompletableFuture<T> supplyAsync(Supplier<T> task, Runnable onRejected) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        ProfileTask<T> submitted = new ProfileTask<>(task, result, onRejected);
         try {
-            return CompletableFuture.runAsync(task, executor);
+            executor.execute(submitted);
         } catch (RejectedExecutionException exception) {
-            return failed(exception);
+            submitted.rejectBeforeStart(exception);
+        }
+        return result;
+    }
+
+    private CompletableFuture<Void> runAsync(Runnable task, Runnable onRejected) {
+        return supplyAsync(() -> {
+            task.run();
+            return null;
+        }, onRejected);
+    }
+
+    /**
+     * Couples an executor queue entry to its future so shutdownNow can complete
+     * futures for tasks that were removed before their worker ever started them.
+     */
+    private static final class ProfileTask<T> implements Runnable {
+        private final Supplier<T> task;
+        private final CompletableFuture<T> result;
+        private final Runnable onRejected;
+        private final AtomicBoolean claimed = new AtomicBoolean();
+
+        private ProfileTask(Supplier<T> task, CompletableFuture<T> result, Runnable onRejected) {
+            this.task = task;
+            this.result = result;
+            this.onRejected = onRejected;
+        }
+
+        @Override
+        public void run() {
+            if (!claimed.compareAndSet(false, true)) return;
+            try {
+                result.complete(task.get());
+            } catch (Throwable throwable) {
+                result.completeExceptionally(throwable);
+            }
+        }
+
+        private void rejectBeforeStart(Throwable cause) {
+            if (!claimed.compareAndSet(false, true)) return;
+            try {
+                onRejected.run();
+            } finally {
+                result.completeExceptionally(cause);
+            }
         }
     }
 
