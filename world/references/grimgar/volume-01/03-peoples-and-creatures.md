@@ -65,3 +65,11 @@ Google Books subject index содержит термин goblin и состав�
 - A Case Suitable for Treatment, обзор Vol. 1: https://suitablefortreatment.mangabookshelf.com/2016/12/18/grimgar-of-fantasy-and-ash-vol-1/
 - Google Books, библиографическая запись и предметный индекс: https://books.google.com/books?id=2ypgDwAAQBAJ
 - Seven Seas, официальная карточка Vol. 1: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-1/
+
+## 6. Проверка официального фрагмента Level 1
+
+Просмотрен легальный издательский preview Overlap: https://over-lap.co.jp/Form/Product/Reader.aspx?pid=9784906866229. Доступный отрывок заканчивается на ранних страницах повествования и не даёт достаточной первичной информации о биологии, обществе или таксономии монстров. Поэтому раздел о гоблинах по-прежнему опирается на рецензии первого тома и не повышается до первично подтверждённого полного описания.
+
+Официальная аннотация издателя говорит о мире монстров и магии, но не перечисляет виды и не раскрывает их свойства: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-1/.
+
+**Вывод проверки:** этот пункт остаётся PARTIAL. Не использовать найденные в сети неофициальные постраничные копии как доказательство и не извлекать из них подробную таксономию.
