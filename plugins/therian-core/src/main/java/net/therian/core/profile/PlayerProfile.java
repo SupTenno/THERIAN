@@ -100,7 +100,7 @@ public record PlayerProfile(
             throw new IllegalArgumentException("attribute cannot be null");
         }
         if (unspentAttributePoints == 0) {
-            throw new IllegalStateException("No unspent attribute points");
+            throw new InsufficientAttributePointsException();
         }
 
         int updatedStrength = strength;
