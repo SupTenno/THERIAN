@@ -117,6 +117,12 @@ assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0 and bundle["tree_c
 assert bundle["runtime_safe_tree_candidates"] > 0
 assert bundle["river_lake_water_columns_connected"]
 assert bundle["river_lake_disconnected_pairs"] == 0
+assert bundle["shoreline_dry_land_above_water"]
+assert bundle["shoreline_submerged_bank_pairs"] == 0
+assert bundle["shoreline_ocean_submerged_banks"] == 0
+assert bundle["shoreline_river_submerged_banks"] == 0
+assert bundle["shoreline_lake_submerged_banks"] == 0
+assert bundle["shoreline_boundary_pairs"] > 0
 checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii").strip()
 digest, filename = checksum.split("  ", 1)
 assert digest == bundle["sha256"] and filename == "terrain.bundle"

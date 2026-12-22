@@ -20,20 +20,7 @@ python tools/worldgen/export_terrain_bundle.py
 The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
 sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
 candidate and feature counts. The Paper plugin verifies the sidecar before loading
-the bundle; do not copy the bundle without its matching checksum file. The sidecar
-is limited to 256 bytes and read through one non-symlink file descriptor.
-
-When a world first selects this generator, the plugin stores
-`therian-worldgen.bundle.sha256` in that world's folder. The pin is first written
-and flushed to a temporary file, then published with an exclusive hard-link
-creation. A crash during the temporary write cannot leave a partially written
-final pin, and concurrent initializers cannot silently replace each other's
-digest. The pin also prevents a restart from combining chunks generated from different bundles. The world filesystem must support hard-link creation; if it does not,
-WorldGen fails closed instead of creating an unsafe pin. If the bundle digest
-changes, the plugin refuses to provide the generator for that world. Use a new
-world folder for a different terrain bundle; do not delete or rewrite the pin
-for a world that already contains generated chunks. Include the pin file in
-world backups.
+the bundle; do not copy the bundle without its matching checksum file. The sidecar\nis limited to 256 bytes and read through one non-symlink file descriptor.
 
 ## Build the plugin
 
@@ -67,6 +54,19 @@ exclusive `maxY`. Every terrain surface must remain at least five blocks above
 `minY`, leaving the bottom five blocks for the bedrock/stone foundation and
 room for a water block above a wet surface. The Paper generator also clamps
 terrain below the exclusive world ceiling so at least one air block remains.
+
+When a world first selects this generator, the plugin stores
+`therian-worldgen.bundle.sha256` in that world's folder. The pin is first written
+and flushed to a temporary file, then published with an exclusive hard-link
+creation. A crash during the temporary write cannot leave a partially written
+final pin, and concurrent initializers cannot silently replace each other's
+digest. The pin also prevents a restart from combining chunks generated from
+different bundles. The world filesystem must support hard-link creation; if it
+does not, WorldGen fails closed instead of creating an unsafe pin. If the bundle
+digest changes, the plugin refuses to provide the generator for that world. Use
+a new world folder for a different terrain bundle; do not delete or rewrite the
+pin for a world that already contains generated chunks. Include the pin file in
+world backups.
 
 ## Configure a dedicated world
 
@@ -126,7 +126,11 @@ Run `/therianworldgen verify` from the console or as an operator. It checks
 the two-block-safe spawn column, the final 1–4 layer bedrock profile, world-height
 compatibility, complete representative ocean/river/lake water columns, a safely
 placed tree (trunk and matching foliage),
-and a 9x9 grid distributed across the complete source raster. Grid points also
+and shoreline validation for dry land adjacent to ocean, rivers and lakes.
+The exporter rejects any shoreline bank below its neighboring water surface and
+records per-water-body boundary counts and minimum bank clearances in bundle
+metadata. The runtime acceptance pipeline requires zero submerged dry-bank
+pairs. It also checks a 9x9 grid distributed across the complete source raster. Grid points also
 check the surface, three filler layers, stone foundation and biome mapping. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
