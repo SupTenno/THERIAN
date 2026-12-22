@@ -27,6 +27,7 @@ The following transaction components now exist (the state, record, journal and s
 - `TrainingTransactionState`: validates the only allowed forward transitions. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal.
 - `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, opaque before/after inventory snapshots, and last transition reason.
 - `TrainingTransactionJournal`: per-transaction versioned Properties files. It writes to a temporary file, forces file contents, and requires an atomic move for create/update. If the filesystem does not support atomic move, the operation fails instead of silently falling back to a non-atomic replacement.
+- `TrainingTransactionService`: serializes journal operations on a dedicated worker, exposes futures instead of blocking calls, rejects new work during shutdown, drains accepted work, and completes queued futures exceptionally if shutdown times out. `TherianPlugin` owns its initialization and shutdown.
 - `TrainingInventorySnapshot`: immutable, versioned codec for affected storage-slot indexes and serialized item bytes. It validates ordering, duplicate slots, payload size, truncation and trailing data.
 - `PaperInventorySnapshotAdapter`: captures, compares and deserializes selected storage slots using Paper `ItemStack.serializeItemsAsBytes` and `ItemStack.deserializeItemsFromBytes`. It clones selected stacks before serialization. All adapter methods must run on the server thread.
 
@@ -38,7 +39,7 @@ The journal enforces:
 - malformed schemas, mismatched file/record IDs, and non-regular journal paths fail closed;
 - terminal records are retained as evidence; there is no delete operation.
 
-`create`, `update`, `load`, and `findUnresolved` perform blocking file I/O. They must run off the Paper server thread, with one journal instance owned by a serialized storage executor. The journal does not store Bukkit objects. Snapshot bytes use an independent format version; the journal treats them as opaque strings. Capture, comparison and deserialization through the Paper adapter must stay on the server thread.
+`TrainingTransactionJournal` methods perform blocking file I/O and must not be called on the Paper server thread. Live plugin code should use `TrainingTransactionService`, which owns one journal instance and serializes those calls on its worker. The journal does not store Bukkit objects. Snapshot bytes use an independent format version; the journal treats them as opaque strings. Capture, comparison and deserialization through the Paper adapter must stay on the server thread.
 
 ## 3. Required transaction record
 
@@ -127,17 +128,18 @@ Implemented:
 - explicit transaction state enum and transition validation;
 - immutable Bukkit-free transaction record with source/resource consistency checks;
 - atomic per-transaction file journal with schema validation, immutable reservation evidence and unresolved-record scanning;
-- JUnit tests for transition rules, persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch and snapshot codec validation.
+- asynchronous serialized journal service owned and closed by the plugin lifecycle;
+- JUnit tests for transition rules, persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, service lifecycle and snapshot codec validation.
 
 Locally verified with Java 21:
 - a Java 21 local harness for the state/record/journal contracts, covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
+- a service lifecycle harness covering serialized ordering, failure isolation, shutdown drain and rejection after close;
 - four snapshot-codec test scenarios executed with a local JUnit-compatible assertion runner;
 - snapshot codec and adapter contract harness using a local ItemStack stub. This verifies the codec and slot mapping, not Paper's actual NBT implementation.
 
 Not yet implemented or verified:
 - JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; GitHub Actions currently fails before executing steps);
 - journal integration into both listeners;
-- asynchronous journal service and serialized shutdown handling;
 - startup/join recovery gate and inventory reconciliation;
 - idempotent profile learning and refund delivery;
 - full Paper 1.21.11 integration and crash-window tests.
