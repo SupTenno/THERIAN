@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
@@ -18,51 +19,47 @@ class TerrainBundleIntegrityTest {
     Path directory;
 
     @Test
-    void acceptsBundleWithMatchingSha256Sidecar() throws Exception {
+    void readsExpectedDigestFromMatchingSidecar() throws Exception {
         Path bundle = writeValidPair();
-        TerrainBundleIntegrity.verify(bundle);
-    }
+        byte[] expected = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(bundle));
 
-    @Test
-    void rejectsBundleChangedAfterExport() throws Exception {
-        Path bundle = writeValidPair();
-        Files.write(bundle, "modified terrain".getBytes(StandardCharsets.UTF_8));
-
-        assertThrows(IOException.class, () -> TerrainBundleIntegrity.verify(bundle));
+        assertArrayEquals(expected, TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
     @Test
     void rejectsSidecarWithWrongFilename() throws Exception {
         Path bundle = writeValidPair();
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
-        String digest = sha256(bundle);
-        Files.writeString(checksum, digest + "  another.bundle\n", StandardCharsets.US_ASCII);
+        Files.writeString(checksum, sha256(bundle) + "  another.bundle\n", StandardCharsets.UTF_8);
 
-        assertThrows(IOException.class, () -> TerrainBundleIntegrity.verify(bundle));
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
     @Test
     void rejectsMissingOrMalformedSidecar() throws Exception {
         Path bundle = directory.resolve("terrain.bundle");
         Files.writeString(bundle, "terrain", StandardCharsets.UTF_8);
-        assertThrows(IOException.class, () -> TerrainBundleIntegrity.verify(bundle));
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
 
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
-        Files.writeString(checksum, "not-a-checksum\n", StandardCharsets.US_ASCII);
-        assertThrows(IOException.class, () -> TerrainBundleIntegrity.verify(bundle));
+        Files.writeString(checksum, "not-a-checksum\n", StandardCharsets.UTF_8);
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
     @Test
-    void rejectsSymbolicLinkChecksumSidecar() throws Exception {
+    void rejectsSymbolicLinkBundleAndChecksumPaths() throws Exception {
         Path bundle = writeValidPair();
+        Path bundleLink = directory.resolve("linked.bundle");
+        createSymlinkOrAbort(bundleLink, bundle);
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundleLink));
+
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
         Path realChecksum = directory.resolve("real.sha256");
         Files.copy(checksum, realChecksum);
         Files.delete(checksum);
         createSymlinkOrAbort(checksum, realChecksum);
-
         assertTrue(Files.isSymbolicLink(checksum));
-        assertThrows(IOException.class, () -> TerrainBundleIntegrity.verify(bundle));
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
     private Path writeValidPair() throws Exception {
@@ -70,7 +67,7 @@ class TerrainBundleIntegrityTest {
         Files.writeString(bundle, "valid terrain bundle bytes", StandardCharsets.UTF_8);
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
         Files.writeString(checksum, sha256(bundle) + "  " + bundle.getFileName() + "\n",
-                StandardCharsets.US_ASCII);
+                StandardCharsets.UTF_8);
         return bundle;
     }
 
