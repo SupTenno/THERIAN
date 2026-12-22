@@ -9,10 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, maximum_filter
 
 from tools.worldgen.export_terrain_bundle import (
-    FLAG_LAND, FLAG_RIVER, FLAG_WATER, build_cells,
+    FLAG_LAND, FLAG_RIVER, FLAG_TREE, FLAG_WATER, build_cells,
 )
 from .site_evaluator import TerrainCell
 
@@ -57,6 +57,8 @@ def load_canonical_terrain_cells(
             (depression_depth >= 2.0)
             | ((distance_to_water <= 8.0) & (ground_y <= nearest_water_y + 2.0))
         )
+        trees = (encoded["flags"] & FLAG_TREE) != 0
+        tree_clearance = maximum_filter(trees.astype(np.uint8), size=5, mode="constant", cval=0) > 0
 
         x0, z0 = min_x - origin_x, min_z - origin_z
         x1, z1 = max_x - origin_x, max_z - origin_z
@@ -80,7 +82,7 @@ def load_canonical_terrain_cells(
                     water=water,
                     river=bool(flags & FLAG_RIVER),
                     flood_risk=bool(flood_risk_mask[z, x]),
-                    buildable=bool(flags & FLAG_LAND) and not water,
+                    buildable=bool(flags & FLAG_LAND) and not water and not tree_clearance[z, x],
                     water_surface=(sea_level + int(encoded["water"][z, x])) if water else None,
                 )
     return result
