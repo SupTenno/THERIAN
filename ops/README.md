@@ -70,7 +70,7 @@ python ops/backup/therian_backup.py prune --directory /srv/backups --keep 7
 python ops/backup/therian_backup.py prune --directory /srv/backups --keep 7 --apply
 ```
 
-Она учитывает только ZIP-архивы с корректным manifest, ZIP CRC и SHA-256. Повреждённые архивы и symlink пропускаются. `--keep` не может быть меньше 1. Перед использованием `--apply` проверьте список `would_remove` в dry-run.
+Она учитывает только ZIP-архивы с корректным manifest, ZIP CRC и SHA-256. Повреждённые архивы и symlink пропускаются. `--keep` не может быть меньше 1. Перед использованием `--apply` проверьте список `would_remove` в dry-run. На POSIX каталог хранения открывается один раз; listing, проверка ZIP и удаление выполняются относительно этого descriptor. Замена пути каталога во время ротации не может перенаправить `unlink` в другой каталог. На Windows остаётся path-based fallback. Даже на POSIX удаление последнего имени файла не является атомарным сравнением inode с `unlinkat`, поэтому используйте доверенный каталог, недоступный для посторонней записи.
 
 ## Тесты
 
