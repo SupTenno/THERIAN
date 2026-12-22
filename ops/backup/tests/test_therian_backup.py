@@ -354,6 +354,15 @@ class TherianBackupTests(unittest.TestCase):
         self.assertTrue(_cleanup_staging(staging_link))
         self.assertFalse(os.path.lexists(staging_link))
 
+    def test_backup_fails_closed_on_windows_without_handle_relative_publication(self):
+        output_parent = self.root / "windows-backup-output"
+        output = output_parent / "server.zip"
+        with patch("therian_backup.sys.platform", "win32"):
+            with self.assertRaisesRegex(BackupError, "handle-relative"):
+                create_backup(self.source, output, [], server_stopped=True)
+        self.assertFalse(output_parent.exists())
+        self.assertFalse(output.exists())
+
     def test_requires_explicit_stopped_confirmation(self):
         with self.assertRaises(BackupError):
             create_backup(self.source, self.archive, [], server_stopped=False)
