@@ -109,6 +109,19 @@ class TrainingTransactionJournalTest {
         assertThrows(IOException.class, () -> journal.findUnresolved(prepared.playerId()));
     }
 
+    @Test
+    void rejectsJournalFilesWhoseNamesDoNotMatchTheirTransactionIds() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+        journal.create(prepared);
+
+        Path original = directory.resolve(prepared.transactionId() + ".training.properties");
+        Path renamed = directory.resolve(UUID.randomUUID() + ".training.properties");
+        Files.copy(original, renamed);
+
+        assertThrows(IOException.class, () -> journal.findUnresolved(prepared.playerId()));
+    }
+
     private static TrainingTransactionRecord record(UUID transactionId, UUID playerId, long createdAt) {
         return new TrainingTransactionRecord(
                 transactionId,
