@@ -102,6 +102,18 @@ public final class TherianPlugin extends JavaPlugin {
             combat.shutdown();
             combat = null;
         }
+        // Drain profile operations first: their completion callbacks may still
+        // need to persist the final training transaction state in the journal.
+        if (profiles != null) {
+            try {
+                profiles.close();
+                getLogger().info("Хранилище профилей THERIAN остановлено.");
+            } catch (RuntimeException exception) {
+                getLogger().log(Level.SEVERE, "Остановка хранилища профилей завершилась с ошибками.", exception);
+            } finally {
+                profiles = null;
+            }
+        }
         if (trainingTransactions != null) {
             try {
                 trainingTransactions.close();
@@ -112,12 +124,6 @@ public final class TherianPlugin extends JavaPlugin {
                 trainingTransactions = null;
             }
         }
-        if (profiles == null) return;
-        try {
-            profiles.close();
-            getLogger().info("THERIAN Core остановлен.");
-        } catch (RuntimeException exception) {
-            getLogger().log(Level.SEVERE, "Остановка THERIAN Core завершилась с ошибками.", exception);
-        }
+        getLogger().info("THERIAN Core остановлен.");
     }
 }
