@@ -25,6 +25,7 @@ replay_pid*
 
 # Generated world files and temporary exports
 world-generation/output/
+world-generation/structures/schematics/
 world-generation/build/
 
 # Generated resource pack archive
