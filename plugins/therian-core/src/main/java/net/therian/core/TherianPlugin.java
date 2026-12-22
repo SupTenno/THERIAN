@@ -22,7 +22,11 @@ public final class TherianPlugin extends JavaPlugin {
         if (storageDirectory == null || storageDirectory.isBlank()) {
             throw new IllegalArgumentException("profiles.directory must not be empty");
         }
-        Path storagePath = dataDirectory.resolve(storageDirectory).normalize();
+        Path configuredDirectory = Path.of(storageDirectory);
+        if (configuredDirectory.isAbsolute()) {
+            throw new IllegalArgumentException("profiles.directory must be a relative path");
+        }
+        Path storagePath = dataDirectory.resolve(configuredDirectory).normalize();
         if (!storagePath.startsWith(dataDirectory)) {
             throw new IllegalArgumentException("profiles.directory must stay inside the THERIAN data folder");
         }
