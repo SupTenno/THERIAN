@@ -110,8 +110,9 @@ public final class WeaponMasteryListener implements Listener {
         if (current >= 100 || event.getFinalDamage() <= 0.0) return;
 
         String throttleKey = id + ":" + family.id();
-        long now = System.currentTimeMillis();
-        if (now - lastGain.getOrDefault(throttleKey, 0L) < 1000L) return;
+        long now = System.nanoTime();
+        Long previousGain = lastGain.get(throttleKey);
+        if (previousGain != null && !gainIntervalElapsed(now, previousGain)) return;
         lastGain.put(throttleKey, now);
 
         profiles.addWeaponMastery(id, player.getName(), family.id(), 1).whenComplete((updated, error) ->
@@ -141,6 +142,10 @@ public final class WeaponMasteryListener implements Listener {
             if (custom != null) return custom;
         }
         return WeaponFamily.from(weapon.getType());
+    }
+
+    static boolean gainIntervalElapsed(long now, long previousGain) {
+        return now - previousGain >= 1_000_000_000L;
     }
 
     private void runOnServer(Runnable task) {
