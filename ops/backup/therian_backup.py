@@ -17,6 +17,7 @@ import sys
 import tempfile
 import unicodedata
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -268,7 +269,14 @@ def _read_manifest(
             archive.read(manifest_info).decode("utf-8"),
             object_pairs_hook=_reject_duplicate_json_keys,
         )
-    except (UnicodeDecodeError, json.JSONDecodeError, OSError) as exc:
+    except (
+        UnicodeDecodeError,
+        json.JSONDecodeError,
+        OSError,
+        RuntimeError,
+        RecursionError,
+        zlib.error,
+    ) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict):
         raise BackupError("Неподдерживаемая версия manifest.")
@@ -443,6 +451,9 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
         descriptor = -1
         try:
             return zipfile.ZipFile(stream, "r")
+        except (zipfile.BadZipFile, ValueError) as exc:
+            stream.close()
+            raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
         except Exception:
             stream.close()
             raise
@@ -467,8 +478,14 @@ def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
             if digest != item["sha256"]:
                 raise BackupError(f"SHA-256 не совпадает: {relative}")
         return manifest
-    except zipfile.BadZipFile as exc:
-        raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
+    except (
+        zipfile.BadZipFile,
+        RuntimeError,
+        NotImplementedError,
+        EOFError,
+        zlib.error,
+    ) as exc:
+        raise BackupError(f"Не удалось проверить содержимое ZIP-архива: {exc}") from exc
 
 
 def verify_archive(archive_path: Path) -> dict[str, Any]:
