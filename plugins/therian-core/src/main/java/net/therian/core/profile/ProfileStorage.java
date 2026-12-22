@@ -3,11 +3,14 @@ package net.therian.core.profile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -144,8 +147,13 @@ public final class ProfileStorage implements ProfileRepository {
                 .collect(java.util.stream.Collectors.joining(",")));
 
         try {
-            try (OutputStream output = Files.newOutputStream(temporary, LinkOption.NOFOLLOW_LINKS)) {
+            try (FileChannel channel = FileChannel.open(
+                    temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
+                    LinkOption.NOFOLLOW_LINKS)) {
+                OutputStream output = Channels.newOutputStream(channel);
                 data.store(output, "THERIAN player profile");
+                output.flush();
+                channel.force(true);
             }
 
             if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
@@ -177,6 +185,7 @@ public final class ProfileStorage implements ProfileRepository {
                             profile.playerId() + ".", ".properties.bak.tmp");
                     Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING,
                             LinkOption.NOFOLLOW_LINKS);
+                    forceFile(backupTemporary);
                     moveReplace(backupTemporary, backup);
                 }
             } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
@@ -197,6 +206,7 @@ public final class ProfileStorage implements ProfileRepository {
         Path temporary = Files.createTempFile(directory, target.getFileName().toString(), ".restore.tmp");
         try {
             Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
+            forceFile(temporary);
             moveReplace(temporary, target);
         } finally {
             cleanupTemporary(temporary);
@@ -265,11 +275,31 @@ public final class ProfileStorage implements ProfileRepository {
         return value != null && value.matches("[a-z0-9_.-]+:[a-z0-9_./-]+");
     }
 
+    private static void forceFile(Path file) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
+            channel.force(true);
+        }
+    }
+
     private static void moveReplace(Path source, Path target) throws IOException {
         try {
             Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException exception) {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        forceDirectory(target.getParent());
+    }
+
+    /**
+     * Directory channels are not supported by every filesystem/provider.
+     * File contents are forced before rename; directory sync is best effort.
+     */
+    private static void forceDirectory(Path directory) {
+        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            LOGGER.log(System.Logger.Level.WARNING,
+                    "Could not force profile storage directory metadata " + directory, exception);
         }
     }
 
