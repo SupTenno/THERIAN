@@ -37,12 +37,13 @@ def load_canonical_terrain_cells(
     with np.load(layers_path, allow_pickle=False) as layers:
         encoded, _ = build_cells(layers, sea_level=sea_level)
         height, width = encoded.shape
-        x0 = max(0, min_x - origin_x)
-        z0 = max(0, min_z - origin_z)
-        x1 = min(width, max_x - origin_x)
-        z1 = min(height, max_z - origin_z)
-        if x0 >= x1 or z0 >= z1:
-            raise ValueError("requested terrain bounds do not intersect the terrain raster")
+        x0, z0 = min_x - origin_x, min_z - origin_z
+        x1, z1 = max_x - origin_x, max_z - origin_z
+        if x0 < 0 or z0 < 0 or x1 > width or z1 > height:
+            raise ValueError(
+                "requested terrain bounds extend outside the canonical raster; "
+                "refusing a clipped window that could hide nearby water or roads"
+            )
 
         result: dict[tuple[int, int], TerrainCell] = {}
         for z in range(z0, z1):
