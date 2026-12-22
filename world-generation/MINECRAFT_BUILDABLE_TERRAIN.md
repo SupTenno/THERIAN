@@ -68,6 +68,8 @@ Use different thresholds for different building types. A port should be near nav
 
 Do not select a site from a single low-slope pixel. Validate the entire footprint and a surrounding buffer. Reject footprints crossing water, cliffs, map edges, protected natural features, or incompatible biome transitions.
 
+The current footprint analyzer also records rejection reasons per site type (for example, non-land cells, freshwater intersection, excessive slope/relief, unsuitable water distance, or collision with a reserved candidate buffer). Its search report distinguishes the number of sampled centres, the evaluated shortlist, and whether a per-type candidate cap stopped the search. The default cap is a maximum of 20 candidates per type, not a requested or guaranteed count; the report must preserve this distinction. A missing suitable site remains a valid result and must not be fabricated.
+
 ## Controlled grading
 
 For approved sites only:
@@ -121,7 +123,7 @@ The current prototype has useful components, but it is not yet a complete Minecr
 - the terrain bundle is an intermediate binary raster;
 - the Paper ChunkGenerator currently fills terrain and places simple surface trees;
 - cave, decoration, and structure generation are currently disabled;
-- a separate candidate-only footprint analyzer now exists, but its GeoJSON output is not part of the terrain bundle and is not consumed by the Paper plugin;
+- a separate candidate-only footprint analyzer exists, with per-type rejection reasons and explicit search-limit diagnostics; its GeoJSON output is indexed by the world manifest but is not part of the terrain bundle and is not consumed by the Paper plugin;
 - an isolated Paper 1.21.11 runtime smoke test passes for spawn, ocean, river and lake samples; this is not a full-world or visual acceptance test;
 - tree canopies are restricted to chunk-local positions with a two-block margin, which can leave sparse strips along chunk borders and needs visual review or a cross-chunk-safe placement design;
 - the generator does not yet create roads, bridges, settlements, caves, dungeons, or other finished structures;
