@@ -229,6 +229,19 @@ class AtomicOutputTests(unittest.TestCase):
             self.assertEqual(target.read_bytes(), b"previous")
             self.assertEqual([p.name for p in Path(directory).iterdir()], ["result.bin"])
 
+
+    def test_replacement_preserves_existing_file_permissions(self):
+        import os
+        import stat
+        import tempfile
+        from atomic_output import atomic_write_text
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "result.txt"
+            target.write_text("old", encoding="utf-8")
+            os.chmod(target, 0o640)
+            atomic_write_text(target, "new")
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o640)
+
     def test_success_replaces_file(self):
         import tempfile
         from atomic_output import atomic_write_text
