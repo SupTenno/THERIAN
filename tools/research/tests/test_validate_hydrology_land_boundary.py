@@ -43,6 +43,19 @@ class HydrologyLandBoundaryTests(unittest.TestCase):
         result=analyze(layer(river("R1",[[2,2],[8,8]])),outline([[0,0],[10,0],[10,10],[0,10]]))
         self.assertTrue(any("not closed" in e for e in result["errors"]))
 
+
+    def test_self_intersecting_outline_is_rejected(self):
+        bowtie=[[0,0],[10,10],[0,10],[10,0],[0,0]]
+        result=analyze(layer(river("R1",[[2,2],[8,8]])),outline(bowtie))
+        self.assertTrue(any("self-intersection" in e for e in result["errors"]))
+        self.assertFalse(result["evaluated"])
+
+    def test_zero_length_outline_edge_is_rejected(self):
+        ring=[[0,0],[10,0],[10,0],[10,10],[0,10],[0,0]]
+        result=analyze(layer(river("R1",[[2,2],[8,8]])),outline(ring))
+        self.assertTrue(any("zero-length edge" in e for e in result["errors"]))
+        self.assertFalse(result["evaluated"])
+
     def test_duplicate_river_id_is_rejected(self):
         result=analyze(layer(river("R1",[[2,2],[8,8]]),river("R1",[[2,8],[8,2]])),outline([[0,0],[10,0],[10,10],[0,10],[0,0]]))
         self.assertTrue(any("duplicate river id" in e for e in result["errors"]))
