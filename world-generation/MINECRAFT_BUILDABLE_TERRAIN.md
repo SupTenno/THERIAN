@@ -121,7 +121,7 @@ The current prototype has useful components, but it is not yet a complete Minecr
 - the terrain bundle is an intermediate binary raster;
 - the Paper ChunkGenerator currently fills terrain and places simple surface trees;
 - cave, decoration, and structure generation are currently disabled;
-- there is no verified buildability/settlement footprint layer in the current bundle;
+- a separate candidate-only footprint analyzer now exists, but its GeoJSON output is not part of the terrain bundle and is not consumed by the Paper plugin;
 - the generator does not yet create roads, bridges, settlements, caves, dungeons, or other finished structures;
 - the current local 1200 × 1200 raster is one regional prototype, not the seven-continent world;
 - an in-game accepted world has not yet been demonstrated.
@@ -131,7 +131,7 @@ These are explicit gaps, not features to be described as complete.
 ## Acceptance tests
 
 A change is not complete until:
-- Python unit tests cover build-site scoring, footprint boundaries, slope limits, water buffers, deterministic output, and rejection cases.
+- Python unit tests cover build-site scoring, footprint boundaries, slope limits, water exclusion, deterministic output, stable IDs, grading estimates, and rejection cases.
 - Terrain-bundle validation rejects invalid dimensions, unsupported schema versions, invalid coordinates, and inconsistent cell data.
 - Java tests cover bundle parsing, out-of-bounds samples, chunk-border continuity, water columns, and approved build-site data.
 - The plugin builds against Paper API 1.21.11 and passes an isolated Paper 1.21.11 startup smoke test.
