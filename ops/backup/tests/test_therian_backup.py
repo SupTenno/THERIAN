@@ -2414,6 +2414,46 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative restore is required")
+    def test_restore_preserves_fdopen_error_when_duplicate_close_fails(self):
+        self.make_backup()
+        target = self.root / "fdopen-close-error-restore"
+        original_fdopen = os.fdopen
+        original_close = os.close
+        duplicated_descriptors = []
+
+        def fail_target_fdopen(descriptor, mode, *args, **kwargs):
+            if mode == "wb":
+                duplicated_descriptors.append(descriptor)
+                raise OSError("simulated target fdopen failure")
+            return original_fdopen(descriptor, mode, *args, **kwargs)
+
+        def fail_duplicate_close(descriptor):
+            if descriptor in duplicated_descriptors:
+                raise OSError("simulated duplicate close failure")
+            return original_close(descriptor)
+
+        try:
+            with patch("therian_backup.os.fdopen", side_effect=fail_target_fdopen):
+                with patch("therian_backup.os.close", side_effect=fail_duplicate_close):
+                    with self.assertRaisesRegex(
+                        BackupError,
+                        "simulated duplicate close failure.*simulated target fdopen failure",
+                    ):
+                        restore_backup(self.archive, target)
+        finally:
+            for descriptor in duplicated_descriptors:
+                try:
+                    original_close(descriptor)
+                except OSError:
+                    pass
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_removes_staging_when_metadata_application_fails(self):
         self.make_backup()
         target = self.root / "metadata-failure-restore"
