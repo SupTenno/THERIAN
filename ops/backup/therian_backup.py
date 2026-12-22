@@ -1061,7 +1061,7 @@ def _verify_directory_entry_identity(
         or not stat.S_ISREG(info.st_mode)
         or (info.st_dev, info.st_ino) != expected_identity
     ):
-        raise BackupError(f"{description} был заменён в открытом каталоге.")
+        raise BackupError(f"{description} не ссылается на проверенный временный ZIP в открытом каталоге.")
     return info
 
 
@@ -1343,6 +1343,10 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         ):
             raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
         _verify_temporary_archive_identity(temp_path, temp_identity)
+        if output_parent_fd >= 0:
+            _verify_directory_entry_identity(
+                temp_path.name, output_parent_fd, temp_identity, "Временный ZIP-архив"
+            )
         # mkstemp created the archive with restrictive permissions; do not
         # chmod through the pathname, which could now refer to a replacement.
         # Hard-link publication is exclusive and will not overwrite a concurrent output.
