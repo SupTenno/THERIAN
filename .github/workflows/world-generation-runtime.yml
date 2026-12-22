@@ -256,7 +256,20 @@ jobs:
             sleep 2
           done
           if [ "$settlement_built" != true ]; then cat paper-worldgen.log; echo "Settlement build timeout"; exit 1; fi
-          grep -F "Placed and verified" paper-worldgen.log
+          expected_buildings=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path("${{ github.workspace }}/build/settlements/riverside-village-plan.json").read_text())
+          print(len(plan["placements"]))
+          PY
+          )
+          actual_buildings=$(grep -c "Placed and verified" paper-worldgen.log || true)
+          if [ "$actual_buildings" -ne "$expected_buildings" ]; then
+            cat paper-worldgen.log
+            echo "Expected $expected_buildings verified buildings, got $actual_buildings"
+            exit 1
+          fi
+          grep -E "Settlement build complete: site=ci_riverside_village.*verified_non_air_blocks=[1-9][0-9]*"
           printf 'stop\n' >&3
           exec 3>&-
           wait "$server_pid"
