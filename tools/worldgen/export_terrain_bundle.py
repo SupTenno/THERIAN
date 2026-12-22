@@ -167,6 +167,12 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         )
 
     height, width = cells.shape
+    if type(origin_x) is not int or type(origin_z) is not int:
+        raise ValueError("World origin coordinates must be integers")
+    if (origin_x < -2147483648 or origin_z < -2147483648
+            or origin_x + width - 1 > 2147483647
+            or origin_z + height - 1 > 2147483647):
+        raise ValueError("World origin and raster dimensions exceed Minecraft int coordinates")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     header = HEADER.pack(
         MAGIC, width, height, sea_level, min_y, max_y,
@@ -178,12 +184,6 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
 
     digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
     source_layers_digest = hashlib.sha256(layers_path.read_bytes()).hexdigest()
-    if type(origin_x) is not int or type(origin_z) is not int:
-        raise ValueError("World origin coordinates must be integers")
-    if (origin_x < -2147483648 or origin_z < -2147483648
-            or origin_x + width - 1 > 2147483647
-            or origin_z + height - 1 > 2147483647):
-        raise ValueError("World origin and raster dimensions exceed Minecraft int coordinates")
     metadata = {
         "format": "THERIAN terrain bundle",
         "format_version": FORMAT_VERSION,
