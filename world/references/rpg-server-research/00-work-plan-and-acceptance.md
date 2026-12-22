@@ -1000,3 +1000,8 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Добавлена диагностическая `validate_bridge_approaches()`: проверяет два LineString подхода от bridge span bank endpoints до соответствующих route geometries. Проверяются bridge_id, bank start/end, route_id, snap tolerances, дубли банков, отсутствие одной стороны и walkable raster cells. Подходы для других bridge IDs игнорируются.
 
 Добавлены 8 синтетических тестов: valid two-bank connection, disconnected bridge endpoint, disconnected route endpoint, unknown route, water/non-walkable cell, missing bank, duplicate bank, unrelated bridge approach. Функция не подключена к worldgen pipeline; walkable mask передаётся явно и должна иметь тот же raster coordinate system. Полный unittest suite/Actions не подтверждён. Отчёт 67.
+
+
+## 91. Повторная проверка bridge approach validator (22.12.2026)
+
+При повторном просмотре helper обнаружена ошибка: после ужесточения входной валидации локальная переменная bridge_id не была инициализирована. Исправлено и подтверждено повторным чтением исходника. Дополнительно добавлены проверки непустого ID моста/маршрутов, конечности концов пролёта, повторных route IDs и повторных approach IDs. Добавлены 3 regression tests. Файл тестов теперь содержит 36 уникальных методов. Полный unittest suite/Actions всё ещё не подтверждён. Отчёт 67 дополнен.
