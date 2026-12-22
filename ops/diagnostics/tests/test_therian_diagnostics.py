@@ -530,6 +530,42 @@ class DiagnosticsTests(unittest.TestCase):
         output.unlink()
         temporary.unlink()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptor behavior is required")
+    def test_report_writer_closes_parent_directory_fd_when_fstat_fails(self):
+        output = self.root / "parent-fstat-failure-report.json"
+        original_open = os.open
+        original_fstat = os.fstat
+        parent_descriptors = set()
+
+        def capture_parent_descriptor(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if path == ".." and kwargs.get("dir_fd") is not None:
+                parent_descriptors.add(descriptor)
+            return descriptor
+
+        def fail_parent_fstat(descriptor):
+            if descriptor in parent_descriptors:
+                raise OSError("simulated report parent directory fstat failure")
+            return original_fstat(descriptor)
+
+        with patch("therian_diagnostics.os.open", side_effect=capture_parent_descriptor):
+            with patch("therian_diagnostics.os.fstat", side_effect=fail_parent_fstat):
+                with self.assertRaisesRegex(
+                    DiagnosticsError, "сохранение записи каталога не подтверждено"
+                ):
+                    write_report({"durable": True}, output)
+
+        self.assertEqual(len(parent_descriptors), 1)
+        for descriptor in parent_descriptors:
+            with self.assertRaises(OSError):
+                original_fstat(descriptor)
+
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"durable": True})
+        temporary = next(self.root.glob(f".{output.name}.*.tmp"))
+        self.assertEqual(temporary.stat().st_ino, output.stat().st_ino)
+        output.unlink()
+        temporary.unlink()
+
     def test_report_writer_reports_published_file_if_interrupted_after_link(self):
         output = self.root / "published-before-interrupt.json"
         original_link = os.link
