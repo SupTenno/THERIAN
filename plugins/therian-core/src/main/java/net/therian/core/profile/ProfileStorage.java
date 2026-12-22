@@ -188,7 +188,7 @@ public final class ProfileStorage implements ProfileRepository {
     private static Set<String> parseSkills(String raw) {
         if (raw.isBlank()) return Set.of();
         Set<String> result = new HashSet<>();
-        for (String id : raw.split(",")) {
+        for (String id : raw.split(",", -1)) {
             if (!isNamespacedId(id) || !result.add(id)) {
                 throw new IllegalArgumentException("Invalid or duplicate learned skill ID: " + id);
             }
@@ -199,7 +199,7 @@ public final class ProfileStorage implements ProfileRepository {
     private static Map<String, Integer> parseMastery(String raw) {
         if (raw.isBlank()) return Map.of();
         Map<String, Integer> result = new HashMap<>();
-        for (String pair : raw.split(",")) {
+        for (String pair : raw.split(",", -1)) {
             int separator = pair.lastIndexOf('=');
             if (separator < 1) throw new IllegalArgumentException("Invalid weapon mastery entry");
             String id = pair.substring(0, separator);
