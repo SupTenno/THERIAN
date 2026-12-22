@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -135,9 +136,17 @@ final class SettlementPlacementLedger {
             throw new IOException("Журнал размещения повреждён или имеет неподдерживаемый тип: "
                     + path.getFileName());
         }
-        byte[] bytes = Files.readAllBytes(path);
-        if (bytes.length > MAX_RECORD_BYTES) {
-            throw new IOException("Размер журнала размещения превышает допустимый предел.");
+        byte[] bytes;
+        try (FileChannel channel = FileChannel.open(path,
+                StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            ByteBuffer buffer = ByteBuffer.allocate(MAX_RECORD_BYTES + 1);
+            while (buffer.hasRemaining() && channel.read(buffer) != -1) {
+                // Read only enough to prove that the ledger record is within its size limit.
+            }
+            if (buffer.position() > MAX_RECORD_BYTES) {
+                throw new IOException("Размер журнала размещения превышает допустимый предел.");
+            }
+            bytes = Arrays.copyOf(buffer.array(), buffer.position());
         }
         List<String> lines = new String(bytes, StandardCharsets.UTF_8).lines().toList();
         if (lines.size() != 5 || !"THERIAN_PLACEMENT_LEDGER=1".equals(lines.get(0))
