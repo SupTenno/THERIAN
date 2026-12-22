@@ -1,0 +1,128 @@
+package net.therian.core.skills;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class TrainingTransactionJournalTest {
+    @TempDir
+    Path directory;
+
+    @Test
+    void createsLoadsAndAdvancesTransactionAtomically() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+
+        journal.create(prepared);
+
+        assertEquals(Optional.of(prepared), journal.load(prepared.transactionId()));
+        assertThrows(IOException.class, () -> journal.create(prepared));
+
+        TrainingTransactionRecord reserved =
+                prepared.transitionTo(TrainingTransactionState.RESERVED, "resource reservation confirmed");
+        journal.update(reserved);
+        assertEquals(Optional.of(reserved), journal.load(prepared.transactionId()));
+
+        TrainingTransactionRecord committed =
+                reserved.transitionTo(TrainingTransactionState.PROFILE_COMMITTED, "profile save confirmed");
+        journal.update(committed);
+        TrainingTransactionRecord settled =
+                committed.transitionTo(TrainingTransactionState.SETTLED, "transaction settled");
+        journal.update(settled);
+
+        assertEquals(Optional.of(settled), journal.load(prepared.transactionId()));
+        assertTrue(journal.findUnresolved(prepared.playerId()).isEmpty());
+    }
+
+    @Test
+    void refusesInvalidTransitionsAndChangesToReservationEvidence() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+        journal.create(prepared);
+
+        TrainingTransactionRecord skipped = prepared.transitionTo(
+                TrainingTransactionState.RESERVED, "reserved");
+        TrainingTransactionRecord invalid = skipped.transitionTo(
+                TrainingTransactionState.PROFILE_COMMITTED, "committed")
+                .transitionTo(TrainingTransactionState.SETTLED, "settled");
+        assertThrows(IOException.class, () -> journal.update(invalid));
+
+        TrainingTransactionRecord reserved =
+                prepared.transitionTo(TrainingTransactionState.RESERVED, "reserved");
+        TrainingTransactionRecord altered = new TrainingTransactionRecord(
+                reserved.transactionId(),
+                reserved.playerId(),
+                reserved.skillId(),
+                reserved.source(),
+                reserved.resourceKind(),
+                reserved.resourceAmount() + 1,
+                reserved.createdAtEpochMillis(),
+                reserved.schemaVersion(),
+                reserved.state(),
+                reserved.beforeSnapshot(),
+                reserved.afterSnapshot(),
+                "tampered reservation"
+        );
+        assertThrows(IOException.class, () -> journal.update(altered));
+        assertEquals(Optional.of(prepared), journal.load(prepared.transactionId()));
+    }
+
+    @Test
+    void keepsRecoveryRequiredRecordsUnresolvedAndSortsByCreationTime() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        UUID playerId = UUID.randomUUID();
+        TrainingTransactionRecord later = record(UUID.randomUUID(), playerId, 200L);
+        TrainingTransactionRecord earlier = record(UUID.randomUUID(), playerId, 100L);
+        TrainingTransactionRecord otherPlayer = record(UUID.randomUUID(), UUID.randomUUID(), 50L);
+        journal.create(later);
+        journal.create(earlier);
+        journal.create(otherPlayer);
+
+        TrainingTransactionRecord recovery = earlier.transitionTo(
+                TrainingTransactionState.RECOVERY_REQUIRED, "inventory evidence differs");
+        journal.update(recovery);
+
+        List<TrainingTransactionRecord> unresolved = journal.findUnresolved(playerId);
+        assertEquals(List.of(recovery, later), unresolved);
+        assertTrue(recovery.isUnresolved());
+    }
+
+    @Test
+    void rejectsNonPreparedInitialRecordsAndUnsupportedSchemaFiles() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+        TrainingTransactionRecord reserved =
+                prepared.transitionTo(TrainingTransactionState.RESERVED, "reserved");
+        assertThrows(IllegalArgumentException.class, () -> journal.create(reserved));
+
+        Path unsupported = directory.resolve(UUID.randomUUID() + ".training.properties");
+        Files.createDirectories(directory);
+        Files.writeString(unsupported, "schema=99\n");
+        assertThrows(IOException.class, () -> journal.findUnresolved(prepared.playerId()));
+    }
+
+    private static TrainingTransactionRecord record(UUID transactionId, UUID playerId, long createdAt) {
+        return new TrainingTransactionRecord(
+                transactionId,
+                playerId,
+                "therian:shadow_bolt",
+                TrainingTransactionRecord.Source.MENTOR,
+                TrainingTransactionRecord.ResourceKind.EMERALD,
+                5,
+                createdAt,
+                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                TrainingTransactionState.PREPARED,
+                "before-slot-snapshot",
+                "after-slot-snapshot",
+                "training request prepared"
+        );
+    }
+}
