@@ -86,6 +86,22 @@ class TerrainBundleIntegrityTest {
         assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
+    @Test
+    void rejectsBundleAndSidecarInsideSymlinkedParentDirectory() throws Exception {
+        Path realParent = Files.createDirectory(directory.resolve("real-parent"));
+        Path realBundle = realParent.resolve("terrain.bundle");
+        Files.writeString(realBundle, "payload", StandardCharsets.UTF_8);
+        Files.writeString(realBundle.resolveSibling("terrain.bundle.sha256"),
+                sha256(realBundle) + "  terrain.bundle\n", StandardCharsets.UTF_8);
+        Path linkedParent = directory.resolve("linked-parent");
+        createSymlinkOrAbort(linkedParent, realParent);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundleIntegrity.readExpectedDigest(linkedParent.resolve("terrain.bundle")));
+        assertThrows(IOException.class,
+                () -> TerrainBundleIntegrity.readExpectedDigest(realBundle));
+    }
+
     private Path writeValidPair() throws Exception {
         Path bundle = directory.resolve("terrain.bundle");
         Files.writeString(bundle, "valid terrain bundle bytes", StandardCharsets.UTF_8);
