@@ -1,8 +1,11 @@
 import json
+import sys
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from therian_backup import (
     BackupError,
@@ -92,6 +95,14 @@ class TherianBackupTests(unittest.TestCase):
             zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
         with self.assertRaises(BackupError):
             verify_archive(bad_archive)
+
+        bad_dot_archive = self.root / "bad-dot.zip"
+        bad_manifest["files"][0]["path"] = "world/./level.dat"
+        with zipfile.ZipFile(bad_dot_archive, "w") as zf:
+            zf.writestr("world/level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
+        with self.assertRaises(BackupError):
+            verify_archive(bad_dot_archive)
 
     def test_rejects_unlisted_archive_entry(self):
         self.make_backup()
