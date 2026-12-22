@@ -265,7 +265,7 @@ PR #19 нельзя вливать обычным merge в текущую инт
 
 ### PR #108 — дополнительная защита Profile GUI callbacks
 
-22.12.2026 создан отдельный Draft PR #108: `fix/profile-attribute-callback-view-guard` → `fix/mentor-shutdown-thread-guard` (актуальный base PR #98 HEAD `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`). Он не меняет PR #98 и не направлен напрямую в integration.
+22.12.2026 создан отдельный Draft PR #108: `fix/profile-attribute-callback-view-guard` @ `8c441785f79393d189586e22d97b3cf0784a6b8d` → `fix/mentor-shutdown-thread-guard` (base PR #98 HEAD `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`). Он не меняет PR #98 и не направлен напрямую в integration.
 
 PR #108 переносит stale-session/view guard на текущую Core/skills базу и закрывает пропуск PR #100: `allocateAttribute()` теперь захватывает исходный Inventory и до любых GUI-эффектов проверяет identity Player, identity Inventory и то, что профильное меню всё ещё открыто. Принятая операция ProfileService не отменяется при смене окна; отбрасывается только устаревший UI callback. `open()` и `close()` также используют исходный session/view guard. Добавлены `ProfileMenuRequestGuard` и четыре unit tests на идентичность сессии/инвентаря.
 
