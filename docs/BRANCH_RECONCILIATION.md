@@ -44,3 +44,10 @@
 ## GitHub branch protection
 
 Точные требуемые правила описаны в [GITHUB_BRANCH_PROTECTION.md](GITHUB_BRANCH_PROTECTION.md). Доступная GitHub-интеграция в этой сессии не имеет административной записи branch protection/rulesets; поэтому включение защиты нужно подтвердить владельцу репозитория в Settings → Rules → Rulesets.
+
+
+## WorldGen / Structures runtime acceptance
+
+Для первой интеграционной проверки выбран runtime placement implementation из PR #22; PR #16 не объединяется параллельно. Ветка стабилизации содержит портированную копию runtime service и command, parser принимает только canonical settlement schema v2. Canonical planner теперь включает road elevations, а TerrainCell adapter исключает деревья и clearance вокруг них из buildable area.
+
+Workflow связывает plan с точным terrain bundle SHA, проверяет SHA в логе Paper, размещает plan в мире `therian`, проверяет каждый schematic block и после shutdown сверяет progress checkpoint и сохранённые region files. Это ожидаемое доказательство; пока workflow не завершился успешно, нельзя заявлять, что runtime placement проверен.
