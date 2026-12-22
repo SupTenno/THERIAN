@@ -119,7 +119,6 @@ public final class WeaponMasteryListener implements Listener {
         flushPlayer(id, event.getPlayer().getName());
         sessions.remove(id);
         mastery.remove(id);
-        playerNames.remove(id);
         String prefix = id + ":";
         lastGain.keySet().removeIf(key -> key.startsWith(prefix));
     }
@@ -157,6 +156,8 @@ public final class WeaponMasteryListener implements Listener {
             runOnServer(() -> {
                 if (Long.valueOf(session).equals(sessions.get(id)) && Bukkit.getPlayer(id) != null) {
                     mastery.put(id, mergePending(updated, pendingGains.get(id)));
+                } else if (!pendingGains.containsKey(id)) {
+                    playerNames.remove(id);
                 }
             });
         });
