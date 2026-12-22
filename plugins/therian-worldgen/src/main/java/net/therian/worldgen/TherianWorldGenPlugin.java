@@ -41,8 +41,14 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     }
 
     private void loadBundle(Path path) throws IOException {
-        data = WorldGenData.load(path);
-        bundleSha256 = sha256(path);
+        String beforeLoadSha256 = sha256(path);
+        WorldGenData loaded = WorldGenData.load(path);
+        String afterLoadSha256 = sha256(path);
+        if (!beforeLoadSha256.equals(afterLoadSha256)) {
+            throw new IOException("terrain.bundle changed while Paper was loading it");
+        }
+        data = loaded;
+        bundleSha256 = afterLoadSha256;
         generator = new TherianChunkGenerator(data);
     }
 
