@@ -9,6 +9,7 @@ from tools.worldgen.raster_contract import (
     metadata_json,
     validate_npz_archive,
     validate_raster_array,
+    validate_heightmap_array,
 )
 
 import numpy as np
@@ -128,6 +129,13 @@ class RasterContractTests(unittest.TestCase):
                 )
             self.assertEqual(canonical_metadata(), metadata)
             self.assertEqual([], errors)
+
+
+    def test_heightmap_requires_uint16_and_exact_grid_shape(self):
+        valid = np.zeros((1200, 1200), dtype=np.uint16)
+        self.assertEqual([], validate_heightmap_array(valid))
+        self.assertTrue(validate_heightmap_array(np.zeros((1200, 1200), dtype=np.uint8)))
+        self.assertTrue(validate_heightmap_array(np.zeros((1199, 1200), dtype=np.uint16)))
 
 
 if __name__ == "__main__":
