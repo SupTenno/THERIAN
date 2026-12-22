@@ -315,13 +315,22 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
             os.close(child_fd)
 
 
-def _cleanup_staging(path: Path) -> bool:
+def _cleanup_staging(
+    path: Path, expected_identity: tuple[int, int] | None = None
+) -> bool:
     """Remove only the staging entry itself; never follow a replaced symlink."""
     try:
         initial_info = path.lstat()
     except FileNotFoundError:
         return True
     except OSError:
+        return False
+
+    # The caller may provide the identity captured immediately after mkdtemp.
+    # Do not mistake a path that was already replaced for our staging tree.
+    if expected_identity is not None and (
+        initial_info.st_dev, initial_info.st_ino
+    ) != expected_identity:
         return False
 
     # A staging path can be replaced between extraction and cleanup. Unlink a
@@ -1064,7 +1073,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     f"После публикации поступило прерывание или ошибка: {original_error}"
                 ) from original_error
         # KeyboardInterrupt/SystemExit must not leave a partially extracted staging tree.
-        if staging is not None and not _cleanup_staging(staging):
+        if staging is not None and (
+            staging_identity is None
+            or not _cleanup_staging(staging, staging_identity)
+        ):
             raise BackupError(
                 f"Восстановление не завершено; временный каталог не удалось удалить: "
                 f"{staging}. Исходная ошибка: {original_error}"
