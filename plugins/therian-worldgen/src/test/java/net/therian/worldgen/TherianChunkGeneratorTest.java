@@ -3,6 +3,8 @@ package net.therian.worldgen;
 import org.bukkit.HeightMap;
 import org.bukkit.Material;
 import org.bukkit.block.Biome;
+import org.bukkit.Material;
+import org.bukkit.block.Biome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +37,17 @@ class TherianChunkGeneratorTest {
             assertEquals(coordinate >= 2 && coordinate <= 13,
                     TherianChunkGenerator.treeCanopyFitsChunk(8, coordinate));
         }
+    }
+
+    @Test
+    void surfaceAndBiomeMappingsMatchTerrainCodes() {
+        assertEquals(Material.GRAVEL, TherianChunkGenerator.surfaceMaterial(0, true));
+        assertEquals(Material.SAND, TherianChunkGenerator.surfaceMaterial(7, true));
+        assertEquals(Material.GRASS_BLOCK, TherianChunkGenerator.surfaceMaterial(4, false));
+        assertEquals(Material.STONE, TherianChunkGenerator.surfaceMaterial(6, false));
+        assertEquals(Biome.OCEAN, TherianBiomeProvider.biomeForCode(0));
+        assertEquals(Biome.RIVER, TherianBiomeProvider.biomeForCode(8));
+        assertEquals(Biome.OCEAN, TherianBiomeProvider.biomeForCode(99));
     }
 
     @Test
