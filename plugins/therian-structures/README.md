@@ -47,7 +47,7 @@ not retain terrain blocks. Always test in a disposable world or take a backup.
 
 Clipboard entities are deliberately excluded from both the manual paste command and the settlement placement runtime; only block states are placed. Mobs, item frames and armor stands in a `.schem` file are not spawned.
 
-Schematic input is read through a bounded regular-file reader at the point of parsing: final-component symbolic links are rejected, the byte limit is enforced during the read, and file identity and size are checked before and after. Earlier file-length checks are only fast preflight filters.
+Plan and schematic paths are checked component-by-component before resolution and again around bounded file reads: symbolic links in parent directories and final components are rejected. The byte limit is enforced during the read, and file identity and size are checked before and after. Earlier file-length checks are only fast preflight filters.
 
 ## Размещение плана поселения
 
