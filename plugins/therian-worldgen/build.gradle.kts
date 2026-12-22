@@ -33,3 +33,15 @@ tasks.processResources {
     filteringCharset = "UTF-8"
     filesMatching("plugin.yml") { expand("version" to project.version) }
 }
+
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+tasks.register("resolveAllDependenciesForLocking") {
+    doLast {
+        configurations
+            .filter { it.isCanBeResolved }
+            .forEach { it.resolve() }
+    }
+}
