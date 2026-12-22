@@ -10,7 +10,6 @@ import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
-import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.operation.Operation;
 import com.sk89q.worldedit.function.operation.Operations;
@@ -175,7 +174,7 @@ final class SettlementBuildService {
 
             LoadedSchematic loaded = loadedSchematics.get(building.schematicId);
             if (loaded == null) {
-                ClipboardFormat format = ClipboardFormats.findByFile(file);
+                ClipboardFormat format = SchematicFiles.findFormat(file);
                 if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
                 Clipboard clipboard;
