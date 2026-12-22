@@ -124,6 +124,42 @@ class TrainingTransactionJournalTest {
     }
 
     @Test
+    void rejectsMalformedOrMismatchedInventorySnapshotsInRecord() {
+        String before = snapshot(new byte[]{1});
+        String afterDifferentSlots = TrainingInventorySnapshot.of(List.of(1), new byte[]{2}).encode();
+
+        assertThrows(IllegalArgumentException.class, () -> new TrainingTransactionRecord(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "therian:shadow_bolt",
+                TrainingTransactionRecord.Source.MENTOR,
+                TrainingTransactionRecord.ResourceKind.EMERALD,
+                5,
+                100L,
+                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                TrainingTransactionState.PREPARED,
+                before,
+                afterDifferentSlots,
+                "different affected slots"
+        ));
+
+        assertThrows(IllegalArgumentException.class, () -> new TrainingTransactionRecord(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                "therian:shadow_bolt",
+                TrainingTransactionRecord.Source.MENTOR,
+                TrainingTransactionRecord.ResourceKind.EMERALD,
+                5,
+                100L,
+                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                TrainingTransactionState.PREPARED,
+                "not-a-snapshot",
+                snapshot(new byte[]{2}),
+                "malformed snapshot"
+        ));
+    }
+
+    @Test
     void rejectsMismatchedTrainingSourceAndResourceKind() {
         assertThrows(IllegalArgumentException.class, () -> new TrainingTransactionRecord(
                 UUID.randomUUID(),
