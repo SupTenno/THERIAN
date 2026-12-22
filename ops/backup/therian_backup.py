@@ -245,22 +245,41 @@ def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
 
 
 def _cleanup_staging(path: Path) -> bool:
-    """Best-effort cleanup; report whether the staging path is actually gone."""
-    if not path.exists():
+    """Remove only the staging entry itself; never follow a replaced symlink."""
+    try:
+        initial_info = path.lstat()
+    except FileNotFoundError:
         return True
+    except OSError:
+        return False
+
+    # A staging path can be replaced between extraction and cleanup. Unlink a
+    # symlink itself (including a dangling one) rather than chmod/rmtree its target.
+    if stat.S_ISLNK(initial_info.st_mode) or not stat.S_ISDIR(initial_info.st_mode):
+        try:
+            path.unlink()
+        except OSError:
+            return False
+        return not os.path.lexists(path)
+
     if os.name == "posix":
         try:
-            os.chmod(path, 0o700)
-        except OSError:
+            os.chmod(path, 0o700, follow_symlinks=False)
+        except (OSError, NotImplementedError, TypeError):
             pass
         for root, dirs, _ in os.walk(path, topdown=True, followlinks=False):
             for name in dirs:
                 candidate = Path(root) / name
-                if not candidate.is_symlink():
-                    try:
-                        os.chmod(candidate, 0o700)
-                    except OSError:
-                        continue
+                try:
+                    candidate_info = candidate.lstat()
+                except OSError:
+                    continue
+                if not stat.S_ISDIR(candidate_info.st_mode):
+                    continue
+                try:
+                    os.chmod(candidate, 0o700, follow_symlinks=False)
+                except (OSError, NotImplementedError, TypeError):
+                    continue
     try:
         shutil.rmtree(path)
     except OSError:
