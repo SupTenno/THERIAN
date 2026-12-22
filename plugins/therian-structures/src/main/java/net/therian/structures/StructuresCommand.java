@@ -53,7 +53,7 @@ final class StructuresCommand implements CommandExecutor {
             return true;
         }
         if (args.length != 5 || !args[0].equalsIgnoreCase("paste")) {
-            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | paste <id> <x> <y> <z>");
+            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | validate | paste <id> <x> <y> <z>");
             return true;
         }
         if (!(sender instanceof Player player)) {
