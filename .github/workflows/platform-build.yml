@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - integration/platform-unified-baseline
+      - integration/platform-architecture-baseline
     paths:
       - "build.gradle.kts"
       - "settings.gradle.kts"
