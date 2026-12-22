@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 MANIFEST_NAME = "THERIAN_BACKUP_MANIFEST.json"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DEFAULT_EXCLUDED_DIRS = {".git", "cache", "logs", "crash-reports", "backups"}
 
 
@@ -82,8 +82,9 @@ def _safe_relative_path(value: str) -> PurePosixPath:
     return path
 
 
-def _iter_source_files(source: Path, exclude: list[str]) -> list[tuple[Path, str]]:
-    result: list[tuple[Path, str]] = []
+def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path, str]], list[tuple[Path, str]]]:
+    files: list[tuple[Path, str]] = []
+    directories: list[tuple[Path, str]] = []
     for root, dirs, filenames in os.walk(source, topdown=True, followlinks=False):
         root_path = Path(root)
         kept_dirs: list[str] = []
@@ -94,6 +95,9 @@ def _iter_source_files(source: Path, exclude: list[str]) -> list[tuple[Path, str
                 continue
             if candidate.is_symlink():
                 raise BackupError(f"Символическая ссылка запрещена: {relative}")
+            if not candidate.is_dir():
+                raise BackupError(f"Ожидался обычный каталог: {relative}")
+            directories.append((candidate, relative))
             kept_dirs.append(name)
         dirs[:] = kept_dirs
         for name in sorted(filenames):
@@ -103,8 +107,25 @@ def _iter_source_files(source: Path, exclude: list[str]) -> list[tuple[Path, str
                 continue
             if candidate.is_symlink() or not candidate.is_file():
                 raise BackupError(f"Поддерживаются только обычные файлы: {relative}")
-            result.append((candidate, relative))
-    return sorted(result, key=lambda item: item[1])
+            files.append((candidate, relative))
+    return (
+        sorted(files, key=lambda item: item[1]),
+        sorted(directories, key=lambda item: item[1]),
+    )
+
+
+def _metadata(path: Path) -> dict[str, int]:
+    info = path.stat(follow_symlinks=False)
+    return {
+        "mode": stat.S_IMODE(info.st_mode),
+        "mtime_ns": info.st_mtime_ns,
+    }
+
+
+def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
+    if os.name == "posix":
+        os.chmod(path, metadata["mode"], follow_symlinks=False)
+    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]), follow_symlinks=False)
 
 
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
@@ -128,15 +149,17 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    files = _iter_source_files(source, exclude)
-    if not files:
-        raise BackupError("В исходном каталоге не найдено файлов для резервного копирования.")
+    files, directories = _iter_source_tree(source, exclude)
+    if not files and not directories:
+        raise BackupError("В исходном каталоге не найдено данных для резервного копирования.")
 
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "source_directory_name": source.name,
         "file_count": len(files),
+        "directory_count": len(directories),
+        "directories": [],
         "files": [],
     }
 
@@ -145,13 +168,22 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     temp_path = Path(temp_name)
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+            for directory_path, relative in directories:
+                metadata = _metadata(directory_path)
+                entry = zipfile.ZipInfo(relative + "/")
+                entry.create_system = 3
+                entry.external_attr = (stat.S_IFDIR | metadata["mode"]) << 16
+                archive.writestr(entry, b"")
+                manifest["directories"].append({"path": relative, **metadata})
             for file_path, relative in files:
+                metadata = _metadata(file_path)
                 archive.write(file_path, arcname=relative)
                 size, digest = _hash_file(file_path)
                 manifest["files"].append({
                     "path": relative,
                     "size": size,
                     "sha256": digest,
+                    **metadata,
                 })
             archive.writestr(
                 MANIFEST_NAME,
@@ -173,7 +205,9 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     return manifest
 
 
-def _read_manifest(archive: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo]]:
+def _read_manifest(
+    archive: zipfile.ZipFile,
+) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo], dict[str, zipfile.ZipInfo]]:
     infos = archive.infolist()
     names = [info.filename for info in infos]
     if len(names) != len(set(names)):
@@ -190,37 +224,63 @@ def _read_manifest(archive: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, 
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
         raise BackupError("Неподдерживаемая версия manifest.")
-    files = manifest.get("files")
-    if not isinstance(files, list) or manifest.get("file_count") != len(files):
-        raise BackupError("Некорректный список файлов в manifest.")
 
-    expected: dict[str, zipfile.ZipInfo] = {}
-    casefolded_paths: set[str] = set()
+    files = manifest.get("files")
+    directories = manifest.get("directories")
+    if (
+        not isinstance(files, list)
+        or manifest.get("file_count") != len(files)
+        or not isinstance(directories, list)
+        or manifest.get("directory_count") != len(directories)
+    ):
+        raise BackupError("Некорректные списки файлов или каталогов в manifest.")
+
+    expected_files: dict[str, zipfile.ZipInfo] = {}
+    expected_directories: dict[str, zipfile.ZipInfo] = {}
+    for item in directories:
+        if not isinstance(item, dict):
+            raise BackupError("Некорректная запись каталога в manifest.")
+        key = _safe_relative_path(item.get("path")).as_posix()
+        archive_name = key + "/"
+        if key in expected_directories or key in expected_files or archive_name not in entries:
+            raise BackupError(f"Каталог отсутствует или повторяется в архиве: {key}")
+        info = entries[archive_name]
+        mode = (info.external_attr >> 16) & 0xFFFF
+        if not info.is_dir() or stat.S_ISLNK(mode):
+            raise BackupError(f"Неподдерживаемый тип каталога в архиве: {key}")
+        _validate_metadata(item, key)
+        expected_directories[key] = info
+
     for item in files:
         if not isinstance(item, dict):
             raise BackupError("Некорректная запись файла в manifest.")
-        relative = _safe_relative_path(item.get("path"))
-        key = relative.as_posix()
-        portable_key = key.casefold()
-        if portable_key in casefolded_paths:
-            raise BackupError(f"Пути конфликтуют без учёта регистра: {key}")
-        casefolded_paths.add(portable_key)
-        if key in expected or key not in entries:
+        key = _safe_relative_path(item.get("path")).as_posix()
+        if key in expected_files or key in expected_directories or key not in entries:
             raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
         info = entries[key]
         mode = (info.external_attr >> 16) & 0xFFFF
         if stat.S_ISLNK(mode) or info.is_dir():
             raise BackupError(f"Неподдерживаемый тип записи в архиве: {key}")
-        if not isinstance(item.get("size"), int) or item["size"] < 0:
+        if not isinstance(item.get("size"), int) or isinstance(item.get("size"), bool) or item["size"] < 0:
             raise BackupError(f"Некорректный размер файла: {key}")
         digest = item.get("sha256")
         if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
             raise BackupError(f"Некорректная SHA-256 запись: {key}")
-        expected[key] = info
+        _validate_metadata(item, key)
+        expected_files[key] = info
 
-    if set(entries) != set(expected) | {MANIFEST_NAME}:
-        raise BackupError("Архив содержит файлы, не описанные в manifest.")
-    return manifest, expected
+    if set(entries) != set(expected_files) | {key + "/" for key in expected_directories} | {MANIFEST_NAME}:
+        raise BackupError("Архив содержит файлы или каталоги, не описанные в manifest.")
+    return manifest, expected_files, expected_directories
+
+
+def _validate_metadata(item: dict[str, Any], key: str) -> None:
+    mode = item.get("mode")
+    mtime_ns = item.get("mtime_ns")
+    if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode <= 0o7777:
+        raise BackupError(f"Некорректные права доступа: {key}")
+    if not isinstance(mtime_ns, int) or isinstance(mtime_ns, bool) or mtime_ns < 0:
+        raise BackupError(f"Некорректная временная метка: {key}")
 
 
 def verify_archive(archive_path: Path) -> dict[str, Any]:
@@ -235,7 +295,7 @@ def verify_archive(archive_path: Path) -> dict[str, Any]:
             corrupt = archive.testzip()
             if corrupt is not None:
                 raise BackupError(f"ZIP CRC не пройден для файла: {corrupt}")
-            manifest, expected = _read_manifest(archive)
+            manifest, expected, _ = _read_manifest(archive)
             manifest_items = {item["path"]: item for item in manifest["files"]}
             for relative, info in expected.items():
                 item = manifest_items[relative]
@@ -265,17 +325,32 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
     try:
         with zipfile.ZipFile(archive_path, "r") as archive:
-            _, expected = _read_manifest(archive)
-            items = {item["path"]: item for item in manifest["files"]}
-            for relative, info in expected.items():
+            _, expected_files, expected_directories = _read_manifest(archive)
+            directory_items = {item["path"]: item for item in manifest["directories"]}
+            file_items = {item["path"]: item for item in manifest["files"]}
+
+            # Create all directories first, including empty directories.
+            for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
+                safe_path = _safe_relative_path(relative)
+                target = staging.joinpath(*safe_path.parts)
+                target.mkdir(parents=True, exist_ok=True)
+
+            for relative, info in expected_files.items():
                 safe_path = _safe_relative_path(relative)
                 target = staging.joinpath(*safe_path.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                item = items[relative]
+                item = file_items[relative]
                 with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
                     size, digest = _hash_stream(source_stream, target_stream)
                 if size != item["size"] or digest != item["sha256"]:
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
+                _apply_metadata(target, item)
+
+            # Apply directory metadata last, deepest first, so child creation
+            # does not overwrite the restored directory modification times.
+            for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
+                target = staging.joinpath(*_safe_relative_path(relative).parts)
+                _apply_metadata(target, directory_items[relative])
         # Recheck immediately before publishing the restored directory.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
