@@ -99,6 +99,8 @@ class SchematicTests(unittest.TestCase):
    build=lib.make_build(spec); entry=entries[build.name]
    self.assertEqual(entry["dimensions"],[build.width,build.height,build.length],build.name)
    self.assertEqual(entry["footprint"],[build.width,build.length],build.name)
+   expected_floors=3 if spec[1] in {"watchtower","mage_tower"} else (2 if spec[1] in {"keep","townhouse","townhall"} else 1)
+   self.assertEqual(entry["floors"],expected_floors,build.name)
 
  def test_towers_and_keep_have_continuous_ladder_shafts(self):
   expected={"watchtower":6,"mage_tower":6,"keep":4}
