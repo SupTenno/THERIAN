@@ -26,6 +26,7 @@ on:
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/world-generation-runtime.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
