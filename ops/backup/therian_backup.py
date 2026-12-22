@@ -639,9 +639,15 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 )
             temp_stream.flush()
             os.fsync(temp_stream.fileno())
-            if hasattr(os, "fchmod"):
-                os.fchmod(temp_stream.fileno(), stat.S_IRUSR | stat.S_IWUSR)
-        finally:
+        except BaseException:
+            # Keep the primary write/finalization error if closing the stream
+            # also fails. The mkstemp descriptor remains the only writable handle.
+            try:
+                temp_stream.close()
+            except BaseException:
+                pass
+            raise
+        else:
             temp_stream.close()
         # Verify the same temporary file that mkstemp created. A path swap
         # during verification must never be accepted for publication.
@@ -660,7 +666,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         ):
             raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
         _verify_temporary_archive_identity(temp_path, temp_identity)
-        _verify_temporary_archive_identity(temp_path, temp_identity)
+        # mkstemp created the archive with restrictive permissions; do not
+        # chmod through the pathname, which could now refer to a replacement.
         # Hard-link publication is exclusive and will not overwrite a concurrent output.
         try:
             os.link(temp_path, output)
