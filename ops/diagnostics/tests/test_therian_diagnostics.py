@@ -349,6 +349,16 @@ class DiagnosticsTests(unittest.TestCase):
 
         self.assertFalse(output.exists())
 
+    def test_report_writer_cleans_temporary_file_when_fsync_fails(self):
+        output = self.root / "fsync-failure-report.json"
+
+        with patch("therian_diagnostics.os.fsync", side_effect=OSError("simulated fsync failure")):
+            with self.assertRaisesRegex(OSError, "simulated fsync failure"):
+                write_report({"complete": False}, output)
+
+        self.assertFalse(output.exists())
+        self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
+
     def test_report_is_not_visible_until_complete_json_is_written(self):
         output = self.root / "atomic-report.json"
         original_dump = json.dump
