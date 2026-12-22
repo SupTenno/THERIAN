@@ -172,7 +172,7 @@ public final class MentorListener implements Listener {
                                     logger.severe("Could not verify mentor training outcome for " + playerId
                                             + "; emerald reservation requires recovery: " + verifyError.getMessage());
                                     if (current != null) current.sendMessage(Component.text(
-                                            "Не удалось проверить результат обучения. Не тратьте и не передавайте ресурсы до проверки администрацией."));
+                                            "Не удалось проверить результат обучения. Обратитесь к администрации; изумруды не возвращены автоматически."));
                                 } else if (persisted.learnedSkills().contains(skillId)) {
                                     logger.warning("Mentor training was persisted despite a save error for "
                                             + playerId + "; emerald refund was skipped.");
@@ -240,10 +240,14 @@ public final class MentorListener implements Listener {
         return remaining == 0;
     }
 
-    private static void refundEmeralds(Player player, Location location) {
+    private void refundEmeralds(Player player, Location location) {
         ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
         if (player == null) {
-            if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, refund);
+            if (location.getWorld() != null) {
+                location.getWorld().dropItemNaturally(location, refund);
+            } else {
+                logger.severe("Cannot refund mentor emeralds: original world is unavailable.");
+            }
             return;
         }
         var overflow = player.getInventory().addItem(refund);
