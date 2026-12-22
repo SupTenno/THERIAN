@@ -7,9 +7,9 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 try:
-    from tools.worldgen.raster_contract import canonical_metadata, validate_heightmap_array, validate_npz_archive
+    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
-    from raster_contract import canonical_metadata, validate_heightmap_array, validate_npz_archive
+    from raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive
 from scipy.special import expit
 
 SIZE=1200
@@ -156,10 +156,15 @@ def main():
     if heightmap_errors:
         raise ValueError("Invalid source heightmap: "+"; ".join(heightmap_errors))
     height=-100.0+encoded.astype(np.float32)/65535.0*250.0
+    source_heightmap_sha256=sha256_file(args.heightmap)
     with np.load(args.layers, allow_pickle=False) as data:
-        _, archive_errors=validate_npz_archive(data,("land","river_mask","lake_mask"))
+        raster_metadata, archive_errors=validate_npz_archive(data,("land","river_mask","lake_mask"))
         if archive_errors:
             raise ValueError("Invalid natural-layer NPZ: "+"; ".join(archive_errors))
+        from tools.worldgen.raster_contract import validate_source_fingerprint
+        fingerprint_errors=validate_source_fingerprint(raster_metadata,source_heightmap_sha256)
+        if fingerprint_errors:
+            raise ValueError("Natural-layer source mismatch: "+"; ".join(fingerprint_errors))
         land=data["land"].astype(bool)
         river=data["river_mask"].astype(bool)
         lake=data["lake_mask"].astype(bool)
@@ -302,7 +307,7 @@ def main():
                 "construction":False,
             },"geometry":{"type":"LineString","coordinates":result["path"]}})
         result.pop("path",None)
-    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","raster_grid":canonical_metadata(),"source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
+    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","raster_grid":canonical_metadata(),"source_heightmap_sha256":source_heightmap_sha256,"source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n",encoding="utf-8")
     print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value)))
