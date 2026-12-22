@@ -266,6 +266,26 @@ class TherianBackupTests(unittest.TestCase):
         shutil.rmtree(staging)
         shutil.rmtree(moved)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptor cleanup")
+    def test_cleanup_staging_preserves_tree_when_preflight_cannot_open_child(self):
+        staging = self.root / "staging-preflight-open-error"
+        (staging / "nested").mkdir(parents=True)
+        payload = staging / "nested" / "payload.txt"
+        payload.write_text("must remain", encoding="utf-8")
+        original_open = os.open
+
+        def fail_nested_open(name, flags, *args, **kwargs):
+            if name == "nested" and kwargs.get("dir_fd") is not None:
+                raise OSError("simulated preflight open failure")
+            return original_open(name, flags, *args, **kwargs)
+
+        with patch("therian_backup.os.open", side_effect=fail_nested_open):
+            self.assertFalse(_cleanup_staging(staging))
+
+        self.assertEqual(payload.read_text(encoding="utf-8"), "must remain")
+        self.assertTrue(staging.is_dir())
+        shutil.rmtree(staging)
+
     @unittest.skipIf(os.name == "posix", "POSIX cleanup uses descriptor-relative traversal")
     def test_cleanup_staging_refuses_recursive_delete_without_symlink_attack_protection(self):
         staging = self.root / "staging-unsafe-rmtree"
