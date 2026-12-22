@@ -89,6 +89,43 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertEqual(qa["river_lake_boundary_pairs"], 0)
         self.assertTrue(qa["river_lake_water_columns_connected"])
 
+    def test_dry_land_shoreline_must_be_above_ocean_water(self):
+        layers = sample_layers()
+        layers["height"][1, 1] = -1.0
+        layers["filled_height"][1, 1] = -1.0
+
+        with self.assertRaisesRegex(ValueError, "shoreline is below"):
+            build_cells(layers)
+
+    def test_dry_land_shoreline_must_be_above_river_water(self):
+        layers = sample_layers()
+        layers["height"][14, 10] = 18.0
+        layers["filled_height"][14, 10] = 18.0
+        layers["filled_height"][16, 10] = 22.0
+
+        with self.assertRaisesRegex(ValueError, "shoreline is below"):
+            build_cells(layers)
+
+    def test_dry_land_shoreline_must_be_above_lake_water(self):
+        layers = sample_layers()
+        layers["height"][7, 9] = 18.0
+        layers["filled_height"][7, 9] = 18.0
+        layers["filled_height"][8:11, 8:11] = 23.0
+
+        with self.assertRaisesRegex(ValueError, "shoreline is below"):
+            build_cells(layers)
+
+    def test_dry_land_shoreline_accepts_bank_at_water_surface(self):
+        layers = sample_layers()
+        layers["height"][1, 1] = 0.0
+        layers["filled_height"][1, 1] = 0.0
+        cells, masks = build_cells(layers)
+
+        qa = masks["shoreline_qa"]
+        self.assertTrue(qa["shoreline_dry_land_above_water"])
+        self.assertEqual(qa["shoreline_ocean_submerged_banks"], 0)
+        self.assertGreater(qa["shoreline_ocean_boundary_pairs"], 0)
+
     def test_river_water_surface_follows_nearest_centerline_profile(self):
         layers = sample_layers()
         cells, _ = build_cells(layers)
