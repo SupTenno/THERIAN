@@ -1,0 +1,131 @@
+# THERIAN — карта зависимостей интеграции
+
+**Срез GitHub:** 22.12.2026, перед началом интеграционной стабилизации.  
+**Интеграционная ветка:** `integration/repository-stabilization`.  
+**База новой ветки:** `integration/settlement-planner` на commit `2620490038a6b901f6370f4d97f9955421fb6f30`.  
+**Смысл стрелки:** `A → B` означает, что PR с веткой B направлен в A (A — базовая ветка, B — зависимый head). Сначала проверяется и интегрируется A, затем B.
+
+## Снимок состояния
+
+- 57 веток; все возвращённые refs имеют `protected: false`.
+- 50 открытых Pull Request; все 50 находятся в Draft.
+- Ни один из этих PR не считается принятым или готовым к merge.
+- `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
+- Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
+
+## Карта PR и зависимостей
+
+### 1. Базовая география и серверная основа
+
+| Порядок | PR | Base → head | Назначение |
+|---:|---:|---|---|
+| 1 | #1 | `main` → `world/foundation-and-templates` | Базовая география, карты и шаблоны мира |
+| 2 | #2 | `world/foundation-and-templates` → `world/surface-first-rebuild` | Surface-first terrain; требует трёхстороннего разрешения конфликта GeoJSON |
+| 3 | #3 | `world/foundation-and-templates` → `world/detailed-world-atlas` | Детальный атлас и архитектурные архетипы; переносить уникальные данные, не второй генератор |
+| 4 | #4 | `world/surface-first-rebuild` → `server/paper-rpg-1.21.11` | Первоначальная серверная основа и Paper 1.21.11 |
+| 5 | #5 | `server/paper-rpg-1.21.11` → `docs/project-start-readiness` | Документация старта и CI |
+| 6 | #6 | `docs/project-start-readiness` → `server/core-foundation-hardening` | Укрепление Core/Profile |
+| 7 | #7 | `docs/project-start-readiness` → `world/generation-pipeline-hardening` | WorldGen и Structures |
+
+PR #2 и #3 — параллельные ветви от географической основы. Их нельзя сливать друг поверх друга без сравнения общих карт и генераторов. PR #4 зависит от PR #2. PR #6 и #7 развиваются от общей точки старта, но не заменяют друг друга.
+
+### 2. WorldGen и поселения
+
+| PR | Base → head | Назначение / условие приёмки |
+|---:|---|---|
+| #10 | `world/generation-pipeline-hardening` → `feature/settlements-generation` | Terrain-aware planner; сверить с Core terrain contract |
+| #12 | `feature/settlements-generation` → `integration/worldgen-shared-architecture` | Общий контракт WorldGen/Settlements |
+| #13 | `world/generation-pipeline-hardening` → `integration/worldgen-heightmap-fix` | Исправления высот и bundle; нужны совместные fixtures |
+| #14 | `integration/worldgen-heightmap-fix` → `integration/settlement-planner` | Подключение планировщика к каноническому terrain |
+| #17 | `integration/worldgen-heightmap-fix` → `world/worldgen-acceptance-and-runtime` | Paper runtime acceptance |
+| #16 | `integration/settlement-planner` → `feature/settlement-placement-runtime` | Runtime размещение поселений |
+| #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Альтернативная/параллельная ветка runtime placement; сравнить с #16, не объединять вслепую |
+| #40 | `feature/settlement-runtime-placement` → `fix/settlement-progress-validation-current` | Проверка checkpoint/resume |
+| #43 | `integration/settlement-planner` → `perf/settlement-water-distance-index` | Оптимизация поля расстояния до воды |
+| #48 | `integration/worldgen-shared-architecture` → `fix/worldgen-coordinate-contract` | Координатный контракт |
+| #51 | `integration/worldgen-shared-architecture` → `fix/settlement-planner-sample-validation` | Проверка входных terrain samples |
+| #53 | `fix/settlement-progress-validation-current` → `fix/settlement-runtime-road-endpoints` | Проверка соединения дорог со входами и площадью |
+| #56 | `fix/settlement-progress-validation-current` → `fix/settlement-planner-integer-coordinates` | Запрет дробных/boolean координат |
+
+**Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
+
+**Порядок приёмки:** #7 → #10/#12/#13 → #14 → #17 и единая координатная/входная валидация (#48/#51) → planner performance (#43) → placement runtime (#16 или #22 после сравнения) → checkpoint/road/coordinate fixes (#40/#53/#56). Нельзя одновременно принимать две реализации placement.
+
+### 3. Core, RPG, NPC и интерфейсы
+
+| PR | Base → head | Назначение / условие приёмки |
+|---:|---|---|
+| #8 | `server/paper-rpg-1.21.11` → `server/skill-training-foundation` | Первичная система обучения навыкам |
+| #11 | `server/core-foundation-hardening` → `integration/core-skills-foundation` | Интеграция навыков в Core |
+| #19 | `integration/core-skills-foundation` → `server/character-progression-foundation` | Характеристики и прогрессия |
+| #29 | `integration/core-skills-foundation` → `fix/skill-registry-prerequisite-validation` | Валидация ссылок prerequisite |
+| #30 | `integration/core-skills-foundation` → `perf/weapon-mastery-batched-persistence` | Пакетное сохранение мастерства |
+| #32 | `integration/core-skills-foundation` → `audit/rpg-systems-implementation` | Аудит реализации RPG |
+| #35 | `server/character-progression-foundation` → `fix/combat-hostile-target-policy` | Допустимые боевые цели |
+| #37 | `server/character-progression-foundation` → `fix/profile-menu-stale-session` | Защита от stale session |
+| #38 | `server/character-progression-foundation` → `server/npc-dialogue-foundation` | Каталог NPC и диалоги |
+| #39 | `server/character-progression-foundation` → `fix/equipment-stat-overflow` | Переполнение характеристик экипировки |
+| #41 | `fix/equipment-stat-overflow` → `fix/item-api-thread-safety` | Main-thread access для item/equipment API |
+| #42 | `fix/combat-hostile-target-policy` → `fix/custom-weapon-mastery-family` | Связь custom items и weapon mastery |
+| #44 | `fix/combat-hostile-target-policy` → `fix/skill-cast-request-deduplication` | Дедупликация запросов применения |
+| #45 | `fix/combat-hostile-target-policy` → `fix/skill-interaction-cancellation` | Уважать отмену событий |
+| #50 | `fix/skill-interaction-cancellation` → `fix/skill-prerequisite-graph-current-core` | Валидация графа навыков до старта профилей |
+| #55 | `fix/skill-prerequisite-graph-current-core` → `fix/skill-resource-refund-on-disable` | Возврат зарезервированного ресурса |
+| #57 | `fix/skill-resource-refund-on-disable` → `fix/skill-cast-dedup-on-resource-fix` | Дедупликация после resource refund |
+| #15 | `server/core-foundation-hardening` → `server/rpg-interface-foundation` | Первый экран персонажа |
+| #18 | `server/rpg-interface-foundation` → `ui/unified-interface-foundation` | Общая навигация меню |
+| #21 | `integration/core-skills-foundation` → `ui/connected-rpg-screens` | Подключение экранов к RPG services |
+| #36 | `server/character-progression-foundation` → `integration/core-progression-ui-current` | Меню на актуальном Core |
+| #49 | `integration/core-progression-ui-current` → `fix/ui-stale-attribute-refresh` | Защита от устаревшего GUI refresh |
+| #31 | `server/core-foundation-hardening` → `design/item-economy-domain-contract` | Контракт предметов и экономики |
+| #34 | `server/core-foundation-hardening` → `design/world-location-integration-contract` | Контракт локаций и территорий |
+
+**Правило интеграции:** сначала один актуальный Core/ProfileService, затем skills/progression, затем предметы/equipment/combat/NPC и только после этого GUI. Изменения `TherianPlugin`, `plugin.yml`, команд и bootstrap особенно конфликтны: их интегрирует один ответственный за Core.
+
+### 4. Операции, сборка ресурсов и исследование
+
+| PR | Base → head | Назначение / условие приёмки |
+|---:|---|---|
+| #9 | `docs/project-start-readiness` → `research/rpg-server-systems` | Исследовательский материал, не runtime-код |
+| #20 | `world/lore-and-geography-tz2` → `content/worldbuilding-parallel-track` | Контент мира; отдельный трек без изменения WorldGen contracts |
+| #26 | `ui/connected-rpg-screens` → `feature/resource-pack-build-pipeline` | Сборка Resource Pack |
+| #28 | `server/paper-rpg-1.21.11` → `ops/server-operations-foundation` | Offline backup/diagnostics foundation |
+| #33 | `server/paper-rpg-1.21.11` → `ops/deployment-and-rollback-runbook` | Развёртывание и rollback |
+| #54 | `ops/server-operations-foundation` → `ops/backup-stream-ownership-fix-v3` | Закрытие ZIP stream ownership |
+
+## Ветки без отдельного открытого PR на момент снимка
+
+Их нельзя удалять автоматически: они могут содержать незапрошенные изменения, актуальные фиксы или экспериментальные материалы. Перед закрытием/удалением требуется compare с интеграционной веткой и проверка уникальных файлов.
+
+- `audit/technical-foundation`
+- `fix/deployment-portable-paths`
+- `fix/deployment-runbook-links`
+- `fix/settlement-progress-validation`
+- `fix/settlement-progress-validation-v2`
+- `fix/skill-menu-slot-layout`
+- `integration/core-progression-ui`
+- `research/ranobe-to-worldgen`
+- `world/lore-and-geography-tz2`
+- `world/minecraft-buildable-terrain`
+
+## Очередь интеграции
+
+1. Обновить карту SHA/PR и проверить, что ветки не изменились после этого снимка.
+2. Интегрировать корневую сборку и quality gates в `integration/repository-stabilization`.
+3. Принимать Core/WorldGen только через отдельные PR с привязкой к конкретному head SHA.
+4. Для каждого PR выполнять compare, review diff, тесты и проверку файлов-владельцев.
+5. После успешного CI переносить один PR/логически неделимую группу; после каждого merge повторно запускать все интеграционные проверки.
+6. Не принимать следующий зависимый PR, пока его базовая ветка не принята и не проверена.
+7. `main` обновлять только из проверенной интеграционной ветки после release acceptance.
+
+## Условия допуска изменения
+
+- Нет конфликтов форматов/координат и дублирующих владельцев данных.
+- Gradle multi-project build проходит на Java 21 / Gradle 8.14.3.
+- Python unit/contract tests проходят.
+- Для Paper-кода проходит smoke test на Paper 1.21.11.
+- Для WorldGen/Settlements проходит один end-to-end fixture и runtime acceptance в тестовом мире.
+- Backup/restore проходит staging drill.
+- Ручная визуальная проверка обязательна для результата генерации мира и размещённых построек.
+
+Этот файл — карта зависимостей, а не разрешение на автоматическое объединение PR.
