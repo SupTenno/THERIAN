@@ -260,6 +260,7 @@ final class SettlementBuildService {
         Block surface = world.getBlockAt(point.x, surfaceY, point.z);
         Material road = point.bridge ? Material.OAK_PLANKS : Material.COARSE_DIRT;
         Block target = world.getBlockAt(point.x, surfaceY + 1, point.z);
+        if (target.getType() == road) return;
         if (!target.getType().isAir() && !target.isPassable()) {
             throw new IllegalStateException("Дорога заблокирована на " + point.x + "," + point.z);
         }
@@ -281,6 +282,14 @@ final class SettlementBuildService {
         if (integer(qa, "placed") != placements.size()) {
             throw new IllegalArgumentException("qa.placed не совпадает с количеством placements.");
         }
+        for (String check : List.of("all_footprints_inside_terrain", "all_footprints_inside_site_radius",
+                "all_placements_non_overlapping", "roads_avoid_building_footprints", "all_roads_inside_site_radius")) {
+            JsonElement result = qa.get(check);
+            if (result == null || !result.isJsonPrimitive() || !result.getAsJsonPrimitive().isBoolean()
+                    || !result.getAsBoolean()) {
+                throw new IllegalArgumentException("План не прошёл проверку QA: " + check);
+            }
+        }
 
         List<Building> buildings = new ArrayList<>();
         LinkedHashMap<String, RoadPoint> roads = new LinkedHashMap<>();
@@ -291,6 +300,15 @@ final class SettlementBuildService {
                     integer(item, "z"), integer(item, "width"), integer(item, "length")
             );
             if (building.width < 1 || building.length < 1) throw new IllegalArgumentException("Некорректный footprint.");
+            for (Building existing : buildings) {
+                int aMinX = building.x - (building.width - 1) / 2;
+                int aMinZ = building.z - (building.length - 1) / 2;
+                int bMinX = existing.x - (existing.width - 1) / 2;
+                int bMinZ = existing.z - (existing.length - 1) / 2;
+                boolean overlap = aMinX < bMinX + existing.width && aMinX + building.width > bMinX
+                        && aMinZ < bMinZ + existing.length && aMinZ + building.length > bMinZ;
+                if (overlap) throw new IllegalArgumentException("Footprints пересекаются: " + building.schematicId);
+            }
             buildings.add(building);
             JsonArray route = array(item, "road_connection");
             for (JsonElement pointElement : route) {
