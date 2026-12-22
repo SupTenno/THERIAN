@@ -85,8 +85,8 @@ class TrainingTransactionServiceTest {
                 100L,
                 TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
                 TrainingTransactionState.PREPARED,
-                "before-snapshot",
-                "after-snapshot",
+                TrainingInventorySnapshot.of(java.util.List.of(0), new byte[]{1}).encode(),
+                TrainingInventorySnapshot.of(java.util.List.of(0), new byte[]{2}).encode(),
                 "training request prepared"
         );
     }
