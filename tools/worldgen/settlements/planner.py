@@ -124,7 +124,10 @@ def _route_to_public_square(
                for px, pz in route.points):
             outside_radius = True
             continue
-        if set(route.points) & blocked_cells:
+        # Treat the router as an independent component: never trust a returned
+        # path that crosses a reserved plaza cell, even if a future router
+        # implementation accidentally ignores blocked_cells.
+        if set(route.points) & route_blocked:
             continue
         return route, None
 
