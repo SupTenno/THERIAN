@@ -136,7 +136,9 @@ def analyze(data: Any, near_tolerance: float = 25.0) -> dict[str, Any]:
             if other_id == fid:
                 continue
             d = line_distance(p, points["points"])
-            if 1e-9 < d <= near_tolerance:
+            other_endpoints = {points["points"][0], points["points"][-1]}
+            exact_shared_endpoint = d <= 1e-9 and p in other_endpoints
+            if d <= near_tolerance and not exact_shared_endpoint:
                 result["near_endpoint_candidates"].append({
                     "river_id": fid, "endpoint": label,
                     "coordinate": [p[0], p[1]], "near_river_id": other_id,
