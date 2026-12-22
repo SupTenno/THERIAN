@@ -94,7 +94,7 @@ class TerrainBundleTests(unittest.TestCase):
             sidecar = bundle_path.with_suffix(".bundle.sha256")
             expected = __import__("hashlib").sha256(bundle_path.read_bytes()).hexdigest()
             self.assertEqual(metadata["sha256"], expected)
-            self.assertEqual(sidecar.read_text(encoding="ascii"), f"{expected}  terrain.bundle\\n")
+            self.assertEqual(sidecar.read_text(encoding="ascii"), f"{expected}  terrain.bundle\n")
 
 
 if __name__ == "__main__":
