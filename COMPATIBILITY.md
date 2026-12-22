@@ -27,7 +27,8 @@
 
 ## Источники совместимости WorldEdit
 
-- Версия WorldEdit Bukkit 7.4.6 и перечень поддерживаемых версий Minecraft: https://modrinth.com/plugin/worldedit/version/7.4.6
+- WorldEdit Bukkit 7.3.19: поддержка Minecraft 1.21.4–1.21.11: https://modrinth.com/plugin/worldedit/version/7.3.19
+- WorldEdit 7.4.6 исключён: Gradle CI подтвердил, что его bytecode требует Java 25, несовместимую с целевым Java 21.
 - Публичный API и Maven repository EngineHub: https://worldedit.enginehub.org/en/latest/api/
 - Публичный пример загрузки Sponge schematic и вставки через ClipboardHolder / EditSession: https://worldedit.enginehub.org/en/latest/api/examples/clipboard/
 
