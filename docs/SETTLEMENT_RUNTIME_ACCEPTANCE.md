@@ -29,9 +29,10 @@
 ## Planner-to-world coordinate contract
 
 - Building `x,z` are footprint centers. Schematic region minimum is aligned to the centered footprint; clipboard origin offsets are accounted for separately.
-- Building `y` is the planned ground base elevation.
-- Dry road elevation is the canonical ground block Y. Wet road elevation is the canonical water-surface block Y. The runtime places the road block one block above that surface.
+- Building `y` is the planned ground base elevation. The complete footprint must have `min_height == max_height == y`; the planner and runtime reject uneven fixed-height foundations until controlled terraforming exists.
+- Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
 - Tree candidate cells are not considered buildable for footprints or dry road routing.
+- Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
 - Road grade defaults to a maximum one-block change between adjacent dry cells.
 
 ## Acceptance checklist
@@ -54,7 +55,7 @@ Even after CI passes, inspect the generated settlement in-game for:
 - foundation contact with actual terrain and absence of floating/buried floors;
 - roof shape, doors, stairs/ladders and interior clearance;
 - lighting, block-state orientation and visual consistency;
-- road joins, bridge deck height, support and railing needs;
+- road joins and transitions;
 - player navigation and chunk/tick impact.
 
-The first runtime does not terraform uneven plots, rotate schematics, add bridge supports/railings or roll back a partially pasted building. Use a disposable world and take a backup before production placement.
+The first runtime does not terraform uneven plots, rotate schematics, build bridges, or roll back a partially pasted building. Use a disposable world and take a backup before production placement.
