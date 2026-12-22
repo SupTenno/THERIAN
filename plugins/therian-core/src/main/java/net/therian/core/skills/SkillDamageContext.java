@@ -57,7 +57,6 @@ public final class SkillDamageContext {
 
     static void recordDamageResult(UUID attackerId, UUID targetId, Object event, boolean applied) {
         if (attackerId == null || targetId == null || event == null) return;
-        if (attackerId == null || targetId == null) return;
         Map<UUID, Deque<Scope>> active = ACTIVE_ATTACKERS.get();
         Deque<Scope> scopes = active == null ? null : active.get(attackerId);
         if (scopes == null) return;
