@@ -199,6 +199,11 @@ def plan_settlement(
         if "max_water_distance" in site else None
     )
     max_height_delta = _require_int(site.get("max_height_delta", 0), "max_height_delta")
+    allow_bridges = site.get("allow_bridges", False)
+    if not isinstance(allow_bridges, bool):
+        raise ValueError("allow_bridges must be a boolean")
+    if allow_bridges:
+        raise ValueError("allow_bridges cannot be true until Paper bridge placement is implemented")
     allowed_biomes = site.get("allowed_biomes", ())
     if not isinstance(allowed_biomes, (list, tuple)) or any(
             not isinstance(value, str) for value in allowed_biomes):
