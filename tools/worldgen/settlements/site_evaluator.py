@@ -117,9 +117,16 @@ def assess_footprint(
     # Clearance is measured from the nearest footprint cell, not its centre:
     # large buildings must not overlap the shoreline while passing this check.
     if water_cells:
+        # The footprint is a complete axis-aligned rectangle. Distance from a
+        # water cell to that rectangle is exactly its distance to the nearest
+        # footprint cell, without scanning every footprint/water-cell pair.
+        footprint_max_x = x0 + width - 1
+        footprint_max_z = z0 + depth - 1
         water_distance = min(
-            hypot(water.x - x, water.z - z)
-            for x, z in coords
+            hypot(
+                max(x0 - water.x, 0, water.x - footprint_max_x),
+                max(z0 - water.z, 0, water.z - footprint_max_z),
+            )
             for water in water_cells
         )
     else:
