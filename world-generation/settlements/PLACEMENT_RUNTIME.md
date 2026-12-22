@@ -78,7 +78,7 @@ Runtime принимает schema_version 1 и проверяет:
 - Отдельный CI пример `auto-center-riverside-village-site.json` проверяет поиск центра на canonical terrain bundle с окном 400..800 по X/Z; он запускается после генерации natural layers.
 - Отдельный unit test проверяет, что выбранный центр проходит через полный `plan_settlement`, а не только возвращается селектором.
 - Успешная сборка plugin на Java 21 и WorldEdit 7.3.19.
-- Unit tests для parser/validator и тесты на rotation bounds.
+- Добавлены unit tests для чистой геометрии footprint: центрирование, размеры после поворотов 0/90/180/270, некорректный угол, пересечения и границы WorldBorder. Это проверяет геометрические примитивы, но не заменяет тестирование JSON parser/preflight и WorldEdit paste.
 - Paper 1.21.11 smoke test: загрузка 15 schematics, place-plan для небольшого плоского поселения.
 - Проверка расположения дверей, блок-состояний, высоты, очистки воздуха и WorldBorder.
 - Осмотр в клиенте и сохранение тестового мира как CI artifact или отдельного QA evidence.
