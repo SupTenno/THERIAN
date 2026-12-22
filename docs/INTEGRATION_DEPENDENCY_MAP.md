@@ -10,7 +10,7 @@
 ## Снимок состояния
 
 - 114 веток; все возвращённые refs имеют `protected: false`.
-- 86 открытых Pull Request; все 86 находятся в Draft.
+- 88 открытых Pull Request; все 88 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -105,6 +105,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #91 | `fix/skill-bukkit-thread-guards` → `fix/profile-menu-click-safety` | Защита действий в меню профиля от некорректных inventory clicks |
 | #92 | `fix/profile-menu-click-safety` → `fix/mentor-menu-click-filter` | Запрет случайных покупок навыков от нестандартных кликов
 | #97 | `fix/shared-bukkit-thread-guard` → `fix/mentor-menu-pagination` | Пагинация каталога навыков наставника без усечения |
+| #98 | `fix/mentor-menu-pagination` → `fix/mentor-shutdown-thread-guard` | Проверка main-thread guard при shutdown наставника |
 | #95 | `fix/mentor-menu-click-filter` → `fix/shared-bukkit-thread-guard` | Единый main-thread guard для skill, scroll, mentor и profile UI API; отложено до интеграции Core цепочки |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
@@ -120,6 +121,8 @@ PR #2 и #3 — параллельные ветви от географичес�
 **Правило интеграции:** сначала один актуальный Core/ProfileService, затем skills/progression, затем предметы/equipment/combat/NPC и только после этого GUI. Изменения `TherianPlugin`, `plugin.yml`, команд и bootstrap особенно конфликтны: их интегрирует один ответственный за Core.
 
 ### 4. Операции, сборка ресурсов и исследование
+| #99 | `docs/project-start-readiness` → `research/rpg-server-systems-segment-deps` | Исследование зависимостей физических сегментов торговых маршрутов |
+
 
 | PR | Base → head | Назначение / условие приёмки |
 |---:|---|---|
@@ -156,14 +159,13 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `ops/deployment-artifact-tree-fix`
 - `ops/restore-delay-parent-creation`
 - `research/ranobe-to-worldgen`
-- `research/rpg-server-systems-segment-deps`
 - `tmp/schematic-decompression-rebase`
 - `world/lore-and-geography-tz2`
 - `world/minecraft-buildable-terrain`
 
 ## Очередь интеграции
 
-1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 114 веток и 86 открытых Draft PR.
+1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 114 веток и 88 открытых Draft PR.
 2. Интегрировать корневую сборку и quality gates в `integration/repository-stabilization`.
 3. Принимать Core/WorldGen только через отдельные PR с привязкой к конкретному head SHA.
 4. Для каждого PR выполнять compare, review diff, тесты и проверку файлов-владельцев.
