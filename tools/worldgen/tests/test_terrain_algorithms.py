@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
 from build_natural_layers import (
+    build_settlement_suitability,
     build_tree_layers,
     coastal_land_mask,
     drainage_accumulation,
@@ -275,6 +276,76 @@ class HydrologyTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "five region IDs"):
             build_tree_layers(height, land, regions, empty, empty)
+
+
+    def test_settlement_suitability_excludes_water_rivers_lakes_and_steep_cells(self) -> None:
+        shape = (24, 24)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        slope = np.zeros(shape, dtype=np.float32)
+        rivers = np.zeros(shape, dtype=bool)
+        lakes = np.zeros(shape, dtype=bool)
+        land[0, :] = False
+        rivers[10, 4:20] = True
+        lakes[15:18, 15:18] = True
+        slope[5, :] = 0.2
+
+        mask, _, _ = build_settlement_suitability(
+            height, land, slope, rivers, lakes, water_buffer=1.0
+        )
+
+        self.assertFalse(np.any(mask[~land]))
+        self.assertFalse(np.any(mask[rivers]))
+        self.assertFalse(np.any(mask[lakes]))
+        self.assertFalse(np.any(mask[slope > 0.08]))
+
+    def test_settlement_suitability_returns_only_components_over_minimum_area(self) -> None:
+        shape = (30, 30)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        slope = np.zeros(shape, dtype=np.float32)
+        water = np.zeros(shape, dtype=bool)
+        land[:2, :] = False
+        land[10:13, 10:13] = False
+        height[10:13, 10:13] = 20.0
+        land[10:13, 10:13] = True
+        height[4:8, 4:8] = 20.0
+
+        mask, patches, _ = build_settlement_suitability(
+            height, land, slope, water, water, water_buffer=0.0, min_patch_area=10
+        )
+
+        self.assertEqual(len(patches), 1)
+        self.assertEqual(patches[0]["area_cells"], int(mask.sum()))
+        self.assertGreaterEqual(patches[0]["area_cells"], 10)
+
+    def test_settlement_suitability_rejects_mismatched_shapes(self) -> None:
+        with self.assertRaisesRegex(ValueError, "share a 2D shape"):
+            build_settlement_suitability(
+                np.zeros((4, 4)), np.ones((4, 4), dtype=bool),
+                np.zeros((4, 3)), np.zeros((4, 4), dtype=bool),
+                np.zeros((4, 4), dtype=bool)
+            )
+
+    def test_settlement_suitability_rejects_invalid_thresholds(self) -> None:
+        shape = (4, 4)
+        height = np.ones(shape)
+        land = np.ones(shape, dtype=bool)
+        slope = np.zeros(shape)
+        water = np.zeros(shape, dtype=bool)
+        with self.assertRaisesRegex(ValueError, "Invalid settlement suitability thresholds"):
+            build_settlement_suitability(height, land, slope, water, water,
+                                         min_height=10, max_height=10)
+
+    def test_settlement_suitability_rejects_non_finite_land_values(self) -> None:
+        shape = (4, 4)
+        height = np.ones(shape)
+        height[1, 1] = np.nan
+        land = np.ones(shape, dtype=bool)
+        slope = np.zeros(shape)
+        water = np.zeros(shape, dtype=bool)
+        with self.assertRaisesRegex(ValueError, "must be finite"):
+            build_settlement_suitability(height, land, slope, water, water)
 
 
 class PathfindingTests(unittest.TestCase):
