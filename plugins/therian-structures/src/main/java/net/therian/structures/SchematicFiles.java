@@ -154,6 +154,11 @@ final class SchematicFiles {
         }
 
         Path path = file.toPath();
+        File parent = file.getParentFile();
+        if (parent == null || Files.isSymbolicLink(parent.toPath())
+                || !Files.isDirectory(parent.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("file parent must be a regular non-symlink directory");
+        }
         BasicFileAttributes before = Files.readAttributes(
                 path, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!before.isRegularFile() || before.size() <= 0 || before.size() > maximumBytes) {
