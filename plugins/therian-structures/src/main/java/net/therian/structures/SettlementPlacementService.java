@@ -181,9 +181,9 @@ final class SettlementPlacementService {
             if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
                 throw new IllegalArgumentException("rotation должен быть 0, 90, 180 или 270: " + placementId);
             }
-            int rotatedWidth = rotation % 180 == 0 ? width : length;
-            int rotatedLength = rotation % 180 == 0 ? length : width;
-            Bounds bounds = Bounds.centered(x, z, rotatedWidth, rotatedLength);
+            int rotatedWidth = PlacementGeometry.rotatedWidth(width, length, rotation);
+            int rotatedLength = PlacementGeometry.rotatedLength(width, length, rotation);
+            PlacementGeometry.Bounds bounds = PlacementGeometry.centered(x, z, rotatedWidth, rotatedLength);
             if (occupied.stream().anyMatch(bounds::intersects)) {
                 throw new IllegalArgumentException("пересекающиеся footprint-ы: " + placementId);
             }
@@ -212,11 +212,10 @@ final class SettlementPlacementService {
         return file;
     }
 
-    private static boolean insideWorldBorder(World world, Bounds bounds) {
+    private static boolean insideWorldBorder(World world, PlacementGeometry.Bounds bounds) {
         Location center = world.getWorldBorder().getCenter();
-        double half = world.getWorldBorder().getSize() / 2.0;
-        return bounds.minX >= center.getX() - half && bounds.maxX < center.getX() + half
-                && bounds.minZ >= center.getZ() - half && bounds.maxZ < center.getZ() + half;
+        return PlacementGeometry.insideWorldBorder(
+                bounds, center.getX(), center.getZ(), world.getWorldBorder().getSize());
     }
 
     private static boolean requiredTrue(JsonObject object, String key) {
@@ -381,17 +380,5 @@ final class SettlementPlacementService {
     private record Placement(String placementId, String buildingId, File schematic,
                              int x, int y, int z, int width, int length, int rotation) { }
 
-    private record Bounds(int minX, int maxX, int minZ, int maxZ) {
-        static Bounds centered(int x, int z, int width, int length) {
-            int halfX = (width - 1) / 2;
-            int halfZ = (length - 1) / 2;
-            return new Bounds(x - halfX, x + (width - 1 - halfX),
-                    z - halfZ, z + (length - 1 - halfZ));
-        }
 
-        boolean intersects(Bounds other) {
-            return minX <= other.maxX && maxX >= other.minX
-                    && minZ <= other.maxZ && maxZ >= other.minZ;
-        }
-    }
 }
