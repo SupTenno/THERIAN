@@ -81,6 +81,23 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "Поддерживаются только обычные файлы"):
             create_backup(self.source, self.archive, [], server_stopped=True)
 
+    def test_nested_plugin_cache_is_preserved(self):
+        nested_cache = self.source / "plugins" / "cache"
+        nested_cache.mkdir()
+        durable_data = nested_cache / "index.dat"
+        durable_data.write_bytes(b"persistent-plugin-state")
+
+        self.make_backup()
+
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertIn("plugins/cache/index.dat", archive.namelist())
+        target = self.root / "nested-cache-restored"
+        restore_backup(self.archive, target)
+        self.assertEqual(
+            (target / "plugins" / "cache" / "index.dat").read_bytes(),
+            b"persistent-plugin-state",
+        )
+
     def test_creates_manifest_and_excludes_transient_logs(self):
         manifest = self.make_backup()
         self.assertEqual(manifest["file_count"], 2)
