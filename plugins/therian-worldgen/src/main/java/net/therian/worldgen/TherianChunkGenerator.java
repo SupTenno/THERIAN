@@ -19,6 +19,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
         this.biomeProvider = new TherianBiomeProvider(data);
     }
 
+    static void validateEnvironment(World.Environment environment) {
+        if (environment != World.Environment.NORMAL) {
+            throw new IllegalStateException("THERIAN terrain bundle supports NORMAL worlds only");
+        }
+    }
+
     @Override public boolean shouldGenerateNoise() { return false; }
     @Override public boolean shouldGenerateSurface() { return false; }
     @Override public boolean shouldGenerateCaves() { return false; }
@@ -29,6 +35,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateNoise(@NotNull WorldInfo worldInfo, @NotNull Random random,
                               int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        validateEnvironment(worldInfo.getEnvironment());
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
         validateVerticalRange(minY, maxY);
@@ -52,6 +59,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateSurface(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        validateEnvironment(worldInfo.getEnvironment());
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
         validateVerticalRange(minY, maxY);
@@ -81,6 +89,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateBedrock(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        validateEnvironment(worldInfo.getEnvironment());
         int minY = chunkData.getMinHeight();
         int maxY = chunkData.getMaxHeight();
         // Replace Paper's prefilled vanilla bedrock profile with solid stone,
@@ -102,6 +111,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
+        validateEnvironment(worldInfo.getEnvironment());
         int minY = Math.max(worldInfo.getMinHeight(), data.minY());
         int maxY = Math.min(worldInfo.getMaxHeight(), data.maxY());
         validateVerticalRange(minY, maxY);
@@ -120,11 +130,13 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public BiomeProvider getDefaultBiomeProvider(@NotNull WorldInfo worldInfo) {
+        validateEnvironment(worldInfo.getEnvironment());
         return biomeProvider;
     }
 
     @Override
     public boolean canSpawn(@NotNull World world, int x, int z) {
+        validateEnvironment(world.getEnvironment());
         int flags = data.flagsAt(x, z);
         if ((flags & WorldGenData.FLAG_LAND) == 0
                 || (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) != 0) {
@@ -140,6 +152,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
+        validateEnvironment(world.getEnvironment());
         int groundY = data.spawnGroundY();
         int minY = Math.max(world.getMinHeight(), data.minY());
         int maxY = Math.min(world.getMaxHeight(), data.maxY());
