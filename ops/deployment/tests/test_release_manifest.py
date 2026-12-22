@@ -74,7 +74,7 @@ class ReleaseManifestTests(unittest.TestCase):
                 nonlocal replaced
                 self.inner.update(chunk)
                 if not replaced:
-                    replacement = self.artifacts / "replacement.tmp"
+                    replacement = artifact.parent / "replacement.tmp"
                     replacement.write_bytes(b"replacement artifact")
                     replacement.replace(artifact)
                     replaced = True
