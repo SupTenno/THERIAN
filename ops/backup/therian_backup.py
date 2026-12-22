@@ -36,6 +36,23 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _format_utc_timestamp(value: datetime) -> str:
+    """Return a canonical UTC ISO timestamp ending in Z."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("UTC timestamp must be timezone-aware")
+    return value.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
+def _parse_utc_timestamp(value: Any) -> datetime:
+    """Parse only canonical UTC timestamps used by current backup manifests."""
+    if not isinstance(value, str) or not value.endswith("Z"):
+        raise BackupError("Поле created_utc должно быть в каноническом UTC-формате с суффиксом Z.")
+    try:
+        return datetime.fromisoformat(value[:-1] + "+00:00")
+    except (ValueError, OverflowError) as exc:
+        raise BackupError("Некорректное поле created_utc в manifest.") from exc
+
+
 def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
     """Open one regular source file without following a final-component symlink."""
     try:
@@ -68,17 +85,10 @@ def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
 
 
 def _source_metadata(info: os.stat_result) -> dict[str, int]:
-    return {
-        "mode": stat.S_IMODE(info.st_mode) & 0o777,
-        "mtime_ns": info.st_mtime_ns,
-    }
+    return {"mode": stat.S_IMODE(info.st_mode) & 0o777, "mtime_ns": info.st_mtime_ns}
 
 
-def _hash_stream(
-    stream: Any,
-    output: Any | None = None,
-    max_bytes: int | None = None,
-) -> tuple[int, str]:
+def _hash_stream(stream: Any, output: Any | None = None, max_bytes: int | None = None) -> tuple[int, str]:
     digest = hashlib.sha256()
     size = 0
     while chunk := stream.read(1024 * 1024):
@@ -97,8 +107,6 @@ def _hash_stream(
 
 def _is_excluded(relative: str, patterns: list[str]) -> bool:
     path = PurePosixPath(relative)
-    # Only omit known transient directories at the server root. A nested
-    # plugin directory named "cache", "logs" or "backups" may hold durable data.
     if path.parts and path.parts[0] in DEFAULT_EXCLUDED_DIRS:
         return True
     return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
@@ -115,9 +123,7 @@ def _safe_relative_path(value: str) -> PurePosixPath:
         raise BackupError(f"Небезопасный относительный путь: {value!r}")
     reserved_windows_names = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
         f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10)
-    } | {
-        f"{prefix}{number}" for prefix in ("COM", "LPT") for number in ("¹", "²", "³")
-    }
+    } | {f"{prefix}{number}" for prefix in ("COM", "LPT") for number in ("¹", "²", "³")}
     invalid_windows_characters = set('<>:"|?*')
     for part in raw_parts:
         device_name = part.split(".", 1)[0].rstrip(" .").upper()
@@ -138,6 +144,7 @@ def _safe_relative_path(value: str) -> PurePosixPath:
 def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path, str]], list[tuple[Path, str]]]:
     files: list[tuple[Path, str]] = []
     directories: list[tuple[Path, str]] = []
+
     def on_walk_error(error: OSError) -> None:
         raise BackupError(f"Не удалось прочитать каталог при резервном копировании: {error}") from error
 
@@ -166,18 +173,12 @@ def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path
             if relative == MANIFEST_NAME:
                 raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
             files.append((candidate, relative))
-    return (
-        sorted(files, key=lambda item: item[1]),
-        sorted(directories, key=lambda item: item[1]),
-    )
+    return sorted(files, key=lambda item: item[1]), sorted(directories, key=lambda item: item[1])
 
 
 def _metadata(path: Path) -> dict[str, int]:
     info = path.stat(follow_symlinks=False)
-    return {
-        "mode": stat.S_IMODE(info.st_mode) & 0o777,
-        "mtime_ns": info.st_mtime_ns,
-    }
+    return {"mode": stat.S_IMODE(info.st_mode) & 0o777, "mtime_ns": info.st_mtime_ns}
 
 
 def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
@@ -186,13 +187,10 @@ def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
     os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
 
 
-
 def _cleanup_staging(path: Path) -> None:
     if not path.exists():
         return
     if os.name == "posix":
-        # Restored directory modes may intentionally be read-only or 000.
-        # Re-open what we can; cleanup must not mask the original restore error.
         try:
             os.chmod(path, 0o700)
         except OSError:
@@ -218,8 +216,6 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     if not source.is_dir():
         raise BackupError(f"Каталог сервера не найден: {source}")
     output = output.expanduser()
-    # Resolve only after rejecting a symlink at the final output component.
-    # Otherwise resolve() would silently redirect the archive to the symlink target.
     if output.is_symlink():
         raise BackupError("Путь выходного архива не должен быть символической ссылкой.")
     output = output.resolve()
@@ -235,7 +231,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
 
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
-        "created_utc": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
+        "created_utc": _format_utc_timestamp(datetime.now(timezone.utc)),
         "source_directory_name": source.name,
         "root_metadata": _metadata(source),
         "file_count": len(files),
@@ -268,24 +264,23 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                     with archive.open(entry, "w") as archive_stream:
                         size, digest = _hash_stream(source_stream, archive_stream)
                     final_info = os.fstat(source_stream.fileno())
-                    stable_before = (opened_info.st_dev, opened_info.st_ino, opened_info.st_size, opened_info.st_mtime_ns, opened_info.st_ctime_ns)
-                    stable_after = (final_info.st_dev, final_info.st_ino, final_info.st_size, final_info.st_mtime_ns, final_info.st_ctime_ns)
+                    stable_before = (
+                        opened_info.st_dev, opened_info.st_ino, opened_info.st_size,
+                        opened_info.st_mtime_ns, opened_info.st_ctime_ns,
+                    )
+                    stable_after = (
+                        final_info.st_dev, final_info.st_ino, final_info.st_size,
+                        final_info.st_mtime_ns, final_info.st_ctime_ns,
+                    )
                     if stable_before != stable_after or size != opened_info.st_size:
                         raise BackupError(f"Исходный файл изменился во время резервного копирования: {relative}")
-                manifest["files"].append({
-                    "path": relative,
-                    "size": size,
-                    "sha256": digest,
-                    **metadata,
-                })
+                manifest["files"].append({"path": relative, "size": size, "sha256": digest, **metadata})
             archive.writestr(
                 MANIFEST_NAME,
                 json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             )
-        # Verify the completed temporary archive before making it visible.
         verify_archive(temp_path)
         os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
-        # Hard-link creation is exclusive: it will not overwrite a concurrent output.
         try:
             os.link(temp_path, output)
         except FileExistsError:
@@ -294,7 +289,6 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     except Exception:
         temp_path.unlink(missing_ok=True)
         raise
-
     return manifest
 
 
@@ -336,23 +330,12 @@ def _read_manifest(
             object_pairs_hook=_reject_duplicate_json_keys,
         )
     except (
-        UnicodeDecodeError,
-        json.JSONDecodeError,
-        OSError,
-        RuntimeError,
-        RecursionError,
-        zlib.error,
+        UnicodeDecodeError, json.JSONDecodeError, OSError, RuntimeError, RecursionError, zlib.error,
     ) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict):
         raise BackupError("Неподдерживаемая версия manifest.")
-    created_utc = manifest.get("created_utc")
-    if not isinstance(created_utc, str) or not created_utc.endswith("Z"):
-        raise BackupError("Поле created_utc должно быть в каноническом UTC-формате с суффиксом Z.")
-    try:
-        datetime.fromisoformat(created_utc[:-1] + "+00:00")
-    except (ValueError, OverflowError) as exc:
-        raise BackupError("Некорректное поле created_utc в manifest.") from exc
+    _parse_utc_timestamp(manifest.get("created_utc"))
     schema_version = manifest.get("schema_version")
     if (
         not isinstance(schema_version, int)
@@ -363,7 +346,6 @@ def _read_manifest(
     if schema_version == 2:
         _validate_metadata(manifest.get("root_metadata", {}), "<root>")
     else:
-        # Schema v1 archives predate explicit directory and metadata records.
         manifest.setdefault("directories", [])
         manifest.setdefault("directory_count", 0)
 
@@ -434,7 +416,6 @@ def _read_manifest(
         expected_files[key] = info
 
     if schema_version == 1:
-        # Legacy ZIPs stored files only; infer their parent directories.
         inferred_directories: set[str] = set()
         for key in expected_files:
             parent = PurePosixPath(key).parent
@@ -442,8 +423,6 @@ def _read_manifest(
                 inferred_directories.add(parent.as_posix())
                 parent = parent.parent
         expected_directories = {key: None for key in inferred_directories}
-        # A legacy file path cannot also be a parent directory of another file.
-        # Reject this during verification rather than letting restore fail halfway.
         conflicting_paths = set(expected_directories).intersection(expected_files)
         if conflicting_paths:
             conflict = sorted(conflicting_paths)[0]
@@ -464,11 +443,7 @@ def _read_manifest(
     return manifest, expected_files, expected_directories
 
 
-def _register_portable_path(
-    value: str,
-    portable_names: set[str],
-    portable_components: dict[str, str],
-) -> None:
+def _register_portable_path(value: str, portable_names: set[str], portable_components: dict[str, str]) -> None:
     """Reject case/Unicode-normalization collisions in paths and prefixes."""
     parts = value.split("/")
     for index in range(1, len(parts) + 1):
@@ -478,7 +453,6 @@ def _register_portable_path(
         if previous is not None and previous != prefix:
             raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
         portable_components[folded] = prefix
-
     portable_key = unicodedata.normalize("NFC", value).casefold()
     if portable_key in portable_names:
         raise BackupError(f"Путь конфликтует без учёта регистра: {value}")
@@ -514,18 +488,11 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
         descriptor = os.open(archive_path, flags)
     except OSError as exc:
         raise BackupError(f"Не удалось безопасно открыть архив: {exc}") from exc
-
     try:
         opened_info = os.fstat(descriptor)
         if not stat.S_ISREG(opened_info.st_mode):
             raise BackupError("Путь архива должен указывать на обычный файл.")
-        # Compare the path entry observed before open with the opened file.
-        # This also detects a symlink/file swap on platforms without O_NOFOLLOW,
-        # provided the filesystem exposes stable device/inode identifiers.
-        if (
-            path_info.st_dev != opened_info.st_dev
-            or path_info.st_ino != opened_info.st_ino
-        ):
+        if path_info.st_dev != opened_info.st_dev or path_info.st_ino != opened_info.st_ino:
             raise BackupError("Файл архива изменился во время открытия.")
         stream = os.fdopen(descriptor, "rb")
         descriptor = -1
@@ -544,9 +511,6 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
 
 def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
     try:
-        # Reading the manifest and every listed file to EOF validates their
-        # ZIP CRCs. Validate declared sizes before decompression to reject
-        # inconsistent or oversized members without expanding them first.
         manifest, expected, _ = _read_manifest(archive)
         manifest_items = {item["path"]: item for item in manifest["files"]}
         for relative, info in expected.items():
@@ -558,13 +522,7 @@ def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
             if digest != item["sha256"].lower():
                 raise BackupError(f"SHA-256 не совпадает: {relative}")
         return manifest
-    except (
-        zipfile.BadZipFile,
-        RuntimeError,
-        NotImplementedError,
-        EOFError,
-        zlib.error,
-    ) as exc:
+    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, zlib.error) as exc:
         raise BackupError(f"Не удалось проверить содержимое ZIP-архива: {exc}") from exc
 
 
@@ -586,14 +544,11 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     parent.mkdir(parents=True, exist_ok=True)
     staging: Path | None = None
     try:
-        # Verification and extraction share one open file descriptor. Replacing
-        # the archive path after validation cannot substitute different bytes.
         with _open_zip_archive(archive_path) as archive:
             manifest = _verify_open_archive(archive)
             _, expected_files, expected_directories = _read_manifest(archive)
             directory_items = {item["path"]: item for item in manifest["directories"]}
             file_items = {item["path"]: item for item in manifest["files"]}
-
             required_bytes = sum(item["size"] for item in file_items.values())
             free_bytes = shutil.disk_usage(parent).free
             safety_margin = min(64 * 1024 * 1024, max(1024 * 1024, required_bytes // 20))
@@ -603,45 +558,30 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
                 )
             staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
-
-            # Create all directories first, including empty directories.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 safe_path = _safe_relative_path(relative)
-                target = staging.joinpath(*safe_path.parts)
-                target.mkdir(parents=True, exist_ok=True)
-
+                staging.joinpath(*safe_path.parts).mkdir(parents=True, exist_ok=True)
             for relative, info in expected_files.items():
                 safe_path = _safe_relative_path(relative)
                 target = staging.joinpath(*safe_path.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 item = file_items[relative]
                 with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
-                    size, digest = _hash_stream(
-                        source_stream,
-                        target_stream,
-                        max_bytes=item["size"],
-                    )
+                    size, digest = _hash_stream(source_stream, target_stream, max_bytes=item["size"])
                 if size != item["size"] or digest != item["sha256"].lower():
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
                 if "mode" in item and "mtime_ns" in item:
                     _apply_metadata(target, item)
-
-            # Apply directory metadata last, deepest first, so child creation
-            # does not overwrite the restored directory modification times.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
                 item = directory_items.get(relative)
                 if item is not None:
-                    target = staging.joinpath(*_safe_relative_path(relative).parts)
-                    _apply_metadata(target, item)
+                    _apply_metadata(staging.joinpath(*_safe_relative_path(relative).parts), item)
             if "root_metadata" in manifest:
                 _apply_metadata(staging, manifest["root_metadata"])
-
         if staging is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
-        # Recheck immediately before publishing the restored directory.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
-        # Staging is on the same filesystem, so directory rename is atomic.
         os.rename(staging, destination)
     except Exception:
         if staging is not None:
@@ -659,7 +599,6 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     directory = directory.resolve(strict=True)
     if not directory.is_dir():
         raise BackupError("Путь резервных копий должен быть каталогом.")
-
     verified: list[tuple[datetime, Path]] = []
     skipped: list[str] = []
     for candidate in sorted(directory.iterdir(), key=lambda item: item.name):
@@ -670,20 +609,15 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
             continue
         try:
             manifest = verify_archive(candidate)
-            created = datetime.fromisoformat(manifest["created_utc"])
-            if created.tzinfo is None:
-                raise ValueError("created_utc must include timezone")
+            created = _parse_utc_timestamp(manifest["created_utc"])
             verified.append((created, candidate))
         except (BackupError, OSError, KeyError, TypeError, ValueError):
             skipped.append(candidate.name)
-
     verified.sort(key=lambda item: (item[0], item[1].name), reverse=True)
     obsolete = [path for _, path in verified[keep:]]
     removed: list[str] = []
     if apply:
         for candidate in obsolete:
-            # Verify again immediately before deletion; never delete an archive
-            # that has changed or become a symlink since the inventory pass.
             if candidate.is_symlink() or not candidate.is_file():
                 skipped.append(candidate.name)
                 continue
@@ -694,7 +628,6 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
                 continue
             candidate.unlink()
             removed.append(candidate.name)
-
     return {
         "verified_count": len(verified),
         "kept": [path.name for _, path in verified[:keep]],
@@ -708,20 +641,16 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Резервное копирование остановленного сервера THERIAN.")
     commands = parser.add_subparsers(dest="command", required=True)
-
     backup = commands.add_parser("backup", help="Создать offline backup.")
     backup.add_argument("--source", type=Path, required=True)
     backup.add_argument("--output", type=Path, required=True)
     backup.add_argument("--server-stopped", action="store_true", help="Подтвердить, что Paper полностью остановлен.")
     backup.add_argument("--exclude", action="append", default=[], metavar="GLOB", help="Дополнительный glob исключения (можно повторять).")
-
     verify = commands.add_parser("verify", help="Проверить ZIP, manifest и SHA-256.")
     verify.add_argument("--archive", type=Path, required=True)
-
     restore = commands.add_parser("restore", help="Восстановить архив в новый каталог.")
     restore.add_argument("--archive", type=Path, required=True)
     restore.add_argument("--destination", type=Path, required=True)
-
     prune = commands.add_parser("prune", help="Показать или удалить старые проверенные архивы.")
     prune.add_argument("--directory", type=Path, required=True)
     prune.add_argument("--keep", type=int, required=True, help="Сколько последних проверенных архивов сохранить.")
