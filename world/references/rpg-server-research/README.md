@@ -183,3 +183,5 @@
 - `50-hydrology-candidate-geometry-audit.md` — геометрия и граф связности семи hydrology candidates; см. `validate_hydrology_connectivity.py`.
 
 - `51-hydrology-region-endpoint-crosscheck.md` — принадлежность 14 концов гидрологических кандидатов природным и политическим регионам atlas v0.2.
+
+- `52-hydrology-land-boundary-audit.md` — проверка семи гидрологических кандидатов и atlas rivers относительно draft continent outline v0.3.
