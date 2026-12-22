@@ -6,7 +6,7 @@
 
 ## Текущее положение
 
-Срез GitHub 22.12.2026 содержит 100 веток и 78 открытых Pull Request. Все 78 PR находятся в Draft. Все ветки, возвращённые GitHub, имеют `protected: false`. Следовательно, ни один из этих PR не следует считать принятым.
+Срез GitHub 22.12.2026 содержит 103 ветки и 78 открытых Pull Request. Все 78 PR находятся в Draft. Все ветки, возвращённые GitHub, имеют `protected: false`. Следовательно, ни один из этих PR не следует считать принятым.
 
 Ветка `integration/repository-stabilization` создана отдельно от `main`, на базе `integration/settlement-planner` (commit `2620490038a6b901f6370f4d97f9955421fb6f30`). Выбор базы сохраняет существующие WorldGen, Core и settlement planner на время стабилизации. Это не означает, что содержимое базы уже прошло полную приёмку.
 
@@ -51,3 +51,8 @@
 Для первой интеграционной проверки выбран runtime placement implementation из PR #22; PR #16 не объединяется параллельно. Ветка стабилизации содержит портированную копию runtime service и command, parser принимает только canonical settlement schema v2. Canonical planner теперь включает road elevations, а TerrainCell adapter исключает деревья и clearance вокруг них из buildable area.
 
 Workflow связывает plan с точным terrain bundle SHA, проверяет SHA в логе Paper, размещает plan в мире `therian`, проверяет каждый schematic block и после shutdown сверяет progress checkpoint и сохранённые region files. Это ожидаемое доказательство; пока workflow не завершился успешно, нельзя заявлять, что runtime placement проверен.
+
+
+## Последнее расширение интеграции
+
+В `integration/repository-stabilization` портированы WorldGen integrity/pin changes (#77/#86/#88), road endpoint contract (#79), alternate plaza entrances (#84) и strict planner input validation (#87). Исходные ветки и PR не изменялись. Портирование подтверждено чтением содержимого GitHub и commit SHA; запуск unit tests/Paper ещё ожидает доступного Actions runner.
