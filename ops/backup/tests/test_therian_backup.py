@@ -22,6 +22,7 @@ from therian_backup import (
     verify_archive,
     _safe_relative_path,
     _validate_metadata,
+    _open_source_file,
 )
 
 
@@ -59,6 +60,27 @@ class TherianBackupTests(unittest.TestCase):
     def test_requires_explicit_stopped_confirmation(self):
         with self.assertRaises(BackupError):
             create_backup(self.source, self.archive, [], server_stopped=False)
+
+    def test_open_source_file_rejects_symlink(self):
+        target = self.source / "world" / "level.dat"
+        link = self.source / "world" / "level-link.dat"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(BackupError):
+            _open_source_file(link)
+
+    def test_backup_hashes_and_archives_the_same_open_file_stream(self):
+        target = self.source / "world" / "level.dat"
+        target.write_bytes(b"original-payload")
+        self.make_backup()
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertEqual(archive.read("world/level.dat"), b"original-payload")
+            manifest = json.loads(archive.read(MANIFEST_NAME))
+        entry = next(item for item in manifest["files"] if item["path"] == "world/level.dat")
+        self.assertEqual(entry["sha256"], hashlib.sha256(b"original-payload").hexdigest())
+        self.assertEqual(entry["size"], len(b"original-payload"))
 
     def test_backup_rejects_symlink_file_and_directory(self):
         file_link = self.source / "plugins" / "linked-config.yml"
