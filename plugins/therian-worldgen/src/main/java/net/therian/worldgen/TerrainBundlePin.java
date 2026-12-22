@@ -31,6 +31,8 @@ final class TerrainBundlePin {
             throw new IOException("World folder must be an existing regular directory");
         }
 
+        validateRegionDirectory(worldFolder);
+
         Path pin = worldFolder.resolve(FILE_NAME);
         String expected = HexFormat.of().formatHex(digest) + "\n";
         if (Files.exists(pin, LinkOption.NOFOLLOW_LINKS)) {
@@ -48,14 +50,19 @@ final class TerrainBundlePin {
         }
     }
 
+    private static void validateRegionDirectory(Path worldFolder) throws IOException {
+        Path regionDirectory = worldFolder.resolve("region");
+        if (Files.exists(regionDirectory, LinkOption.NOFOLLOW_LINKS)
+                && (Files.isSymbolicLink(regionDirectory)
+                || !Files.isDirectory(regionDirectory, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("World has an unsafe region storage path");
+        }
+    }
+
     private static void rejectUnpinnedExistingChunks(Path worldFolder) throws IOException {
         Path regionDirectory = worldFolder.resolve("region");
         if (!Files.exists(regionDirectory, LinkOption.NOFOLLOW_LINKS)) {
             return;
-        }
-        if (Files.isSymbolicLink(regionDirectory)
-                || !Files.isDirectory(regionDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Unpinned world has an unsafe region storage path");
         }
         try (var entries = Files.newDirectoryStream(regionDirectory)) {
             if (entries.iterator().hasNext()) {
