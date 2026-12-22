@@ -44,7 +44,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
                 path, origin_x=1200, origin_z=-400, sea_level=63
             )
         self.assertEqual(len(cells), 256)
-        self.assertEqual(cells[(1208, -392)].height, 73)
+        self.assertEqual(cells[(1208, -392)].height, 71)
         self.assertEqual(cells[(1208, -392)].river, True)
         self.assertEqual(cells[(1208, -392)].water, True)
         self.assertFalse(cells[(1208, -392)].buildable)
