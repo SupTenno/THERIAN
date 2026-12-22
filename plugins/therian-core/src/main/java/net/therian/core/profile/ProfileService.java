@@ -17,6 +17,8 @@ public final class ProfileService implements AutoCloseable {
     private final ProfileStorage storage;
     private final ExecutorService executor;
     private final Map<UUID, PlayerProfile> cache = new HashMap<>();
+    private final Object lifecycleLock = new Object();
+    private boolean backupBarrier;
 
     public ProfileService(ProfileStorage storage) {
         this.storage = storage;
@@ -28,7 +30,10 @@ public final class ProfileService implements AutoCloseable {
     }
 
     public CompletableFuture<PlayerProfile> load(UUID playerId, String playerName) {
-        return CompletableFuture.supplyAsync(() -> {
+        synchronized (lifecycleLock) {
+            if (backupBarrier) return CompletableFuture.failedFuture(
+                    new IllegalStateException("Profile storage is paused for a consistent backup snapshot"));
+            return CompletableFuture.supplyAsync(() -> {
             PlayerProfile profile = cache.get(playerId);
             if (profile == null) {
                 try {
@@ -47,11 +52,15 @@ public final class ProfileService implements AutoCloseable {
             }
             cache.put(playerId, profile);
             return profile;
-        }, executor);
+            }, executor);
+        }
     }
 
     public CompletableFuture<PlayerProfile> addExperience(UUID playerId, String playerName, long amount) {
-        return CompletableFuture.supplyAsync(() -> {
+        synchronized (lifecycleLock) {
+            if (backupBarrier) return CompletableFuture.failedFuture(
+                    new IllegalStateException("Profile storage is paused for a consistent backup snapshot"));
+            return CompletableFuture.supplyAsync(() -> {
             try {
                 PlayerProfile current = cache.get(playerId);
                 if (current == null) {
@@ -66,11 +75,68 @@ public final class ProfileService implements AutoCloseable {
             } catch (IOException | RuntimeException exception) {
                 throw new ProfileStorageException("Could not update profile " + playerId, exception);
             }
-        }, executor);
+            }, executor);
+        }
+    }
+
+    /**
+     * Stops accepting profile operations and flushes all cached profiles on the
+     * serialized storage executor. The returned token must be closed after the
+     * filesystem snapshot has been created.
+     */
+    public CompletableFuture<BackupBarrier> beginBackupBarrier() {
+        synchronized (lifecycleLock) {
+            if (backupBarrier) return CompletableFuture.failedFuture(
+                    new IllegalStateException("A profile backup barrier is already active"));
+            backupBarrier = true;
+            return CompletableFuture.supplyAsync(() -> {
+                try {
+                    for (PlayerProfile profile : cache.values()) {
+                        storage.save(profile);
+                    }
+                    return new BackupBarrier(this);
+                } catch (IOException | RuntimeException exception) {
+                    synchronized (lifecycleLock) {
+                        backupBarrier = false;
+                    }
+                    throw new ProfileStorageException("Could not flush profiles for backup", exception);
+                }
+            }, executor);
+        }
+    }
+
+    public boolean isBackupBarrierActive() {
+        synchronized (lifecycleLock) {
+            return backupBarrier;
+        }
+    }
+
+    private void releaseBackupBarrier() {
+        synchronized (lifecycleLock) {
+            backupBarrier = false;
+        }
+    }
+
+    public static final class BackupBarrier implements AutoCloseable {
+        private ProfileService owner;
+
+        private BackupBarrier(ProfileService owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public synchronized void close() {
+            if (owner == null) return;
+            owner.releaseBackupBarrier();
+            owner = null;
+        }
     }
 
     @Override
     public void close() {
+        synchronized (lifecycleLock) {
+            backupBarrier = false;
+        }
         executor.shutdown();
         try {
             if (!executor.awaitTermination(5, TimeUnit.SECONDS)) {
