@@ -125,7 +125,19 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
-        return data.seaLevel() + data.groundAt(x, z) + 1;
+        return baseHeightAt(data, x, z, heightMap);
+    }
+
+    static int baseHeightAt(WorldGenData data, int x, int z, org.bukkit.HeightMap heightMap) {
+        int groundY = data.seaLevel() + data.groundAt(x, z) - 1;
+        int flags = data.flagsAt(x, z);
+        return switch (heightMap) {
+            case OCEAN_FLOOR, OCEAN_FLOOR_WG -> groundY;
+            case WORLD_SURFACE, WORLD_SURFACE_WG, MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES ->
+                    (flags & WorldGenData.FLAG_WATER) != 0
+                            ? data.seaLevel() + data.waterAt(x, z)
+                            : groundY;
+        };
     }
 
     @Override

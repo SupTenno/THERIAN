@@ -1,6 +1,7 @@
 package net.therian.worldgen;
 
 import org.junit.jupiter.api.Test;
+import org.bukkit.HeightMap;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataOutputStream;
@@ -113,6 +114,17 @@ class WorldGenDataTest {
         assertFalse(data.inside(Integer.MIN_VALUE, 5));
         assertEquals(data.groundAt(Integer.MAX_VALUE - 15, 5),
                 data.groundAt(Integer.MIN_VALUE, 5));
+    }
+
+    @Test
+    void baseHeightHonorsHeightMapAndReturnsHighestBlockY() throws IOException {
+        WorldGenData data = WorldGenData.load(writeBundle(true, true));
+
+        assertEquals(52, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(63, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.WORLD_SURFACE_WG));
+        assertEquals(63, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.MOTION_BLOCKING));
+        assertEquals(82, TherianChunkGenerator.baseHeightAt(data, 5, 5, HeightMap.WORLD_SURFACE_WG));
+        assertEquals(82, TherianChunkGenerator.baseHeightAt(data, 5, 5, HeightMap.OCEAN_FLOOR_WG));
     }
 
     @Test
