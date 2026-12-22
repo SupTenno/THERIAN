@@ -11,6 +11,7 @@
 - [x] Реализованы offline backup, manifest schema v2, потоковые verify/restore, SHA-256 и ZIP CRC.
 - [x] Реализовано восстановление в новый staging-каталог с отказом от перезаписи существующего назначения.
 - [x] Добавлены проверки путей, symlink, специальных файлов, Windows-имён, case/Unicode collisions, malformed ZIP/manifest и несоответствия размера.
+- [x] Windows path validation additionally rejects control characters, `< > : " | ? *`, CONIN$/CONOUT$ and COM/LPT aliases with superscript digits; dedicated regression cases added.
 - [x] Добавлена совместимость с legacy manifest schema v1.
 - [x] Добавлены сохранение пустых каталогов, POSIX mode и mtime_ns.
 - [x] Добавлена ротация проверенных архивов: dry-run по умолчанию, явный `--apply`, минимум одна копия.
