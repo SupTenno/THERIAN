@@ -41,6 +41,7 @@ Runtime принимает schema_version 1 и проверяет:
 - безопасные namespaced-compatible building IDs и canonical paths;
 - наличие каждой схемы и ограничение её размера;
 - совпадение размеров schematic и footprint;
+- начало region каждой схемы строго в `(0, 0, 0)`, поскольку runtime центрирует её origin по footprint и использует высоту от нулевой отметки;
 - повороты 0/90/180/270 градусов;
 - пересечения footprint-ов и WorldBorder;
 - вертикальные границы мира;
