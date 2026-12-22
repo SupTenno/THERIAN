@@ -85,7 +85,10 @@ def _safe_relative_path(value: str) -> PurePosixPath:
 def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path, str]], list[tuple[Path, str]]]:
     files: list[tuple[Path, str]] = []
     directories: list[tuple[Path, str]] = []
-    for root, dirs, filenames in os.walk(source, topdown=True, followlinks=False):
+    def on_walk_error(error: OSError) -> None:
+        raise BackupError(f"Не удалось прочитать каталог при резервном копировании: {error}") from error
+
+    for root, dirs, filenames in os.walk(source, topdown=True, onerror=on_walk_error, followlinks=False):
         root_path = Path(root)
         kept_dirs: list[str] = []
         for name in sorted(dirs):
@@ -126,8 +129,8 @@ def _metadata(path: Path) -> dict[str, int]:
 
 def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
     if os.name == "posix":
-        os.chmod(path, metadata["mode"], follow_symlinks=False)
-    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]), follow_symlinks=False)
+        os.chmod(path, metadata["mode"])
+    os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
 
 
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
