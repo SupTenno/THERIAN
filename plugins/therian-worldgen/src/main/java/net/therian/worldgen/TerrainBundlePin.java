@@ -30,7 +30,7 @@ final class TerrainBundlePin {
     static Path resolveWorldFolder(Path worldContainer, String worldName) throws IOException {
         if (worldContainer == null || worldName == null || worldName.isBlank()
                 || worldName.equals(".") || worldName.equals("..")
-                || worldName.contains("/") || worldName.contains("\\\\")) {
+                || worldName.contains("/") || worldName.indexOf('\\') >= 0) {
             throw new IOException("Invalid WorldGen world name or container path");
         }
         Path relative;
