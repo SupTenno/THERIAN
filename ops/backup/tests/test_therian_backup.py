@@ -112,6 +112,33 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual((staging / "replacement.txt").read_text(encoding="utf-8"), "replacement")
 
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup is not available")
+    def test_cleanup_staging_preserves_regular_file_replaced_during_permission_reset(self):
+        import therian_backup
+
+        staging = self.root / "staging-replaced-by-file"
+        staging.mkdir()
+        moved = self.root / "staging-before-file-replacement"
+        original_helper = therian_backup._make_staging_tree_writable
+        replaced = False
+
+        def replace_staging_with_file(directory_fd):
+            nonlocal replaced
+            if not replaced:
+                replaced = True
+                staging.rename(moved)
+                staging.write_text("replacement data", encoding="utf-8")
+            return original_helper(directory_fd)
+
+        with patch(
+            "therian_backup._make_staging_tree_writable",
+            side_effect=replace_staging_with_file,
+        ):
+            self.assertFalse(_cleanup_staging(staging))
+
+        self.assertTrue(moved.is_dir())
+        self.assertEqual(staging.read_text(encoding="utf-8"), "replacement data")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup is not available")
     def test_cleanup_staging_unlinks_symlink_replaced_during_permission_reset(self):
         import therian_backup
 
