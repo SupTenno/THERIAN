@@ -15,8 +15,10 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.zip.GZIPInputStream;
 
 final class SchematicFiles {
+    static final long MAX_UNCOMPRESSED_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
 
     private SchematicFiles() {}
@@ -32,6 +34,27 @@ final class SchematicFiles {
             throw new IOException("file must be a regular file directly inside the schematic directory");
         }
         return canonicalFile;
+    }
+
+    static long validateGzipSize(File file, long maxUncompressedBytes) throws IOException {
+        if (maxUncompressedBytes <= 0) {
+            throw new IllegalArgumentException("maxUncompressedBytes must be positive");
+        }
+
+        try (InputStream compressed = open(file);
+             GZIPInputStream input = new GZIPInputStream(compressed)) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (read > maxUncompressedBytes - total) {
+                    throw new IOException("uncompressed schematic data exceeds "
+                            + maxUncompressedBytes + " bytes");
+                }
+                total += read;
+            }
+            return total;
+        }
     }
 
     static ClipboardFormat findFormat(File file) throws IOException {
