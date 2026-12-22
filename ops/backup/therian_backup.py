@@ -1049,6 +1049,43 @@ def _fsync_parent_directory(
                 pass
 
 
+def _verify_directory_entry_identity(
+    name: str, directory_fd: int, expected_identity: tuple[int, int], description: str
+) -> os.stat_result:
+    try:
+        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except OSError as exc:
+        raise BackupError(f"{description} недоступен в открытом каталоге: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected_identity
+    ):
+        raise BackupError(f"{description} был заменён в открытом каталоге.")
+    return info
+
+
+def _unlink_owned_temporary_archive_at(
+    name: str, directory_fd: int, expected_identity: tuple[int, int]
+) -> None:
+    try:
+        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить временный архив в открытом каталоге: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected_identity
+    ):
+        raise BackupError("Временная запись была заменена; посторонний объект оставлен без изменений.")
+    try:
+        os.unlink(name, dir_fd=directory_fd)
+    except OSError as exc:
+        raise BackupError(f"Не удалось удалить временный архив из открытого каталога: {exc}") from exc
+
+
 def _unlink_owned_temporary_archive(
     path: Path, expected_identity: tuple[int, int]
 ) -> None:
@@ -1188,11 +1225,40 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
     temp_path = Path(temp_name)
     temp_identity: tuple[int, int] | None = None
+    output_parent_fd = -1
     published = False
     publication_durable = os.name != "posix"
     try:
+        if os.name == "posix":
+            required_dir_fd_apis = (os.open, os.stat, os.link, os.unlink)
+            if (
+                not getattr(os, "O_DIRECTORY", 0)
+                or not getattr(os, "O_NOFOLLOW", 0)
+                or any(api not in os.supports_dir_fd for api in required_dir_fd_apis)
+            ):
+                raise BackupError(
+                    "POSIX-система не поддерживает descriptor-relative публикацию ZIP."
+                )
+            directory_flags = (
+                os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+                | getattr(os, "O_CLOEXEC", 0)
+            )
+            output_parent_fd = os.open(output.parent, directory_flags)
+            opened_parent_info = os.fstat(output_parent_fd)
+            if (
+                _is_link_or_reparse_point(opened_parent_info)
+                or not stat.S_ISDIR(opened_parent_info.st_mode)
+                or (opened_parent_info.st_dev, opened_parent_info.st_ino) != output_parent_identity
+            ):
+                raise BackupError(
+                    "Каталог публикации был заменён до открытия безопасного дескриптора."
+                )
         temp_info = os.fstat(fd)
         temp_identity = _require_path_identity(temp_info, "временный ZIP-архив")
+        if output_parent_fd >= 0:
+            _verify_directory_entry_identity(
+                temp_path.name, output_parent_fd, temp_identity, "Временный ZIP-архив"
+            )
         temp_stream = os.fdopen(fd, "w+b")
         fd = -1
         try:
@@ -1258,8 +1324,13 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         # Verify the same temporary file that mkstemp created. A path swap
         # during verification must never be accepted for publication.
         _verify_temporary_archive_identity(temp_path, temp_identity)
-        verify_archive(temp_path)
-        _verify_temporary_archive_identity(temp_path, temp_identity)
+        verify_archive(temp_path, directory_fd=output_parent_fd if output_parent_fd >= 0 else None)
+        if output_parent_fd >= 0:
+            _verify_directory_entry_identity(
+                temp_path.name, output_parent_fd, temp_identity, "Временный ZIP-архив"
+            )
+        else:
+            _verify_temporary_archive_identity(temp_path, temp_identity)
         verify_source_directories()
         try:
             current_source_info = source.lstat()
@@ -1276,12 +1347,22 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         # chmod through the pathname, which could now refer to a replacement.
         # Hard-link publication is exclusive and will not overwrite a concurrent output.
         try:
-            os.link(temp_path, output)
+            if output_parent_fd >= 0:
+                os.link(
+                    temp_path.name, output.name,
+                    src_dir_fd=output_parent_fd, dst_dir_fd=output_parent_fd,
+                    follow_symlinks=False,
+                )
+            else:
+                os.link(temp_path, output)
         except FileExistsError:
             raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
         published = True
         try:
-            output_info = output.lstat()
+            output_info = (
+                os.stat(output.name, dir_fd=output_parent_fd, follow_symlinks=False)
+                if output_parent_fd >= 0 else output.lstat()
+            )
         except OSError as exc:
             raise BackupError(
                 f"Конечный путь архива опубликован, но его identity не удалось проверить: "
@@ -1301,7 +1382,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             _fsync_parent_directory(output.parent, output_parent_identity)
         publication_durable = True
         try:
-            _unlink_owned_temporary_archive(temp_path, temp_identity)
+            if output_parent_fd >= 0:
+                _unlink_owned_temporary_archive_at(
+                    temp_path.name, output_parent_fd, temp_identity
+                )
+            else:
+                _unlink_owned_temporary_archive(temp_path, temp_identity)
         except (BackupError, OSError) as exc:
             raise BackupError(
                 f"Резервная копия создана и проверена: {output}. "
@@ -1324,7 +1410,10 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         # The hard link may already have published the final archive even if a
         # signal arrived before the in-memory published flag was updated.
         try:
-            output_info = output.lstat()
+            output_info = (
+                os.stat(output.name, dir_fd=output_parent_fd, follow_symlinks=False)
+                if output_parent_fd >= 0 else output.lstat()
+            )
         except OSError:
             output_info = None
         if (
@@ -1341,7 +1430,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 ) from original_error
             cleanup_error = None
             try:
-                _unlink_owned_temporary_archive(temp_path, temp_identity)
+                if output_parent_fd >= 0:
+                    _unlink_owned_temporary_archive_at(
+                        temp_path.name, output_parent_fd, temp_identity
+                    )
+                else:
+                    _unlink_owned_temporary_archive(temp_path, temp_identity)
             except (BackupError, OSError) as exc:
                 cleanup_error = exc
             if cleanup_error is not None:
@@ -1356,7 +1450,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             ) from original_error
         if not published:
             try:
-                _unlink_owned_temporary_archive(temp_path, temp_identity)
+                if output_parent_fd >= 0:
+                    _unlink_owned_temporary_archive_at(
+                        temp_path.name, output_parent_fd, temp_identity
+                    )
+                else:
+                    _unlink_owned_temporary_archive(temp_path, temp_identity)
             except (BackupError, OSError) as cleanup_error:
                 raise BackupError(
                     f"Резервная копия не опубликована; временный архив не удалось удалить: "
@@ -1368,6 +1467,17 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                     f"{temp_path}. Исходная ошибка: {original_error}"
                 ) from original_error
         raise
+    finally:
+        if output_parent_fd >= 0:
+            closing_parent_fd = output_parent_fd
+            output_parent_fd = -1
+            try:
+                os.close(closing_parent_fd)
+            except OSError as close_error:
+                if sys.exc_info()[0] is None:
+                    raise BackupError(
+                        f"Не удалось закрыть дескриптор каталога публикации: {close_error}"
+                    ) from close_error
     return manifest
 
 
