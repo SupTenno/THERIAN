@@ -71,7 +71,7 @@ class TradeWaterCrossingTests(unittest.TestCase):
         dependency=report["shared_bridge_dependencies"][0]
         self.assertEqual("BRIDGE-A", dependency["bridge_id"])
         self.assertEqual(["ROUTE-A","ROUTE-B"], dependency["route_ids"])
-        self.assertTrue(dependency["is_confirmed"])
+        self.assertTrue(dependency["bridge_status_confirmed"])
 
     def test_bridge_used_by_one_route_is_not_shared(self):
         atlas={"type":"FeatureCollection","features":[
@@ -82,7 +82,7 @@ class TradeWaterCrossingTests(unittest.TestCase):
         report=audit_trade_water_crossings(atlas,1)
         self.assertEqual(0, report["summary"]["shared_bridge_count"])
         self.assertEqual(["ROUTE-A"], report["bridge_dependencies"][0]["route_ids"])
-        self.assertFalse(report["bridge_dependencies"][0]["is_confirmed"])
+        self.assertFalse(report["bridge_dependencies"][0]["bridge_status_confirmed"])
 
     def test_invalid_atlas_fails_clearly(self):
         with self.assertRaises(ValueError):
