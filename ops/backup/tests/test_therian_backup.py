@@ -85,6 +85,30 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             self.make_backup()
 
+    def test_restores_legacy_schema_v1_archive(self):
+        payload = b"legacy-world-state"
+        manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{
+                "path": "world/region/level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }],
+        }
+        archive = self.root / "legacy-v1.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("world/region/level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+
+        verified = verify_archive(archive)
+        self.assertEqual(verified["schema_version"], 1)
+        target = self.root / "legacy-restored"
+        restore_backup(archive, target)
+        self.assertEqual((target / "world" / "region" / "level.dat").read_bytes(), payload)
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
