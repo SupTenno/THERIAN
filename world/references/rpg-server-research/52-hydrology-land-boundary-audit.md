@@ -35,6 +35,8 @@ The CAND-05/CAND-06 endpoint junction at (981,589) lies just beyond the outline 
 
 Two of four existing river features also extend beyond the draft outline. This is a consistency issue to resolve before shoreline/hydrology approval, not a reason to edit the lines automatically.
 
+Всего добавлено 8 тестовых методов: 6 синтетических и 2 интеграционных (гидрологические кандидаты и реки атласа).
+
 ## Interpretation and limits
 
 1. The boundary crossings show where a draft river line leaves the draft polygon. They do not prove a river mouth, because the land outline is not approved and flow direction is unknown.
