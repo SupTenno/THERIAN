@@ -128,6 +128,9 @@ jobs:
           qa = plan["qa"]
           assert plan["schema_version"] == 2
           assert all(len(item["road_connection"]) == len(item["road_elevations"]) for item in plan["placements"])
+          assert all(not item["bridge_cells"] for item in plan["placements"]), "unsupported bridge route was exported"
+          assert all(item["terrain"]["min_height"] == item["terrain"]["max_height"] == item["y"]
+                     for item in plan["placements"]), "non-flat building foundation was exported"
           assert qa["requested"] == 8
           assert 0 < qa["placed"] <= qa["requested"], "settlement planner produced no buildable structures"
           assert qa["all_footprints_inside_terrain"] is True
