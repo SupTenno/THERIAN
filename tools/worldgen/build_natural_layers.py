@@ -108,6 +108,8 @@ def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarra
 def normalize_region_weights(weights: np.ndarray, nearest_ids: np.ndarray,
                            land: np.ndarray) -> np.ndarray:
     """Normalize regional weights and fill distant land with its nearest region."""
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
     if weights.ndim != 3 or weights.shape[1:] != land.shape:
         raise ValueError("Region weights must have shape (regions, height, width)")
     if nearest_ids.shape != land.shape:
@@ -137,6 +139,8 @@ def normalize_region_weights(weights: np.ndarray, nearest_ids: np.ndarray,
 def blend_region_ids(weights: np.ndarray, land: np.ndarray,
                      seed: int = 20261212, noise_sigma: float = 12.0) -> np.ndarray:
     """Dither weighted region borders with a deterministic, spatially smooth field."""
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
     if weights.ndim != 3 or weights.shape[1:] != land.shape:
         raise ValueError("Region weights must have shape (regions, height, width)")
     if not np.isfinite(weights).all() or np.any(weights < 0):
@@ -168,6 +172,8 @@ def region_map(atlas: dict, land: np.ndarray, feather_sigma: float = 18.0,
                transition_noise_sigma: float = 12.0):
     if land.ndim != 2 or not land.size:
         raise ValueError("Land mask must be a non-empty two-dimensional raster")
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
     if not np.isfinite(feather_sigma) or feather_sigma <= 0:
         raise ValueError("Region feather sigma must be finite and positive")
     masks=[]
