@@ -126,6 +126,80 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void recoversWhenPreviousStartupLeftAnUnpublishedTemporaryPin() throws Exception {
+        Path abandoned = directory.resolve(".therian-worldgen-pin-interrupted.tmp");
+        Files.writeString(abandoned, "partial pin");
+
+        byte[] digest = digest("bundle-after-interruption");
+        TerrainBundlePin.verifyOrCreate(directory, digest);
+        TerrainBundlePin.verifyOrCreate(directory, digest);
+
+        Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+        assertEquals(java.util.HexFormat.of().formatHex(digest) + "\n",
+                Files.readString(pin, StandardCharsets.US_ASCII));
+        assertTrue(Files.exists(abandoned));
+    }
+
+    @Test
+    void acceptsPublishedPinWhenCrashLeftItsTemporaryHardLinkName() throws Exception {
+        byte[] digest = digest("bundle-published-before-crash");
+        Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+        Path temporary = directory.resolve(".therian-worldgen-pin-published.tmp");
+        String contents = java.util.HexFormat.of().formatHex(digest) + "\n";
+        Files.writeString(temporary, contents, StandardCharsets.US_ASCII);
+        Files.createLink(pin, temporary);
+
+        TerrainBundlePin.verifyOrCreate(directory, digest);
+        assertEquals(contents, Files.readString(pin, StandardCharsets.US_ASCII));
+        assertTrue(Files.exists(temporary));
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(directory, digest("different-bundle")));
+    }
+
+    @Test
+    void rejectsLegacyWorldWithExistingEntityOrPoiStorage() throws Exception {
+        for (String directoryName : List.of("entities", "poi")) {
+            Path world = Files.createDirectory(directory.resolve(directoryName + "-world"));
+            Path storage = Files.createDirectory(world.resolve(directoryName));
+            Files.writeString(storage.resolve("r.0.0.mca"), "existing data");
+
+            assertThrows(IOException.class,
+                    () -> TerrainBundlePin.verifyOrCreate(world, digest("bundle-v1")));
+            assertFalse(Files.exists(world.resolve("therian-worldgen.bundle.sha256")));
+        }
+    }
+
+    @Test
+    void rejectsNonDirectoryEntityOrPoiPathEvenWhenWorldIsPinned() throws Exception {
+        for (String directoryName : List.of("entities", "poi")) {
+            Path world = Files.createDirectory(directory.resolve(directoryName + "-world"));
+            TerrainBundlePin.verifyOrCreate(world, digest("bundle-v1"));
+            Files.writeString(world.resolve(directoryName), "not a directory");
+
+            assertThrows(IOException.class,
+                    () -> TerrainBundlePin.verifyOrCreate(world, digest("bundle-v1")));
+        }
+    }
+
+    @Test
+    void rejectsSymlinkEntityOrPoiPathEvenWhenWorldIsPinned() throws Exception {
+        Path outside = Files.createDirectory(directory.resolve("outside"));
+        for (String directoryName : List.of("entities", "poi")) {
+            Path world = Files.createDirectory(directory.resolve(directoryName + "-world"));
+            TerrainBundlePin.verifyOrCreate(world, digest("bundle-v1"));
+            try {
+                Files.createSymbolicLink(world.resolve(directoryName), outside);
+            } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+                org.junit.jupiter.api.Assumptions.abort(
+                        "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+            }
+
+            assertThrows(IOException.class,
+                    () -> TerrainBundlePin.verifyOrCreate(world, digest("bundle-v1")));
+        }
+    }
+
+    @Test
     void rejectsChangedBundleForAnExistingWorld() throws Exception {
         TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
 
