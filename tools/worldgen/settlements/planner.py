@@ -6,6 +6,7 @@ Outputs deterministic coordinates and road paths only. It does not place blocks.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -261,6 +262,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True, help="JSON containing site and terrain NPZ window")
     parser.add_argument("--layers", type=Path, required=True, help="canonical natural-layer NPZ")
+    parser.add_argument("--terrain-bundle", type=Path, required=True, help="exact THERIAN1 bundle loaded by Paper runtime")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--origin-x", type=int, default=0)
     parser.add_argument("--origin-z", type=int, default=0)
@@ -278,6 +280,11 @@ def main():
         origin_z=args.origin_z, sea_level=args.sea_level,
     )
     result = plan_settlement(site, terrain)
+    result["terrain_source"] = {
+        "layers_sha256": hashlib.sha256(args.layers.read_bytes()).hexdigest(),
+        "bundle_sha256": hashlib.sha256(args.terrain_bundle.read_bytes()).hexdigest(),
+        "bundle_file": args.terrain_bundle.name,
+    }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Planned {result['qa']['placed']}/{result['qa']['requested']} buildings")
