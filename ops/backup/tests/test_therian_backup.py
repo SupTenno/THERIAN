@@ -822,6 +822,9 @@ class TherianBackupTests(unittest.TestCase):
         invalid_values = (
             "not-a-timestamp",
             "2026-12-22T00:00:00",
+            "2026-12-22 00:00:00Z",
+            "2026-12-22T00:00Z",
+            "2026-12-22T00:00:00z",
             "2026-12-22T03:00:00+03:00",
             123,
             None,
