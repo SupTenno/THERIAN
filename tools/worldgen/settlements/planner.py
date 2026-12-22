@@ -146,15 +146,30 @@ def _route_matches_contract(
     bridge_cells = getattr(route, "bridge_cells", ())
     if not isinstance(bridge_cells, (tuple, list)):
         return False
-    if not rules.allow_bridges and bridge_cells:
-        return False
+    normalized_bridges = []
     for point in bridge_cells:
         if not isinstance(point, (tuple, list)) or len(point) != 2:
             return False
         if type(point[0]) is not int or type(point[1]) is not int:
             return False
-        if (point[0], point[1]) not in normalized:
+        cell = (point[0], point[1])
+        if cell not in normalized:
             return False
+        normalized_bridges.append(cell)
+    if len(normalized_bridges) != len(set(normalized_bridges)):
+        return False
+
+    wet_cells = {
+        cell for cell in normalized
+        if terrain[cell].water or terrain[cell].river
+    }
+    # Bridge markers must describe every wet route cell and no dry cell.
+    # Otherwise a malformed router could hide a water crossing by omitting
+    # bridge metadata, and the planner would export an unsupported land road.
+    if set(normalized_bridges) != wet_cells:
+        return False
+    if not rules.allow_bridges and wet_cells:
+        return False
     return True
 
 
