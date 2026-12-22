@@ -181,3 +181,7 @@ surroundings in Minecraft before promoting the result.
 При первом создании pin плагин теперь проверяет папку `region`. Если pin отсутствует, а в ней уже есть файлы регионов, загрузка отклоняется: это может быть мир, ранее созданный другой версией terrain bundle. Пустая папка `region` допускается для нового мира. Символическая ссылка или объект неправильного типа на месте каталога регионов также отклоняются. Это предотвращает молчаливое продолжение старого мира с новой картой; автоматическая миграция старых миров не выполняется.
 
 Добавлены тесты для нового мира с пустым каталогом регионов, старого мира с существующим region-файлом и небезопасного symlink-каталога.
+New world pins are written to a temporary file in the world folder, flushed
+through the file channel, and moved into place only after the complete digest
+has been written. A competing initializer cannot replace an existing pin with
+a different digest; leftover temporary files are cleaned up on normal failure.
