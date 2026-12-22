@@ -102,6 +102,34 @@ class TerrainBundleTests(unittest.TestCase):
                 expected_digest,
             )
 
+    def test_rejects_biome_code_before_uint8_narrowing(self):
+        layers = sample_layers()
+        layers["biome_code"] = layers["biome_code"].astype(np.uint16)
+        layers["biome_code"][5, 5] = 256
+        with self.assertRaisesRegex(ValueError, "Unknown biome code"):
+            build_cells(layers)
+
+    def test_rejects_tree_species_before_uint8_narrowing(self):
+        layers = sample_layers()
+        layers["tree_species"] = layers["tree_species"].astype(np.uint16)
+        layers["tree_species"][20, 20] = 256
+        with self.assertRaisesRegex(ValueError, "Unknown tree species"):
+            build_cells(layers)
+
+    def test_rejects_negative_flow_accumulation_before_uint32_narrowing(self):
+        layers = sample_layers()
+        layers["flow_accumulation"] = layers["flow_accumulation"].astype(np.int64)
+        layers["flow_accumulation"][16, 4] = -1
+        with self.assertRaisesRegex(ValueError, "Flow accumulation cannot be represented"):
+            build_cells(layers)
+
+    def test_rejects_flow_accumulation_above_uint32_before_narrowing(self):
+        layers = sample_layers()
+        layers["flow_accumulation"] = layers["flow_accumulation"].astype(np.uint64)
+        layers["flow_accumulation"][16, 4] = np.iinfo(np.uint32).max + 1
+        with self.assertRaisesRegex(ValueError, "Flow accumulation cannot be represented"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_water_outside_land_masks(self):
         layers = sample_layers()
         layers["river_mask"][0, 3] = True
