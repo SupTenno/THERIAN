@@ -94,7 +94,7 @@ class SettlementRoadContractTest {
                         )));
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateRoute(
-                        9, 20, 11, 0, 0,
+                        9, 20, 11, 0, 0, 48,
                         List.of(
                                 new SettlementRoadContract.Point(9, 14),
                                 new SettlementRoadContract.Point(9, 13),
