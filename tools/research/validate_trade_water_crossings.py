@@ -145,13 +145,13 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
                     eligible.append((bridge_distance, bridge))
                 nearest = min(eligible, key=lambda pair: (pair[0], str(pair[1]["id"]))) if eligible else (None, None)
                 matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
-                entry = {"route_id":route["id"],"river_id":river["id"],"intersection":[round(point[0],3),round(point[1],3)],"bridge_id":matched["id"] if matched else None,"route_status":route["status"],"river_status":river["status"]}
+                entry = {"route_id":route["id"],"river_id":river["id"],"intersection":[round(point[0],3),round(point[1],3)],"bridge_id":matched["id"] if matched else None,"bridge_geometry_type":matched["geometry"].get("type") if matched else None,"route_status":route["status"],"river_status":river["status"]}
                 if not matched and mismatched_refs:
                     entry["nearby_bridge_ref_mismatches"] = sorted(set(mismatched_refs))
                 report["crossings"].append(entry)
                 if not matched:
                     report["summary"]["unbridged"] += 1
-                    report["warnings"].append(f"{route['id']} crosses {river['id']} near ({point[0]:.2f}, {point[1]:.2f}) without a bridge point within tolerance {bridge_tolerance} and matching route/river references")
+                    report["warnings"].append(f"{route['id']} crosses {river['id']} near ({point[0]:.2f}, {point[1]:.2f}) without a bridge geometry within tolerance {bridge_tolerance} and matching route/river references")
                     if mismatched_refs:
                         report["warnings"].append(f"nearby bridge markers have mismatched route_id/river_id references: {', '.join(sorted(set(mismatched_refs)))}")
                 elif matched.get("status") not in {"approved","implemented"}:
@@ -193,6 +193,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
         dependency = usage.setdefault(bridge_id, {
             "bridge_id": bridge_id,
             "bridge_status": bridge_index[bridge_id].get("status"),
+            "bridge_geometry_type": bridge_index[bridge_id].get("geometry", {}).get("type"),
             "route_ids": set(),
             "river_ids": set(),
             "crossing_count": 0,
