@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Deterministic settlement layout planner. Outputs placement plans, not live block edits."""
+from __future__ import annotations
+import argparse, json, math, random
+from pathlib import Path
+
+ARCHETYPES = {
+ "hamlet": ["house_rural_small_a","house_rural_small_b","farmstead_outbuilding_a","granary_village_a"],
+ "village": ["house_rural_small_a","house_rural_small_b","house_rural_small_c","tavern_village_a","blacksmith_town_a","chapel_village_a","watermill_riverside_a","granary_village_a"],
+ "town": ["house_town_medium_a","tavern_village_b","blacksmith_town_a","townhall_regional_a","chapel_village_a","watermill_riverside_a"],
+ "fort": ["house_rural_small_c","blacksmith_town_a","watchtower_border_a","castle_regional_keep_a","granary_village_a"],
+}
+FOOTPRINTS = {
+ "house_rural_small_a":(9,11),"house_rural_small_b":(9,13),"house_rural_small_c":(11,11),
+ "house_town_medium_a":(11,13),"tavern_village_a":(13,15),"tavern_village_b":(15,15),
+ "blacksmith_town_a":(11,13),"watermill_riverside_a":(13,15),"granary_village_a":(9,11),
+ "farmstead_outbuilding_a":(9,13),"chapel_village_a":(11,15),"townhall_regional_a":(15,17),
+ "watchtower_border_a":(7,7),"mage_tower_academy_a":(9,9),"castle_regional_keep_a":(17,19),
+}
+
+def intersects(a,b,margin=2):
+    return not (a["x"]+a["width"]//2+margin < b["x"]-b["width"]//2 or
+      b["x"]+b["width"]//2+margin < a["x"]-a["width"]//2 or
+      a["z"]+a["length"]//2+margin < b["z"]-b["length"]//2 or
+      b["z"]+b["length"]//2+margin < a["z"]-a["length"]//2)
+
+def nearest_sample(samples,x,z):
+    return min(samples,key=lambda p:(p["x"]-x)**2+(p["z"]-z)**2)
+
+def route_to_square(x,z,cx,cz):
+    path=[]; px,pz=x,z
+    while px!=cx:
+        px += 1 if cx>px else -1; path.append([px,pz])
+    while pz!=cz:
+        pz += 1 if cz>pz else -1; path.append([px,pz])
+    return path
+
+def plan(site):
+    kind=site["type"]; cx=site["center"]["x"]; cz=site["center"]["z"]
+    samples=site["terrain_samples"]; rng=random.Random(site.get("seed",0))
+    ids=list(ARCHETYPES[kind]); rng.shuffle(ids)
+    count=site.get("building_count",len(ids))
+    radius=site.get("radius",42)
+    # Deterministic concentric candidate anchors; central square remains clear.
+    candidates=[]
+    for ring in (18,28,38,48,58):
+        for dx,dz in ((ring,0),(-ring,0),(0,ring),(0,-ring),
+                      (ring,ring),(-ring,ring),(ring,-ring),(-ring,-ring)):
+            candidates.append((cx+dx,cz+dz))
+    rng.shuffle(candidates)
+    placements=[]; rejected=[]
+    for idx,building in enumerate((ids*math.ceil(count/max(1,len(ids))))[:count]):
+        w,l=FOOTPRINTS[building]; chosen=None
+        for x,z in candidates:
+            if math.hypot(x-cx,z-cz)>radius: continue
+            sample=nearest_sample(samples,x,z)
+            if sample.get("slope",999)>site.get("max_slope",0.12):
+                rejected.append({"building":building,"x":x,"z":z,"reason":"slope"}); continue
+            if sample.get("water_distance",999)<site.get("min_water_clearance",5) and building not in ("watermill_riverside_a",):
+                rejected.append({"building":building,"x":x,"z":z,"reason":"water_clearance"}); continue
+            candidate={"id":f"{building}_{idx+1:02d}","building_id":building,"x":x,"z":z,
+                       "y":round(sample["height"]),"width":w,"length":l,"rotation":0,
+                       "biome":sample.get("biome","unknown")}
+            if any(intersects(candidate,other) for other in placements):
+                rejected.append({"building":building,"x":x,"z":z,"reason":"overlap"}); continue
+            chosen=candidate; break
+        if chosen:
+            chosen["road_connection"]=route_to_square(chosen["x"],chosen["z"],cx,cz)
+            placements.append(chosen)
+    return {"schema_version":1,"site_id":site["id"],"type":kind,"center":{"x":cx,"z":cz},
+      "public_square":{"x":cx,"z":cz,"clear_radius":9},
+      "placements":placements,"rejected_candidates":rejected,
+      "roads":{"method":"deterministic_manhattan_paths_to_public_square","connections":len(placements)},
+      "qa":{"requested":count,"placed":len(placements),"all_non_overlapping":not any(
+       intersects(a,b,margin=2) for i,a in enumerate(placements) for b in placements[i+1:]),
+       "terrain_samples_used":len(samples),"needs_world_runtime_validation":True}}
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--input",type=Path,required=True)
+    ap.add_argument("--output",type=Path,required=True)
+    a=ap.parse_args(); source=json.loads(a.input.read_text(encoding="utf-8"))
+    plans=[plan(site) for site in source["sites"]]
+    a.output.parent.mkdir(parents=True,exist_ok=True)
+    a.output.write_text(json.dumps({"generator":"tools/worldgen/structures/plan_settlement.py",
+      "plans":plans},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    print(f"Planned {sum(len(p['placements']) for p in plans)} buildings across {len(plans)} settlements")
+
+if __name__=="__main__": main()
