@@ -116,9 +116,10 @@ public final class WeaponMasteryListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        flushPlayer(id, event.getPlayer().getName());
+        boolean flushQueued = flushPlayer(id, event.getPlayer().getName());
         sessions.remove(id);
         mastery.remove(id);
+        if (!flushQueued) playerNames.remove(id);
         String prefix = id + ":";
         lastGain.keySet().removeIf(key -> key.startsWith(prefix));
     }
@@ -136,9 +137,9 @@ public final class WeaponMasteryListener implements Listener {
         }
     }
 
-    private void flushPlayer(UUID id, String playerName) {
+    private boolean flushPlayer(UUID id, String playerName) {
         Map<String, Integer> batch = pendingGains.remove(id);
-        if (batch == null || batch.isEmpty()) return;
+        if (batch == null || batch.isEmpty()) return false;
         long session = sessions.getOrDefault(id, -1L);
 
         profiles.addWeaponMastery(id, playerName, batch).whenComplete((updated, error) -> {
@@ -161,6 +162,7 @@ public final class WeaponMasteryListener implements Listener {
                 }
             });
         });
+        return true;
     }
 
     private static Map<String, Integer> mergePending(
