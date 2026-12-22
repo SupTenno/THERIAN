@@ -162,7 +162,14 @@ def _open_source_file(
         return stream, opened_info
     finally:
         if descriptor >= 0:
-            os.close(descriptor)
+            closing_descriptor = descriptor
+            descriptor = -1
+            close_error = _close_descriptors_once((closing_descriptor,))
+            if close_error is not None and sys.exc_info()[0] is None:
+                raise BackupError(
+                    f"Не удалось закрыть дескриптор исходного файла {path.name}: "
+                    f"{close_error}"
+                ) from close_error
 
 
 def _close_descriptors_once(descriptors: tuple[int, ...]) -> OSError | None:
@@ -1859,7 +1866,13 @@ def _open_zip_archive(
         raise
     finally:
         if descriptor >= 0:
-            os.close(descriptor)
+            closing_descriptor = descriptor
+            descriptor = -1
+            close_error = _close_descriptors_once((closing_descriptor,))
+            if close_error is not None and sys.exc_info()[0] is None:
+                raise BackupError(
+                    f"Не удалось закрыть дескриптор ZIP-архива: {close_error}"
+                ) from close_error
 
 def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
     try:
