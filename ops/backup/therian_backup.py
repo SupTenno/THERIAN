@@ -1220,36 +1220,114 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
             staging_identity = (staging_info.st_dev, staging_info.st_ino)
             # Recheck the owned root and every existing parent component before path operations.
+            descriptor_staging_io = _supports_staging_directory_descriptors()
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 _verify_staging_path(staging, staging_identity, relative)
                 safe_path = _safe_relative_path(relative)
                 directory = staging.joinpath(*safe_path.parts)
-                directory.mkdir(parents=True, exist_ok=True)
+                if descriptor_staging_io:
+                    directory_fd = _open_staging_directory_fd(
+                        staging, staging_identity, relative, create_missing=True
+                    )
+                    os.close(directory_fd)
+                else:
+                    directory.mkdir(parents=True, exist_ok=True)
                 _verify_staging_path(staging, staging_identity, relative, leaf_type="directory")
             for relative, info in expected_files.items():
                 _verify_staging_path(staging, staging_identity, relative)
                 safe_path = _safe_relative_path(relative)
                 target = staging.joinpath(*safe_path.parts)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                _verify_staging_path(staging, staging_identity, relative)
                 item = file_items[relative]
-                with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
-                    size, digest = _hash_stream(source_stream, target_stream, max_bytes=item["size"])
+                if descriptor_staging_io:
+                    parent_relative = PurePosixPath(relative).parent.as_posix()
+                    if parent_relative == ".":
+                        parent_relative = ""
+                    parent_fd = _open_staging_directory_fd(
+                        staging, staging_identity, parent_relative, create_missing=True
+                    )
+                    file_fd = -1
+                    try:
+                        create_flags = (
+                            os.O_WRONLY
+                            | os.O_CREAT
+                            | os.O_EXCL
+                            | getattr(os, "O_BINARY", 0)
+                            | getattr(os, "O_NOFOLLOW", 0)
+                        )
+                        file_fd = os.open(
+                            safe_path.name, create_flags, 0o600, dir_fd=parent_fd
+                        )
+                        opened_file_info = os.fstat(file_fd)
+                        if _is_link_or_reparse_point(opened_file_info) or not stat.S_ISREG(opened_file_info.st_mode):
+                            raise BackupError(f"Файл staging имеет неподдерживаемый тип: {relative}")
+                        with archive.open(info, "r") as source_stream:
+                            duplicate_fd = os.dup(file_fd)
+                            try:
+                                target_stream = os.fdopen(duplicate_fd, "wb")
+                            except BaseException:
+                                os.close(duplicate_fd)
+                                raise
+                            with target_stream:
+                                size, digest = _hash_stream(
+                                    source_stream, target_stream, max_bytes=item["size"]
+                                )
+                        if "mode" in item and "mtime_ns" in item:
+                            _apply_metadata(target, item, descriptor=file_fd)
+                        current_file_info = os.stat(
+                            safe_path.name, dir_fd=parent_fd, follow_symlinks=False
+                        )
+                        final_file_info = os.fstat(file_fd)
+                        expected_file_identity = (opened_file_info.st_dev, opened_file_info.st_ino)
+                        if (
+                            _is_link_or_reparse_point(current_file_info)
+                            or not stat.S_ISREG(current_file_info.st_mode)
+                            or (current_file_info.st_dev, current_file_info.st_ino) != expected_file_identity
+                            or (final_file_info.st_dev, final_file_info.st_ino) != expected_file_identity
+                        ):
+                            raise BackupError(f"Файл staging был заменён во время записи: {relative}")
+                    finally:
+                        if file_fd >= 0:
+                            os.close(file_fd)
+                        os.close(parent_fd)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    _verify_staging_path(staging, staging_identity, relative)
+                    with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
+                        size, digest = _hash_stream(
+                            source_stream, target_stream, max_bytes=item["size"]
+                        )
+                    if "mode" in item and "mtime_ns" in item:
+                        _verify_staging_path(staging, staging_identity, relative, leaf_type="file")
+                        _apply_metadata(target, item)
                 _verify_staging_path(staging, staging_identity, relative, leaf_type="file")
                 if size != item["size"] or digest != item["sha256"].lower():
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
-                if "mode" in item and "mtime_ns" in item:
-                    _verify_staging_path(staging, staging_identity, relative, leaf_type="file")
-                    _apply_metadata(target, item)
             # Apply directory metadata last so child creation does not alter directory mtimes.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
                 _verify_staging_path(staging, staging_identity, relative, leaf_type="directory")
                 item = directory_items.get(relative)
                 if item is not None:
-                    _apply_metadata(staging.joinpath(*_safe_relative_path(relative).parts), item)
+                    directory_path = staging.joinpath(*_safe_relative_path(relative).parts)
+                    if descriptor_staging_io:
+                        directory_fd = _open_staging_directory_fd(
+                            staging, staging_identity, relative
+                        )
+                        try:
+                            _apply_metadata(directory_path, item, descriptor=directory_fd)
+                        finally:
+                            os.close(directory_fd)
+                    else:
+                        _apply_metadata(directory_path, item)
             if "root_metadata" in manifest:
                 _verify_staging_identity(staging, staging_identity)
-                _apply_metadata(staging, manifest["root_metadata"])
+                if descriptor_staging_io:
+                    root_fd = _open_staging_directory_fd(staging, staging_identity, "")
+                    try:
+                        _apply_metadata(staging, manifest["root_metadata"], descriptor=root_fd)
+                    finally:
+                        os.close(root_fd)
+                else:
+                    _apply_metadata(staging, manifest["root_metadata"])
         if staging is None or staging_identity is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
         # Revalidate after metadata changes and immediately before publication.
