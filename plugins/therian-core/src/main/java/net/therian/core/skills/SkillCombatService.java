@@ -12,7 +12,9 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
@@ -109,6 +111,27 @@ public final class SkillCombatService implements Listener {
                 entry -> entry.getValue().getUniqueId().equals(deadEntityId));
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onSkillDamageStart(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player attacker)) return;
+        UUID attackerId = attacker.getUniqueId();
+        if (!SkillDamageContext.isActive(attackerId)) return;
+        SkillDamageContext.observeDamageEvent(
+                attackerId, event.getEntity().getUniqueId(), event);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSkillDamageResult(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player attacker)) return;
+        UUID attackerId = attacker.getUniqueId();
+        if (!SkillDamageContext.isActive(attackerId)) return;
+        SkillDamageContext.recordDamageResult(
+                attackerId,
+                event.getEntity().getUniqueId(),
+                event,
+                !event.isCancelled() && event.getFinalDamage() > 0.0);
+    }
+
     /** Removes temporary summons while the plugin is being disabled or reloaded. */
     public void close() {
         for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
@@ -201,10 +224,18 @@ public final class SkillCombatService implements Listener {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
-        cooldowns.put(key, now + COOLDOWN_NANOS);
-        try (SkillDamageContext.Scope ignored = SkillDamageContext.begin(player.getUniqueId())) {
+        boolean damageApplied;
+        try (SkillDamageContext.Scope context = SkillDamageContext.begin(
+                player.getUniqueId(), target.getUniqueId())) {
             target.damage(damage, player);
+            damageApplied = context.wasDamageApplied();
         }
+        if (!damageApplied) {
+            player.sendMessage(Component.text("Цель защищена или не получила урон."));
+            return;
+        }
+
+        cooldowns.put(key, System.nanoTime() + COOLDOWN_NANOS);
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
     }
 

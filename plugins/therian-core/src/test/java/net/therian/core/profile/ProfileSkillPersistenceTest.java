@@ -15,7 +15,7 @@ class ProfileSkillPersistenceTest {
     Path directory;
 
     @Test
-    void schemaOneProfileMigratesToSchemaTwoWithoutLosingBaseStats() throws IOException {
+    void schemaOneProfileMigratesToCurrentSchemaWithoutLosingBaseStats() throws IOException {
         UUID id = UUID.randomUUID();
         Files.writeString(directory.resolve(id + ".properties"),
                 "schema=1\n"
@@ -32,14 +32,20 @@ class ProfileSkillPersistenceTest {
         PlayerProfile migrated = storage.load(id, "CurrentName");
         assertEquals(4, migrated.level());
         assertEquals(25, migrated.experience());
+        assertEquals(9, migrated.strength());
+        assertEquals(8, migrated.vitality());
+        assertEquals(7, migrated.agility());
+        assertEquals(6, migrated.intelligence());
+        assertEquals(0, migrated.unspentAttributePoints());
         assertTrue(migrated.learnedSkills().isEmpty());
         assertTrue(migrated.weaponMastery().isEmpty());
 
         storage.save(migrated);
         String persisted = Files.readString(directory.resolve(id + ".properties"));
-        assertTrue(persisted.contains("schema=2"));
+        assertTrue(persisted.contains("schema=3"));
         assertTrue(persisted.contains("skills="));
         assertTrue(persisted.contains("weapon_mastery="));
+        assertTrue(persisted.contains("unspent_attribute_points=0"));
     }
 
     @Test

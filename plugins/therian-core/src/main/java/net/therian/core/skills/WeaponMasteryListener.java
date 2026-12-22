@@ -21,9 +21,11 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class WeaponMasteryListener implements Listener {
@@ -37,6 +39,7 @@ public final class WeaponMasteryListener implements Listener {
     private final Map<String, Long> lastGain = new HashMap<>();
     private final Map<UUID, Long> sessions = new HashMap<>();
     private final AtomicLong sessionSequence = new AtomicLong();
+    private final Map<EntityDamageByEntityEvent, PendingHit> pendingHits = new IdentityHashMap<>();
 
     /** Compatibility constructor for vanilla weapon mastery integrations. */
     public WeaponMasteryListener(Plugin plugin, ProfileService profiles) {
@@ -62,14 +65,16 @@ public final class WeaponMasteryListener implements Listener {
         UUID id = player.getUniqueId();
         long session = sessionSequence.incrementAndGet();
         sessions.put(id, session);
-        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
-            if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> {
             if (error != null) {
-                logger.warning("Could not load weapon mastery for " + id + ": " + error.getMessage());
-                return;
+                logger.log(Level.WARNING, "Could not load weapon mastery for " + id, error);
             }
-            mastery.put(id, profile.weaponMastery());
-        }));
+            runOnServer(() -> {
+                if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+                if (error != null || profile == null) return;
+                mastery.put(id, profile.weaponMastery());
+            });
+        });
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -119,33 +124,46 @@ public final class WeaponMasteryListener implements Listener {
         }
 
         UUID id = player.getUniqueId();
-        if (family == null || SkillDamageContext.isActive(id)
+        if (family == null
+                || SkillDamageContext.isSkillDamageEvent(id, event.getEntity().getUniqueId(), event)
                 || !BukkitCombatTargetPolicy.canGrantWeaponMastery(event.getEntity())) return;
-        if (!sessions.containsKey(id)) return;
-        long session = sessions.getOrDefault(id, -1L);
-        Map<String, Integer> values = mastery.get(id);
-        int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
+        Long session = sessions.get(id);
+        if (session == null) return;
+
+        Integer current = WeaponMasteryRules.masteryForLoadedProfile(mastery.get(id), family.id());
+        if (current == null) return;
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
+        pendingHits.put(event, new PendingHit(id, player.getName(), session, family, current));
+    }
 
-        // A capped family still applies its damage bonus, but must not enqueue
-        // redundant profile writes on every subsequent hit.
-        if (current >= 100 || event.getFinalDamage() <= 0.0) return;
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDamageResult(EntityDamageByEntityEvent event) {
+        PendingHit hit = pendingHits.remove(event);
+        if (hit == null || !WeaponMasteryRules.shouldAwardProgress(
+                event.isCancelled(), event.getFinalDamage(), hit.currentMastery())) return;
 
-        String throttleKey = id + ":" + family.id();
+        String throttleKey = hit.playerId() + ":" + hit.family().id();
         long now = System.nanoTime();
         Long previousGain = lastGain.get(throttleKey);
         if (previousGain != null && !gainIntervalElapsed(now, previousGain)) return;
         lastGain.put(throttleKey, now);
 
-        profiles.addWeaponMastery(id, player.getName(), family.id(), 1).whenComplete((updated, error) ->
-                runOnServer(() -> {
-                    if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+        profiles.addWeaponMastery(
+                hit.playerId(), hit.playerName(), hit.family().id(), 1).whenComplete((updated, error) -> {
                     if (error != null) {
-                        logger.warning("Could not save weapon mastery for " + id + ": " + error.getMessage());
-                        return;
+                        logger.log(Level.WARNING, "Could not save weapon mastery for " + hit.playerId(), error);
                     }
-                    mastery.put(id, updated.weaponMastery());
-                }));
+                    runOnServer(() -> {
+                        if (!Long.valueOf(hit.session()).equals(sessions.get(hit.playerId()))
+                                || Bukkit.getPlayer(hit.playerId()) == null) return;
+                        if (error != null || updated == null) return;
+                        mastery.put(hit.playerId(), updated.weaponMastery());
+                    });
+                });
+    }
+
+    private record PendingHit(UUID playerId, String playerName, long session,
+                              WeaponFamily family, int currentMastery) {
     }
 
     @EventHandler
