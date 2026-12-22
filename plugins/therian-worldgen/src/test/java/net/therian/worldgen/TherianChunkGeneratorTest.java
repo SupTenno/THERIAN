@@ -49,6 +49,15 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void biomeProviderReadsPaperWorldBlockCoordinates() throws IOException {
+        WorldGenData data = WorldGenData.load(writeTerrainBundle());
+        TherianBiomeProvider provider = new TherianBiomeProvider(data);
+
+        assertEquals(Biome.TAIGA, provider.getBiome(null, 5, 83, 5));
+        assertEquals(Biome.OCEAN, provider.getBiome(null, 0, 53, 0));
+    }
+
+    @Test
     void baseHeightHonorsAllPaperHeightMapsForOceanLandRiverAndLake() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
         Random random = new Random(1);
