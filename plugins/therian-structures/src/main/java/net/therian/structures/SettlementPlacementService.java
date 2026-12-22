@@ -300,6 +300,68 @@ final class SettlementPlacementService {
         }
     }
 
+    private void preflightNext() {
+            Placement placement = placements.get(preflightIndex);
+            try {
+                Clipboard clipboard = loadClipboard(placement.schematic());
+                int expectedWidth = placement.width();
+                int expectedLength = placement.length();
+                if (clipboard.getRegion().getWidth() != expectedWidth
+                        || clipboard.getRegion().getLength() != expectedLength) {
+                    throw new IllegalArgumentException("размер схемы не совпадает с footprint: "
+                            + placement.buildingId());
+                }
+                long volume = clipboard.getRegion().getVolume();
+                if (volume <= 0 || volume > MAX_SINGLE_VOLUME
+                        || preflightVolume + volume > MAX_PLAN_BLOCKS) {
+                    throw new IllegalArgumentException("превышен лимит объёма схем: "
+                            + placement.buildingId());
+                }
+                if ((long) placement.y() + clipboard.getRegion().getHeight() > world.getMaxHeight()) {
+                    throw new IllegalArgumentException("схема выходит за верхнюю границу мира: "
+                            + placement.buildingId());
+                }
+                preflightVolume += volume;
+                clipboards.add(clipboard);
+                preflightIndex++;
+            } catch (IOException | WorldEditException | RuntimeException exception) {
+                activePlayers.remove(player.getUniqueId());
+                cancel();
+                player.sendMessage(ChatColor.RED + "Предварительная проверка остановлена: "
+                        + exception.getMessage());
+                plugin.getLogger().warning("Settlement preflight failed for "
+                        + placement.buildingId() + ": " + exception.getMessage());
+            }
+        }
+
+        private void placeNext() {
+            Placement placement = placements.get(placementIndex);
+            Clipboard clipboard = clipboards.get(placementIndex);
+            try (EditSession editSession = WorldEdit.getInstance()
+                    .newEditSession(BukkitAdapter.adapt(world))) {
+                ClipboardHolder holder = new ClipboardHolder(clipboard);
+                if (placement.rotation() != 0) {
+                    holder.setTransform(new AffineTransform().rotateY(placement.rotation()));
+                }
+                Operation operation = holder.createPaste(editSession)
+                        .to(BlockVector3.at(placement.x(), placement.y(), placement.z()))
+                        .ignoreAirBlocks(false)
+                        .build();
+                Operations.complete(operation);
+                placedBlocks += clipboard.getRegion().getVolume();
+                placementIndex++;
+                player.sendMessage(ChatColor.GRAY + "Размещено "
+                        + placementIndex + "/" + placements.size() + ": " + placement.buildingId());
+            } catch (WorldEditException | RuntimeException exception) {
+                activePlayers.remove(player.getUniqueId());
+                cancel();
+                player.sendMessage(ChatColor.RED + "Размещение остановлено на "
+                        + placement.buildingId() + ": " + exception.getMessage());
+                plugin.getLogger().warning("Settlement placement failed for "
+                        + placement.buildingId() + ": " + exception.getMessage());
+            }
+        }
+
     private static Clipboard loadClipboard(File file) throws IOException, WorldEditException {
         ClipboardFormat format = ClipboardFormats.findByFile(file);
         if (format == null) {
