@@ -160,6 +160,33 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads the last persisted profile from the repository, bypassing the in-memory
+     * cache. This is used to reconcile an ambiguous save result; it is serialized
+     * with normal profile operations and never publishes stale disk data to cache.
+     */
+    public CompletableFuture<PlayerProfile> readPersisted(UUID playerId, String playerName) {
+        if (playerId == null || playerName == null || playerName.isBlank()) {
+            return failed(new IllegalArgumentException("playerId and playerName are required"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile persisted = storage.load(playerId, playerName);
+                    // A disk-only reconciliation read must not mark a successfully
+                    // inspected, uncached profile as FAILED or publish it to cache.
+                    completeOperation(playerId, ProfileState.NOT_LOADED);
+                    return persisted;
+                } catch (IOException | RuntimeException exception) {
+                    completeOperation(playerId, ProfileState.FAILED);
+                    throw failure("Could not read persisted profile " + playerId, exception);
+                }
+            });
+        }
+    }
+
     public CompletableFuture<PlayerProfile> grantAttributePoints(
             UUID playerId, String playerName, int amount) {
         if (playerId == null || playerName == null || playerName.isBlank() || amount <= 0) {

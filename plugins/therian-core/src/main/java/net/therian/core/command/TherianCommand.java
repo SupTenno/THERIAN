@@ -9,6 +9,8 @@ import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillSource;
 import net.therian.core.skills.TrainingDiscipline;
+import net.therian.core.skills.TrainingTransactionCoordinator;
+import net.therian.core.skills.TrainingTransactionRecord;
 import net.therian.core.ui.MainMenuService;
 import net.therian.core.ui.ProfileMenuService;
 import net.therian.core.ui.SkillMenuService;
@@ -25,6 +27,9 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.logging.Logger;
 
 public final class TherianCommand implements CommandExecutor, TabCompleter {
@@ -37,12 +42,13 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final ProfileMenuService profileMenus;
     private final MainMenuService mainMenus;
     private final SkillMenuService skillMenus;
+    private final TrainingTransactionCoordinator trainingTransactions;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
     public TherianCommand(JavaPlugin plugin, ProfileService profiles, SkillRegistry skills,
                           SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls,
-                          ProfileMenuService profileMenus, MainMenuService mainMenus, SkillMenuService skillMenus) {
+                          ProfileMenuService profileMenus, MainMenuService mainMenus, SkillMenuService skillMenus, TrainingTransactionCoordinator trainingTransactions) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.skills = skills;
@@ -52,6 +58,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         this.profileMenus = profileMenus;
         this.mainMenus = mainMenus;
         this.skillMenus = skillMenus;
+        this.trainingTransactions = trainingTransactions;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -61,7 +68,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <menu|profile|skills|xp|points|cast|mentor|scroll>"));
+            sender.sendMessage(Component.text("Использование: /therian <menu|profile|skills|xp|points|cast|mentor|scroll|recovery>"));
             return true;
         }
 
@@ -140,6 +147,69 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
+        if (args[0].equalsIgnoreCase("recovery")) {
+            if (!sender.hasPermission("therian.admin")) {
+                sender.sendMessage(Component.text("Недостаточно прав."));
+                return true;
+            }
+            if (args.length < 2 || args.length > 3) {
+                sender.sendMessage(Component.text("Использование: /therian recovery <player-uuid> [страница]"));
+                return true;
+            }
+            UUID playerId;
+            try {
+                playerId = UUID.fromString(args[1]);
+            } catch (IllegalArgumentException exception) {
+                sender.sendMessage(Component.text("Укажите корректный UUID игрока."));
+                return true;
+            }
+            int page = 1;
+            if (args.length == 3) {
+                try {
+                    page = Integer.parseInt(args[2]);
+                    if (page < 1) throw new NumberFormatException();
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage(Component.text("Номер страницы должен быть положительным целым числом."));
+                    return true;
+                }
+            }
+            final int requestedPage = page;
+            sender.sendMessage(Component.text("Читаю незавершённые операции обучения для " + playerId + "..."));
+            trainingTransactions.inspect(playerId).whenComplete((records, error) -> runForSender(sender, () -> {
+                if (error != null) {
+                    logger.severe("Не удалось прочитать журнал обучения " + playerId + ": " + rootMessage(error));
+                    sender.sendMessage(Component.text("Не удалось прочитать журнал. Подробности в консоли."));
+                    return;
+                }
+                if (records.isEmpty()) {
+                    sender.sendMessage(Component.text("Незавершённых операций обучения не найдено."));
+                    return;
+                }
+                final int pageSize = 10;
+                int pageCount = (records.size() + pageSize - 1) / pageSize;
+                if (requestedPage > pageCount) {
+                    sender.sendMessage(Component.text("Такой страницы нет. Доступно страниц: " + pageCount));
+                    return;
+                }
+                int from = (requestedPage - 1) * pageSize;
+                int to = Math.min(from + pageSize, records.size());
+                sender.sendMessage(Component.text("Незавершённые операции: " + records.size()
+                        + " | страница " + requestedPage + "/" + pageCount));
+                for (TrainingTransactionRecord record : records.subList(from, to)) {
+                    String created = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
+                            Instant.ofEpochMilli(record.createdAtEpochMillis()).atOffset(ZoneOffset.UTC));
+                    sender.sendMessage(Component.text(record.transactionId() + " | " + record.state()
+                            + " | " + record.source() + " | " + record.skillId()
+                            + " | " + created + " | " + record.lastReason()));
+                }
+                if (pageCount > requestedPage) {
+                    sender.sendMessage(Component.text("Следующая страница: /therian recovery "
+                            + playerId + " " + (requestedPage + 1)));
+                }
+            }));
+            return true;
+        }
+
         if (args[0].equalsIgnoreCase("cast")) {
             if (!(sender instanceof Player player) || args.length != 2) {
                 sender.sendMessage(Component.text("Использование: /therian cast <skill-id>"));
@@ -200,9 +270,9 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("menu", "profile", "skills", "xp", "points", "cast", "mentor", "scroll").stream()
+            return List.of("menu", "profile", "skills", "xp", "points", "cast", "mentor", "scroll", "recovery").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
-                    .filter(value -> !List.of("xp", "points", "mentor", "scroll").contains(value)
+                    .filter(value -> !List.of("xp", "points", "mentor", "scroll", "recovery").contains(value)
                             || sender.hasPermission("therian.admin"))
                     .toList();
         }
@@ -216,6 +286,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)
                     .filter(value -> value.toLowerCase(Locale.ROOT)
                             .startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("recovery")
+                && sender.hasPermission("therian.admin")) {
+            return Bukkit.getOnlinePlayers().stream().map(player -> player.getUniqueId().toString())
+                    .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("recovery")
+                && sender.hasPermission("therian.admin")) {
+            return List.of("1", "2", "3", "4", "5", "10", "20", "50", "100")
+                    .stream().filter(value -> value.startsWith(args[2])).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cast")) {
             return skills.all().stream().map(SkillDefinition::id)
