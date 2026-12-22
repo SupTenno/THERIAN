@@ -1,6 +1,7 @@
 package net.therian.core;
 
 import net.therian.core.command.TherianCommand;
+import net.therian.core.items.EquipmentService;
 import net.therian.core.items.ItemIdentityService;
 import net.therian.core.items.ItemRegistry;
 import net.therian.core.profile.ProfileListener;
@@ -85,10 +86,11 @@ public final class TherianPlugin extends JavaPlugin {
         itemRegistry = new ItemRegistry();
         itemIdentity = new ItemIdentityService(this, itemRegistry);
 
+        EquipmentService equipment = new EquipmentService(itemIdentity);
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
         MentorListener mentors = new MentorListener(this, profiles, skills);
-        combat = new SkillCombatService(this, profiles);
+        combat = new SkillCombatService(this, profiles, equipment);
         SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
