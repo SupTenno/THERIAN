@@ -59,6 +59,8 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public void generateNoise(@NotNull WorldInfo worldInfo, @NotNull Random random,
                               int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         pinWorld(worldInfo.getName());
+        validateGenerationHeightBounds(data.minY(), data.maxY(),
+                chunkData.getMinHeight(), chunkData.getMaxHeight());
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
         for (int z = 0; z < 16; z++) {
@@ -82,6 +84,8 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public void generateSurface(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         pinWorld(worldInfo.getName());
+        validateGenerationHeightBounds(data.minY(), data.maxY(),
+                chunkData.getMinHeight(), chunkData.getMaxHeight());
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
         for (int z = 0; z < 16; z++) {
@@ -156,6 +160,16 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
+    }
+
+    static void validateGenerationHeightBounds(int dataMinY, int dataMaxY,
+                                               int chunkMinY, int chunkMaxY) {
+        int minY = Math.max(dataMinY, chunkMinY);
+        int maxY = Math.min(dataMaxY, chunkMaxY);
+        if ((long) maxY - minY < 3L) {
+            throw new IllegalStateException("Chunk height range does not overlap terrain bundle "
+                    + "with enough room for a ground block");
+        }
     }
 
     static boolean treeCanopyFitsChunk(int x, int z) {

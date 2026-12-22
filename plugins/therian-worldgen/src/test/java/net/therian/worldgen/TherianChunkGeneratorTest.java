@@ -24,4 +24,28 @@ class TherianChunkGeneratorTest {
                     TherianChunkGenerator.treeCanopyFitsChunk(8, coordinate));
         }
     }
+    @Test
+    void acceptsChunkHeightRangeContainingTerrainBundle() {
+        assertDoesNotThrow(() ->
+                TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, -64, 320));
+        assertDoesNotThrow(() ->
+                TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, -80, 400));
+    }
+
+    @Test
+    void rejectsChunkHeightRangeThatDoesNotOverlapTerrainBundle() {
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, 320, 512));
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, -256, -64));
+    }
+
+    @Test
+    void rejectsChunkHeightOverlapTooNarrowForTerrainSurface() {
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, 40, 42));
+        assertDoesNotThrow(() ->
+                TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, 40, 43));
+    }
+
 }
