@@ -54,7 +54,7 @@ public final class SkillScrollListener implements Listener {
 
         profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            if (online == null) {
+            if (online == null || online != player) {
                 pending.remove(playerId);
                 return;
             }
@@ -78,10 +78,10 @@ public final class SkillScrollListener implements Listener {
                     runOnServer(() -> {
                         Player current = Bukkit.getPlayer(playerId);
                         if (saveError != null) {
-                            refundScroll(current, refundLocation, reserved);
+                            refundScroll(current == player ? current : null, refundLocation, reserved);
                             logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
                             if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
-                        } else if (current != null) {
+                        } else if (current == player) {
                             current.sendMessage(Component.text("Вы изучили: " + id));
                         }
                         pending.remove(playerId);
