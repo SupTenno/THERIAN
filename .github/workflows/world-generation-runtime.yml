@@ -76,7 +76,6 @@ jobs:
           print(f"Validated {len(manifest['assets'])} structures and {plan['plans'][0]['qa']['placed']} settlement placements")
           PY
       - name: Publish generated THERIAN structure schematics
-        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: therian-original-structure-schematics
