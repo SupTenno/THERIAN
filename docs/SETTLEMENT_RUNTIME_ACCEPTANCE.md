@@ -31,7 +31,7 @@
 - Building `x,z` are footprint centers. Schematic region minimum is aligned to the centered footprint; clipboard origin offsets are accounted for separately.
 - Building `y` is the planned ground base elevation. The complete footprint must have `min_height == max_height == y`; the planner and runtime reject uneven fixed-height foundations until controlled terraforming exists.
 - Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
-- Tree candidate cells are not considered buildable for footprints or dry road routing.
+- Tree candidate cells and the surrounding 5x5 canopy-clearance window are not considered buildable for footprints or roads.
 - Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
 - Road grade defaults to a maximum one-block change between adjacent dry cells.
 
