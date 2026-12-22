@@ -27,9 +27,11 @@ class WorldGenDataTest {
                     boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
                     out.writeShort(ocean ? -10 : 20);
                     out.writeShort(ocean ? 0 : Short.MIN_VALUE);
+                    boolean tree = x == 8 && z == 8;
                     out.writeByte(ocean ? 0 : 1);
-                    out.writeByte(ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND);
-                    out.writeByte(0); out.writeByte(0);
+                    out.writeByte(ocean ? WorldGenData.FLAG_WATER
+                            : WorldGenData.FLAG_LAND | (tree ? WorldGenData.FLAG_TREE : 0));
+                    out.writeByte(tree ? 1 : 0); out.writeByte(0);
                 }
             }
         }
@@ -44,6 +46,17 @@ class WorldGenDataTest {
         assertEquals(5, data.worldSpawnX());
         assertEquals(5, data.worldSpawnZ());
         assertEquals(83, data.spawnGroundY());
+    }
+
+    @Test
+    void selectsTreeCandidateSafelyInsideChunkBounds() throws IOException {
+        WorldGenData data = WorldGenData.load(writeBundle(true, true));
+        assertTrue(data.treeSample() >= 0);
+        int x = data.sampleX(data.treeSample());
+        int z = data.sampleZ(data.treeSample());
+        assertEquals(8, x);
+        assertEquals(8, z);
+        assertEquals(1, data.treeSpeciesAt(x, z));
     }
 
     @Test
