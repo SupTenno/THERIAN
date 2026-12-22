@@ -264,6 +264,35 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertTrue(any("route end junction does not match destination node B" in e for e in result["errors"]))
         self.assertTrue(any("start endpoint-to-node junction match not evaluated" in w for w in result["warnings"]))
 
+
+    def test_self_intersecting_route_segment_is_rejected(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":10}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":10}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,10],[30,30],[10,30],[30,10]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("self-intersection" in e for e in result["errors"]))
+
+    def test_consecutive_duplicate_route_coordinates_are_rejected(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":10}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":10}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,10],[20,10],[20,10],[30,10]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("zero-length segment" in e for e in result["errors"]))
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
