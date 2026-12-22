@@ -34,6 +34,19 @@ class ProfileStorageTest {
     }
 
     @Test
+    void createsAndPersistsANewStorageDirectory() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Path newDirectory = directory.resolve("profiles");
+        ProfileStorage storage = new ProfileStorage(newDirectory);
+        PlayerProfile profile = PlayerProfile.create(playerId, "Adventurer").addExperience(10);
+
+        storage.save(profile);
+
+        assertTrue(Files.isDirectory(newDirectory));
+        assertEquals(profile, storage.load(playerId, "Adventurer"));
+    }
+
+    @Test
     void missingProfileCreatesDefaults() throws IOException {
         UUID playerId = UUID.randomUUID();
 
