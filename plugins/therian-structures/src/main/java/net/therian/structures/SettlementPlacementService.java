@@ -31,6 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 final class SettlementPlacementService {
@@ -41,6 +42,7 @@ final class SettlementPlacementService {
     private static final long MAX_SINGLE_VOLUME = 20_000L;
 
     private final TherianStructuresPlugin plugin;
+    private final Set<UUID> activePlayers = new HashSet<>();
 
     SettlementPlacementService(TherianStructuresPlugin plugin) {
         this.plugin = plugin;
@@ -51,7 +53,12 @@ final class SettlementPlacementService {
             player.sendMessage(ChatColor.RED + "Для размещения поселения требуется WorldEdit Bukkit 7.3.19.");
             return;
         }
+        if (!activePlayers.add(player.getUniqueId())) {
+            player.sendMessage(ChatColor.RED + "Для вас уже выполняется размещение поселения.");
+            return;
+        }
         if (!SAFE_ID.matcher(planId).matches()) {
+            activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "Недопустимый ID плана.");
             return;
         }
@@ -64,6 +71,7 @@ final class SettlementPlacementService {
                 return;
             }
         } catch (IOException exception) {
+            activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "Не удалось проверить путь плана.");
             plugin.getLogger().warning("Could not resolve settlement plan path: " + exception.getMessage());
             return;
@@ -73,14 +81,23 @@ final class SettlementPlacementService {
         try {
             placements = readPlan(planFile, player.getWorld());
         } catch (IOException | IllegalArgumentException exception) {
+            activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "План отклонён: " + exception.getMessage());
             return;
         }
         if (placements.isEmpty()) {
+            activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.YELLOW + "В плане нет построек для размещения.");
             return;
         }
-        new PlacementJob(player, player.getWorld(), placements).runTaskTimer(plugin, 1L, 1L);
+        try {
+            new PlacementJob(player, player.getWorld(), placements).runTaskTimer(plugin, 1L, 1L);
+        } catch (RuntimeException exception) {
+            activePlayers.remove(player.getUniqueId());
+            player.sendMessage(ChatColor.RED + "Не удалось запустить задачу размещения.");
+            plugin.getLogger().warning("Could not schedule settlement placement: " + exception.getMessage());
+            return;
+        }
         player.sendMessage(ChatColor.YELLOW + "Проверка схем и подготовка поселения: "
                 + placements.size() + " построек. Не запускайте параллельное размещение.");
     }
@@ -233,6 +250,7 @@ final class SettlementPlacementService {
         @Override
         public void run() {
             if (!plugin.isEnabled() || !player.isOnline() || player.getWorld() != world) {
+                activePlayers.remove(player.getUniqueId());
                 cancel();
                 return;
             }
@@ -241,6 +259,7 @@ final class SettlementPlacementService {
                 return;
             }
             if (placementIndex >= placements.size()) {
+                activePlayers.remove(player.getUniqueId());
                 cancel();
                 player.sendMessage(ChatColor.GREEN + "Размещение завершено: " + placements.size()
                         + " построек, " + placedBlocks + " блоков по объёму схем.");
