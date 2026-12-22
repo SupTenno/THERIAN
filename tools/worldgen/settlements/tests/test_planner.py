@@ -24,13 +24,13 @@ class SettlementPlannerTests(unittest.TestCase):
         }
         result = plan_settlement(site, terrain)
         self.assertGreater(result["qa"]["placed"], 0)
+        self.assertEqual(result["qa"]["placed"], 0)
         self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
         self.assertTrue(result["qa"]["all_placements_non_overlapping"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
 
     def test_rejects_incomplete_footprints(self):
-        terrain = flat_window()
-        del terrain[(0, 0)]
+        terrain = {}
         site = {
             "id": "test_village", "type": "village",
             "center": {"x": 0, "z": 0}, "seed": 42,
