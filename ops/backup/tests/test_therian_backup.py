@@ -58,6 +58,29 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             create_backup(self.source, self.archive, [], server_stopped=False)
 
+    def test_backup_rejects_symlink_file_and_directory(self):
+        file_link = self.source / "plugins" / "linked-config.yml"
+        try:
+            file_link.symlink_to(self.source / "plugins" / "config.yml")
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaisesRegex(BackupError, "Символическая ссылка запрещена|Поддерживаются только обычные файлы"):
+            create_backup(self.source, self.archive, [], server_stopped=True)
+
+        file_link.unlink()
+        directory_link = self.source / "linked-world"
+        directory_link.symlink_to(self.source / "world", target_is_directory=True)
+        with self.assertRaisesRegex(BackupError, "Символическая ссылка запрещена"):
+            create_backup(self.source, self.archive, [], server_stopped=True)
+
+    @unittest.skipUnless(os.name == "posix", "FIFO is a POSIX filesystem object")
+    def test_backup_rejects_fifo_special_file(self):
+        import stat as stat_module
+        special = self.source / "plugins" / "special-pipe"
+        os.mkfifo(special)
+        with self.assertRaisesRegex(BackupError, "Поддерживаются только обычные файлы"):
+            create_backup(self.source, self.archive, [], server_stopped=True)
+
     def test_creates_manifest_and_excludes_transient_logs(self):
         manifest = self.make_backup()
         self.assertEqual(manifest["file_count"], 2)
