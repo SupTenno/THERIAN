@@ -251,6 +251,10 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
             extract_lakes(depression, land)
         with self.assertRaisesRegex(ValueError, "thresholds must be positive"):
             extract_lakes(np.zeros_like(land, dtype=np.float32), land, min_area=0)
+        with self.assertRaisesRegex(ValueError, "finite and positive"):
+            extract_lakes(np.zeros_like(land, dtype=np.float32), land, min_depth=float("nan"))
+        with self.assertRaisesRegex(ValueError, "matching 2D arrays"):
+            extract_lakes(np.zeros(4, dtype=np.float32), np.ones(4, dtype=bool))
 
     def test_river_threshold_above_catchment_produces_no_streams(self):
         land = np.ones((5, 5), dtype=bool)
