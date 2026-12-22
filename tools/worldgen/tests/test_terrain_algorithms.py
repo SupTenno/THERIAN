@@ -226,7 +226,7 @@ class SpatialProvenanceTests(unittest.TestCase):
     def test_changed_heightmap_is_rejected(self):
         import tempfile
         from pathlib import Path
-        from provenance import file_sha256
+        from provenance import sha256_bytes
         from build_spatial_annotations import validate_spatial_provenance
         with tempfile.TemporaryDirectory() as directory:
             heightmap = Path(directory) / "height.png"
@@ -234,17 +234,17 @@ class SpatialProvenanceTests(unittest.TestCase):
             heightmap.write_bytes(b"heightmap-v1")
             atlas.write_bytes(b"atlas-v1")
             layers = {
-                "source_heightmap_sha256": np.asarray(file_sha256(heightmap)),
-                "source_atlas_sha256": np.asarray(file_sha256(atlas)),
+                "source_heightmap_sha256": np.asarray(sha256_bytes(heightmap.read_bytes())),
+                "source_atlas_sha256": np.asarray(sha256_bytes(atlas.read_bytes())),
             }
             heightmap.write_bytes(b"heightmap-v2")
             with self.assertRaisesRegex(ValueError, "source_heightmap_sha256"):
-                validate_spatial_provenance(layers, heightmap, atlas)
+                validate_spatial_provenance(layers, sha256_bytes(heightmap.read_bytes()), sha256_bytes(atlas.read_bytes()))
 
     def test_changed_atlas_is_rejected(self):
         import tempfile
         from pathlib import Path
-        from provenance import file_sha256
+        from provenance import sha256_bytes
         from build_spatial_annotations import validate_spatial_provenance
         with tempfile.TemporaryDirectory() as directory:
             heightmap = Path(directory) / "height.png"
@@ -252,12 +252,12 @@ class SpatialProvenanceTests(unittest.TestCase):
             heightmap.write_bytes(b"heightmap-v1")
             atlas.write_bytes(b"atlas-v1")
             layers = {
-                "source_heightmap_sha256": np.asarray(file_sha256(heightmap)),
-                "source_atlas_sha256": np.asarray(file_sha256(atlas)),
+                "source_heightmap_sha256": np.asarray(sha256_bytes(heightmap.read_bytes())),
+                "source_atlas_sha256": np.asarray(sha256_bytes(atlas.read_bytes())),
             }
             atlas.write_bytes(b"atlas-v2")
             with self.assertRaisesRegex(ValueError, "source_atlas_sha256"):
-                validate_spatial_provenance(layers, heightmap, atlas)
+                validate_spatial_provenance(layers, sha256_bytes(heightmap.read_bytes()), sha256_bytes(atlas.read_bytes()))
 
 
 class AtomicOutputTests(unittest.TestCase):
