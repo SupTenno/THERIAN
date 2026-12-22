@@ -107,6 +107,7 @@ jobs:
           assert report["river_cells"] > 0 and report["lake_cells"] > 0
           assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0
           assert bundle["tree_candidates"] > 0
+          assert bundle["runtime_safe_tree_candidates"] > 0
           assert bundle["spawn"]["status"] == "algorithmic_safe_spawn_candidate_not_lore_approved"
           print(json.dumps({"bundle": bundle["file"], "sha256": bundle["sha256"],
                             "spawn": bundle["spawn"], "river_cells": bundle["river_cells"],
