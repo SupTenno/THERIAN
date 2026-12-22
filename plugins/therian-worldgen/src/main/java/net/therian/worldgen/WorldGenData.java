@@ -105,8 +105,8 @@ final class WorldGenData {
                 throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
             }
             if (minY >= seaLevel || seaLevel >= maxY
-                    || (long) maxY - minY < 7L || (long) maxY - minY > 1024L) {
-                throw new IOException("Invalid terrain bundle vertical range; at least seven blocks are required");
+                    || (long) maxY - minY < 8L || (long) maxY - minY > 1024L) {
+                throw new IOException("Invalid terrain bundle vertical range; at least eight blocks are required");
             }
             if ((long) originX + width - 1L > Integer.MAX_VALUE
                     || (long) originZ + height - 1L > Integer.MAX_VALUE) {
