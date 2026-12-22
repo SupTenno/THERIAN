@@ -127,6 +127,49 @@ PR #4 уже удаляет оба этих скрипта и удаляет з�
 
 Текущие ограничения сохраняются: мосты, terraform, ротация схем, rollback частичной постройки и проверка block-entity NBT не реализованы. Entity records из схем не копируются. Не объединять интеграционную ветку в main до успешного выполнения этих ворот и ручного подтверждения владельцем.
 
+## Последующие изменения settlement runtime — 2026-12-22
+
+PR #96 перенаправлен непосредственно в `integration/settlement-runtime-v2`. GitHub compare подтвердил, что diff содержит только три файла planner v2; четыре уникальных документационных коммита integration сохраняются на base-стороне. PR остаётся Draft до запуска тестов.
+
+| PR | Base → head | Состояние | Назначение |
+|---|---|---|---|
+| #96 | `integration/settlement-runtime-v2` → `fix/strict-settlement-site-metadata` | Open, Draft, mergeable | Site ID / allowed_biomes validation, проверка полного A* маршрута и запрет транзита через площадь в planner |
+| #101 | #96 → `fix/runtime-reject-plaza-transit` | Open, Draft, mergeable | Независимый Paper-контракт: маршрут не пересекает внутреннюю область площади |
+| #115 | #101 → `fix/runtime-enforce-settlement-radius` | Open, Draft, mergeable | Schema v3: обязательный `site_radius`; Paper независимо проверяет дороги и footprint; planner сверяет wet cells/bridge markers, buildability, сухой grade и bridge span |
+| #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
+| #129 | #115 → `fix/empty-settlement-plan-qa-v3-rebased` | Open, Draft, mergeable | Повторно перенесён empty-plan QA на актуальный head #115; сохранены все router-contract проверки |
+| #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Closed, superseded | Устаревшая база после изменений planner в #115; перенесено в #129 |
+| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; свеча сохраняется; двухэтажные townhouse/townhall имеют три ступени и двухблочный проход через перекрытие; все 15 построек сохраняют внутренний фонарь и общий бочонок с опорой; коптильни таверн, доменная печь кузницы, жернов мельницы и сундуки башен обращены к свободным проходам и имеют опору на пол; входной коридор от крыльца через обе половины двери до интерьера проверяется во всех 15 постройках; центральные фасадные окна `tavern_village_a`, `watermill_riverside_a` и `watchtower_border_a` больше не перезаписывают верх двери; свеча часовни перенесена с оси входа; добавлены регрессионные проверки |
+| #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Перенесено через #116 в #129; старую ветку не интегрировать |
+| #106 | `integration/settlement-runtime-v2` → `docs/settlement-runtime-followup-map` | Open, Draft, mergeable | Эта карта зависимостей и статуса проверок |
+
+### История и интеграция
+
+Общий предок integration и ветки PR #96: `a71a71d2ce43ee2010288e01a7cb10711ca9b478`. PR #96 содержит 18 уникальных коммитов; integration содержит 4 уникальных документационных коммита: `ed2408d9` (`world-generation/STATUS.md`), `cfa75d03` (`world-generation/structures/README.md`), `b595574f` (`docs/BRANCH_RECONCILIATION.md`) и `03c204b4` (`docs/SETTLEMENT_RUNTIME_ACCEPTANCE.md`). Файловые наборы не пересекаются. После смены base PR #96 на integration compare показывает только три planner-файла и `mergeable=true`; это сохраняет обе стороны истории без ручного копирования файлов.
+
+### Порядок последовательной интеграции
+
+1. PR #96 — planner v2; не сливать до реального Python CI.
+2. PR #101 — Paper plaza guard, поверх #96.
+3. PR #115 — schema v3 / site radius, поверх #101.
+4. После #115 можно переносить #102 (checkpoint) и #116 (empty QA) по одному; они не должны обходить #115, так как обе ветки теперь основаны на нём.
+5. PR #129 (empty-plan QA) заменил #116 после обновления #115; интегрировать только после #115 и успешного Python CI.
+6. PR #103 (генератор часовни) можно интегрировать отдельно после #96, с повторной проверкой diff.
+7. После каждого шага обновлять эту карту и acceptance record. Никаких непроверенных слияний в `main`.
+
+### CI для новых PR
+
+- PR #96: `51117587067`, `51117587070`.
+- PR #101: `51117796992`.
+- PR #102: `51131516671`, `51131516761`.
+- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Head `924f5eea` added entrance-approach checks and moved the chapel candle; run `51142859500`, job `157942906627`, stopped before the first step. Head `ef1445cf` extended checks across porch, both door halves and interior approach. Head `a36529e0` prevents central facade windows in `tavern_village_a`, `watermill_riverside_a` and `watchtower_border_a` from overwriting the upper door half. Head `10f5fb25` moves the shared storage barrel to a fixture-free supported interior cell and adds a regression test for all 15 structures. Head `03d3ae5d` corrected smoker/blast-furnace orientation; run `51145211446`, job `157951019880`, stopped before the first step (`steps=null`). Head `8e4b0e38` turned the mill grindstone and tower chests toward clear interior cells. Current head `3aaf2087` extends fixture checks to verify floor support as well as orientation and clear interaction cells; run `51146211991`, job `157954491132`, stopped before the first step (`steps=null`). Current docs head `9e14b922` run `51143996624`, job `157946810051`, also stopped before the first step.
+- PR #106: `51142980293` (current docs head; job `157943326966` завершился до первого шага).
+- PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
+- PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
+- PR #129: `51138217850`, `51138217893` (both jobs stopped before the first step).
+
+У всех завершённых jobs, проверенных для этих runs, `steps=null`: выполнение завершалось до первого шага. Для job PR #102 `157903186459` endpoint логов вернул `404 BlobNotFound`. Это не результат проваленных unit tests — Python unittest, Gradle/JUnit и Paper runtime фактически не выполнялись. PR #110 закрыт как superseded и не входит в список проверок активной ветки.
+
 ## Вывод
 
 Сейчас нельзя безопасно назвать `main` готовой рабочей основой: основной серверный PR #4 зависит от незавершённого PR #2, а детальный атлас PR #3 в него не включён. Подготовка репозитория завершится не косметическим объединением веток, а созданием одной проверенной интеграционной основы, в которой сохранены уникальные материалы всех трёх направлений и отсутствует код для Java 26.3.
