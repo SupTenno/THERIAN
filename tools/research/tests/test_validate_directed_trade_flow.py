@@ -71,6 +71,20 @@ class DirectedTradeFlowTests(unittest.TestCase):
         result = analyze(network(["A"], []), target_id="A")
         self.assertTrue(any("requires source_id" in item for item in result["errors"]))
 
+    def test_non_string_edge_status_is_reported_without_crash(self):
+        data = network(["A", "B"], [edge("TRADE-1", "A", "B")])
+        data["edges"][0]["status"] = {"unexpected": "object"}
+        result = analyze(data, "A", "B")
+        self.assertTrue(any("unknown edge status" in item for item in result["errors"]))
+        self.assertEqual(0, result["active_directed_edge_count"])
+
+    def test_non_string_source_and_target_are_reported_without_crash(self):
+        data = network(["A", "B"], [edge("TRADE-1", "A", "B")])
+        source_result = analyze(data, ["A"], "B")
+        target_result = analyze(data, "A", {"target": "B"})
+        self.assertTrue(any("source_id must be a string" in item for item in source_result["errors"]))
+        self.assertTrue(any("target_id must be a string" in item for item in target_result["errors"]))
+
     def test_missing_optional_input_is_warning(self):
         result = analyze()
         self.assertTrue(result["warnings"])
