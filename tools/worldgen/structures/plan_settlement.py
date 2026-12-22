@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Deterministic settlement layout planner. Outputs placement plans, not live block edits."""
 from __future__ import annotations
-import argparse, json, math, random
+import argparse, json, math, random, sys
 from collections import deque
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from tools.worldgen.structures.building_catalog import ARCHETYPES, FOOTPRINTS
 
