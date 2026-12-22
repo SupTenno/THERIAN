@@ -3,11 +3,11 @@ package net.therian.worldgen;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.List;
 import java.util.Random;
 
 final class TherianChunkGenerator extends ChunkGenerator {
@@ -95,7 +95,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     }
 
     @Override
-    public TherianBiomeProvider getDefaultBiomeProvider(@NotNull WorldInfo worldInfo) {
+    public BiomeProvider getDefaultBiomeProvider(@NotNull WorldInfo worldInfo) {
         return biomeProvider;
     }
 
