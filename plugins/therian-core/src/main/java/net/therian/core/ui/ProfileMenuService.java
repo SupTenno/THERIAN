@@ -34,7 +34,7 @@ public final class ProfileMenuService {
             try {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     Player online = Bukkit.getPlayer(playerId);
-                    if (online == null) {
+                    if (online == null || online != player) {
                         return;
                     }
                     if (error != null || profile == null) {
