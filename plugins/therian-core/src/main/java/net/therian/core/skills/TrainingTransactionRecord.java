@@ -34,6 +34,10 @@ public record TrainingTransactionRecord(
         if (source == null || resourceKind == null || state == null) {
             throw new IllegalArgumentException("source, resourceKind and state are required");
         }
+        if ((source == Source.MENTOR && resourceKind != ResourceKind.EMERALD)
+                || (source == Source.SCROLL && resourceKind != ResourceKind.SKILL_SCROLL)) {
+            throw new IllegalArgumentException("Training source and reserved resource kind do not match");
+        }
         if (resourceAmount <= 0 || createdAtEpochMillis < 0) {
             throw new IllegalArgumentException("resourceAmount must be positive and timestamp non-negative");
         }
