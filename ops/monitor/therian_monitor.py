@@ -74,10 +74,43 @@ def _metric_values(label: str, text: str) -> list[float]:
     return [float(value.strip()) for value in match.group(1).split(",")]
 
 
+def _parse_mspt_1m(text: str) -> float:
+    # Paper 1.21.11 reports avg/min/max triples for 5s, 10s and 1m.
+    paper_match = re.search(
+        r"Server tick times\\s*\\(avg/min/max\\)\\s*from last 5s, 10s, 1m:\\s*(.+)",
+        text,
+        re.IGNORECASE,
+    )
+    if paper_match:
+        windows = re.findall(
+            r"([0-9]+(?:\\.[0-9]+)?)\\s*/\\s*"
+            r"([0-9]+(?:\\.[0-9]+)?)\\s*/\\s*"
+            r"([0-9]+(?:\\.[0-9]+)?)",
+            paper_match.group(1),
+        )
+        if len(windows) == 3:
+            return float(windows[-1][0])
+
+    # Older Paper forks and monitoring wrappers may label the three windows directly.
+    try:
+        return _metric_values("MSPT", text)[0]
+    except MonitorError:
+        average_match = re.search(
+            r"Average tick:\\s*([0-9]+(?:\\.[0-9]+)?)ms,\\s*"
+            r"([0-9]+(?:\\.[0-9]+)?)ms,\\s*"
+            r"([0-9]+(?:\\.[0-9]+)?)ms",
+            text,
+            re.IGNORECASE,
+        )
+        if average_match:
+            return float(average_match.group(3))
+        raise MonitorError("Could not parse one-minute MSPT from Paper response")
+
+
 def parse_paper_metrics(tps_response: str, mspt_response: str) -> dict[str, float]:
     tps_values = _metric_values("TPS", tps_response)
-    mspt_values = _metric_values("MSPT", mspt_response)
-    return {"tps_1m": tps_values[0], "mspt_1m": mspt_values[0]}
+    mspt_1m = _parse_mspt_1m(mspt_response)
+    return {"tps_1m": tps_values[0], "mspt_1m": mspt_1m}
 
 
 def read_process_memory_mb(pid: int) -> float:
