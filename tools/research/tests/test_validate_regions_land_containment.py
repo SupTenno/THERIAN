@@ -39,6 +39,19 @@ class RegionLandContainmentTests(unittest.TestCase):
         result=analyze(atlas(region("R1",[[20,20],[30,20],[30,30],[20,30],[20,20]])),land(SQUARE))
         self.assertEqual("outside_or_disjoint",result["polygons"][0]["classification"])
 
+
+    def test_self_intersecting_region_ring_is_rejected(self):
+        bowtie=[[1,1],[9,9],[1,9],[9,1],[1,1]]
+        result=analyze(atlas(region("R1",bowtie)),land(SQUARE))
+        self.assertTrue(any("self-intersection" in e for e in result["errors"]))
+        self.assertEqual(0,result["summary"]["polygons"])
+
+    def test_zero_length_region_edge_is_rejected(self):
+        ring=[[1,1],[9,1],[9,1],[9,9],[1,9],[1,1]]
+        result=analyze(atlas(region("R1",ring)),land(SQUARE))
+        self.assertTrue(any("zero-length edge" in e for e in result["errors"]))
+        self.assertEqual(0,result["summary"]["polygons"])
+
     def test_duplicate_region_id_is_rejected(self):
         item=region("R1",[[2,2],[8,2],[8,8],[2,8],[2,2]])
         result=analyze(atlas(item,item),land(SQUARE))
