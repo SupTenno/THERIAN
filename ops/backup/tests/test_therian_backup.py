@@ -237,6 +237,29 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    def test_backup_refuses_temporary_archive_replaced_during_verification(self):
+        import therian_backup
+
+        original_verify = therian_backup.verify_archive
+        displaced = self.root / "displaced-original-temporary.zip"
+
+        def replace_temp_before_verifying(path):
+            path.rename(displaced)
+            shutil.copy2(displaced, path)
+            return original_verify(path)
+
+        with patch("therian_backup.verify_archive", side_effect=replace_temp_before_verifying):
+            with self.assertRaisesRegex(BackupError, "временный архив не удалось удалить"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        self.assertEqual(verify_archive(leftovers[0])["file_count"], 2)
+        self.assertTrue(displaced.is_file())
+        leftovers[0].unlink()
+        displaced.unlink()
+
     def test_backup_preserves_replacement_of_temporary_archive_during_failure(self):
         import therian_backup
 
