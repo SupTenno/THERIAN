@@ -26,6 +26,8 @@ import java.util.UUID;
  * storage executor; synchronization protects calls within that instance.
  */
 public final class TrainingTransactionJournal {
+    private static final System.Logger LOGGER =
+            System.getLogger(TrainingTransactionJournal.class.getName());
     private static final String FILE_SUFFIX = ".training.properties";
     private static final long MAX_JOURNAL_FILE_BYTES = 12L * 1024 * 1024;
     private final Path directory;
@@ -174,6 +176,10 @@ public final class TrainingTransactionJournal {
                 }
                 Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
             }
+            // The file itself is forced above. Persist the rename metadata too,
+            // including the player-directory entry created for a first record.
+            forceDirectory(target.getParent());
+            forceDirectory(directory);
         } finally {
             try {
                 Files.deleteIfExists(temporary);
@@ -181,6 +187,21 @@ public final class TrainingTransactionJournal {
                 // The committed journal record must not be reported as failed
                 // solely because best-effort temporary-file cleanup failed.
             }
+        }
+    }
+
+    /**
+     * Best-effort directory metadata sync after an atomic rename. Some supported
+     * filesystems/providers cannot open directory channels; file contents have
+     * already been forced, so that limitation must not turn a committed journal
+     * write into an ambiguous failure.
+     */
+    private static void forceDirectory(Path directory) {
+        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            LOGGER.log(System.Logger.Level.WARNING,
+                    "Could not force training journal directory metadata " + directory, exception);
         }
     }
 
