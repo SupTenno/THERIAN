@@ -20,7 +20,7 @@ python tools/worldgen/export_terrain_bundle.py
 The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
 sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
 candidate and feature counts. The Paper plugin verifies the sidecar before loading
-the bundle; do not copy the bundle without its matching checksum file.
+the bundle; do not copy the bundle without its matching checksum file. The sidecar is capped at 256 bytes, opened through a non-symlink file descriptor, and decoded as strict UTF-8.
 
 ## Build the plugin
 
@@ -56,13 +56,16 @@ room for a water block above a wet surface. The Paper generator also clamps
 terrain below the exclusive world ceiling so at least one air block remains.
 
 When a world first selects this generator, the plugin stores
-`therian-worldgen.bundle.sha256` in that world's folder. The pin prevents a
-server restart from combining chunks whose noise stage used one bundle with a
-surface or bedrock stage generated from another bundle. If the bundle digest
-changes, the plugin refuses to provide the generator for that world. Use a new
-world folder for a different terrain bundle; do not delete or rewrite the pin
-for a world that already contains generated chunks. Include the pin file in
-world backups.
+`therian-worldgen.bundle.sha256` in that world's folder. The pin is written to
+a temporary file in the world folder, flushed with `force(true)`, and published
+using exclusive hard-link creation. A crash cannot expose a partially written
+final pin, and competing initializers cannot silently replace the winning
+digest. Existing pins are read through a bounded non-symlink file descriptor.
+The filesystem must support hard links; otherwise WorldGen fails closed.
+If the bundle digest changes, the plugin refuses to provide the generator for
+that world. Use a new world folder for a different terrain bundle; do not
+delete or rewrite the pin for a world that already contains generated chunks.
+Include the pin file in world backups.
 
 Bundle pin validation also rejects an unsafe `region` storage path on
 every generator selection, including worlds that already have a matching pin.
@@ -70,6 +73,10 @@ A symlink or non-directory at `region` is refused before the generator is
 returned; this prevents an already-pinned world's chunk storage from being
 redirected after initial setup. The world folder itself and the pin file are
 also required to be non-symlink paths.
+
+The pin is part of the world backup contract. A restored world is accepted only
+when its copied pin matches the exact terrain bundle digest; a different bundle
+is refused even if the region files and pin were copied together.
 
 World folder names are validated as a single direct-child path component before
 any directory is created. Absolute paths, blank names, nested paths and
@@ -181,10 +188,12 @@ surroundings in Minecraft before promoting the result.
 При первом создании pin плагин теперь проверяет папку `region`. Если pin отсутствует, а в ней уже есть файлы регионов, загрузка отклоняется: это может быть мир, ранее созданный другой версией terrain bundle. Пустая папка `region` допускается для нового мира. Символическая ссылка или объект неправильного типа на месте каталога регионов также отклоняются. Это предотвращает молчаливое продолжение старого мира с новой картой; автоматическая миграция старых миров не выполняется.
 
 Добавлены тесты для нового мира с пустым каталогом регионов, старого мира с существующим region-файлом и небезопасного symlink-каталога.
-New world pins are written to a temporary file in the world folder, flushed
-through the file channel, and moved into place only after the complete digest
-has been written. A competing initializer cannot replace an existing pin with
-a different digest; leftover temporary files are cleaned up on normal failure.
+New world pins are written to a temporary file in the world folder and
+flushed through the file channel. The completed file is published with an
+exclusive hard-link creation, so a competing initializer cannot replace an
+existing pin with a different digest or expose a partial pin. The filesystem
+must support hard links; otherwise WorldGen fails closed. Temporary files are
+cleaned up after normal completion or failure.
 
 The pin is part of the world backup contract. A restore is accepted only when
 the copied pin matches the exact terrain bundle digest; a different bundle is
@@ -195,6 +204,16 @@ coordinate limits. If the nearest upper boundary cannot fit in an integer,
 the verifier selects the lower boundary; it also omits an unrepresentable
 left-side sample at `Integer.MIN_VALUE` rather than wrapping to the opposite
 end of the coordinate range.
+
+
+Before creating a world folder, the plugin integration must call
+`TerrainBundlePathSafety.createDirectChildDirectory(worldFolder)` instead of
+`Files.createDirectories(worldFolder)`. The helper requires an existing,
+non-symlink world container and creates only the one direct-child directory.
+This helper is covered by tests for symlinked parents, regular-file targets and
+concurrent creation; it does not recursively create or repair the server's
+world container.
+
 
 The Java checksum-sidecar reader accepts only one matching SHA-256 filename
 line and rejects sidecars larger than 256 bytes before parsing. Regression
