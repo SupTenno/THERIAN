@@ -1,6 +1,7 @@
 package net.therian.core.skills;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.BukkitThreadGuard;
 import net.therian.core.items.EquipmentService;
 import net.therian.core.items.EquipmentService.CharacterStats;
 import net.therian.core.profile.PlayerProfile;
@@ -52,7 +53,7 @@ public final class SkillCombatService implements Listener {
     }
 
     public void cast(Player player, SkillDefinition skill) {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("SkillCombatService");
         if (player == null) throw new IllegalArgumentException("Player cannot be null");
         if (skill == null) {
             player.sendMessage(Component.text("Такого умения нет."));
@@ -136,7 +137,7 @@ public final class SkillCombatService implements Listener {
 
     /** Removes temporary summons while the plugin is being disabled or reloaded. */
     public void close() {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("SkillCombatService");
         for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
             removeSummon(playerId);
         }

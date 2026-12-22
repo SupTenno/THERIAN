@@ -1,6 +1,7 @@
 package net.therian.core.skills;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.BukkitThreadGuard;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -45,7 +46,7 @@ public final class MentorListener implements Listener {
     }
 
     public void markMentor(Entity entity, TrainingDiscipline discipline) {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("MentorListener.markMentor");
         if (entity == null || discipline == null) {
             throw new IllegalArgumentException("Mentor entity and discipline are required");
         }
@@ -168,7 +169,6 @@ public final class MentorListener implements Listener {
      * An unknown outcome is not refunded because the skill may already be saved.
      */
     public void close() {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
         for (var entry : java.util.Map.copyOf(reservations).entrySet()) {
             UUID playerId = entry.getKey();
             EmeraldReservation reservation = entry.getValue();

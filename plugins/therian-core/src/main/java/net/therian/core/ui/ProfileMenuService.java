@@ -1,6 +1,7 @@
 package net.therian.core.ui;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.BukkitThreadGuard;
 import net.therian.core.profile.CharacterAttribute;
 import net.therian.core.profile.InsufficientAttributePointsException;
 import net.therian.core.profile.PlayerProfile;
@@ -29,7 +30,7 @@ public final class ProfileMenuService {
     }
 
     public void open(Player player) {
-        requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("ProfileMenuService.open");
         if (player == null) throw new IllegalArgumentException("Player cannot be null");
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
@@ -50,7 +51,7 @@ public final class ProfileMenuService {
     }
 
     public void close(Player player) {
-        requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("ProfileMenuService.close");
         if (player == null) {
             throw new IllegalArgumentException("Player cannot be null");
         }
@@ -63,7 +64,7 @@ public final class ProfileMenuService {
     }
 
     public void allocateAttribute(Player player, int rawSlot) {
-        requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("ProfileMenuService.allocateAttribute");
         if (player == null) throw new IllegalArgumentException("Player cannot be null");
         CharacterAttribute attribute = switch (rawSlot) {
             case 21 -> CharacterAttribute.STRENGTH;
@@ -101,12 +102,6 @@ public final class ProfileMenuService {
                             online.openInventory(createInventory(profile));
                         }
                     }));
-    }
-
-    static void requirePrimaryThread(boolean primaryThread) {
-        if (!primaryThread) {
-            throw new IllegalStateException("Profile menu operations must run on the server thread");
-        }
     }
 
     private Inventory createInventory(PlayerProfile profile) {
