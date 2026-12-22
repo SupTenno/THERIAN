@@ -317,6 +317,70 @@ class TerrainBundlePinTest {
                 () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
     }
 
+    @Test
+    void createsWorldFolderOnlyBelowExistingContainer() throws Exception {
+        Path container = Files.createDirectory(directory.resolve("worlds"));
+        Path world = container.resolve("therian");
+
+        TerrainBundlePathSafety.createDirectChildDirectory(world);
+
+        assertTrue(Files.isDirectory(world, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+    }
+
+    @Test
+    void rejectsSymlinkedWorldContainerBeforeCreatingOutsideDirectory() throws Exception {
+        Path realContainer = Files.createDirectory(directory.resolve("real-worlds"));
+        Path linkedContainer = directory.resolve("linked-worlds");
+        try {
+            Files.createSymbolicLink(linkedContainer, realContainer);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class, () -> TerrainBundlePathSafety.createDirectChildDirectory(
+                linkedContainer.resolve("therian")));
+        assertTrue(Files.notExists(realContainer.resolve("therian")));
+    }
+
+    @Test
+    void concurrentWorldFolderCreationAcceptsOnlyOneRealDirectory() throws Exception {
+        Path container = Files.createDirectory(directory.resolve("worlds"));
+        Path world = container.resolve("therian");
+        int workers = 8;
+        ExecutorService executor = Executors.newFixedThreadPool(workers);
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> futures = new ArrayList<>();
+        try {
+            for (int index = 0; index < workers; index++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IOException("timed out waiting for concurrent start");
+                    }
+                    TerrainBundlePathSafety.createDirectChildDirectory(world);
+                    return null;
+                }));
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            for (Future<?> future : futures) future.get(10, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+        assertTrue(Files.isDirectory(world, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+    }
+
+    @Test
+    void rejectsRegularFileAtWorldFolderPath() throws Exception {
+        Path container = Files.createDirectory(directory.resolve("worlds"));
+        Path world = Files.writeString(container.resolve("therian"), "not a directory", StandardCharsets.UTF_8);
+
+        assertThrows(IOException.class, () -> TerrainBundlePathSafety.createDirectChildDirectory(world));
+    }
+
     private static final class StubDirectoryAttributes implements BasicFileAttributes {
         private final Object key;
         private final FileTime creationTime;
