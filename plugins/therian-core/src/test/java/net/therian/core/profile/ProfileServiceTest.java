@@ -3,10 +3,16 @@ package net.therian.core.profile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -22,11 +28,13 @@ class ProfileServiceTest {
         try {
             PlayerProfile loaded = service.load(playerId, "Adventurer").join();
             assertEquals(1, loaded.level());
+            assertEquals(ProfileState.READY, service.state(playerId));
 
             PlayerProfile updated = service.addExperience(playerId, "Adventurer", 100).join();
             assertEquals(2, updated.level());
 
             service.unload(playerId).join();
+            assertEquals(ProfileState.NOT_LOADED, service.state(playerId));
 
             ProfileService restoredService = new ProfileService(storage);
             try {
@@ -36,6 +44,70 @@ class ProfileServiceTest {
             } finally {
                 restoredService.close();
             }
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void stateIsLoadingUntilProfileLoadCompletes() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        CountDownLatch loadStarted = new CountDownLatch(1);
+        CountDownLatch allowLoad = new CountDownLatch(1);
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) throws IOException {
+                loadStarted.countDown();
+                try {
+                    if (!allowLoad.await(2, TimeUnit.SECONDS)) {
+                        throw new IOException("Timed out waiting for test release");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Interrupted", exception);
+                }
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                // No-op test repository.
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            CompletableFuture<PlayerProfile> loading = service.load(playerId, "Adventurer");
+            assertTrue(loadStarted.await(2, TimeUnit.SECONDS));
+            assertEquals(ProfileState.LOADING, service.state(playerId));
+
+            allowLoad.countDown();
+            assertEquals(playerId, loading.join().playerId());
+            assertEquals(ProfileState.READY, service.state(playerId));
+        } finally {
+            allowLoad.countDown();
+            service.close();
+        }
+    }
+
+    @Test
+    void failedLoadPublishesFailedState() {
+        UUID playerId = UUID.randomUUID();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) throws IOException {
+                throw new IOException("Simulated storage failure");
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                fail("save must not be called after a failed load");
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            assertThrows(CompletionException.class,
+                    () -> service.load(playerId, "Adventurer").join());
+            assertEquals(ProfileState.FAILED, service.state(playerId));
         } finally {
             service.close();
         }
@@ -64,22 +136,18 @@ class ProfileServiceTest {
         }
     }
 
-
     @Test
     void concurrentExperienceAwardsAreSerializedWithoutLostUpdates() {
         UUID playerId = UUID.randomUUID();
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
             service.load(playerId, "Adventurer").join();
-            java.util.List<java.util.concurrent.CompletableFuture<PlayerProfile>> updates =
-                    new java.util.ArrayList<>();
+            List<CompletableFuture<PlayerProfile>> updates = new ArrayList<>();
             for (int i = 0; i < 20; i++) {
                 updates.add(service.addExperience(playerId, "Adventurer", 1));
             }
 
-            java.util.concurrent.CompletableFuture.allOf(
-                    updates.toArray(java.util.concurrent.CompletableFuture[]::new)
-            ).join();
+            CompletableFuture.allOf(updates.toArray(CompletableFuture[]::new)).join();
 
             PlayerProfile profile = service.load(playerId, "Adventurer").join();
             assertEquals(20, profile.experience());
