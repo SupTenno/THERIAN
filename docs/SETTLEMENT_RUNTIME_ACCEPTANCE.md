@@ -8,7 +8,7 @@
 ## Runtime path
 
 1. The canonical terrain pipeline exports the natural-layer NPZ.
-2. `tools.worldgen.settlements.planner` evaluates footprints and roads against canonical terrain cells.
+2. `tools.worldgen.settlements.planner` is the sole canonical plan producer for this runtime; it evaluates footprints and roads against canonical terrain cells. The older `tools/worldgen/structures/plan_settlement.py` is retained for compatibility tests and supplies shared archetype/footprint constants only.
 3. The planner writes schema version 2 JSON. Every building contains a schematic ID, center coordinates, base Y, footprint dimensions, a road path, road surface elevations and bridge cells.
 4. `build_library.py` creates the Sponge v2 `.schem` files referenced by building IDs.
 5. The operator places the plan JSON under `plugins/THERIANStructures/plans/` and the matching schematics under `plugins/THERIANStructures/schematics/`.
