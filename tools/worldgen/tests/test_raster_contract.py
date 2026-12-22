@@ -12,6 +12,9 @@ from tools.worldgen.raster_contract import (
     validate_heightmap_array,
     sha256_file,
     validate_source_fingerprint,
+    build_generation_manifest,
+    validate_generation_manifest,
+    generation_manifest_from_archive,
 )
 
 import numpy as np
@@ -171,6 +174,70 @@ class RasterContractTests(unittest.TestCase):
         import json
         digest = "c" * 64
         self.assertEqual(digest, json.loads(metadata_json(digest))["source_heightmap_sha256"])
+
+
+    def test_generation_manifest_is_deterministic(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            files = {"heightmap": root / "height.png", "outline": root / "outline.geojson"}
+            files["heightmap"].write_bytes(b"height")
+            files["outline"].write_text('{"type":"Feature"}', encoding="utf-8")
+            first = build_generation_manifest(files, {"river_threshold": 2600})
+            second = build_generation_manifest(files, {"river_threshold": 2600})
+            self.assertEqual(first, second)
+            self.assertEqual([], validate_generation_manifest(first, files, {"river_threshold": 2600}))
+
+    def test_generation_manifest_rejects_changed_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "height.png"
+            path.write_bytes(b"height-a")
+            manifest = build_generation_manifest({"heightmap": path}, {"seed": 1})
+            path.write_bytes(b"height-b")
+            self.assertIn(
+                "generation manifest source files do not match current inputs",
+                validate_generation_manifest(manifest, {"heightmap": path}),
+            )
+
+    def test_generation_manifest_rejects_changed_parameters(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "atlas.geojson"
+            path.write_text("{}", encoding="utf-8")
+            manifest = build_generation_manifest({"atlas": path}, {"threshold": 10})
+            self.assertIn(
+                "generation manifest parameters do not match current configuration",
+                validate_generation_manifest(manifest, expected_parameters={"threshold": 11}),
+            )
+
+    def test_generation_manifest_rejects_tampering(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "atlas.geojson"
+            path.write_text("{}", encoding="utf-8")
+            manifest = build_generation_manifest({"atlas": path}, {})
+            manifest["parameters"]["threshold"] = 999
+            self.assertIn("generation manifest self-hash mismatch", validate_generation_manifest(manifest))
+
+    def test_generation_manifest_archive_round_trip(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "layers.npz"
+            source = Path(directory) / "height.png"
+            source.write_bytes(b"height")
+            manifest = build_generation_manifest({"heightmap": source}, {"seed": 42})
+            np.savez_compressed(path, generation_manifest=np.asarray(
+                __import__("json").dumps(manifest, sort_keys=True, separators=(",", ":"))
+            ))
+            with np.load(path, allow_pickle=False) as archive:
+                loaded, errors = generation_manifest_from_archive(archive)
+            self.assertEqual(manifest, loaded)
+            self.assertEqual([], errors)
+
+    def test_generation_manifest_archive_rejects_missing_member(self):
+        class Archive:
+            files = ["raster_metadata"]
+            def __getitem__(self, key):
+                raise KeyError(key)
+        manifest, errors = generation_manifest_from_archive(Archive())
+        self.assertIsNone(manifest)
+        self.assertIn("missing required generation_manifest", errors)
 
 
 if __name__ == "__main__":
