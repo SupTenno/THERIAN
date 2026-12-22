@@ -5,19 +5,8 @@ import argparse, json, math, random
 from collections import deque
 from pathlib import Path
 
-ARCHETYPES = {
- "hamlet": ["house_rural_small_a","house_rural_small_b","farmstead_outbuilding_a","granary_village_a"],
- "village": ["house_rural_small_a","house_rural_small_b","house_rural_small_c","tavern_village_a","blacksmith_town_a","chapel_village_a","watermill_riverside_a","granary_village_a"],
- "town": ["house_town_medium_a","tavern_village_b","blacksmith_town_a","townhall_regional_a","chapel_village_a","watermill_riverside_a"],
- "fort": ["house_rural_small_c","blacksmith_town_a","watchtower_border_a","castle_regional_keep_a","granary_village_a"],
-}
-FOOTPRINTS = {
- "house_rural_small_a":(9,11),"house_rural_small_b":(9,13),"house_rural_small_c":(11,11),
- "house_town_medium_a":(11,13),"tavern_village_a":(13,15),"tavern_village_b":(15,15),
- "blacksmith_town_a":(11,13),"watermill_riverside_a":(13,15),"granary_village_a":(9,11),
- "farmstead_outbuilding_a":(9,13),"chapel_village_a":(11,15),"townhall_regional_a":(15,17),
- "watchtower_border_a":(7,7),"mage_tower_academy_a":(9,9),"castle_regional_keep_a":(17,19),
-}
+from tools.worldgen.structures.building_catalog import ARCHETYPES, FOOTPRINTS
+
 
 def intersects(a,b,margin=2):
     return not (a["x"]+a["width"]//2+margin < b["x"]-b["width"]//2 or
@@ -160,7 +149,7 @@ def plan(site):
             chosen=candidate; break
         if chosen:
             placements.append(chosen)
-    return {"schema_version":1,"site_id":site["id"],"type":kind,"center":{"x":cx,"z":cz},
+    return {"schema_id":"therian:settlement-plan.sampled-legacy","schema_version":1,"site_id":site["id"],"type":kind,"center":{"x":cx,"z":cz},
       "public_square":{"x":cx,"z":cz,"clear_radius":9},
       "placements":placements,"rejected_candidates":rejected,
       "roads":{"method":"deterministic_bfs_paths_to_public_square_avoiding_building_footprints","connections":len(placements)},
