@@ -611,6 +611,23 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
         published = True
         try:
+            output_info = output.lstat()
+        except OSError as exc:
+            raise BackupError(
+                f"Конечный путь архива опубликован, но его identity не удалось проверить: "
+                f"{output}. Не используйте этот файл до ручной проверки."
+            ) from exc
+        if (
+            _is_link_or_reparse_point(output_info)
+            or not stat.S_ISREG(output_info.st_mode)
+            or (output_info.st_dev, output_info.st_ino) != temp_identity
+        ):
+            raise BackupError(
+                f"Конечный путь архива опубликован, но не ссылается на проверенный "
+                f"временный ZIP: {output}. Не используйте этот файл; временный путь "
+                f"оставлен для проверки: {temp_path}"
+            )
+        try:
             _unlink_owned_temporary_archive(temp_path, temp_identity)
         except (BackupError, OSError) as exc:
             raise BackupError(
