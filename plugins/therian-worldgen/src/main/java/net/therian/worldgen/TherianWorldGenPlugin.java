@@ -53,10 +53,11 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             return null;
         }
         try {
-            Path worldFolder = prepareWorldFolder(Bukkit.getWorldContainer().toPath(), worldName);
+            Path worldFolder = resolveWorldFolder(Bukkit.getWorldContainer().toPath(), worldName);
             if (generator == null) {
                 loadBundle(getDataFolder().toPath().resolve("terrain.bundle"));
             }
+            TerrainBundlePathSafety.createDirectChildDirectory(worldFolder);
             TerrainBundlePin.verifyOrCreate(worldFolder, bundleDigest);
         } catch (IOException exception) {
             throw new IllegalStateException("Cannot initialize THERIAN world generator for '" + worldName + "'", exception);
