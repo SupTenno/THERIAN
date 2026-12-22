@@ -2433,34 +2433,51 @@ def _unlink_verified_archive_at(
         f".therian-prune-{os.getpid()}-{secrets.token_hex(16)}.tmp"
     )
     _rename_entry_noreplace_at(name, quarantine_name, directory_fd)
+
+    def restore_original_name(reason: str) -> None:
+        try:
+            _rename_entry_noreplace_at(quarantine_name, name, directory_fd)
+        except OSError as restore_error:
+            raise BackupError(
+                f"{reason}; объект оставлен в карантине {quarantine_name}, "
+                f"автоматический возврат не удался: {restore_error}"
+            ) from restore_error
+
     try:
         quarantined = os.stat(
             quarantine_name, dir_fd=directory_fd, follow_symlinks=False
         )
-        if (
-            _is_link_or_reparse_point(quarantined)
-            or not stat.S_ISREG(quarantined.st_mode)
-            or (quarantined.st_dev, quarantined.st_ino) != expected_identity[:2]
-        ):
-            try:
-                _rename_entry_noreplace_at(
-                    quarantine_name, name, directory_fd
-                )
-            except OSError as restore_error:
-                raise BackupError(
-                    "Запись архива была заменена перед карантинным перемещением; "
-                    f"посторонний объект оставлен под именем {quarantine_name}: "
-                    f"{restore_error}"
-                ) from restore_error
-            raise BackupError(
-                "Архив был заменён непосредственно перед карантинным перемещением; "
-                "посторонний объект восстановлен на исходное имя."
-            )
+    except OSError as exc:
+        restore_original_name(
+            f"Не удалось проверить карантинную запись после перемещения: {exc}"
+        )
+        raise BackupError(
+            "Проверка карантинной записи не удалась; исходное имя восстановлено."
+        ) from exc
+
+    if (
+        _is_link_or_reparse_point(quarantined)
+        or not stat.S_ISREG(quarantined.st_mode)
+        or (quarantined.st_dev, quarantined.st_ino) != expected_identity[:2]
+    ):
+        restore_original_name(
+            "Архив был заменён непосредственно перед карантинным перемещением"
+        )
+        raise BackupError(
+            "Архив был заменён непосредственно перед карантинным перемещением; "
+            "посторонний объект восстановлен на исходное имя."
+        )
+
+    try:
         os.unlink(quarantine_name, dir_fd=directory_fd)
-    except BaseException:
-        # Never delete an unverified quarantine entry. If it still exists, leave
-        # it for operator inspection rather than risk unlinking a replacement.
-        raise
+    except OSError as exc:
+        restore_original_name(
+            f"Не удалось удалить проверенный архив из карантина: {exc}"
+        )
+        raise BackupError(
+            "Удаление архива не выполнено; исходное имя восстановлено."
+        ) from exc
+
 
 
 def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
