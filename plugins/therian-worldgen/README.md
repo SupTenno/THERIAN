@@ -45,7 +45,7 @@ The bundle and sidecar must be named exactly `terrain.bundle` and
 the matching SHA-256 and bundle filename. Do not generate or replace either file
 while the server is running.
 
-The bundle must provide at least seven vertical blocks between `minY` and
+The bundle must provide at least eight vertical blocks between `minY` and
 exclusive `maxY`. Every terrain surface must remain at least five blocks above
 `minY`, leaving the bottom five blocks for the bedrock/stone foundation and
 room for a water block above a wet surface. The Paper generator also clamps
