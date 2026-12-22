@@ -23,6 +23,7 @@ from therian_backup import (
     _safe_relative_path,
     _validate_metadata,
     _open_source_file,
+    _cleanup_staging,
 )
 
 
@@ -56,6 +57,16 @@ class TherianBackupTests(unittest.TestCase):
 
     def make_backup(self):
         return create_backup(self.source, self.archive, [], server_stopped=True)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_cleanup_staging_does_not_mask_errors_when_chmod_fails(self):
+        import therian_backup
+
+        staging = self.root / "staging-cleanup"
+        (staging / "nested").mkdir(parents=True)
+        with patch("therian_backup.os.chmod", side_effect=[None, PermissionError("permission reset failed")]):
+            _cleanup_staging(staging)
+        self.assertFalse(staging.exists())
 
     def test_requires_explicit_stopped_confirmation(self):
         with self.assertRaises(BackupError):
