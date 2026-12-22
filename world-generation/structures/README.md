@@ -45,6 +45,7 @@ Python-код загружает каталог через `tools/worldgen/struc
 python -m tools.worldgen.settlements.planner \
   --input world-generation/settlements/examples/riverside-village-site.json \
   --layers build/natural-layers/therian-natural-layers.npz \
+  --terrain-bundle build/worldgen/terrain.bundle \\
   --output build/settlements/riverside-village-plan.json \
   --origin-x 0 --origin-z 0 --sea-level 63
 ```
