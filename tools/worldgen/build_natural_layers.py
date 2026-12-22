@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 from region_contract import REGION_SPECS, region_features_by_id
+from atomic_output import atomic_write, atomic_write_text
 
 SIZE = 1200
 REGIONS = REGION_SPECS
@@ -239,26 +240,26 @@ def main():
     tree_species[tree_mask & (region_ids==4)]=3
 
     args.output.mkdir(parents=True,exist_ok=True)
-    np.savez_compressed(args.output/"therian-natural-layers.npz",
+    atomic_write(args.output/"therian-natural-layers.npz", lambda stream: np.savez_compressed(stream,
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
-        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species)
+        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species))
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
-    Image.fromarray(flow).save(args.output/"flow-accumulation.png")
+    atomic_write(args.output/"flow-accumulation.png", lambda stream: Image.fromarray(flow).save(stream, format="PNG"))
     hyd=np.zeros((SIZE,SIZE,3),dtype=np.uint8)
     hyd[land]=(108,139,91); hyd[river_mask]=(35,105,180); hyd[lakes]=(45,135,205)
-    Image.fromarray(hyd,"RGB").save(args.output/"hydrology-preview.png")
+    atomic_write(args.output/"hydrology-preview.png", lambda stream: Image.fromarray(hyd,"RGB").save(stream, format="PNG"))
     palette=np.array([[0,0,0],[67,112,69],[142,127,91],[82,125,82],[166,169,111],[61,105,86],[130,130,130],[190,174,125],[52,115,178]],dtype=np.uint8)
-    Image.fromarray(palette[biome_codes],"RGB").save(args.output/"biome-regions-preview.png")
+    atomic_write(args.output/"biome-regions-preview.png", lambda stream: Image.fromarray(palette[biome_codes],"RGB").save(stream, format="PNG"))
     geo={"type":"FeatureCollection","name":"THERIAN derived drainage v0.1",
          "metadata":{"source_heightmap":str(args.heightmap),"river_threshold_cells":args.river_threshold,
                      "major_threshold_cells":args.major_threshold,"method":"priority_flood_D8",
                      "status":"derived_prototype_requires_visual_review"},
          "features":river_features}
-    (args.output/"derived-rivers.geojson").write_text(json.dumps(geo,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    atomic_write_text(args.output/"derived-rivers.geojson", json.dumps(geo,ensure_ascii=False,indent=2)+"\n")
     outlet_mask=land & (parent<0)
     outlet_cells=int(outlet_mask.sum())
     coast=coastal_land_mask(land)
@@ -303,7 +304,7 @@ def main():
         "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
                  "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
                  "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",\n                 "Region overlap and out-of-continent raster cells are reported separately; current atlas requires manual boundary review."]}
-    (args.output/"natural-layers-qa.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    atomic_write_text(args.output/"natural-layers-qa.json", json.dumps(report,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
 
