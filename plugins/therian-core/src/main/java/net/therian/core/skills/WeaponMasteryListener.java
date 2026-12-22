@@ -138,8 +138,13 @@ public final class WeaponMasteryListener implements Listener {
     private WeaponFamily familyFor(ItemStack weapon) {
         if (weapon == null || weapon.getType().isAir()) return null;
         if (itemIdentity != null) {
-            WeaponFamily custom = WeaponFamily.fromId(itemIdentity.readWeaponFamilyId(weapon));
-            if (custom != null) return custom;
+            var definition = itemIdentity.resolve(weapon);
+            if (definition != null && definition.weaponFamilyId() != null) {
+                return WeaponFamily.resolve(
+                        definition.material(),
+                        definition.weaponFamilyId(),
+                        itemIdentity.readWeaponFamilyId(weapon));
+            }
         }
         return WeaponFamily.from(weapon.getType());
     }
