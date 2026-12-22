@@ -163,3 +163,5 @@
 - `45-route-segment-failure-diagnostic.md` — draft validator for single RouteSegment failures, shared dependencies and directed reachability.
 
 - `46-route-segment-junction-continuity.md` — проверка упорядоченной цепочки RouteSegment по from_junction_id/to_junction_id и отказ от активного ребра при разрыве.
+
+- `46-route-segment-junction-continuity.md` — ordered RouteSegment chain и сопоставление её крайних junction с `TradeNode.junction_id`.
