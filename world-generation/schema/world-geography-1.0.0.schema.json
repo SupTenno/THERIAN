@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://therian.local/schema/world-geography-1.0.0.schema.json",
+  "title": "THERIAN World Geography Model",
+  "description": "Canonical coordinate-aware exchange model for continent, region, water, site, route and object-placement annotations. All geometries use local X/Z raster coordinates.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "world_id", "seed", "coordinate_system", "continents", "regions", "water_features", "sites", "routes", "object_placements"],
+  "properties": {
+    "schema_version": {"const": "1.0.0"},
+    "world_id": {"$ref": "#/$defs/stableId"},
+    "seed": {"type": "integer"},
+    "coordinate_system": {"$ref": "#/$defs/coordinateSystem"},
+    "continents": {"type": "array", "items": {"$ref": "#/$defs/continent"}},
+    "regions": {"type": "array", "items": {"$ref": "#/$defs/region"}},
+    "water_features": {"type": "array", "items": {"$ref": "#/$defs/waterFeature"}},
+    "sites": {"type": "array", "items": {"$ref": "#/$defs/siteCandidate"}},
+    "routes": {"type": "array", "items": {"$ref": "#/$defs/routeCandidate"}},
+    "object_placements": {"type": "array", "items": {"$ref": "#/$defs/objectPlacement"}}
+  },
+  "$defs": {
+    "stableId": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"},
+    "pointXZ": {"type": "array", "prefixItems": [{"type": "integer"}, {"type": "integer"}], "minItems": 2, "maxItems": 2},
+    "boundsXZ": {"type": "array", "prefixItems": [{"type": "integer"}, {"type": "integer"}, {"type": "integer"}, {"type": "integer"}], "minItems": 4, "maxItems": 4},
+    "lineStringXZ": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/pointXZ"}},
+    "ringXZ": {"type": "array", "minItems": 4, "items": {"$ref": "#/$defs/pointXZ"}},
+    "polygonXZ": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/ringXZ"}},
+    "coordinateSystem": {
+      "type": "object", "additionalProperties": false,
+      "required": ["world", "raster", "origin_x", "origin_z", "width", "height", "cell_size_blocks", "column_axis", "row_axis"],
+      "properties": {
+        "world": {"const": "MINECRAFT_XZ"}, "raster": {"const": "LOCAL_XZ"},
+        "origin_x": {"type": "integer"}, "origin_z": {"type": "integer"},
+        "width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1},
+        "cell_size_blocks": {"const": 1}, "column_axis": {"const": "positive_x"}, "row_axis": {"const": "positive_z"}
+      }
+    },
+    "continent": {
+      "type": "object", "additionalProperties": false,
+      "required": ["continent_id", "name", "bounds_local_xz", "status", "region_ids"],
+      "properties": {
+        "continent_id": {"$ref": "#/$defs/stableId"}, "name": {"type": "string", "minLength": 1},
+        "bounds_local_xz": {"$ref": "#/$defs/boundsXZ"}, "outline_local_xz": {"$ref": "#/$defs/polygonXZ"},
+        "status": {"enum": ["provisional", "reviewed", "approved"]},
+        "region_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/stableId"}}
+      }
+    },
+    "region": {
+      "type": "object", "additionalProperties": false,
+      "required": ["region_id", "continent_id", "name", "bounds_local_xz", "base_biome", "status"],
+      "properties": {
+        "region_id": {"$ref": "#/$defs/stableId"}, "continent_id": {"$ref": "#/$defs/stableId"},
+        "name": {"type": "string", "minLength": 1}, "bounds_local_xz": {"$ref": "#/$defs/boundsXZ"},
+        "outline_local_xz": {"$ref": "#/$defs/polygonXZ"}, "base_biome": {"type": "string", "pattern": "^minecraft:[a-z0-9_]+$"},
+        "biome_codes": {"type": "array", "uniqueItems": true, "items": {"type": "integer", "minimum": 0}},
+        "status": {"enum": ["provisional", "reviewed", "approved"]}
+      }
+    },
+    "waterFeature": {
+      "type": "object", "additionalProperties": false,
+      "required": ["water_id", "water_type", "region_ids", "status", "geometry"],
+      "properties": {
+        "water_id": {"$ref": "#/$defs/stableId"}, "water_type": {"enum": ["river", "lake", "ocean", "coast", "wetland", "spring"]},
+        "region_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/stableId"}},
+        "status": {"enum": ["derived_candidate", "reviewed", "approved", "protected"]},
+        "surface_y": {"type": "integer"},
+        "flow_direction": {"enum": ["north", "south", "east", "west", "north_east", "north_west", "south_east", "south_west", "not_applicable"]},
+        "geometry": {
+          "oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["type", "coordinates"], "properties": {"type": {"const": "LineString"}, "coordinates": {"$ref": "#/$defs/lineStringXZ"}}},
+            {"type": "object", "additionalProperties": false, "required": ["type", "coordinates"], "properties": {"type": {"const": "MultiLineString"}, "coordinates": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/lineStringXZ"}}},
+            {"type": "object", "additionalProperties": false, "required": ["type", "coordinates"], "properties": {"type": {"const": "Polygon"}, "coordinates": {"$ref": "#/$defs/polygonXZ"}}},
+            {"type": "object", "additionalProperties": false, "required": ["type", "coordinates"], "properties": {"type": {"const": "MultiPolygon"}, "coordinates": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/polygonXZ"}}}
+          ]
+        }
+      }
+    },
+    "siteCandidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["site_id", "site_type", "region_id", "center_local_xz", "footprint_local_xz", "status", "suitability_score", "rejection_reasons"],
+      "properties": {
+        "site_id": {"$ref": "#/$defs/stableId"},
+        "site_type": {"enum": ["capital", "city", "town", "village", "fortress", "port", "farm", "outpost", "dungeon_entrance"]},
+        "region_id": {"$ref": "#/$defs/stableId"}, "center_local_xz": {"$ref": "#/$defs/pointXZ"},
+        "footprint_local_xz": {"$ref": "#/$defs/polygonXZ"},
+        "status": {"enum": ["candidate_only", "reviewed", "approved", "rejected"]},
+        "suitability_score": {"type": "number", "minimum": 0, "maximum": 1},
+        "metrics": {"type": "object", "additionalProperties": {"type": ["number", "integer", "null"]}},
+        "rejection_reasons": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+        "source_artifact": {"type": "string", "minLength": 1}, "rationale": {"type": "string"}
+      }
+    },
+    "routeCandidate": {
+      "type": "object", "additionalProperties": false,
+      "required": ["route_id", "region_id", "route_type", "travel_mode", "geometry_local_xz", "status", "construction"],
+      "properties": {
+        "route_id": {"$ref": "#/$defs/stableId"}, "region_id": {"$ref": "#/$defs/stableId"},
+        "from_id": {"$ref": "#/$defs/stableId"}, "to_id": {"$ref": "#/$defs/stableId"},
+        "route_type": {"enum": ["trade", "settlement_access", "exploration", "military", "waterway"]},
+        "travel_mode": {"enum": ["foot", "horse", "cart", "boat", "mixed"]},
+        "geometry_local_xz": {"$ref": "#/$defs/lineStringXZ"},
+        "status": {"enum": ["candidate_only", "reviewed", "approved", "failed"]},
+        "construction": {"const": false}, "distance_blocks": {"type": "number", "minimum": 0},
+        "total_cost": {"type": "number", "minimum": 0}, "maximum_slope": {"type": "number", "minimum": 0},
+        "crossing_site_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/stableId"}},
+        "failure_reason": {"type": ["string", "null"]}
+      }
+    },
+    "objectPlacement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["object_id", "object_type", "region_id", "position_local_xz", "status", "construction"],
+      "properties": {
+        "object_id": {"$ref": "#/$defs/stableId"},
+        "object_type": {"enum": ["settlement_anchor", "dungeon_entrance", "resource_node", "landmark", "road_junction", "bridge_anchor", "farm_anchor", "fortification_anchor"]},
+        "region_id": {"$ref": "#/$defs/stableId"}, "site_id": {"$ref": "#/$defs/stableId"},
+        "position_local_xz": {"$ref": "#/$defs/pointXZ"},
+        "rotation_degrees": {"type": "number", "minimum": 0, "maximum": 360},
+        "status": {"enum": ["candidate_only", "reviewed", "approved", "rejected"]},
+        "construction": {"const": false}, "constraints": {"type": "array", "items": {"type": "string"}},
+        "source_artifact": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}
+
