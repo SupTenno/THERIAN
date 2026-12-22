@@ -93,7 +93,7 @@ public final class TrainingTransactionCoordinator implements Listener {
         );
 
         CompletableFuture<Outcome> flow = journal.create(prepared)
-                .thenCompose(ignored -> onServer(playerId, player, current -> {
+                .thenCompose(ignored -> onServer(playerId, current -> {
                     if (!reservation.matchesBefore(current.getInventory().getStorageContents())) {
                         return ReservationResult.NOT_RESERVED;
                     }
@@ -125,6 +125,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                 logger.log(Level.SEVERE, "Training transaction requires recovery for " + playerId
                         + " (transaction " + prepared.transactionId() + ")", unwrap(error));
                 notifyOnServer(playerId, player, completion, Outcome.RECOVERY_REQUIRED);
+                recover(player);
                 return;
             }
             if (outcome == Outcome.RECOVERY_REQUIRED) recoveryBlocked.add(playerId);
@@ -180,7 +181,7 @@ public final class TrainingTransactionCoordinator implements Listener {
             Player expectedPlayer
     ) {
         UUID playerId = refundPending.playerId();
-        return onServer(playerId, expectedPlayer, current -> {
+        return onServer(playerId, current -> {
             if (TrainingInventoryReservation.matchesEncoded(
                     refundPending.beforeSnapshot(), current.getInventory().getStorageContents())) {
                 return RestoreResult.ALREADY_RESTORED;
@@ -260,7 +261,7 @@ public final class TrainingTransactionCoordinator implements Listener {
             TrainingTransactionRecord record
     ) {
         return switch (record.state()) {
-            case PREPARED -> onServer(record.playerId(), player, current -> {
+            case PREPARED -> onServer(record.playerId(), current -> {
                 if (TrainingTransactionReservationMatches.before(record, current)) {
                     return ReservationResult.NOT_RESERVED;
                 }
@@ -343,7 +344,6 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private <T> CompletableFuture<T> onServer(
             UUID playerId,
-            Player expectedPlayer,
             java.util.function.Function<Player, T> operation
     ) {
         CompletableFuture<T> future = new CompletableFuture<>();
