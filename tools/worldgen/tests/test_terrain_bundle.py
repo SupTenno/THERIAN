@@ -155,7 +155,7 @@ class TerrainBundleTests(unittest.TestCase):
         layers = sample_layers()
         del layers["depression_depth"]
 
-        with self.assertRaisesRegex(ValueError, "Missing required array: depression_depth"):
+        with self.assertRaisesRegex(ValueError, "Missing natural-layer array: depression_depth"):
             build_cells(layers)
 
     def test_depression_depth_must_match_filled_minus_terrain(self):
