@@ -99,7 +99,8 @@ class TerrainBundleIntegrityTest {
         assertThrows(IOException.class,
                 () -> TerrainBundleIntegrity.readExpectedDigest(linkedParent.resolve("terrain.bundle")));
         assertThrows(IOException.class,
-                () -> TerrainBundleIntegrity.readExpectedDigest(realBundle));
+                () -> TerrainBundlePathSafety.rejectSymbolicLinks(
+                        linkedParent.resolve("terrain.bundle.sha256")));
     }
 
     private Path writeValidPair() throws Exception {
