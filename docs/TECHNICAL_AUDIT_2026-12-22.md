@@ -296,3 +296,18 @@ Draft PR #118: https://github.com/SupTenno/THERIAN/pull/118. Base — PR #98 HEA
 
 В PR #118 расширен guard методом `isCurrentSessionAndView`; MentorListener захватывает исходный `event.getView().getTopInventory()` и закрывает окно только при совпадении Player object и Inventory object. Unit tests покрывают тот же view, заменённый view, другую сессию и null. После обновления перечитаны helper, MentorListener и тест; полный PR diff и список четырёх файлов сверены. Head PR #118 — `034fa635070d5447ffdbb56dd0b3e3cf22362b5c`, Draft, mergeable=true. Workflow runs для нового head ещё не подтверждены; исполняемая проверка отсутствует.
 
+
+
+CI уточнение после последнего изменения PR #118: workflow run `51135456938` завершился failure; job `build-and-smoke-test` не содержит выполненных steps (Jobs API вернул пустой список). Это снова отсутствие фактического запуска Gradle/JUnit/Paper, а не подтверждённая ошибка исходников. PR остаётся Draft и mergeable=true.
+
+## Продолжение проверки Core combat и Profile lifecycle
+
+После PR #118 повторно просмотрены `SkillCombatService`, `WeaponMasteryListener`, `ProfileListener`, `SkillCastGate`, `SkillDamageContext`, `TemporaryEntityLifecycle` и полный `ProfileServiceTest` на базе PR #98.
+
+- Skill cast token очищается через compare-by-token; старый callback не может удалить новый запрос после quit/rejoin.
+- Skill damage context привязан к вызывающему потоку, закрывается через try-with-resources и сопоставляет start/monitor events по target и event identity.
+- Временный summon удаляется, если scheduler не смог принять cleanup task; обычное отключение очищает активные summons на основном потоке.
+- Weapon mastery callbacks используют собственный session sequence token, а ProfileListener callbacks не обращаются к Bukkit из storage executor.
+- ProfileService tests уже покрывают сериализацию обновлений, unload/reload ordering, неудачный save/unload, сохранение при shutdown, отказ новых операций после начала shutdown и конкурентный close.
+
+В этих просмотренных участках отдельный воспроизводимый дефект, требующий нового изменения, не подтверждён. Это не заменяет выполнение тестов: CI на PR #118 не стартовал ни на одном шаге. Следующий приоритет — получить реальные runner logs и выполнить Java/Paper acceptance, а не добавлять изменения без подтверждённого дефекта.
