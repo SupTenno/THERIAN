@@ -21,6 +21,7 @@ from build_natural_layers import (
     REGIONS,
     region_map,
     trace_rivers,
+    validate_river_channel_connectivity,
 )
 
 
@@ -434,6 +435,57 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         self.assertFalse(connectors[1, 2])
         self.assertTrue(connectors[2, 1])
         self.assertFalse(np.any(connectors & ~land))
+
+    def test_river_channel_connectivity_accepts_cardinal_and_diagonal_edges(self):
+        land = np.ones((5, 5), dtype=bool)
+        stream = np.zeros_like(land)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        stream[3, 2] = True
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 2 * 5 + 2
+        parent[2, 2] = 3 * 5 + 2
+        river = stream.copy()
+        river[1, 2] = True
+        lakes = np.zeros_like(land)
+
+        qa = validate_river_channel_connectivity(stream, parent, river, lakes, land)
+
+        self.assertTrue(qa["river_channel_masks_valid"])
+        self.assertTrue(qa["river_parent_links_valid"])
+        self.assertTrue(qa["river_channel_edges_face_connected"])
+        self.assertEqual(qa["river_channel_edges_checked"], 2)
+        self.assertEqual(qa["river_diagonal_edges_checked"], 1)
+        self.assertEqual(qa["river_channel_edge_violations"], 0)
+
+    def test_river_channel_connectivity_detects_diagonal_gap(self):
+        land = np.ones((4, 4), dtype=bool)
+        stream = np.zeros_like(land)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 2 * 4 + 2
+        qa = validate_river_channel_connectivity(
+            stream, parent, stream.copy(), np.zeros_like(land), land
+        )
+        self.assertFalse(qa["river_channel_edges_face_connected"])
+        self.assertEqual(qa["river_channel_edge_violations"], 1)
+
+    def test_river_channel_connectivity_allows_flow_to_enter_a_lake(self):
+        land = np.ones((4, 4), dtype=bool)
+        stream = np.zeros_like(land)
+        stream[1, 1] = True
+        stream[1, 2] = True
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 1 * 4 + 2
+        lakes = np.zeros_like(land)
+        lakes[1, 2] = True
+        river = np.zeros_like(land)
+        river[1, 1] = True
+        qa = validate_river_channel_connectivity(stream, parent, river, lakes, land)
+        self.assertTrue(qa["river_channel_edges_face_connected"])
+        self.assertEqual(qa["river_lake_transition_edges"], 1)
+        self.assertEqual(qa["river_channel_edges_checked"], 0)
 
     def test_lake_extraction_keeps_diagonal_basins_separate(self):
         land = np.ones((8, 8), dtype=bool)
