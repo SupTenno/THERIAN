@@ -132,6 +132,38 @@ class ProfileServiceSkillOperationsTest {
     }
 
     @Test
+    void cappedWeaponMasteryDoesNotWriteUnchangedProfile() {
+        UUID id = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID playerId, String name) {
+                return PlayerProfile.create(playerId, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                saves.incrementAndGet();
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(id, "Adventurer").join();
+            service.addWeaponMastery(id, "Adventurer", "therian:sword", 100).join();
+            int savesAtCap = saves.get();
+
+            PlayerProfile capped = service.addWeaponMastery(
+                    id, "Adventurer", "therian:sword", 1).join();
+
+            assertEquals(100, capped.weaponMastery().get("therian:sword"));
+            assertEquals(savesAtCap, saves.get(),
+                    "A capped mastery family must not trigger another profile write");
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void cannotAllocateMoreAttributePointsThanOwned() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
