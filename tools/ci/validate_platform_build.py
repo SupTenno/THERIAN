@@ -62,7 +62,7 @@ def validate(root: Path) -> list[str]:
         settings_text = root_settings.read_text(encoding="utf-8")
     except OSError as exc:
         return errors + [f"Cannot read root settings.gradle.kts: {exc}"]
-    included = re.findall(r'includeBuild\\("([^"]+)"\\)', settings_text)
+    included = re.findall(r'includeBuild\("([^"]+)"\)', settings_text)
     expected_paths = sorted(module["path"] for module in MODULES.values())
     if sorted(included) != expected_paths:
         errors.append(f"Root composite build must include exactly: {expected_paths}")
