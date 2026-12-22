@@ -66,3 +66,23 @@
 ## Ограничения аудита
 
 Список веток проверен по первым двум страницам (200 веток), открытые PR — по двум страницам (156 PR). Это полный объём полученных страниц, но не доказательство отсутствия дополнительных refs за пределами этих страниц. Файлы плагинов проверены статически через GitHub. Компиляция и запуск Paper не выполнены из-за jobs без steps.
+
+## Дополнительная проверка Gradle Wrapper и Core
+
+На HEAD PR #176 (`d95de9dc6c285cf1fb732eab8542a2f464283e17`) проверено дерево Git:
+- `gradlew` имеет режим `100755` (исполняемый);
+- `gradlew.bat`, Wrapper JAR и `gradle-wrapper.properties` присутствуют;
+- Wrapper JAR SHA-256 сверяется отдельным shell validator с закреплённым значением;
+- Gradle 8.14.3 distribution URL и SHA-256 зафиксированы;
+- `tools/ci/verify_gradle_wrapper.sh` запускается через `bash`, поэтому его собственный executable bit не обязателен.
+
+Однако в трёх plugin builds пока отсутствуют `gradle.lockfile`, а в корне отсутствует `gradle/verification-metadata.xml`. Наличие dependencyLocking DSL и команды `--write-locks` не означает, что dependency locks уже созданы.
+
+Core source review:
+- plugin entry point регистрирует listeners и команду через Paper plugin lifecycle;
+- profile storage операции сериализованы отдельным single-thread executor;
+- callbacks возвращаются к серверному потоку через Bukkit scheduler перед обращением к Player;
+- файловое хранилище использует временный файл, backup и восстановление последней корректной копии;
+- plugin descriptor и command declaration согласованы.
+
+Это статический просмотр исходников. Java compilation, JUnit, plugin enable и команда на Paper 1.21.11 не подтверждены, так как Actions jobs по-прежнему не получили runner.
