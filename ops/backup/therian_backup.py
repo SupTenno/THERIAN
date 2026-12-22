@@ -1935,6 +1935,12 @@ def _file_identity_at(
 def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
     if keep < 1:
         raise BackupError("Параметр --keep должен быть не меньше 1.")
+    if apply and sys.platform == "win32":
+        raise BackupError(
+            "Безопасное удаление старых архивов на Windows временно недоступно: "
+            "handle-relative удаление файлов ещё не реализовано. Используйте "
+            "dry-run без --apply для предварительного просмотра."
+        )
     directory = directory.expanduser()
     _reject_reparse_path_components(directory, "Каталог резервных копий")
     try:
