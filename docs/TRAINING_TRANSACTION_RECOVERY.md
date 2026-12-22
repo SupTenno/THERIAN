@@ -133,6 +133,7 @@ Implemented:
 - `PREPARED` before resource mutation, `RESERVED` before profile learning, profile verification after ambiguous save errors, and `PROFILE_COMMITTED -> SETTLED` on success;
 - `REFUND_PENDING` exact-slot restoration with before/after comparison and `ABORTED` only after restore verification;
 - join-time recovery gate that blocks new training while unresolved records remain;
+- read-only admin command `/therian recovery <player-uuid>` to inspect unresolved records and their state/reason;
 - 24 JUnit test methods across the state, journal, service and snapshot test classes, covering transition/refund lifecycle, persistence round-trip, immutable evidence, duplicate creation, per-player recovery isolation/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched/no-op snapshots, service lifecycle and snapshot codec validation.
 
 Earlier in this branch, before the live coordinator integration and per-player journal sharding, local Java 21 harnesses checked the standalone state/record/journal contracts, service lifecycle, and snapshot codec. Those harnesses have not been rerun against the latest integrated HEAD and must not be treated as verification of the current coordinator.
@@ -141,7 +142,7 @@ Not yet implemented or verified:
 - JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment. On code HEAD `78e473392f52947f52dd8903ed1a6971bce738a7`, Core build/Paper smoke run `51090114165` and repository quality run `51090114196` failed before their first step. The subsequent documentation-only HEAD `eed346a7977bf05b40cdb761d608d9f90dd27a5c` triggered Core run `51090274787` and quality run `51090274767`; both also failed before the first step. All four jobs returned empty step lists and unavailable logs, so the runner failure reason is unknown);
 - Paper runtime validation of the shared coordinator and real NBT snapshot adapter;
 - automated crash-window tests covering process termination between every journal, inventory and profile boundary;
-- administrator tooling to inspect and resolve `RECOVERY_REQUIRED` records;
+- an administrative resolution workflow for `RECOVERY_REQUIRED` records (the current command is read-only and must not be used to force a refund or state transition);
 - full Paper 1.21.11 integration test run and server smoke test.
 
 Do not mark training transactions as production-ready until the remaining integration and acceptance checks pass.
