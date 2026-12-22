@@ -28,6 +28,7 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertGreater(result["qa"]["placed"], 0)
         self.assertLessEqual(result["qa"]["placed"], result["qa"]["requested"])
         self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
+        self.assertTrue(result["qa"]["all_footprints_inside_site_radius"])
         self.assertTrue(result["qa"]["all_placements_non_overlapping"])
         self.assertTrue(result["qa"]["roads_avoid_building_footprints"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
