@@ -159,6 +159,30 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
+    /**
+     * Reads the persisted profile directly from the repository, bypassing the
+     * in-memory cache. This is used to resolve an ambiguous save result before
+     * a caller compensates an external resource reservation.
+     */
+    public CompletableFuture<PlayerProfile> readPersisted(UUID playerId, String playerName) {
+        if (playerId == null || playerName == null || playerName.isBlank()) {
+            return failed(new IllegalArgumentException("playerId and playerName are required"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    return storage.load(playerId, playerName);
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not verify persisted profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            });
+        }
+    }
+
     public CompletableFuture<PlayerProfile> learnSkill(UUID playerId, String playerName, String skillId) {
         if (playerId == null || playerName == null || playerName.isBlank()
                 || skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
