@@ -59,7 +59,7 @@ python tools/worldgen/structures/build_library.py --output build/structures
 python -m unittest discover -s tools/worldgen/structures/tests -v
 ```
 
-Workflow собирает пять файлов, проверяет структуру NBT/VarInt и публикует архив `therian-original-structure-schematics` как artifact GitHub Actions на 14 дней.
+Workflow собирает пять файлов и проверяет структуру NBT/VarInt. Он также пытается опубликовать архив `therian-original-structure-schematics` как artifact GitHub Actions на 14 дней; если квота хранилища GitHub Actions исчерпана, публикация пропускается и не блокирует остальные проверки.
 
 ## Текущий статус
 
