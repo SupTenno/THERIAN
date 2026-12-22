@@ -114,19 +114,27 @@ PR #2 и #3 — параллельные ветви от географичес�
 Их нельзя удалять автоматически: они могут содержать незапрошенные изменения, актуальные фиксы или экспериментальные материалы. Перед закрытием/удалением требуется compare с интеграционной веткой и проверка уникальных файлов.
 
 - `audit/technical-foundation`
+- `fix/close-backup-zip-stream`
+- `fix/close-backup-zip-stream-current`
 - `fix/deployment-portable-paths`
 - `fix/deployment-runbook-links`
+- `fix/settlement-plaza-route-fallback`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
+- `fix/skill-cooldown-after-accepted-damage`
 - `fix/skill-menu-slot-layout`
+- `fix/ui-close-invalidates-menu-load`
 - `integration/core-progression-ui`
+- `integration/repository-stabilization`
+- `main`
+- `ops/backup-stream-ownership-fix`
+- `ops/backup-stream-ownership-fix-v2`
+- `ops/backup-stream-ownership-fix-v3`
+- `ops/deployment-artifact-tree-fix`
+- `ops/restore-delay-parent-creation`
 - `research/ranobe-to-worldgen`
 - `world/lore-and-geography-tz2`
 - `world/minecraft-buildable-terrain`
-- `fix/ui-close-invalidates-menu-load`
-- `ops/deployment-artifact-tree-fix`
-- `fix/settlement-block-state-verification`
-- `fix/custom-weapon-family-integrated-chain`
 
 ## Очередь интеграции
 
