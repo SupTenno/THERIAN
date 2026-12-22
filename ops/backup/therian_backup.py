@@ -7,6 +7,7 @@ the operator must stop Paper before creating it.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 import fnmatch
 import hashlib
 import json
@@ -21,7 +22,7 @@ import zipfile
 import zlib
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Iterator
 
 MANIFEST_NAME = "THERIAN_BACKUP_MANIFEST.json"
 SCHEMA_VERSION = 2
@@ -607,8 +608,9 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
         raise BackupError(f"Некорректная временная метка: {key}")
 
 
-def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
-    """Open one regular archive file without following a final-component symlink."""
+@contextmanager
+def _open_zip_archive(archive_path: Path) -> Iterator[zipfile.ZipFile]:
+    """Open one regular archive and own the stream for its full context."""
     archive_path = archive_path.expanduser()
     try:
         path_info = archive_path.lstat()
@@ -621,6 +623,8 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
         descriptor = os.open(archive_path, flags)
     except OSError as exc:
         raise BackupError(f"Не удалось безопасно открыть архив: {exc}") from exc
+
+    stream = None
     try:
         opened_info = os.fstat(descriptor)
         if not stat.S_ISREG(opened_info.st_mode):
@@ -632,17 +636,24 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
         stream = os.fdopen(descriptor, "rb")
         descriptor = -1
         try:
-            return zipfile.ZipFile(stream, "r")
+            archive = zipfile.ZipFile(stream, "r")
         except (zipfile.BadZipFile, ValueError) as exc:
-            stream.close()
             raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
-        except Exception:
+
+        try:
+            yield archive
+        finally:
+            try:
+                archive.close()
+            finally:
+                stream.close()
+    except Exception:
+        if stream is not None and not stream.closed:
             stream.close()
-            raise
+        raise
     finally:
         if descriptor >= 0:
             os.close(descriptor)
-
 
 def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
     try:
