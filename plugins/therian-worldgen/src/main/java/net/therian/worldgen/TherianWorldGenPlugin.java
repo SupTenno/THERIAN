@@ -19,6 +19,7 @@ import java.util.Set;
 public final class TherianWorldGenPlugin extends JavaPlugin {
     private WorldGenData data;
     private TherianChunkGenerator generator;
+    private byte[] bundleDigest;
 
     @Override
     public void onEnable() {
@@ -41,6 +42,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     private void loadBundle(Path path) throws IOException {
         byte[] expectedSha256 = TerrainBundleIntegrity.readExpectedDigest(path);
         data = WorldGenData.load(path, expectedSha256);
+        bundleDigest = expectedSha256.clone();
         generator = new TherianChunkGenerator(data);
     }
 
@@ -57,6 +59,20 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         if (id != null && !id.isBlank() && !id.equalsIgnoreCase("continent-01")) {
             getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
             return null;
+        }
+        try {
+            Path worldContainer = Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
+            Path worldFolder = worldContainer.resolve(worldName).normalize();
+            if (!worldContainer.equals(worldFolder.getParent())) {
+                throw new IOException("World name must resolve to a direct child of the server world container");
+            }
+            if (Files.isSymbolicLink(worldFolder)) {
+                throw new IOException("World folder must not be a symbolic link");
+            }
+            Files.createDirectories(worldFolder);
+            TerrainBundlePin.verifyOrCreate(worldFolder, bundleDigest);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot pin THERIAN terrain bundle for world '" + worldName + "'", exception);
         }
         return generator;
     }
