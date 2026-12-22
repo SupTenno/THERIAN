@@ -32,6 +32,18 @@ class SkillDamageContextTest {
     }
 
     @Test
+    void contextIsClearedWhenDamageCallThrows() {
+        UUID attacker = UUID.randomUUID();
+
+        assertThrows(IllegalStateException.class, () -> {
+            try (SkillDamageContext.Scope ignored = SkillDamageContext.begin(attacker)) {
+                throw new IllegalStateException("simulated damage failure");
+            }
+        });
+        assertFalse(SkillDamageContext.isActive(attacker));
+    }
+
+    @Test
     void contextIsIsolatedBetweenAttackers() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
