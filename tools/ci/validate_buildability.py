@@ -43,6 +43,42 @@ def main() -> int:
     if metadata.get("no_terrain_modified") is not True:
         errors.append("Buildability output must not claim terrain modification")
 
+    rejection_counts = metadata.get("rejected_candidate_counts")
+    rejection_reasons = metadata.get("rejected_candidate_reasons")
+    search_diagnostics = metadata.get("candidate_search_diagnostics")
+    limits = metadata.get("site_type_limits")
+    for field, value in (
+        ("rejected_candidate_counts", rejection_counts),
+        ("rejected_candidate_reasons", rejection_reasons),
+        ("candidate_search_diagnostics", search_diagnostics),
+        ("site_type_limits", limits),
+    ):
+        if not isinstance(value, dict) or set(value) != SITE_TYPES:
+            errors.append(f"{field} must contain all nine site types")
+    if isinstance(rejection_counts, dict):
+        for kind, count in rejection_counts.items():
+            if not isinstance(count, int) or count < 0:
+                errors.append(f"{kind}: rejected candidate count must be non-negative")
+    if isinstance(rejection_reasons, dict):
+        for kind, reasons in rejection_reasons.items():
+            if not isinstance(reasons, dict) or any(
+                not isinstance(reason, str) or not isinstance(count, int) or count < 0
+                for reason, count in reasons.items()
+            ):
+                errors.append(f"{kind}: malformed rejection reason counts")
+    if isinstance(search_diagnostics, dict):
+        for kind, diagnostic in search_diagnostics.items():
+            if not isinstance(diagnostic, dict):
+                errors.append(f"{kind}: missing candidate search diagnostics")
+                continue
+            for field in ("candidate_centres_total", "shortlist_evaluated", "candidate_limit", "accepted_count"):
+                if not isinstance(diagnostic.get(field), int) or diagnostic[field] < 0:
+                    errors.append(f"{kind}: invalid candidate search field {field}")
+            if diagnostic.get("stopped_at_candidate_limit") is True and (
+                diagnostic.get("accepted_count") != diagnostic.get("candidate_limit")
+            ):
+                errors.append(f"{kind}: candidate limit flag does not match accepted count")
+
     features = document.get("features", [])
     if not features:
         errors.append("No buildability footprint candidates were generated")
@@ -58,6 +94,9 @@ def main() -> int:
         if kind not in SITE_TYPES:
             errors.append(f"{site_id}: unknown site type {kind!r}")
             continue
+        if isinstance(limits, dict) and isinstance(limits.get(kind), int):
+            if sum(1 for item in features if item.get("properties", {}).get("site_type") == kind) > limits[kind]:
+                errors.append(f"{kind}: output exceeds its declared candidate limit")
         if not re.fullmatch(r"SITE-[A-Z_]+-[0-9A-F]{12}", site_id):
             errors.append(f"{site_id}: malformed stable ID")
         if props.get("status") != "candidate_only":
