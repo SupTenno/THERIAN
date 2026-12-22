@@ -16,12 +16,36 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.zip.GZIPInputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 final class SchematicFiles {
     static final long MAX_UNCOMPRESSED_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
 
     private SchematicFiles() {}
+
+    static List<File> list(File directory) throws IOException {
+        File canonicalDirectory = directory.getCanonicalFile();
+        File[] candidates = directory.listFiles((parent, name) -> name.endsWith(".schem"));
+        if (candidates == null) {
+            throw new IOException("could not list the schematic directory");
+        }
+
+        List<File> valid = new ArrayList<>();
+        for (File candidate : candidates) {
+            try {
+                File file = resolve(canonicalDirectory, candidate);
+                long size = file.length();
+                if (size > 0 && size <= MAX_FILE_BYTES) {
+                    valid.add(file);
+                }
+            } catch (IOException | SecurityException ignored) {
+                // Invalid paths are omitted from the user-facing list.
+            }
+        }
+        return List.copyOf(valid);
+    }
 
     static File resolve(File directory, File candidate) throws IOException {
         if (Files.isSymbolicLink(candidate.toPath())) {
