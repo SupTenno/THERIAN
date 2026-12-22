@@ -22,18 +22,24 @@ public final class ProfileMenuService {
     private static final int MENU_SIZE = 45;
     private final Plugin plugin;
     private final ProfileService profiles;
+    private final MenuNavigationState navigation;
 
-    public ProfileMenuService(Plugin plugin, ProfileService profiles) {
+    public ProfileMenuService(Plugin plugin, ProfileService profiles, MenuNavigationState navigation) {
         this.plugin = plugin;
         this.profiles = profiles;
+        this.navigation = navigation;
     }
 
     public void open(Player player) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        long requestId = navigation.begin(playerId);
 
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
             runOnMainThread(playerId, online -> {
+                if (!navigation.isCurrent(playerId, requestId)) {
+                    return;
+                }
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
@@ -122,10 +128,13 @@ public final class ProfileMenuService {
                 List.of("Свободно: " + profile.unspentAttributePoints(),
                         "Нажмите на характеристику, чтобы потратить 1 очко.")));
         inventory.setItem(31, item(Material.ENCHANTED_BOOK, "Изученные навыки",
-                List.of("Количество: " + profile.learnedSkills().size())));
+                List.of("Количество: " + profile.learnedSkills().size(),
+                        "Нажмите, чтобы открыть каталог навыков.")));
         inventory.setItem(32, item(Material.IRON_CHESTPLATE, "Мастерство оружия",
                 List.of("Освоено семейств: " + profile.weaponMastery().size())));
 
+        inventory.setItem(36, item(Material.ARROW, "Назад",
+                List.of("Вернуться в главное меню.")));
         inventory.setItem(40, item(Material.BARRIER, "Закрыть",
                 List.of("Нажмите, чтобы закрыть меню.")));
         return inventory;
