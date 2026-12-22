@@ -921,3 +921,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Статически изучен `build_natural_layers.py` и существующие `tools/worldgen/tests`. Найдены тесты для coastal mask, Priority-Flood, A* и упаковки datapack, но не обнаружены прямые тесты на flow accumulation, river tracing/outlets, lake filtering, region map, tree mask и согласованность выходных NPZ/GeoJSON/QA. Это пробел покрытия, не доказанный дефект алгоритма.
 
 Исправлен `.github/workflows/repository-quality.yml`: добавлены path filters для `tools/worldgen/**/*.py` и requirements в push/pull_request, установка NumPy/Pillow/SciPy и отдельный unittest discovery для `tools/worldgen/tests`. Исходники worldgen и карты не изменялись. Workflow YAML перечитан после изменения. Сам workflow run и исполнение тестов ещё не подтверждены.
+
+
+## 82. Регрессионные тесты accumulation и river tracing (22.12.2026)
+
+В `tools/worldgen/tests/test_terrain_algorithms.py` добавлены 3 теста: суммирование ветвей drainage accumulation; прохождение river LineString по parent pointers до берегового outlet; классификация tributary при peak accumulation ниже major threshold. Тестовый файл содержит 16 методов. Исходник генератора и карты не менялись.
+
+После коммита тестовый файл повторно считан из GitHub; наличие всех трёх тестов и импортов проверено. GitHub Actions для HEAD пока не возвращает runs, локальный clone недоступен из-за DNS, поэтому выполнение тестов не подтверждено. Отчёт 57.
