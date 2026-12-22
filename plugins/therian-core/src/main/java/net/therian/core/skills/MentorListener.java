@@ -161,15 +161,25 @@ public final class MentorListener implements Listener {
                 return;
             }
 
-            TrainingInventoryReservation reservation = TrainingInventoryReservation.emeralds(
-                    online.getInventory().getStorageContents(), PRICE_EMERALDS);
+            TrainingInventoryReservation reservation;
+            try {
+                reservation = TrainingInventoryReservation.emeralds(
+                        online.getInventory().getStorageContents(), PRICE_EMERALDS);
+            } catch (RuntimeException exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                        "Could not capture mentor inventory reservation for " + playerId, exception);
+                online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
+                transactions.release(playerId);
+                return;
+            }
             if (reservation == null) {
                 online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
                 transactions.release(playerId);
                 return;
             }
 
-            transactions.begin(
+            try {
+                transactions.begin(
                     online,
                     skillId,
                     TrainingTransactionRecord.Source.MENTOR,
@@ -189,7 +199,13 @@ public final class MentorListener implements Listener {
                         transactions.release(playerId);
                         current.closeInventory();
                     }
-            );
+                );
+            } catch (RuntimeException exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                        "Could not start mentor training transaction for " + playerId, exception);
+                transactions.release(playerId);
+                online.sendMessage(Component.text("Не удалось начать обучение. Изумруды не списаны."));
+            }
         }));
     }
 
