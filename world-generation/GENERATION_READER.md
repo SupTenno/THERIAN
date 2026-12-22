@@ -804,3 +804,23 @@ Region Anvil хранит чанки группами 32×32; чанк Minecraft
 - Minecraft Java DataVersion: https://minecraft.wiki/w/Data_version
 
 Источники по Minecraft Wiki — обзорные. При разногласиях по API приоритет всегда у Javadoc Paper 1.21.11 и фактических тестов на целевом сервере.
+
+
+---
+
+## 25. Исправление getBaseHeight после проверки Paper 1.21.11
+
+В коммите `9152f88` исправлена обработка `HeightMap` в `TherianChunkGenerator.getBaseHeight`; тесты добавлены в `WorldGenDataTest` (коммит `b6c6fb1`).
+
+Семантика текущей реализации:
+- на суше верхний блок noise-этапа — `groundY - 1`;
+- в водной ячейке `WORLD_SURFACE`, `WORLD_SURFACE_WG`, `MOTION_BLOCKING` и `MOTION_BLOCKING_NO_LEAVES` возвращают верхний водный блок;
+- `OCEAN_FLOOR` и `OCEAN_FLOOR_WG` возвращают верхний твёрдый блок до этапа surface.
+
+Это соответствует фактическому порядку записи блоков в `generateNoise`: камень записывается ниже groundY, а водная колонка — от groundY + 1 до waterY включительно. Метод не обращается к World/Chunk и использует только неизменяемые данные bundle.
+
+Важно: это исправление покрыто unit-тестами в репозитории, но пока не следует считать его проверенным сборкой или runtime. Необходимо запустить Gradle test/build и Paper smoke test на точной версии 1.21.11. Если реализация Minecraft/Paper по конкретному HeightMap ведёт себя иначе, приоритет у результата интеграционного теста и официального Javadoc.
+
+## 26. CI trigger для рабочей ветки
+
+В коммите после аудита добавлена `world/minecraft-buildable-terrain` в push-ветки workflow `.github/workflows/world-generation-runtime.yml`. Это должно запускать runtime workflow при изменении перечисленных worldgen путей в этой ветке. Факт запуска и результат фиксировать по commit SHA в GitHub Actions; само изменение YAML не является доказательством успешного CI.
