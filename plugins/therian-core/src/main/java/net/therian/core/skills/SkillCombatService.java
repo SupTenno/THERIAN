@@ -21,17 +21,18 @@ import org.bukkit.util.RayTraceResult;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /** Executes the first server-side skill effects and owns per-player cooldowns. */
 public final class SkillCombatService implements Listener {
-    private static final long COOLDOWN_MILLIS = 5_000L;
+    private static final long COOLDOWN_NANOS = TimeUnit.SECONDS.toNanos(5);
     private final Plugin plugin;
     private final ProfileService profiles;
     private final BukkitScheduler scheduler;
     private final Logger logger;
-    private final Map<String, Long> cooldowns = new HashMap<>();
+    private final SkillCooldowns cooldowns = new SkillCooldowns();
     private final Map<UUID, Wolf> summonedWolves = new HashMap<>();
     private final Map<UUID, Player> pendingCasts = new ConcurrentHashMap<>();
 
@@ -48,10 +49,10 @@ public final class SkillCombatService implements Listener {
             return;
         }
         String key = key(player.getUniqueId(), skill.id());
-        long now = System.currentTimeMillis();
-        long until = cooldowns.getOrDefault(key, 0L);
-        if (until > now) {
-            player.sendMessage(Component.text("Умение восстановится через " + ((until - now + 999) / 1000) + " сек."));
+        long remaining = cooldowns.remainingNanos(key);
+        if (remaining > 0L) {
+            long seconds = (remaining + 999_999_999L) / 1_000_000_000L;
+            player.sendMessage(Component.text("Умение восстановится через " + seconds + " сек."));
             return;
         }
 
@@ -93,8 +94,7 @@ public final class SkillCombatService implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID playerId = event.getPlayer().getUniqueId();
-        String prefix = playerId + ":";
-        cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+        cooldowns.clearPrefix(playerId + ":");
         pendingCasts.remove(playerId, event.getPlayer());
         Wolf wolf = summonedWolves.remove(playerId);
         if (wolf != null && wolf.isValid()) wolf.remove();
@@ -115,16 +115,15 @@ public final class SkillCombatService implements Listener {
     }
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
-        long now = System.currentTimeMillis();
         String key = key(player.getUniqueId(), skill.id());
-        if (cooldowns.getOrDefault(key, 0L) > now) return;
+        if (cooldowns.remainingNanos(key) > 0L) return;
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
             UUID playerId = player.getUniqueId();
             Wolf previous = summonedWolves.remove(playerId);
             if (previous != null && previous.isValid()) previous.remove();
 
-            cooldowns.put(key, now + COOLDOWN_MILLIS);
+            cooldowns.start(key, COOLDOWN_NANOS);
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
             wolf.setOwner(player);
             wolf.setPersistent(false);
@@ -166,7 +165,7 @@ public final class SkillCombatService implements Listener {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
-        cooldowns.put(key, now + COOLDOWN_MILLIS);
+        cooldowns.start(key, COOLDOWN_NANOS);
         target.damage(damage, player);
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
     }
