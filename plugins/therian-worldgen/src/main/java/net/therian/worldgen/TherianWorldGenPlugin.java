@@ -77,8 +77,9 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         }
         if (world.getMinHeight() != data.minY() || world.getMaxHeight() != data.maxY()) {
             sender.sendMessage("THERIAN WorldGen: диапазон высот мира не совпадает с terrain.bundle.");
-            getLogger().severe("World height mismatch: bundle=[" + data.minY() + "," + data.maxY()
-                    + "), world=[" + world.getMinHeight() + "," + world.getMaxHeight() + ")");
+            getLogger().severe("Worldgen verification failed: world height mismatch. bundle=["
+                    + data.minY() + "," + data.maxY() + "), world=["
+                    + world.getMinHeight() + "," + world.getMaxHeight() + ")");
             return true;
         }
         try {
@@ -189,16 +190,21 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                 verifyPoint(world, x, z, visitedChunks, chunkTimings);
                 points++;
 
-                int chunkBaseX = Math.floorDiv(x, 16) * 16;
-                int chunkBaseZ = Math.floorDiv(z, 16) * 16;
-                verifyPoint(world, chunkBaseX + 15, z, visitedChunks, chunkTimings);
-                verifyPoint(world, chunkBaseX + 16, z, visitedChunks, chunkTimings);
-                verifyPoint(world, x, chunkBaseZ + 15, visitedChunks, chunkTimings);
-                verifyPoint(world, x, chunkBaseZ + 16, visitedChunks, chunkTimings);
+                int boundaryX = nearestChunkBoundary(x);
+                int boundaryZ = nearestChunkBoundary(z);
+                verifyPoint(world, boundaryX - 1, z, visitedChunks, chunkTimings);
+                verifyPoint(world, boundaryX, z, visitedChunks, chunkTimings);
+                verifyPoint(world, x, boundaryZ - 1, visitedChunks, chunkTimings);
+                verifyPoint(world, x, boundaryZ, visitedChunks, chunkTimings);
                 points += 4;
             }
         }
         return new GridResult(points, visitedChunks.size(), System.nanoTime() - started, chunkTimings[0], chunkTimings[1]);
+    }
+
+    static int nearestChunkBoundary(int coordinate) {
+        int chunkBase = Math.floorDiv(coordinate, 16) * 16;
+        return Math.floorMod(coordinate, 16) <= 8 ? chunkBase : chunkBase + 16;
     }
 
     private void verifyPoint(World world, int x, int z, Set<Long> visitedChunks, long[] chunkTimings) {
