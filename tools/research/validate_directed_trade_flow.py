@@ -17,6 +17,12 @@ from typing import Any
 
 def _edge_disjoint_resilience(nodes, edges, source, target):
     """Unit-capacity directed max-flow; independence is by trade-edge ID only."""
+    if source == target:
+        return {
+            "edge_disjoint_path_count": 0,
+            "minimum_cut_edge_ids": [],
+            "shared_route_refs_in_minimum_cut": [],
+        }
     residual = {node: [] for node in nodes}
     originals = []
     for start, end, edge_id, refs in edges:
