@@ -121,3 +121,5 @@
 - `24-world-metadata-spawn-and-readback-audit.md` — аудит spawn, level.dat, точного покрытия 10 000 чанков, пустых масок и полноты readback QA.
 
 - `25-surface-first-ci-acceptance-audit.md` — аудит CI: ложноположительная drainage assertion, слабый preflight heightmap/NPZ, отсутствие unit tests и отличие Java 26.3 prototype от Paper 1.21.11/Java 21.
+
+- `26-astar-route-metrics-and-corner-policy-audit.md` — аудит A*: диагональное срезание углов, неточная длина, выборочный max slope, river crossings и проверки входных массивов.
