@@ -244,7 +244,11 @@ public final class ProfileService implements AutoCloseable {
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
-                    PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
+                    PlayerProfile current = currentProfile(playerId, playerName);
+                    PlayerProfile updated = current.addWeaponMastery(weaponId, amount);
+                    if (updated == current) {
+                        return current;
+                    }
                     storage.save(updated);
                     cache.put(playerId, updated);
                     return updated;
