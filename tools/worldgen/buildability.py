@@ -7,7 +7,7 @@ import hashlib
 from typing import Any
 
 import numpy as np
-from scipy.ndimage import distance_transform_edt, maximum_filter
+from scipy.ndimage import distance_transform_edt
 
 
 @dataclass(frozen=True)
@@ -66,6 +66,7 @@ def _footprint_metrics(
     height: np.ndarray,
     slope: np.ndarray,
     land: np.ndarray,
+    freshwater_mask: np.ndarray,
     freshwater_distance: np.ndarray,
     coast_distance: np.ndarray,
     spec: SiteSpec,
@@ -81,10 +82,11 @@ def _footprint_metrics(
     h = height[z0:z1, x0:x1]
     s = slope[z0:z1, x0:x1]
     l = land[z0:z1, x0:x1]
+    wet = freshwater_mask[z0:z1, x0:x1]
     if h.size != spec.width * spec.depth:
         return None
     land_ratio = float(np.mean(l))
-    if land_ratio < 0.995:
+    if land_ratio < 0.995 or np.any(wet):
         return None
 
     p05, median, p95 = (float(v) for v in np.percentile(h, [5, 50, 95]))
@@ -180,7 +182,7 @@ def analyze_buildability(
         for index in order:
             z, x = (int(v) for v in coords[index])
             metrics = _footprint_metrics(
-                height, slope, land, freshwater_distance, coast_distance, spec, x, z
+                height, slope, land, freshwater_mask, freshwater_distance, coast_distance, spec, x, z
             )
             if metrics is None:
                 rejected[site_type] += 1
