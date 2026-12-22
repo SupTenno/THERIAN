@@ -21,10 +21,10 @@
 - Requires one connected road route and a terrain elevation for each road point.
 - Rejects missing schematics, oversized files, unsupported formats, mismatched footprint dimensions and oversized clipboard regions.
 - Computes paste bounds relative to the clipboard origin, using long arithmetic before conversion to Minecraft coordinates.
-- Checks world height and WorldBorder before the first edit.
+- Checks world height and WorldBorder before the first edit, then verifies the actual target-world surface Y and solid ground under every not-yet-started building footprint.
 - Places one building per tick and road cells in batches of 128 per tick.
 - Verifies the block ID at every clipboard coordinate after paste, including air, and checks the non-air block count.
-- Persists the plan hash, world UUID and next building/road indexes using atomic file replacement. The same plan can resume after interruption; another incomplete plan is rejected.
+- Persists the plan hash, world UUID, next building/road indexes and the in-progress building marker using atomic file replacement. An interrupted building is re-pasted and block-verified on resume; completed buildings are not treated as untouched terrain. Another incomplete plan is rejected.
 
 ## Planner-to-world coordinate contract
 
