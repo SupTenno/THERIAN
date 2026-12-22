@@ -55,15 +55,15 @@ class ProfileServiceTest {
         UUID playerId = UUID.randomUUID();
         Files.createDirectories(directory);
         Path legacyFile = directory.resolve(playerId + ".properties");
-        Files.writeString(legacyFile, "schema=1\\n"
-                + "uuid=" + playerId + "\\n"
-                + "name=LegacyPlayer\\n"
-                + "level=2\\n"
-                + "experience=75\\n"
-                + "strength=6\\n"
-                + "vitality=7\\n"
-                + "agility=8\\n"
-                + "intelligence=9\\n");
+        Files.writeString(legacyFile, "schema=1\n"
+                + "uuid=" + playerId + "\n"
+                + "name=LegacyPlayer\n"
+                + "level=2\n"
+                + "experience=75\n"
+                + "strength=6\n"
+                + "vitality=7\n"
+                + "agility=8\n"
+                + "intelligence=9\n");
 
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
