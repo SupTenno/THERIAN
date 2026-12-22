@@ -138,7 +138,7 @@ def make_build(spec):
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
     elif kind=="chapel":
         b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
-        b.set(cx,2,2,"minecraft:candle[candles=3,lit=true,waterlogged=false]")
+        b.set(cx-2,2,3,"minecraft:candle[candles=3,lit=true,waterlogged=false]")
         b.set(cx,2,cz,"minecraft:bell[attachment=floor,facing=north,powered=false]")
     elif kind=="townhall":
         b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
