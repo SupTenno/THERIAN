@@ -33,7 +33,7 @@
 - Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
 - Tree candidate cells and the surrounding 5x5 canopy-clearance window are not considered buildable for footprints or roads.
 - Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
-- Road grade defaults to a maximum one-block change between adjacent dry cells.
+- Road grade is limited to a maximum one-block change between adjacent dry cells; the planner rejects configuration values outside 0 or 1 to match the Paper runtime.
 
 ## Static verification snapshot — 2026-12-22
 
