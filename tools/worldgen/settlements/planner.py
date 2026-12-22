@@ -389,6 +389,8 @@ def plan_settlement(
         if chosen is None:
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
+    has_placements = bool(placed)
+
     return {
         "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
@@ -406,30 +408,30 @@ def plan_settlement(
         "qa": {
             "requested": requested,
             "placed": len(placed),
-            "all_footprints_inside_terrain": all(
+            "all_footprints_inside_terrain": has_placements and all(
                 all(point in terrain for point in _footprint_cells(p["x"], p["z"], p["width"], p["length"]))
                 for p in placed
             ),
-            "all_footprints_inside_site_radius": all(
+            "all_footprints_inside_site_radius": has_placements and all(
                 all(math.hypot(px - cx, pz - cz) <= radius
                     for px, pz in _footprint_cells(p["x"], p["z"], p["width"], p["length"]))
                 for p in placed
             ),
-            "all_placements_non_overlapping": all(
+            "all_placements_non_overlapping": has_placements and all(
                 not _intersects(
                     _footprint_cells(a["x"], a["z"], a["width"], a["length"]),
                     _footprint_cells(b["x"], b["z"], b["width"], b["length"]), margin=2
                 )
                 for i, a in enumerate(placed) for b in placed[i + 1:]
             ),
-            "roads_avoid_building_footprints": all(
+            "roads_avoid_building_footprints": has_placements and all(
                 not (
                     set(tuple(point) for point in building["road_connection"])
                     & _footprint_cells(other["x"], other["z"], other["width"], other["length"])
                 )
                 for building in placed for other in placed
             ),
-            "all_roads_inside_site_radius": all(
+            "all_roads_inside_site_radius": has_placements and all(
                 math.hypot(point[0] - cx, point[1] - cz) <= radius
                 for building in placed for point in building["road_connection"]
             ),
