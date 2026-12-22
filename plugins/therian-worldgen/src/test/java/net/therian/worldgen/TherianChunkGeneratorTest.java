@@ -89,6 +89,17 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void naturalSpawnValidationRejectsWaterAndOutOfRasterCoordinates() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+
+        assertTrue(generator.canSpawn(null, 5, 5));
+        assertFalse(generator.canSpawn(null, 0, 0));
+        assertFalse(generator.canSpawn(null, 6, 5));
+        assertFalse(generator.canSpawn(null, 7, 5));
+        assertFalse(generator.canSpawn(null, -1, 5));
+    }
+
+    @Test
     void noiseStageWritesTheBlockImmediatelyBelowTheFutureSurface() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
         List<int[]> regions = new ArrayList<>();
