@@ -17,7 +17,6 @@ import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import org.bukkit.ChatColor;
-import org.bukkit.HeightMap;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
@@ -226,6 +225,9 @@ final class SettlementBuildService {
                     || road.z < centerZ - half || road.z + 1 > centerZ + half) {
                 throw new IllegalArgumentException("Дорога выходит за WorldBorder.");
             }
+            if (road.surfaceY < world.getMinHeight() || road.surfaceY + 1 >= world.getMaxHeight()) {
+                throw new IllegalArgumentException("Отметка дороги выходит за вертикальные границы мира.");
+            }
         }
     }
 
@@ -253,13 +255,8 @@ final class SettlementBuildService {
     }
 
     private void placeRoadBlock(World world, RoadPoint point) {
-        int surfaceY = world.getHighestBlockYAt(point.x, point.z, HeightMap.WORLD_SURFACE);
-        if (surfaceY + 1 >= world.getMaxHeight()) {
-            throw new IllegalStateException("Невозможно разместить дорогу выше поверхности на " + point.x + "," + point.z);
-        }
-        Block surface = world.getBlockAt(point.x, surfaceY, point.z);
         Material road = point.bridge ? Material.OAK_PLANKS : Material.COARSE_DIRT;
-        Block target = world.getBlockAt(point.x, surfaceY + 1, point.z);
+        Block target = world.getBlockAt(point.x, point.surfaceY + 1, point.z);
         if (target.getType() == road) return;
         if (!target.getType().isAir() && !target.isPassable()) {
             throw new IllegalStateException("Дорога заблокирована на " + point.x + "," + point.z);
@@ -311,12 +308,29 @@ final class SettlementBuildService {
             }
             buildings.add(building);
             JsonArray route = array(item, "road_connection");
-            for (JsonElement pointElement : route) {
-                JsonArray coords = pointElement.getAsJsonArray();
-                if (coords.size() != 2) throw new IllegalArgumentException("Координата дороги должна быть [x,z].");
+            JsonArray elevations = array(item, "road_elevations");
+            if (route.size() != elevations.size()) {
+                throw new IllegalArgumentException("road_elevations должен содержать отметку для каждой точки маршрута.");
+            }
+            for (int index = 0; index < route.size(); index++) {
+                JsonArray coords = route.get(index).getAsJsonArray();
+                JsonArray elevation = elevations.get(index).getAsJsonArray();
+                if (coords.size() != 2 || elevation.size() != 3) {
+                    throw new IllegalArgumentException("Координаты дороги должны быть [x,z], отметка — [x,z,y].");
+                }
                 int x = coords.get(0).getAsInt();
                 int z = coords.get(1).getAsInt();
-                roads.putIfAbsent(key(x, z), new RoadPoint(x, z, false));
+                int elevationX = elevation.get(0).getAsInt();
+                int elevationZ = elevation.get(1).getAsInt();
+                int surfaceY = elevation.get(2).getAsInt();
+                if (x != elevationX || z != elevationZ) {
+                    throw new IllegalArgumentException("Координаты road_elevations не совпадают с road_connection.");
+                }
+                RoadPoint point = new RoadPoint(x, z, surfaceY, false);
+                RoadPoint previous = roads.putIfAbsent(key(x, z), point);
+                if (previous != null && previous.surfaceY != surfaceY) {
+                    throw new IllegalArgumentException("Несогласованные высоты повторяющейся точки дороги.");
+                }
             }
             JsonArray bridgeCells = array(item, "bridge_cells");
             for (JsonElement pointElement : bridgeCells) {
@@ -324,7 +338,9 @@ final class SettlementBuildService {
                 if (coords.size() != 2) throw new IllegalArgumentException("Координата моста должна быть [x,z].");
                 int x = coords.get(0).getAsInt();
                 int z = coords.get(1).getAsInt();
-                roads.put(key(x, z), new RoadPoint(x, z, true));
+                RoadPoint previous = roads.get(key(x, z));
+                if (previous == null) throw new IllegalArgumentException("Мост не входит в road_connection.");
+                roads.put(key(x, z), new RoadPoint(x, z, previous.surfaceY, true));
             }
         }
         return new SettlementPlan(siteId, type, List.copyOf(buildings), List.copyOf(roads.values()));
@@ -399,7 +415,7 @@ final class SettlementBuildService {
     }
 
     private record Building(String schematicId, int x, int y, int z, int width, int length) {}
-    private record RoadPoint(int x, int z, boolean bridge) {}
+    private record RoadPoint(int x, int z, int surfaceY, boolean bridge) {}
     private record SettlementPlan(String siteId, String type, List<Building> buildings, List<RoadPoint> roads) {}
     private record PreparedBuilding(Building source, String fileName, Clipboard clipboard,
                                     BlockVector3 targetOrigin, BlockVector3 targetMin,
