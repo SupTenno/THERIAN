@@ -22,6 +22,7 @@
 - [x] Добавлена предварительная проверка свободного места перед restore staging (best-effort, не гарантия при параллельном заполнении диска).
 - [x] Default exclusions применяются только к корневым временным каталогам; вложенные plugin cache сохраняются.
 - [x] Добавлен безопасный диагностический сборщик без чтения конфигов, секретов, логов и содержимого миров.
+- [x] Добавлены проверки отказа при symlink на plugin JAR и при symlink-назначении диагностического JSON, включая dangling symlink.
 - [x] Добавлена одиночная TCP-проверка явно указанного host/port; она подтверждает только TCP-соединение.
 - [x] Подготовлены staging runbook, restore drill, performance baseline и incident report template.
 - [x] Добавлен отдельный workflow Linux/Windows для backup и diagnostics tests.
