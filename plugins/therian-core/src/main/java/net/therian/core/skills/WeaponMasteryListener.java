@@ -1,8 +1,8 @@
 package net.therian.core.skills;
 
+import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import net.therian.core.items.ItemIdentityService;
 import net.therian.core.profile.ProfileService;
-import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
