@@ -209,6 +209,33 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsVerticalRangeTooShortForBedrockFoundation() throws IOException {
+        Path file = writeBundle(true, true);
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(16L);
+            random.writeInt(-62);
+            random.seek(24L);
+            random.writeInt(-60);
+        }
+
+        IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
+        assertTrue(error.getMessage().contains("at least five blocks"));
+    }
+
+    @Test
+    void rejectsTerrainSurfaceInsideBedrockFoundationBand() throws IOException {
+        Path file = writeBundle(true, true);
+        long cellOffset = 44L + (5L * 16L + 5L) * 8L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(cellOffset);
+            random.writeShort(-126); // Sea level 63 + offset -126 = Y -63, inside the bedrock band.
+        }
+
+        IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
+        assertTrue(error.getMessage().contains("five-block bedrock foundation"));
+    }
+
+    @Test
     void rejectsOverflowingVerticalRange() throws IOException {
         Path file = writeBundle(true, true);
         try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
