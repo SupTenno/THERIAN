@@ -192,13 +192,19 @@ def _cleanup_staging(path: Path) -> None:
         return
     if os.name == "posix":
         # Restored directory modes may intentionally be read-only or 000.
-        # Re-open the staging tree for cleanup after a failed restore.
-        os.chmod(path, 0o700)
+        # Re-open what we can; cleanup must not mask the original restore error.
+        try:
+            os.chmod(path, 0o700)
+        except OSError:
+            pass
         for root, dirs, _ in os.walk(path, topdown=True, followlinks=False):
             for name in dirs:
                 candidate = Path(root) / name
                 if not candidate.is_symlink():
-                    os.chmod(candidate, 0o700)
+                    try:
+                        os.chmod(candidate, 0o700)
+                    except OSError:
+                        continue
     shutil.rmtree(path, ignore_errors=True)
 
 
