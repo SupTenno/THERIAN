@@ -101,9 +101,9 @@ public final class SkillScrollListener implements Listener {
                             }
                             reservations.remove(playerId, reservation);
                             pending.remove(playerId);
-                        });
+                        }, () -> logger.severe("Could not dispatch scroll completion; reservation retained for shutdown recovery for " + playerId)));
                     });
-        }));
+        }, () -> pending.remove(playerId)));
     }
 
     private ItemStack removeOneScroll(Player player, String skillId) {
@@ -174,11 +174,20 @@ public final class SkillScrollListener implements Listener {
         return false;
     }
 
-    private void runOnServer(Runnable task) {
+    private void runOnServer(Runnable task, Runnable onRejected) {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule skill scroll completion: " + exception.getMessage());
+            try {
+                onRejected.run();
+            } catch (RuntimeException rejectionFailure) {
+                logger.severe("Could not record rejected scroll callback: " + rejectionFailure.getMessage());
+            }
         }
+    }
+
+    private void runOnServer(Runnable task) {
+        runOnServer(task, () -> { });
     }
 }
