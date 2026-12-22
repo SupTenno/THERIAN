@@ -10,6 +10,9 @@ from dataclasses import dataclass
 from math import hypot
 from typing import Mapping
 
+import numpy as np
+from scipy.ndimage import distance_transform_edt
+
 
 @dataclass(frozen=True)
 class TerrainCell:
@@ -21,6 +24,66 @@ class TerrainCell:
     river: bool = False
     flood_risk: bool = False
     buildable: bool = True
+
+
+@dataclass(frozen=True)
+class WaterDistanceField:
+    """Precomputed Euclidean distance to the nearest water/river cell."""
+
+    min_x: int
+    min_z: int
+    distances: np.ndarray
+
+    def nearest_distance(self, footprint: list[tuple[int, int]]) -> float:
+        if not footprint:
+            return float("inf")
+        indices = [
+            (z - self.min_z, x - self.min_x)
+            for x, z in footprint
+        ]
+        if any(
+            z < 0 or x < 0 or z >= self.distances.shape[0] or x >= self.distances.shape[1]
+            for z, x in indices
+        ):
+            raise ValueError("water distance field does not cover the requested footprint")
+        return min(float(self.distances[z, x]) for z, x in indices)
+
+
+def build_water_distance_field(
+    terrain: Mapping[tuple[int, int], TerrainCell],
+) -> WaterDistanceField | None:
+    """Build one exact distance transform for a complete rectangular terrain window.
+
+    Sparse test fixtures and partial mappings return None so callers can retain
+    the conservative legacy calculation instead of treating missing cells as dry.
+    """
+    if not terrain:
+        return None
+
+    min_x = min(point[0] for point in terrain)
+    max_x = max(point[0] for point in terrain)
+    min_z = min(point[1] for point in terrain)
+    max_z = max(point[1] for point in terrain)
+    width = max_x - min_x + 1
+    depth = max_z - min_z + 1
+    if len(terrain) != width * depth:
+        return None
+
+    dry_mask = np.ones((depth, width), dtype=bool)
+    has_water = False
+    for point, cell in terrain.items():
+        if (cell.x, cell.z) != point:
+            raise ValueError("terrain mapping keys must match TerrainCell coordinates")
+        if cell.water or cell.river:
+            dry_mask[point[1] - min_z, point[0] - min_x] = False
+            has_water = True
+
+    if has_water:
+        distances = distance_transform_edt(dry_mask)
+    else:
+        distances = np.full((depth, width), np.inf, dtype=np.float64)
+    distances.setflags(write=False)
+    return WaterDistanceField(min_x, min_z, distances)
 
 
 @dataclass(frozen=True)
@@ -59,6 +122,7 @@ def assess_footprint(
     depth: int,
     terrain: Mapping[tuple[int, int], TerrainCell],
     rules: SiteRules = SiteRules(),
+    water_distance_field: WaterDistanceField | None = None,
 ) -> SiteAssessment:
     """Evaluate every cell in a rectangular building footprint.
 
@@ -112,17 +176,21 @@ def assess_footprint(
     if rules.allowed_biomes and any(cell.biome not in rules.allowed_biomes for cell in actual):
         reasons.append("biome_not_allowed")
 
-    water_cells = [cell for cell in terrain.values() if cell.water or cell.river]
-    # Clearance is measured from the nearest footprint cell, not its centre:
-    # large buildings must not overlap the shoreline while passing this check.
-    if water_cells:
-        water_distance = min(
-            hypot(water.x - x, water.z - z)
-            for x, z in coords
-            for water in water_cells
-        )
+    # Clearance is measured from the nearest footprint cell, not its centre.
+    # The planner passes a window-wide distance transform so candidates do not
+    # rescan every water cell for every attempted building placement.
+    if water_distance_field is not None:
+        water_distance = water_distance_field.nearest_distance(coords)
     else:
-        water_distance = float("inf")
+        water_cells = [cell for cell in terrain.values() if cell.water or cell.river]
+        water_distance = (
+            min(
+                hypot(water.x - x, water.z - z)
+                for x, z in coords
+                for water in water_cells
+            )
+            if water_cells else float("inf")
+        )
     if water_distance < rules.min_water_clearance:
         reasons.append("water_clearance_too_small")
     if rules.max_water_distance is not None and water_distance > rules.max_water_distance:

@@ -14,7 +14,7 @@ from typing import Mapping
 
 from tools.worldgen.settlements.road_router import RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
-    SiteRules, TerrainCell, assess_footprint,
+    SiteRules, TerrainCell, assess_footprint, build_water_distance_field,
 )
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
 
@@ -100,6 +100,7 @@ def plan_settlement(
         raise ValueError("building_count must be positive and radius must be at least 12")
 
     rng = random.Random(seed)
+    water_distance_field = build_water_distance_field(terrain)
     building_ids = list(ARCHETYPES[kind])
     rng.shuffle(building_ids)
     building_ids = (building_ids * math.ceil(requested / len(building_ids)))[:requested]
@@ -143,7 +144,10 @@ def plan_settlement(
                 ),
                 allowed_biomes=tuple(site.get("allowed_biomes", ())),
             )
-            assessment = assess_footprint(x, z, width, depth, terrain, rules)
+            assessment = assess_footprint(
+                x, z, width, depth, terrain, rules,
+                water_distance_field=water_distance_field,
+            )
             if not assessment.accepted:
                 if len(rejected) < 500:
                     rejected.append({"building_id": building_id, "x": x, "z": z,
