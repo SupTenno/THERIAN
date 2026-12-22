@@ -31,6 +31,7 @@
 - [Sword Art Online — исследовательское досье](SAO-study.md)
 - [Tensura — исследовательское досье](TENSURA-study.md)
 - [Сводные принципы для генерации THERIAN](THERIAN-generation-principles.md)
+- [Сравнительная матрица четырёх ранобэ и проектные выводы](../52-four-ranobe-content-synthesis-v0.1.md)
 - [Реестры корпуса Grimgar](collections/GRIMGAR-complete-collection-register.md) и [Mushoku Tensei](collections/MUSHOKU-TENSEI-complete-collection-register.md)
 - [Реестр корпуса SAO](collections/SAO-complete-collection-register.md)
 - [Реестр корпуса Tensura](collections/TENSURA-complete-collection-register.md)
