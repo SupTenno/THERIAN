@@ -846,3 +846,8 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Упростил запуск `validate_route_hydrology_crossings.py`: теперь он принимает сам GeoJSON FeatureCollection и извлекает trade_route LineString, river LineString и bridge/ford Point features. Поддержка прежнего JSON-объекта с route_segments + atlas сохранена. Это позволяет запускать инструмент на `world-atlas-v0.2.geojson` напрямую, не копируя линии в отдельный формат.
 
 Переименовано поле `crossing_aid_confirmed` в `approved_bridge_candidate_nearby`: слово confirmed преувеличивало смысл. Статус approved у близкой точки не доказывает реальную переправу. Добавлено предупреждение, если bridge/ford features не утверждены. Добавлен тест прямого чтения FeatureCollection. Atlas и hydrology candidate source files не менялись.
+
+
+## 73. Интеграционный тест против atlas v0.2 (22.12.2026)
+
+Добавлен тест чтения реального `world/maps/world-atlas-v0.2.geojson` из корня репозитория. Он проверяет 3 trade_route, 4 river, 4 уникальных пересечения, 3 пересечения без bridge/ford feature в допуске 8 единиц и совпадение ROUTE-03/RIVER-03 с BRIDGE-04 в (600,800). BRIDGE-04 остаётся proposed, тест не трактует его как подтверждённую переправу. Тест делает проверку регрессионной относительно фактической карты, а не только синтетических фикстур. Всего 14 тестовых методов в hydrology crossing test file. Запуск пока не подтверждён.
