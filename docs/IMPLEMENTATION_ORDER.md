@@ -9,7 +9,7 @@
 - [x] Вынести версии Paper API, JUnit, WorldEdit, Java и версии плагинов в общий version catalog.
 - [ ] Подтвердить root composite build на GitHub Actions.
 - [ ] Проверить, что standalone сборки каждого модуля по-прежнему работают.
-- [ ] Добавить обязательные module smoke tests на одном Paper 1.21.11.
+- [ ] Добавить общий Paper 1.21.11 runtime smoke test для Core + WorldGen + Structures.
 
 ## Этап 1. Согласование контрактов данных
 
@@ -25,7 +25,7 @@
 ## Этап 2. Объединение runtime без дублирования
 
 1. Сохранить THERIAN Core единым владельцем профиля, progression, skills, combat, items и UI.
-2. Внести Core RPG изменения из `ui/connected-rpg-screens` в выбранную integration base по отдельным PR и с миграционными тестами; не заменять ранний Core целиком.
+2. В интеграционной ветке уже выборочно перенесены Core RPG исходники и fixes PR #149, #136, #138; следующий шаг — проверить общий build/runtime и согласовать перенос в основную integration base.
 3. Сохранить WorldGen отдельным startup plugin; он не должен зависеть от Core.
 4. Сохранить Structures отдельным optional plugin с мягкой зависимостью WorldEdit.
 5. Запретить циклические plugin dependencies; межплагинные контракты описывать явно.
