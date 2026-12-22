@@ -59,6 +59,7 @@ def analyze(data: Any = None) -> dict[str, Any]:
     adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     invalid_edges: list[str] = []
     active_edge_ids: set[str] = set()
+    seen_edge_ids: set[str] = set()
     for i, edge in enumerate(edges_list):
         if not isinstance(edge, dict):
             errors.append(f"edges[{i}]: expected object")
@@ -81,6 +82,12 @@ def analyze(data: Any = None) -> dict[str, Any]:
             valid = False
         if not isinstance(end, str) or end not in nodes:
             errors.append(f"edge {edge_id}: unknown to_node_id {end!r}")
+            valid = False
+        if isinstance(start, str) and start == end:
+            errors.append(f"edge {edge_id}: self-loop is not a valid trade connection")
+            valid = False
+        if edge.get("status") not in {"proposed", "active", "restricted", "suspended", "retired"}:
+            errors.append(f"edge {edge_id}: unknown edge status {edge.get('status')!r}")
             valid = False
         if not isinstance(refs, list) or not refs:
             errors.append(f"edge {edge_id}: route_refs must be a non-empty array")
