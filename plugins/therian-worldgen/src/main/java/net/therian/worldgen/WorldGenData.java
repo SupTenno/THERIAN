@@ -3,7 +3,11 @@ package net.therian.worldgen;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Arrays;
 
@@ -34,6 +38,7 @@ final class WorldGenData {
     private final int oceanSample;
     private final int riverSample;
     private final int lakeSample;
+    private final int treeSample;
 
     private WorldGenData(int width, int height, int seaLevel, int minY, int maxY,
                          int originX, int originZ, int spawnX, int spawnZ,
@@ -56,10 +61,32 @@ final class WorldGenData {
         this.oceanSample = findSample((byte) (FLAG_WATER), (byte) (FLAG_LAND));
         this.riverSample = findSample(FLAG_RIVER, (byte) 0);
         this.lakeSample = findSample(FLAG_LAKE, (byte) 0);
+        this.treeSample = findTreeSample();
     }
 
     static WorldGenData load(Path path) throws IOException {
-        try (DataInputStream input = new DataInputStream(new BufferedInputStream(Files.newInputStream(path)))) {
+        return load(path, null);
+    }
+
+    static WorldGenData load(Path path, byte[] expectedSha256) throws IOException {
+        if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Terrain bundle must be a regular non-symlink file");
+        }
+        if (expectedSha256 != null && expectedSha256.length != 32) {
+            throw new IOException("Expected terrain bundle SHA-256 must contain exactly 32 bytes");
+        }
+        MessageDigest digest = null;
+        if (expectedSha256 != null) {
+            try {
+                digest = MessageDigest.getInstance("SHA-256");
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IOException("SHA-256 is unavailable in this Java runtime", exception);
+            }
+        }
+        var fileInput = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
+        var bufferedInput = new BufferedInputStream(fileInput);
+        var checkedInput = digest == null ? bufferedInput : new DigestInputStream(bufferedInput, digest);
+        try (DataInputStream input = new DataInputStream(checkedInput)) {
             byte[] magic = input.readNBytes(MAGIC.length);
             if (!Arrays.equals(magic, MAGIC)) {
                 throw new IOException("Invalid THERIAN terrain bundle signature");
@@ -77,8 +104,9 @@ final class WorldGenData {
             if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
                 throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
             }
-            if (minY >= seaLevel || seaLevel >= maxY || (long) maxY - minY > 1024L) {
-                throw new IOException("Invalid terrain bundle vertical range");
+            if (minY >= seaLevel || seaLevel >= maxY
+                    || (long) maxY - minY < 8L || (long) maxY - minY > 1024L) {
+                throw new IOException("Invalid terrain bundle vertical range; at least eight blocks are required");
             }
             if ((long) originX + width - 1L > Integer.MAX_VALUE
                     || (long) originZ + height - 1L > Integer.MAX_VALUE) {
@@ -86,6 +114,11 @@ final class WorldGenData {
             }
             if (spawnX < 0 || spawnZ < 0 || spawnX >= width || spawnZ >= height) {
                 throw new IOException("Spawn candidate is outside the terrain raster");
+            }
+
+            long expectedFileSize = 44L + cellCount * 8L;
+            if (Files.size(path) != expectedFileSize) {
+                throw new IOException("Terrain bundle size does not match its header dimensions");
             }
 
             int size = (int) cellCount;
@@ -125,15 +158,23 @@ final class WorldGenData {
                 if (hasWater && isLand && !isFreshwater) {
                     throw new IOException("Water over land must be classified as river or lake at cell " + i);
                 }
-                if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
+                int speciesCode = Byte.toUnsignedInt(species[i]);
+                if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || speciesCode == 0)) {
                     throw new IOException("Tree candidate must be dry land with a valid species at cell " + i);
                 }
-                if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
+                if ((mask & FLAG_TREE) == 0 && speciesCode != 0) {
+                    throw new IOException("Tree species code requires the tree flag at cell " + i);
+                }
+                if (Byte.toUnsignedInt(biome[i]) > 8 || speciesCode > 3) {
                     throw new IOException("Unknown biome or tree code at cell " + i);
                 }
+                int biomeCode = Byte.toUnsignedInt(biome[i]);
+                if ((isLand && biomeCode == 0) || (!isLand && biomeCode != 0)) {
+                    throw new IOException("Land/ocean biome code mismatch at cell " + i);
+                }
                 long groundY = (long) seaLevel + ground[i];
-                if (groundY <= minY || groundY >= (long) maxY - 1L) {
-                    throw new IOException("Ground outside world height at cell " + i);
+                if (groundY < (long) minY + 5L || groundY >= (long) maxY - 1L) {
+                    throw new IOException("Ground intersects the five-block bedrock foundation or exceeds world height at cell " + i);
                 }
                 if (hasWater) {
                     long waterY = (long) seaLevel + water[i];
@@ -157,10 +198,17 @@ final class WorldGenData {
             if (input.read() != -1) {
                 throw new IOException("Terrain bundle contains unexpected trailing data");
             }
+            if (expectedSha256 != null && !MessageDigest.isEqual(expectedSha256, digest.digest())) {
+                throw new IOException("Terrain bundle SHA-256 does not match its sidecar");
+            }
             int spawnIndex = spawnZ * width + spawnX;
             int spawnFlags = Byte.toUnsignedInt(flags[spawnIndex]);
             if ((spawnFlags & FLAG_LAND) == 0 || (spawnFlags & (FLAG_WATER | FLAG_TREE)) != 0) {
                 throw new IOException("Spawn candidate is not dry, tree-free land");
+            }
+            long spawnGroundY = (long) seaLevel + ground[spawnIndex];
+            if (spawnGroundY + 2L >= maxY) {
+                throw new IOException("Spawn candidate does not leave two blocks of player clearance");
             }
             return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
                     spawnX, spawnZ, ground, water, biome, flags, species);
@@ -174,6 +222,21 @@ final class WorldGenData {
                     && (value & Byte.toUnsignedInt(forbidden)) == 0) {
                 return i;
             }
+        }
+        return -1;
+    }
+
+    private int findTreeSample() {
+        for (int i = 0; i < flags.length; i++) {
+            int mask = Byte.toUnsignedInt(flags[i]);
+            if ((mask & FLAG_TREE) == 0 || (mask & FLAG_WATER) != 0) continue;
+            int localX = i % width;
+            int localZ = i / width;
+            int chunkX = Math.floorMod(originX + localX, 16);
+            int chunkZ = Math.floorMod(originZ + localZ, 16);
+            long groundY = (long) seaLevel + ground[i];
+            if (groundY + 8L < maxY
+                    && TherianChunkGenerator.treeCanopyFitsChunk(chunkX, chunkZ)) return i;
         }
         return -1;
     }
@@ -210,6 +273,7 @@ final class WorldGenData {
     int oceanSample() { return oceanSample; }
     int riverSample() { return riverSample; }
     int lakeSample() { return lakeSample; }
+    int treeSample() { return treeSample; }
     int sampleX(int index) { return index < 0 ? Integer.MIN_VALUE : originX + index % width; }
     int sampleZ(int index) { return index < 0 ? Integer.MIN_VALUE : originZ + index / width; }
 }

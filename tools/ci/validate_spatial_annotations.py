@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/natural-layers/spatial-annotations.geojson"
@@ -27,6 +28,38 @@ LAND_POINT_ANNOTATIONS = {
     "exploration_zone_anchor",
     "bridge_or_ford_site_candidate",
 }
+
+
+def rasterize_polygon_ring(ring: list, size: int = SIZE) -> np.ndarray:
+    image = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(image).polygon(
+        [(int(round(x)), int(round(z))) for x, z in ring],
+        fill=1,
+    )
+    return np.asarray(image, dtype=np.uint8).astype(bool)
+
+
+def validate_kingdom_centre_locations(features: list[dict], kingdom_masks: dict[str, np.ndarray]) -> list[str]:
+    errors: list[str] = []
+    suffix = "-CENTRE-OPTION"
+    for feature in features:
+        props = feature.get("properties", {})
+        if props.get("annotation") != "future_kingdom_centre":
+            continue
+        feature_id = props.get("id", "")
+        kingdom_id = feature_id[:-len(suffix)] if feature_id.endswith(suffix) else ""
+        geometry = feature.get("geometry", {})
+        coordinates = geometry.get("coordinates", [])
+        if geometry.get("type") != "Point" or len(coordinates) < 2:
+            errors.append(f"{feature_id}: kingdom centre must be a point with X/Z coordinates")
+            continue
+        x, z = int(round(coordinates[0])), int(round(coordinates[1]))
+        mask = kingdom_masks.get(kingdom_id)
+        if mask is None:
+            errors.append(f"{feature_id}: centre has no matching source kingdom polygon")
+        elif not (0 <= x < mask.shape[1] and 0 <= z < mask.shape[0]) or not mask[z, x]:
+            errors.append(f"{feature_id}: centre candidate lies outside its source kingdom polygon")
+    return errors
 
 
 def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
@@ -102,6 +135,14 @@ def main() -> int:
     data = np.load(LAYERS)
     land = data["land"].astype(bool)
     region_id = data["region_id"]
+    atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    kingdom_masks = {
+        feature.get("properties", {}).get("id"): rasterize_polygon_ring(
+            feature.get("geometry", {}).get("coordinates", [[]])[0]
+        )
+        for feature in atlas.get("features", [])
+        if feature.get("properties", {}).get("type") == "political_region"
+    }
     document = json.loads(OUTPUT.read_text(encoding="utf-8"))
     metadata = document.get("metadata", {})
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
@@ -175,12 +216,13 @@ def main() -> int:
                         errors.append(f"{props.get('id')}: diagonal route cuts an impassable corner")
                         break
 
+    errors.extend(validate_kingdom_centre_locations(features, kingdom_masks))
+
     missing_settlements = set(REGION_IDS) - settlement_regions
     if missing_settlements:
         errors.append(f"Regions without settlement candidates: {sorted(missing_settlements)}")
 
     route_checks = metadata.get("route_checks", [])
-    atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
     expected_routes = {}
     for source_feature in atlas.get("features", []):
         source_props = source_feature.get("properties", {})

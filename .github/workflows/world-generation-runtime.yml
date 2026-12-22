@@ -4,26 +4,31 @@ on:
   push:
     branches:
       - world/generation-pipeline-hardening
+      - world/worldgen-acceptance-and-runtime
     paths:
       - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
       - "COMPATIBILITY.md"
       - "docs/PROJECT_START.md"
       - "world-generation/STATUS.md"
+      - "world-generation/WORLDGEN_ACCEPTANCE.md"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/world-generation-runtime.yml"
   pull_request:
     paths:
       - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/world-generation-runtime.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -101,9 +106,18 @@ jobs:
           assert report["all_land_cells_have_drainage"] is True
           assert report["uphill_flow_violations"] == 0
           assert report["river_mouths_reach_coast"] is True
+          assert report["river_segments_well_formed"] is True
+          assert report["river_segments"] == report["river_outlet_segments"] + report["river_confluence_segments"]
           assert report["river_cells"] > 0 and report["lake_cells"] > 0
+          assert report["accepted_lakes"] > 0
+          assert report["region_weights_valid"] is True
+          assert report["lake_candidate_components"] >= report["accepted_lakes"]
           assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0
           assert bundle["tree_candidates"] > 0
+          assert bundle["runtime_safe_tree_candidates"] > 0
+          checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii").strip()
+          digest, filename = checksum.split("  ", 1)
+          assert digest == bundle["sha256"] and filename == "terrain.bundle"
           assert bundle["spawn"]["status"] == "algorithmic_safe_spawn_candidate_not_lore_approved"
           print(json.dumps({"bundle": bundle["file"], "sha256": bundle["sha256"],
                             "spawn": bundle["spawn"], "river_cells": bundle["river_cells"],
@@ -185,7 +199,8 @@ jobs:
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
-      - name: Start Paper and verify generated spawn, ocean, rivers and lakes
+          cp "${{ github.workspace }}/build/worldgen/terrain.bundle.sha256" plugins/THERIANWorldGen/terrain.bundle.sha256
+      - name: Start Paper and verify terrain grid, chunk edges, biomes, water and trees
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
@@ -214,7 +229,7 @@ jobs:
           printf 'therianworldgen verify\n' >&3
           verified=false
           for attempt in $(seq 1 30); do
-            if grep -Fq "Worldgen verification passed" paper-worldgen.log; then verified=true; break; fi
+            if grep -Fq "Worldgen grid verification passed" paper-worldgen.log; then verified=true; break; fi
             if grep -Fq "Worldgen verification failed" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
             sleep 2
           done
@@ -223,4 +238,13 @@ jobs:
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
-          grep -F "Worldgen verification passed" paper-worldgen.log
+          grep -F "Worldgen grid verification passed" paper-worldgen.log
+      - name: Publish verified Paper 1.21.11 test world
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: therian-paper-1.21.11-worldgen-acceptance
+          path: |
+            ${{ runner.temp }}/therian/
+            ${{ runner.temp }}/paper-worldgen.log
+          if-no-files-found: error
+          retention-days: 7
