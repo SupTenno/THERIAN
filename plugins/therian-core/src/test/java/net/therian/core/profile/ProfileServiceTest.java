@@ -237,6 +237,8 @@ class ProfileServiceTest {
                     .contains("therian:mage/arcane_bolt"));
             assertTrue(service.readPersisted(playerId, "Adventurer").join().learnedSkills()
                     .contains("therian:mage/arcane_bolt"));
+            assertTrue(service.snapshot(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
         } finally {
             service.close();
         }
