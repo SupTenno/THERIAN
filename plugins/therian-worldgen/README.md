@@ -185,3 +185,7 @@ New world pins are written to a temporary file in the world folder, flushed
 through the file channel, and moved into place only after the complete digest
 has been written. A competing initializer cannot replace an existing pin with
 a different digest; leftover temporary files are cleaned up on normal failure.
+
+The pin is part of the world backup contract. A restore is accepted only when
+the copied pin matches the exact terrain bundle digest; a different bundle is
+refused even if the region files and pin were copied together.
