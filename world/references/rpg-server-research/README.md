@@ -50,4 +50,8 @@
 - 06-rezero-cross-volume-systems-synthesis.md — синтез уже доступных разборов Re:Zero.
 - 07-cross-series-design-principles.md — межсерийный синтез с матрицей доказательств и проектными принципами THERIAN.
 
+### Дополнительные извлечения по томам Re:Zero
+- `../collections/REZERO-library/arc-02/volume-02-03-system-extraction.md` — системные выводы по существующим заметкам томов 2–3.
+- `../collections/REZERO-library/arc-03/volume-04-05-09-system-extraction.md` — системные выводы по существующим заметкам томов 4, 5 и 9. Это вторичный анализ обзора, а не повторное чтение FB2.
+
 Это исследовательский каркас с частично разобранным корпусом Re:Zero, а не завершённое исследование всех томов.
