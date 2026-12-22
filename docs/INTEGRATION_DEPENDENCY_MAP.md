@@ -302,3 +302,6 @@ PR #112 меняет только `TherianCommand`, helper и его тест; �
 
 PR #118 меняет ровно четыре файла (два listener, helper и тест), не пересекается по файлам с PR #108/#112 и не меняет PR #98, main или integration. Все четыре файла перечитаны после записи; список changed files сверён с ожидаемым. PR остаётся Draft. Первоначальный ответ create PR показывал mergeable=false, повторное чтение PR подтвердило mergeable=true. На commit `1b41141547a0b1a66944fd0aecb945cc8c509902` workflow runs не обнаружены: тесты не исполнялись, Paper runtime не проверен.
 
+
+
+Дополнение к PR #118 после расширенной проверки GUI (22.12.2026): callback наставника теперь также захватывает исходный top Inventory. Закрытие окна разрешается только при совпадении исходной Player session и исходного Inventory object; если игрок в той же сессии успел заменить окно, новое окно не закрывается. Guard test расширен проверками исходного/заменённого Inventory и другой сессии. Текущий head PR #118: `034fa635070d5447ffdbb56dd0b3e3cf22362b5c`, 4 changed files, 88 additions / 9 deletions; PR остаётся Draft, mergeable=true. Изменённые helper, MentorListener и тест повторно перечитаны с GitHub; полный PR diff проверен.
