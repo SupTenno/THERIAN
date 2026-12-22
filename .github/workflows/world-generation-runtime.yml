@@ -258,7 +258,7 @@ jobs:
           cp "${{ github.workspace }}/plugins/therian-core/build/libs/therian-core-0.1.0-SNAPSHOT.jar" plugins/therian-core.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle.sha256" plugins/THERIANWorldGen/terrain.bundle.sha256
-      - name: Start Paper, verify WorldGen and place the canonical settlement plan
+      - name: Start Paper, verify Core and WorldGen together, then place the canonical settlement plan
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
