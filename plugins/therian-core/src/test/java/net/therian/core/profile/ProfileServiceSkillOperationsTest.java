@@ -3,8 +3,11 @@ package net.therian.core.profile;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -40,6 +43,68 @@ class ProfileServiceSkillOperationsTest {
             assertEquals(12, loaded.weaponMastery().get("therian:staff"));
         } finally {
             restored.close();
+        }
+    }
+
+
+    @Test
+    void batchesSeveralWeaponMasteryGainsIntoOneProfileSave() {
+        UUID id = UUID.randomUUID();
+        AtomicInteger saves = new AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID playerId, String playerName) {
+                return PlayerProfile.create(playerId, playerName);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                saves.incrementAndGet();
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(id, "Adventurer").join();
+            assertEquals(1, saves.get(), "Initial profile creation performs one save");
+
+            PlayerProfile updated = service.addWeaponMastery(id, "Adventurer", Map.of(
+                    "therian:sword", 4,
+                    "therian:bow", 7,
+                    "therian:staff", 150
+            )).join();
+
+            assertEquals(2, saves.get(), "The complete batch must perform exactly one additional save");
+            assertEquals(4, updated.weaponMastery().get("therian:sword"));
+            assertEquals(7, updated.weaponMastery().get("therian:bow"));
+            assertEquals(100, updated.weaponMastery().get("therian:staff"));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void rejectsInvalidWeaponMasteryBatchWithoutSaving() {
+        UUID id = UUID.randomUUID();
+        AtomicInteger saves = new AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID playerId, String playerName) {
+                return PlayerProfile.create(playerId, playerName);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                saves.incrementAndGet();
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(id, "Adventurer").join();
+            assertThrows(java.util.concurrent.CompletionException.class, () ->
+                    service.addWeaponMastery(id, "Adventurer", Map.of("invalid-id", 1)).join());
+            assertEquals(1, saves.get(), "Invalid batch must not trigger a profile write");
+        } finally {
+            service.close();
         }
     }
 
