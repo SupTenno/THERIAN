@@ -435,6 +435,27 @@ class TherianBackupTests(unittest.TestCase):
         restore_backup(legacy, target)
         self.assertEqual((target / "world" / "level.dat").read_bytes(), payload)
         self.assertTrue((target / "world").is_dir())
+    def test_rejects_legacy_file_used_as_parent_directory(self):
+        payload = b"file"
+        nested_payload = b"nested"
+        manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 2,
+            "files": [
+                {"path": "world", "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()},
+                {"path": "world/level.dat", "size": len(nested_payload), "sha256": hashlib.sha256(nested_payload).hexdigest()},
+            ],
+        }
+        archive = self.root / "legacy-file-directory-conflict.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("world", payload)
+            zf.writestr("world/level.dat", nested_payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "одновременно используется как каталог"):
+            verify_archive(archive)
+
     def test_prune_is_dry_run_by_default_and_deletes_only_verified_old_archives(self):
         backup_dir = self.root / "retention"
         backup_dir.mkdir()
