@@ -6,10 +6,12 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "tools" / "deployment"))
 
+import validate_release_manifest
 from validate_release_manifest import ManifestError, load_manifest, validate_manifest
 
 
@@ -58,6 +60,34 @@ class ReleaseManifestTests(unittest.TestCase):
         (self.artifacts / "paper.jar").write_bytes(b"modified")
         with self.assertRaisesRegex(ManifestError, "SHA-256 mismatch"):
             validate_manifest(self.manifest, self.artifacts)
+
+    def test_rejects_artifact_replaced_while_hashing(self) -> None:
+        artifact = self.artifacts / "paper.jar"
+        original_sha256 = hashlib.sha256
+        replaced = False
+
+        class ReplacingDigest:
+            def __init__(self) -> None:
+                self.inner = original_sha256()
+
+            def update(self, chunk: bytes) -> None:
+                nonlocal replaced
+                self.inner.update(chunk)
+                if not replaced:
+                    replacement = self.artifacts / "replacement.tmp"
+                    replacement.write_bytes(b"replacement artifact")
+                    replacement.replace(artifact)
+                    replaced = True
+
+            def hexdigest(self) -> str:
+                return self.inner.hexdigest()
+
+        with patch.object(validate_release_manifest.hashlib, "sha256", side_effect=ReplacingDigest):
+            with self.assertRaisesRegex(ManifestError, "artifact changed while hashing"):
+                validate_manifest(self.manifest, self.artifacts)
+
+        self.assertTrue(replaced)
+        self.assertEqual(artifact.read_bytes(), b"replacement artifact")
 
     def test_rejects_missing_artifact(self) -> None:
         (self.artifacts / "paper.jar").unlink()
