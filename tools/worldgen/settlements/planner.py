@@ -143,18 +143,56 @@ def _route_matches_contract(
     if len(normalized) != len(set(normalized)):
         return False
 
+    wet_cells = set()
+    water_run = 0
+    previous_cell = None
+    for cell in normalized:
+        terrain_cell = terrain[cell]
+        wet = terrain_cell.water or terrain_cell.river
+        if wet:
+            wet_cells.add(cell)
+            water_run += 1
+            if not rules.allow_bridges or water_run > rules.max_bridge_span:
+                return False
+        else:
+            water_run = 0
+            if not terrain_cell.buildable:
+                return False
+        if previous_cell is not None:
+            previous_terrain = terrain[previous_cell]
+            previous_wet = previous_terrain.water or previous_terrain.river
+            if not wet and not previous_wet and abs(terrain_cell.height - previous_terrain.height) > rules.max_adjacent_height_delta:
+                return False
+        previous_cell = cell
+
+    if terrain[normalized[0]].water or terrain[normalized[0]].river:
+        return False
+    if terrain[normalized[-1]].water or terrain[normalized[-1]].river:
+        return False
+
     bridge_cells = getattr(route, "bridge_cells", ())
     if not isinstance(bridge_cells, (tuple, list)):
         return False
-    if not rules.allow_bridges and bridge_cells:
-        return False
+    normalized_bridges = []
     for point in bridge_cells:
         if not isinstance(point, (tuple, list)) or len(point) != 2:
             return False
         if type(point[0]) is not int or type(point[1]) is not int:
             return False
-        if (point[0], point[1]) not in normalized:
+        cell = (point[0], point[1])
+        if cell not in normalized:
             return False
+        normalized_bridges.append(cell)
+    if len(normalized_bridges) != len(set(normalized_bridges)):
+        return False
+
+    # Bridge markers must describe every wet route cell and no dry cell.
+    # Otherwise a malformed router could hide a water crossing by omitting
+    # bridge metadata, and the planner would export an unsupported land road.
+    if set(normalized_bridges) != wet_cells:
+        return False
+    if not rules.allow_bridges and wet_cells:
+        return False
     return True
 
 
@@ -190,8 +228,8 @@ def _route_to_public_square(
             continue
         route_found = True
         # The router is a separate component. Validate its complete result here:
-        # endpoints, coordinate types, terrain coverage, 4-neighbour continuity,
-        # no loops, no reserved cells, and no unsupported bridge markers.
+        # endpoints, coordinate types, terrain coverage/buildability,
+        # 4-neighbour continuity, grade, water-run length and exact bridge markers.
         if not _route_matches_contract(
             route, start, goal, terrain, route_blocked, rules,
         ):
@@ -390,11 +428,12 @@ def plan_settlement(
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "generator": "tools/worldgen/settlements/planner.py",
         "site_id": site_id,
         "type": kind,
         "center": {"x": cx, "z": cz},
+        "site_radius": radius,
         "public_square": {"x": cx, "z": cz, "clear_radius": 9},
         "placements": placed,
         "rejected_candidates": rejected,

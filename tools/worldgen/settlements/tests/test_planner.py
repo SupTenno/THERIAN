@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.worldgen.settlements.planner import (
-    _plaza_goals, _route_to_public_square, plan_settlement, validate_site_bounds,
+    _plaza_goals, _route_matches_contract, _route_to_public_square, plan_settlement, validate_site_bounds,
 )
 from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
@@ -31,6 +31,73 @@ class SettlementPlannerTests(unittest.TestCase):
             "north" if z == -9 else "south" if z == 9 else "west" if x == -9 else "east"
             for x, z in first[:4]
         }), 4)
+
+    def test_router_contract_requires_exact_markers_for_wet_route_cells(self):
+        terrain = flat_window()
+        wet_cell = (20, -1)
+        terrain[wet_cell] = TerrainCell(
+            wet_cell[0], wet_cell[1], 65, "code:1",
+            water=True, water_surface=70, buildable=False,
+        )
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        start, goal = points[0], points[-1]
+
+        hidden_water = RoadRoute(points, (), 15.0)
+        self.assertFalse(_route_matches_contract(
+            hidden_water, start, goal, terrain, set(), RoadRules(allow_bridges=False),
+        ))
+        self.assertFalse(_route_matches_contract(
+            hidden_water, start, goal, terrain, set(), RoadRules(allow_bridges=True),
+        ))
+
+        marked_water = RoadRoute(points, (wet_cell,), 19.0)
+        self.assertTrue(_route_matches_contract(
+            marked_water, start, goal, terrain, set(), RoadRules(allow_bridges=True),
+        ))
+        self.assertFalse(_route_matches_contract(
+            marked_water, start, goal, terrain, set(), RoadRules(allow_bridges=False),
+        ))
+
+    def test_router_contract_rejects_bridge_markers_on_dry_cells(self):
+        terrain = flat_window()
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, ((20, -1),), 15.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(), RoadRules(allow_bridges=True),
+        ))
+
+    def test_router_contract_rejects_unbuildable_dry_cells(self):
+        terrain = flat_window()
+        terrain[(20, -1)] = TerrainCell(20, -1, 70, "code:1", buildable=False)
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, (), 15.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(), RoadRules(allow_bridges=False),
+        ))
+
+    def test_router_contract_rejects_excessive_dry_road_grade(self):
+        terrain = flat_window()
+        terrain[(20, -1)] = TerrainCell(20, -1, 73, "code:1")
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, (), 15.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(),
+            RoadRules(allow_bridges=False, max_adjacent_height_delta=1),
+        ))
+
+    def test_router_contract_rejects_bridge_run_above_configured_span(self):
+        terrain = flat_window()
+        wet_cells = ((20, -1), (19, -1))
+        for x, z in wet_cells:
+            terrain[(x, z)] = TerrainCell(
+                x, z, 65, "code:1", water=True, water_surface=70, buildable=False,
+            )
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, wet_cells, 17.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(),
+            RoadRules(allow_bridges=True, max_bridge_span=1),
+        ))
 
     def test_road_planner_tries_another_plaza_entry_when_nearest_is_unavailable(self):
         terrain = flat_window()
@@ -149,7 +216,8 @@ class SettlementPlannerTests(unittest.TestCase):
             "min_water_clearance": 2,
         }
         result = plan_settlement(site, terrain)
-        self.assertEqual(result["schema_version"], 2)
+        self.assertEqual(result["schema_version"], 3)
+        self.assertEqual(result["site_radius"], 48)
         self.assertGreater(result["qa"]["placed"], 0)
         self.assertLessEqual(result["qa"]["placed"], result["qa"]["requested"])
         self.assertTrue(result["qa"]["all_footprints_inside_terrain"])

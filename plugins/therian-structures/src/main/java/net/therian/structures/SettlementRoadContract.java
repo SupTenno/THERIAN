@@ -18,11 +18,13 @@ final class SettlementRoadContract {
             int buildingLength,
             int centerX,
             int centerZ,
+            int siteRadius,
             List<Point> points
     ) {
         if (buildingLength < 1) {
             throw new IllegalArgumentException("Building length must be positive.");
         }
+        requireSiteRadius(siteRadius);
         if (points == null || points.size() < 2) {
             throw new IllegalArgumentException("Road route must contain at least two points.");
         }
@@ -48,6 +50,9 @@ final class SettlementRoadContract {
                     throw new IllegalArgumentException("Road route must use contiguous four-neighbour cells.");
                 }
             }
+            if (Math.hypot((double) point.x() - centerX, (double) point.z() - centerZ) > siteRadius) {
+                throw new IllegalArgumentException("Road route must stay inside the settlement site radius.");
+            }
             if (index < points.size() - 1) {
                 long plazaDx = Math.abs((long) point.x() - centerX);
                 long plazaDz = Math.abs((long) point.z() - centerZ);
@@ -65,6 +70,41 @@ final class SettlementRoadContract {
                 || Math.max(dx, dz) != PLAZA_RADIUS) {
             throw new IllegalArgumentException(
                     "Road route must terminate on the public-square perimeter.");
+        }
+    }
+
+    static void validateFootprintWithinSiteRadius(
+            int buildingX,
+            int buildingZ,
+            int width,
+            int length,
+            int centerX,
+            int centerZ,
+            int siteRadius
+    ) {
+        if (width < 1 || length < 1) {
+            throw new IllegalArgumentException("Building footprint dimensions must be positive.");
+        }
+        requireSiteRadius(siteRadius);
+
+        long minX = (long) buildingX - (width - 1L) / 2L;
+        long minZ = (long) buildingZ - (length - 1L) / 2L;
+        long maxX = minX + width - 1L;
+        long maxZ = minZ + length - 1L;
+        double farthestX = Math.max(
+                Math.abs((double) minX - centerX),
+                Math.abs((double) maxX - centerX));
+        double farthestZ = Math.max(
+                Math.abs((double) minZ - centerZ),
+                Math.abs((double) maxZ - centerZ));
+        if (Math.hypot(farthestX, farthestZ) > siteRadius) {
+            throw new IllegalArgumentException("Building footprint must stay inside the settlement site radius.");
+        }
+    }
+
+    private static void requireSiteRadius(int siteRadius) {
+        if (siteRadius < 12) {
+            throw new IllegalArgumentException("Settlement site radius must be at least 12 blocks.");
         }
     }
 }
