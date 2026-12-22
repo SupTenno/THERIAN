@@ -126,7 +126,7 @@ jobs:
           plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
           qa = plan["qa"]
           assert qa["requested"] == 8
-          assert qa["placed"] <= qa["requested"]
+          assert 0 < qa["placed"] <= qa["requested"], "settlement planner produced no buildable structures"
           assert qa["all_footprints_inside_terrain"] is True
           assert qa["all_footprints_inside_site_radius"] is True
           assert qa["all_placements_non_overlapping"] is True
@@ -204,8 +204,9 @@ jobs:
           (root / "worldedit-bukkit.jar").write_bytes(we_jar)
           print(f"Prepared WorldEdit {we_version.get('version_number')} ({we_sha})")
           PY
-          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics
+          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics plugins/THERIANStructures/plans
           cp "${{ github.workspace }}"/build/structures/*.schem plugins/THERIANStructures/schematics/
+          cp "${{ github.workspace }}"/build/settlements/riverside-village-plan.json plugins/THERIANStructures/plans/
           cp worldedit-bukkit.jar plugins/worldedit-bukkit.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
@@ -244,6 +245,15 @@ jobs:
             sleep 2
           done
           if [ "$verified" != true ]; then cat paper-worldgen.log; echo "Worldgen verification timeout"; exit 1; fi
+          printf 'therianstructures build therian riverside-village-plan.json\n' >&3
+          settlement_built=false
+          for attempt in $(seq 1 120); do
+            if grep -Fq "Settlement build complete: site=ci_riverside_village" paper-worldgen.log; then settlement_built=true; break; fi
+            if grep -Fq "Settlement build stopped" paper-worldgen.log || grep -Fq "Settlement plan rejected" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
+            sleep 2
+          done
+          if [ "$settlement_built" != true ]; then cat paper-worldgen.log; echo "Settlement build timeout"; exit 1; fi
+          grep -F "Placed and verified" paper-worldgen.log
           printf 'stop\n' >&3
           exec 3>&-
           wait "$server_pid"
