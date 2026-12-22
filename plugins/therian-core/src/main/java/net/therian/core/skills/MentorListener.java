@@ -13,6 +13,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -24,6 +25,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
@@ -148,6 +150,13 @@ public final class MentorListener implements Listener {
     }
 
     @EventHandler
+    public void onMenuDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
     public void onMenuClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder holder)) return;
         event.setCancelled(true);
@@ -186,58 +195,66 @@ public final class MentorListener implements Listener {
             return;
         }
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
-            Player online = Bukkit.getPlayer(playerId);
-            if (online == null || online != player) {
-                pending.remove(playerId);
-                return;
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.log(Level.WARNING, "Could not read profile for mentor training", error);
             }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
-                online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
-                if (error != null) logger.warning("Could not read profile for mentor training: " + error.getMessage());
-                pending.remove(playerId);
-                return;
-            }
-            if (!removeEmeralds(online, PRICE_EMERALDS)) {
-                online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
-                pending.remove(playerId);
-                return;
-            }
+            runOnServer(() -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online == null || online != player) {
+                    pending.remove(playerId);
+                    return;
+                }
+                if (error != null || profile == null
+                        || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
+                    online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
+                    pending.remove(playerId);
+                    return;
+                }
+                if (!removeEmeralds(online, PRICE_EMERALDS)) {
+                    online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
+                    pending.remove(playerId);
+                    return;
+                }
 
-            EmeraldReservation reservation = new EmeraldReservation(
-                    player, online.getLocation().clone());
-            reservations.put(playerId, reservation);
-            profiles.learnSkill(playerId, online.getName(), skillId, currentProfile ->
-                    SkillLearningRules.canLearnFromMentor(
-                            currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
-                    .whenComplete((updated, saveError) -> {
-                        reservation.state.complete(saveError == null);
-                        runOnServer(() -> {
-                            Player current = Bukkit.getPlayer(playerId);
-                            boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
+                EmeraldReservation reservation = new EmeraldReservation(online.getLocation().clone());
+                reservations.put(playerId, reservation);
+                profiles.learnSkill(playerId, online.getName(), skillId, currentProfile ->
+                        SkillLearningRules.canLearnFromMentor(
+                                currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
+                        .whenComplete((updated, saveError) -> {
+                            reservation.state.complete(saveError == null);
                             if (saveError != null) {
-                                refundEmeralds(currentSession ? current : null, reservation.location);
                                 if (isSkillLearningRejected(saveError)) {
                                     logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
-                                    if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
                                 } else {
-                                    logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
-                                    if (currentSession) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                                    logger.log(Level.SEVERE, "Skill learning save failed for " + playerId, saveError);
                                 }
-                            } else if (currentSession) {
-                                current.sendMessage(Component.text("Изучено умение: " + skillId));
                             }
-                            reservations.remove(playerId, reservation);
-                            pending.remove(playerId);
-                            if (SkillCallbackSessionGuard.isCurrentSessionAndView(
-                                    player, current, requestedInventory,
-                                    current == null ? null : current.getOpenInventory().getTopInventory())) {
-                                current.closeInventory();
-                            }
+                            runOnServer(() -> {
+                                Player current = Bukkit.getPlayer(playerId);
+                                boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
+                                if (saveError != null) {
+                                    refundEmeralds(current, reservation.location);
+                                    if (isSkillLearningRejected(saveError)) {
+                                        if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
+                                    } else {
+                                        if (currentSession) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                                    }
+                                } else if (currentSession) {
+                                    current.sendMessage(Component.text("Изучено умение: " + skillId));
+                                }
+                                reservations.remove(playerId, reservation);
+                                pending.remove(playerId);
+                                if (SkillCallbackSessionGuard.isCurrentSessionAndView(
+                                        player, current, requestedInventory,
+                                        current == null ? null : current.getOpenInventory().getTopInventory())) {
+                                    current.closeInventory();
+                                }
+                            });
                         });
-                    });
-        }));
+            });
+        });
     }
 
     static boolean isExplicitMentorClick(ClickType clickType) {
@@ -256,7 +273,7 @@ public final class MentorListener implements Listener {
             if (!reservations.remove(playerId, reservation)) continue;
             if (reservation.state.shouldRefund()) {
                 Player online = Bukkit.getPlayer(playerId);
-                refundEmeralds(online == reservation.owner ? online : null, reservation.location);
+                refundEmeralds(online, reservation.location);
             } else if (reservation.state.isPending()) {
                 logger.severe("Mentor payment outcome is unknown during shutdown for " + playerId
                         + "; emeralds were not refunded to avoid duplicating a learned skill.");
@@ -266,12 +283,10 @@ public final class MentorListener implements Listener {
     }
 
     private static final class EmeraldReservation {
-        private final Player owner;
         private final Location location;
         private final SkillResourceReservation state = new SkillResourceReservation();
 
-        private EmeraldReservation(Player owner, Location location) {
-            this.owner = owner;
+        private EmeraldReservation(Location location) {
             this.location = location;
         }
     }
@@ -316,7 +331,8 @@ public final class MentorListener implements Listener {
         ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
         if (player == null) {
             if (location.getWorld() == null) {
-                logger.severe("Cannot refund mentor emeralds: original world is unavailable.");
+                logger.severe("Cannot refund mentor emeralds: original world is unavailable; "
+                        + PRICE_EMERALDS + " emeralds remain unresolved.");
                 return;
             }
             location.getWorld().dropItemNaturally(location, refund);

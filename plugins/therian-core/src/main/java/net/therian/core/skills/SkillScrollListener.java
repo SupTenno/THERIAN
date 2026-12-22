@@ -17,6 +17,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class SkillScrollListener implements Listener {
@@ -54,56 +55,64 @@ public final class SkillScrollListener implements Listener {
         UUID playerId = player.getUniqueId();
         if (!pending.add(playerId)) return;
 
-        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
-            Player online = Bukkit.getPlayer(playerId);
-            if (online == null || online != player) {
-                pending.remove(playerId);
-                return;
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.log(Level.WARNING, "Could not read profile for scroll use", error);
             }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
-                online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
-                if (error != null) logger.warning("Could not read profile for scroll use: " + error.getMessage());
-                pending.remove(playerId);
-                return;
-            }
+            runOnServer(() -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online == null || online != player) {
+                    pending.remove(playerId);
+                    return;
+                }
+                if (error != null || profile == null
+                        || !SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
+                    online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
+                    pending.remove(playerId);
+                    return;
+                }
 
-            // Reserve one matching PDC-tagged scroll before asynchronous persistence.
-            ItemStack reserved = removeOneScroll(online, id);
-            if (reserved == null) {
-                online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
-                pending.remove(playerId);
-                return;
-            }
-            ScrollReservation reservation = new ScrollReservation(
-                    player, online.getLocation().clone(), reserved);
-            reservations.put(playerId, reservation);
-            profiles.learnSkill(playerId, online.getName(), id, currentProfile ->
-                    SkillLearningRules.canLearnFromScroll(
-                            currentProfile, skill, true, currentProfile.learnedSkills()))
-                    .whenComplete((updated, saveError) -> {
-                        reservation.state.complete(saveError == null);
-                        runOnServer(() -> {
-                            Player current = Bukkit.getPlayer(playerId);
-                            boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
+                // Reserve one matching PDC-tagged scroll before asynchronous persistence.
+                ItemStack reserved = removeOneScroll(online, id);
+                if (reserved == null) {
+                    online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
+                    pending.remove(playerId);
+                    return;
+                }
+                ScrollReservation reservation = new ScrollReservation(online.getLocation().clone(), reserved);
+                reservations.put(playerId, reservation);
+                profiles.learnSkill(playerId, online.getName(), id, currentProfile ->
+                        SkillLearningRules.canLearnFromScroll(
+                                currentProfile, skill, true, currentProfile.learnedSkills()))
+                        .whenComplete((updated, saveError) -> {
+                            reservation.state.complete(saveError == null);
                             if (saveError != null) {
-                                refundScroll(currentSession ? current : null,
-                                        reservation.location, reservation.item);
                                 if (isSkillLearningRejected(saveError)) {
                                     logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
-                                    if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
                                 } else {
-                                    logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
-                                    if (currentSession) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                    logger.log(Level.SEVERE, "Scroll learning save failed for " + playerId, saveError);
                                 }
-                            } else if (currentSession) {
-                                current.sendMessage(Component.text("Вы изучили: " + id));
                             }
-                            reservations.remove(playerId, reservation);
-                            pending.remove(playerId);
+                            runOnServer(() -> {
+                                Player current = Bukkit.getPlayer(playerId);
+                                boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
+                                if (saveError != null) {
+                                    refundScroll(current,
+                                            reservation.location, reservation.item);
+                                    if (isSkillLearningRejected(saveError)) {
+                                        if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
+                                    } else {
+                                        if (currentSession) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                    }
+                                } else if (currentSession) {
+                                    current.sendMessage(Component.text("Вы изучили: " + id));
+                                }
+                                reservations.remove(playerId, reservation);
+                                pending.remove(playerId);
+                            });
                         });
-                    });
-        }));
+            });
+        });
     }
 
     private ItemStack removeOneScroll(Player player, String skillId) {
@@ -134,7 +143,7 @@ public final class SkillScrollListener implements Listener {
             if (!reservations.remove(playerId, reservation)) continue;
             if (reservation.state.shouldRefund()) {
                 Player online = Bukkit.getPlayer(playerId);
-                refundScroll(online == reservation.owner ? online : null,
+                refundScroll(online,
                         reservation.location, reservation.item);
             } else if (reservation.state.isPending()) {
                 logger.severe("Skill scroll reservation outcome is unknown during shutdown for " + playerId
@@ -145,13 +154,11 @@ public final class SkillScrollListener implements Listener {
     }
 
     private static final class ScrollReservation {
-        private final Player owner;
         private final Location location;
         private final ItemStack item;
         private final SkillResourceReservation state = new SkillResourceReservation();
 
-        private ScrollReservation(Player owner, Location location, ItemStack item) {
-            this.owner = owner;
+        private ScrollReservation(Location location, ItemStack item) {
             this.location = location;
             this.item = item;
         }
