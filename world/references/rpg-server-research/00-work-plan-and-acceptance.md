@@ -935,3 +935,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 В `build_natural_layers.py` выделена функция `extract_lakes`: валидация форм массивов и порогов, depression depth, 8-connected components, minimum area и метаданные. Основной генератор переведён на функцию без изменения текущих порогов (2.5 depth, 24 cells). Добавлено 5 синтетических тестов в `test_terrain_algorithms.py`; файл содержит 21 уникальный тестовый метод.
 
 При первой проверке найдено точное сравнение float32 в тесте глубины; исправлено на `assertAlmostEqual`. Пять синтетических сценариев повторно выполнены локально на логике функции с NumPy/SciPy — все ожидаемые результаты получены. Это не полный запуск committed unittest suite; GitHub Actions для текущего HEAD пока не вернул run. Исходные карты и пороги не менялись. Отчёт 58.
+
+
+## 84. Нормализация region weights и nearest-region fallback (22.12.2026)
+
+В `build_natural_layers.py` добавлен `normalize_region_weights`. Исправлен случай, когда Gaussian-smoothed слои имеют нулевую сумму на land cell: теперь веса получают one-hot fallback по nearest-region ID. Добавлены проверки форм массивов, целочисленных/допустимых ID, конечности и неотрицательности весов. На суше сумма весов гарантируется равной 1, на воде — 0. `region_map` использует helper.
+
+Добавлено 5 синтетических тестов. Файл `test_terrain_algorithms.py` содержит 26 методов. Пять lake и пять region-weight сценариев локально выполнены на NumPy/SciPy и дали ожидаемые результаты. Это не полный запуск committed unittest suite; CI не подтверждён. Все atlas natural regions остаются proposed. Отчёт 59.
