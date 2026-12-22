@@ -21,7 +21,7 @@ class MasteryAwardGateTest {
         String key = "player:therian:sword";
 
         assertTrue(gate.tryBegin(key, 1L, 100L, COOLDOWN));
-        assertTrue(gate.complete(key, 1L, 200L, COOLDOWN, false));
+        assertTrue(gate.complete(key, 1L, 200L, false));
         assertTrue(gate.tryBegin(key, 1L, 201L, COOLDOWN));
     }
 
@@ -31,7 +31,7 @@ class MasteryAwardGateTest {
         String key = "player:therian:sword";
 
         assertTrue(gate.tryBegin(key, 1L, 100L, COOLDOWN));
-        assertTrue(gate.complete(key, 1L, 200L, COOLDOWN, true));
+        assertTrue(gate.complete(key, 1L, 200L, true));
         assertFalse(gate.tryBegin(key, 1L, 200L + COOLDOWN - 1L, COOLDOWN));
         assertTrue(gate.tryBegin(key, 1L, 200L + COOLDOWN, COOLDOWN));
     }
@@ -45,16 +45,16 @@ class MasteryAwardGateTest {
         gate.clearPrefix("player:");
         assertTrue(gate.tryBegin(key, 11L, 200L, COOLDOWN));
 
-        assertFalse(gate.complete(key, 10L, 300L, COOLDOWN, true));
+        assertFalse(gate.complete(key, 10L, 300L, true));
         assertFalse(gate.tryBegin(key, 11L, 400L, COOLDOWN));
-        assertTrue(gate.complete(key, 11L, 500L, COOLDOWN, true));
+        assertTrue(gate.complete(key, 11L, 500L, true));
     }
 
     @Test
     void clearingPlayerPrefixRemovesPendingAndCooldownState() {
         MasteryAwardGate gate = new MasteryAwardGate();
         assertTrue(gate.tryBegin("player:therian:sword", 1L, 100L, COOLDOWN));
-        assertTrue(gate.complete("player:therian:sword", 1L, 200L, COOLDOWN, true));
+        assertTrue(gate.complete("player:therian:sword", 1L, 200L, true));
 
         gate.clearPrefix("player:");
 
@@ -71,7 +71,7 @@ class MasteryAwardGateTest {
         assertThrows(IllegalArgumentException.class,
                 () -> gate.tryBegin("player:weapon", 1L, 0L, -1L));
         assertThrows(IllegalArgumentException.class,
-                () -> gate.complete(null, 1L, 0L, COOLDOWN, false));
+                () -> gate.complete(null, 1L, 0L, false));
         assertThrows(IllegalArgumentException.class, () -> gate.clearPrefix(null));
     }
 }
