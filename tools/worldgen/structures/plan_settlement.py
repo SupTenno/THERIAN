@@ -108,7 +108,8 @@ def plan(site):
                 for ox in range(other["x"]-other["width"]//2-1,other["x"]+other["width"]//2+2):
                     for oz in range(other["z"]-other["length"]//2-1,other["z"]+other["length"]//2+2):
                         obstacles.add((ox,oz))
-            road=route_to_square(candidate,cx,cz,9,obstacles,samples,\n                site.get("max_road_slope",0.18),site.get("min_road_water_clearance",2))
+            road=route_to_square(candidate,cx,cz,9,obstacles,samples,
+                site.get("max_road_slope",0.18),site.get("min_road_water_clearance",2))
             if not road:
                 rejected.append({"building":building,"x":x,"z":z,"reason":"road_blocked"}); continue
             candidate["road_connection"]=road
