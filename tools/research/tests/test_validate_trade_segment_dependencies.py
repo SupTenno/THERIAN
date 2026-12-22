@@ -124,6 +124,8 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         data["route_segments"][0]["from_junction_id"] = "J-A"
         result = analyze(data, "A", "B")
         self.assertTrue(any("both junction refs must be supplied together" in e for e in result["errors"]))
+        self.assertEqual(0, result["active_trade_edge_count"])
+        self.assertFalse(result["target_reachable"])
 
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
