@@ -502,6 +502,34 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertFalse(output.exists())
         self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory fsync is required")
+    def test_report_writer_keeps_temp_link_when_parent_directory_fsync_fails(self):
+        import stat
+
+        output = self.root / "directory-fsync-failure-report.json"
+        original_fsync = os.fsync
+
+        def fail_only_directory_fsync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("simulated report parent directory fsync failure")
+            return original_fsync(fd)
+
+        with patch("therian_diagnostics.os.fsync", side_effect=fail_only_directory_fsync):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "сохранение записи каталога не подтверждено"
+            ) as raised:
+                write_report({"durable": True}, output)
+
+        self.assertIn("simulated report parent directory fsync failure", str(raised.exception))
+        self.assertEqual(
+            json.loads(output.read_text(encoding="utf-8")),
+            {"durable": True},
+        )
+        temporary = next(self.root.glob(f".{output.name}.*.tmp"))
+        self.assertEqual(temporary.stat().st_ino, output.stat().st_ino)
+        output.unlink()
+        temporary.unlink()
+
     def test_report_writer_reports_published_file_if_interrupted_after_link(self):
         output = self.root / "published-before-interrupt.json"
         original_link = os.link
