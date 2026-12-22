@@ -352,3 +352,11 @@ Windows restore останется недоступным до реализац�
 - Run `51143696201` для предыдущего HEAD завершился failure до первого шага на Ubuntu и Windows (`steps: []`). Для code HEAD `35ce1591122806ea83a4bb1a852779f218c7008d` создан run `51144076837` (queued на момент проверки).
 
 - CI run `51144076837` для code HEAD `35ce1591122806ea83a4bb1a852779f218c7008d` завершился failure на Ubuntu и Windows до первого шага; оба job-step endpoint вернули `steps: []`. `checkout`, `py_compile` и unittest не запускались. Это повторяющийся сбой выделения runner, не результат тестов.
+
+
+## ZIP parser error normalization — code HEAD `12c906c9a474b4767bd867ac7798268880c27c6a`
+
+- Добавлен перехват `struct.error` при создании `ZipFile`, чтении manifest/central directory и проверке содержимого. Некорректная структура ZIP теперь преобразуется в штатный `BackupError`, а не выходит наружу необработанным исключением из CLI.
+- Добавлены `test_open_zip_archive_converts_struct_error_from_zipfile_constructor` и `test_verify_archive_converts_struct_error_from_directory_listing`; повторно перечитаны соответствующие обработчики и тестовые импорты.
+- Статическая инвентаризация: 214 методов — 157 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри каждого тестового модуля нет. Это не фактический запуск.
+- Предыдущий run `51144076837` завершился failure до шагов на Ubuntu и Windows (`steps: []`). Для текущего code HEAD `12c906c9a474b4767bd867ac7798268880c27c6a` workflow run пока не возвращён; выполнение тестов не подтверждено.
