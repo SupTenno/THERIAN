@@ -43,6 +43,9 @@ def _is_excluded(relative: str, patterns: list[str]) -> bool:
 def _safe_relative_path(value: str) -> PurePosixPath:
     if not isinstance(value, str) or not value or "\\" in value:
         raise BackupError(f"Недопустимый путь в архиве: {value!r}")
+    raw_parts = value.split("/")
+    if any(part in ("", ".", "..") for part in raw_parts):
+        raise BackupError(f"Небезопасный относительный путь: {value!r}")
     path = PurePosixPath(value)
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
         raise BackupError(f"Небезопасный относительный путь: {value!r}")
@@ -81,6 +84,9 @@ def _iter_source_files(source: Path, exclude: list[str]) -> list[tuple[Path, str
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
+    source = source.expanduser()
+    if source.is_symlink():
+        raise BackupError("Каталог исходного сервера не должен быть символической ссылкой.")
     source = source.resolve(strict=True)
     if not source.is_dir():
         raise BackupError(f"Каталог сервера не найден: {source}")
@@ -172,7 +178,7 @@ def _read_manifest(archive: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, 
         if not isinstance(item.get("size"), int) or item["size"] < 0:
             raise BackupError(f"Некорректный размер файла: {key}")
         digest = item.get("sha256")
-        if not isinstance(digest, str) or len(digest) != 64:
+        if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
             raise BackupError(f"Некорректная SHA-256 запись: {key}")
         expected[key] = info
 
