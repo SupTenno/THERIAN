@@ -63,7 +63,8 @@ final class TerrainBundlePin {
         try {
             byte[] bytes = expected.getBytes(StandardCharsets.US_ASCII);
             try (FileChannel channel = FileChannel.open(
-                    temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                    temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING,
+                    LinkOption.NOFOLLOW_LINKS)) {
                 ByteBuffer buffer = ByteBuffer.wrap(bytes);
                 TerrainBundleChannelIo.writeFully(channel, buffer, "Terrain bundle pin");
                 channel.force(true);
