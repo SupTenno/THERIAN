@@ -102,6 +102,13 @@ class TerrainBundleTests(unittest.TestCase):
                 expected_digest,
             )
 
+    def test_rejects_non_binary_natural_layer_masks(self):
+        layers = sample_layers()
+        layers["tree_mask"] = layers["tree_mask"].astype(np.uint8)
+        layers["tree_mask"][20, 20] = 2
+        with self.assertRaisesRegex(ValueError, "tree_mask mask must contain only 0 or 1"):
+            build_cells(layers)
+
     def test_rejects_biome_code_before_uint8_narrowing(self):
         layers = sample_layers()
         layers["biome_code"] = layers["biome_code"].astype(np.uint16)
