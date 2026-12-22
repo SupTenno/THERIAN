@@ -880,7 +880,8 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
         os.rename(staging, destination)
-    except Exception as original_error:
+    except BaseException as original_error:
+        # KeyboardInterrupt/SystemExit must not leave a partially extracted staging tree.
         if staging is not None and not _cleanup_staging(staging):
             raise BackupError(
                 f"Восстановление не завершено; временный каталог не удалось удалить: "
