@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "release_id": "2026-12-22_001",
+  "created_utc": "2026-12-22T00:00:00Z",
+  "source": {
+    "repository": "SupTenno/THERIAN",
+    "commit": "0000000000000000000000000000000000000000"
+  },
+  "runtime": {
+    "minecraft": "1.21.11",
+    "paper_build": "REPLACE_WITH_EXACT_PAPER_BUILD",
+    "java": "21"
+  },
+  "artifacts": [
+    {
+      "name": "paper.jar",
+      "version": "REPLACE_WITH_EXACT_BUILD",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "plugins": [],
+  "resource_pack": null,
+  "config_changes": [],
+  "data_migrations": [],
+  "rollback": {
+    "previous_release_id": "PREVIOUS_RELEASE_ID",
+    "requires_data_restore": false,
+    "notes": "Укажите, может ли предыдущий релиз читать данные, записанные этим релизом."
+  }
+}

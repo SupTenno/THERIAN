@@ -1,0 +1,36 @@
+name: Deployment Manifest Tests
+
+on:
+  push:
+    paths:
+      - "tools/deployment/**"
+      - "ops/deployment/**"
+      - ".github/workflows/deployment-manifest-tests.yml"
+  pull_request:
+    branches:
+      - "server/paper-rpg-1.21.11"
+    paths:
+      - "tools/deployment/**"
+      - "ops/deployment/**"
+      - ".github/workflows/deployment-manifest-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  manifest-tests:
+    name: Python 3.12 manifest tests
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run manifest tests
+        run: python -m unittest discover -s ops/deployment/tests -v
