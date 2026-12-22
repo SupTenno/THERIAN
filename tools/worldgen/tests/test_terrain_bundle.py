@@ -61,6 +61,7 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertTrue(np.all((cells["flags"][8:11, 8:11] & FLAG_LAKE) != 0))
         self.assertTrue((cells["flags"][20, 20] & FLAG_TREE) != 0)
         self.assertTrue(np.all(cells["ground"][15:18, 4:28] < cells["water"][15:18, 4:28]))
+        self.assertTrue(np.all(cells["ground"][8:11, 8:11] < cells["water"][8:11, 8:11]))
 
     def test_spawn_is_dry_flat_and_reproducible(self):
         layers = sample_layers()
