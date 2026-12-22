@@ -75,6 +75,9 @@ public final class TrainingTransactionCoordinator implements Listener {
         if (player == null || reservation == null || completion == null) {
             throw new IllegalArgumentException("player, reservation and completion are required");
         }
+        if (resourceKind != reservation.resourceKind() || resourceAmount != reservation.resourceAmount()) {
+            throw new IllegalArgumentException("Transaction resource does not match the inventory reservation plan");
+        }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
         TrainingTransactionRecord prepared = new TrainingTransactionRecord(
