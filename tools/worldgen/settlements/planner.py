@@ -148,8 +148,13 @@ def _route_matches_contract(
         return False
     if not rules.allow_bridges and bridge_cells:
         return False
-    if any(tuple(point) not in normalized for point in bridge_cells):
-        return False
+    for point in bridge_cells:
+        if not isinstance(point, (tuple, list)) or len(point) != 2:
+            return False
+        if type(point[0]) is not int or type(point[1]) is not int:
+            return False
+        if (point[0], point[1]) not in normalized:
+            return False
     return True
 
 
