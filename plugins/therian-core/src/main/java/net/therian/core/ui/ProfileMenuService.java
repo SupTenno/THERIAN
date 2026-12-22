@@ -14,6 +14,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
 import java.util.logging.Level;
 
 public final class ProfileMenuService {
@@ -70,10 +71,15 @@ public final class ProfileMenuService {
                     }
                     runOnMainThread(playerId, online -> {
                         if (error != null) {
-                            online.sendMessage(Component.text(
-                                    "Не удалось распределить очко. Проверьте свободные очки характеристик."));
-                            plugin.getLogger().log(Level.WARNING,
-                                    "Attribute allocation failed for " + playerId, error);
+                            Throwable cause = rootCause(error);
+                            if (cause instanceof IllegalStateException) {
+                                online.sendMessage(Component.text("Нет свободных очков характеристик."));
+                            } else {
+                                online.sendMessage(Component.text(
+                                        "Не удалось распределить очко. Сообщите администратору."));
+                                plugin.getLogger().log(Level.SEVERE,
+                                        "Attribute allocation failed for " + playerId, error);
+                            }
                             open(online);
                             return;
                         }
@@ -175,5 +181,14 @@ public final class ProfileMenuService {
             case AGILITY -> "Ловкость";
             case INTELLIGENCE -> "Интеллект";
         };
+    }
+
+    private static Throwable rootCause(Throwable throwable) {
+        Throwable current = throwable;
+        while ((current instanceof CompletionException || current.getCause() != null)
+                && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
     }
 }
