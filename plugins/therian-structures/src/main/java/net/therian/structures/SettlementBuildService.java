@@ -464,8 +464,8 @@ final class SettlementBuildService {
         String storedWorld = yaml.getString("world_uuid", "");
         boolean complete = yaml.getBoolean("complete", false);
         if (storedHash.isEmpty()) {
-            if (!yaml.getKeys(false).isEmpty()) {
-                throw new IllegalStateException("Файл settlement-progress.yml не содержит plan_sha256; проверьте его вручную.");
+            if (file.exists() || !yaml.getKeys(false).isEmpty()) {
+                throw new IllegalStateException("Файл settlement-progress.yml существует, но не содержит plan_sha256; проверьте его вручную.");
             }
             return new Progress(0, 0, false, false, false);
         }
