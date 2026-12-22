@@ -145,3 +145,5 @@
 - `36-world-export-target-compatibility-audit.md` — проверка Java 26.3 exporter против production target Paper 1.21.11/Java 21, горизонтальной и вертикальной адресации и требований к readback.
 
 - `37-heightmap-input-integrity-and-encoding-audit.md` — проверка формул uint16 heightmap, fingerprint источников и валидации GeoJSON между producer, natural layers и exporter.
+
+- `38-surface-first-ci-run-and-route-gates-audit.md` — разбор успешного Actions run 49020727929, route sample metrics, ограничений readback и отсутствующих route acceptance gates.
