@@ -111,6 +111,25 @@ class TherianBackupTests(unittest.TestCase):
         restore_backup(archive, target)
         self.assertEqual((target / "world" / "region" / "level.dat").read_bytes(), payload)
 
+    def test_rejects_manifest_above_configured_size_limit(self):
+        archive = self.root / "oversized-manifest.zip"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{"path": "level.dat", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest(), "mode": 0o644, "mtime_ns": 1}],
+        }
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with patch("therian_backup.MAX_MANIFEST_BYTES", 1):
+            with self.assertRaisesRegex(BackupError, "превышает допустимый размер"):
+                verify_archive(archive)
+
     def test_rejects_duplicate_manifest_keys(self):
         archive = self.root / "duplicate-manifest-key.zip"
         manifest = (
