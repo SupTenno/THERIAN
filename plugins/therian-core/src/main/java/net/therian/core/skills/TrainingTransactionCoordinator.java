@@ -79,6 +79,11 @@ public final class TrainingTransactionCoordinator implements Listener {
         }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        if (!pending.containsKey(playerId)) {
+            logger.warning("Rejected unclaimed training transaction for " + playerId);
+            completion.accept(player, Outcome.NOT_RESERVED);
+            return;
+        }
         if (resourceKind != reservation.resourceKind() || resourceAmount != reservation.resourceAmount()) {
             pending.remove(playerId);
             logger.severe("Training request metadata did not match its inventory reservation for " + playerId);
