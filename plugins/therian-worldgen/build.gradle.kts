@@ -13,6 +13,10 @@ repositories {
     }
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
     compileOnly(libs.paper.api)
     testImplementation(libs.paper.api)
