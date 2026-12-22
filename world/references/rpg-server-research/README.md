@@ -115,3 +115,5 @@
 - `21-vegetation-generation-export-audit.md` — согласованность tree mask/species, chunk-safe margin, проверки NPZ и диагностика фактически поставленных крон.
 
 - `22-hydrology-export-invariants-audit.md` — аудит river/lake masks, filled height, речных/озёрных уровней воды и post-export контроля непрерывности.
+
+- `23-exporter-vertical-indexing-and-recovery-audit.md` — аудит отрицательных Y, вертикальных секций, readback QA и восстановления после сбоя экспорта через staging.
