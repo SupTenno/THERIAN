@@ -6,7 +6,6 @@ import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
-import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.function.operation.Operation;
 import com.sk89q.worldedit.function.operation.Operations;
@@ -184,7 +183,7 @@ final class StructuresCommand implements CommandExecutor {
                 failed = true;
                 continue;
             }
-            ClipboardFormat format = ClipboardFormats.findByFile(file);
+            ClipboardFormat format = SchematicFiles.findFormat(file);
             if (format == null) {
                 sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
                 failed = true;
@@ -218,7 +217,7 @@ final class StructuresCommand implements CommandExecutor {
             player.sendMessage(ChatColor.RED + "Недопустимый размер или тип файла схемы (1 байт — 32 MiB).");
             return;
         }
-        ClipboardFormat format = ClipboardFormats.findByFile(file);
+        ClipboardFormat format = SchematicFiles.findFormat(file);
         if (format == null) {
             player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
             return;
