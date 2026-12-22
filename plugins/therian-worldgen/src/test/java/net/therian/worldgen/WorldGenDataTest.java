@@ -22,10 +22,13 @@ class WorldGenDataTest {
             out.writeInt(0); out.writeInt(0); out.writeInt(5); out.writeInt(5);
             if (complete) {
                 for (int i = 0; i < 256; i++) {
-                    out.writeShort(20);
-                    out.writeShort(i == 0 ? 0 : Short.MIN_VALUE);
-                    out.writeByte(1);
-                    out.writeByte(i == 0 ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND);
+                    int x = i % 16;
+                    int z = i / 16;
+                    boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
+                    out.writeShort(ocean ? -10 : 20);
+                    out.writeShort(ocean ? 0 : Short.MIN_VALUE);
+                    out.writeByte(ocean ? 0 : 1);
+                    out.writeByte(ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND);
                     out.writeByte(0); out.writeByte(0);
                 }
             }
