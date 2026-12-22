@@ -140,35 +140,52 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
-    void bedrockUsesOnlyTheBottomFourWorldLayers() throws IOException {
+    void bedrockReplacesVanillaLayerWithOneToFourDeterministicLayers() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
-        int[][] firstPass = new int[16][16];
-        int[][] secondPass = new int[16][16];
+        Material[][][] firstPass = vanillaBedrockBlocks();
+        Material[][][] secondPass = vanillaBedrockBlocks();
 
         generator.generateBedrock(null, new Random(7123), 0, 0, bedrockChunk(firstPass));
         generator.generateBedrock(null, new Random(7123), 0, 0, bedrockChunk(secondPass));
 
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
-                assertTrue(firstPass[z][x] >= 1 && firstPass[z][x] <= 4);
-                assertEquals(firstPass[z][x], secondPass[z][x]);
+                int layers = 0;
+                while (layers < 4 && firstPass[z][x][layers] == Material.BEDROCK) {
+                    layers++;
+                }
+                assertTrue(layers >= 1 && layers <= 4);
+                for (int depth = layers; depth < 5; depth++) {
+                    assertEquals(Material.AIR, firstPass[z][x][depth]);
+                }
+                assertArrayEquals(firstPass[z][x], secondPass[z][x]);
             }
         }
     }
 
-    private ChunkGenerator.ChunkData bedrockChunk(int[][] counts) {
+    private Material[][][] vanillaBedrockBlocks() {
+        Material[][][] blocks = new Material[16][16][5];
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                java.util.Arrays.fill(blocks[z][x], Material.BEDROCK);
+            }
+        }
+        return blocks;
+    }
+
+    private ChunkGenerator.ChunkData bedrockChunk(Material[][][] blocks) {
         return (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
                 ChunkGenerator.ChunkData.class.getClassLoader(),
                 new Class<?>[] {ChunkGenerator.ChunkData.class},
                 (proxy, method, args) -> {
                     if (method.getName().equals("getMinHeight")) return -64;
                     if (method.getName().equals("getMaxHeight")) return 320;
-                    if (method.getName().equals("setBlock") && args[3] == Material.BEDROCK) {
+                    if (method.getName().equals("setBlock")) {
                         int y = (int) args[1];
-                        if (y < -64 || y > -61) {
-                            throw new AssertionError("Bedrock escaped the bottom four layers: " + y);
+                        if (y < -64 || y > -60) {
+                            throw new AssertionError("Bedrock callback escaped the vanilla bottom layer: " + y);
                         }
-                        counts[(int) args[2]][(int) args[0]]++;
+                        blocks[(int) args[2]][(int) args[0]][y + 64] = (Material) args[3];
                     }
                     return null;
                 });
