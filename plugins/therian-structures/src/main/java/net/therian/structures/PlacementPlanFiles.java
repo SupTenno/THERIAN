@@ -49,6 +49,11 @@ final class PlacementPlanFiles {
         ByteArrayOutputStream output = new ByteArrayOutputStream(initialCapacity);
         ByteBuffer buffer = ByteBuffer.allocate(8192);
         while (true) {
+            buffer.clear();
+            int remainingWithOverflowProbe = (int) Math.min(
+                    buffer.capacity(), maximumBytes - output.size() + 1L);
+            buffer.limit(remainingWithOverflowProbe);
+
             int count = channel.read(buffer);
             if (count < 0) {
                 break;
@@ -60,9 +65,35 @@ final class PlacementPlanFiles {
                 throw new IOException("Размер плана превышает лимит " + maximumBytes + " байт.");
             }
             output.write(buffer.array(), 0, count);
-            buffer.clear();
         }
         return output.toByteArray();
+    }
+
+    /**
+     * Resolves a regular file directly inside a trusted directory while preserving
+     * the original child path for the later NOFOLLOW_LINKS open.
+     */
+    static Path resolveRegularChild(Path directory, String fileName) throws IOException {
+        Objects.requireNonNull(directory, "directory");
+        Objects.requireNonNull(fileName, "fileName");
+        Path name = Path.of(fileName);
+        if (fileName.isBlank() || name.isAbsolute() || name.getNameCount() != 1
+                || !name.getFileName().toString().equals(fileName)) {
+            throw new IOException("Имя файла должно быть одним компонентом пути.");
+        }
+
+        Path canonicalDirectory = directory.toFile().getCanonicalFile().toPath();
+        Path candidate = canonicalDirectory.resolve(name);
+        BasicFileAttributes candidateAttributes = attributes(candidate);
+        if (!candidateAttributes.isRegularFile() || candidateAttributes.isSymbolicLink()) {
+            throw new IOException("Файл должен быть обычным файлом, не символической ссылкой.");
+        }
+
+        Path canonicalCandidate = candidate.toFile().getCanonicalFile().toPath();
+        if (!canonicalDirectory.equals(canonicalCandidate.getParent())) {
+            throw new IOException("Файл выходит за пределы разрешённого каталога.");
+        }
+        return candidate;
     }
 
     private static BasicFileAttributes attributes(Path path) throws IOException {
