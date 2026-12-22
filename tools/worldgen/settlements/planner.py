@@ -154,7 +154,7 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
         site.get("max_mill_water_distance", 24), "max_mill_water_distance"
     )
     if radius < 1 or radius > 512 or min_clearance < 0 or max_water_distance < 0 or max_mill_water_distance < 0:
-        raise ValueError("site radius and water distances must be non-negative")
+        raise ValueError("site radius must be from 1 to 512 and water distances must be non-negative")
     halo = max(
         min_clearance,
         max_water_distance,
