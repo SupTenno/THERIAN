@@ -48,6 +48,12 @@ public final class TrainingTransactionCoordinator implements Listener {
         this.logger = plugin.getLogger();
     }
 
+    /** Read-only inspection of unresolved journal records; no state is changed. */
+    public CompletableFuture<List<TrainingTransactionRecord>> inspect(UUID playerId) {
+        if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
+        return journal.findUnresolved(playerId);
+    }
+
     public boolean claim(UUID playerId) {
         return ownership.claim(playerId);
     }
