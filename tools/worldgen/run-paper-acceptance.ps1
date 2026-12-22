@@ -25,12 +25,14 @@ Set-Location $repo
 foreach ($path in @("tools/worldgen/requirements.txt","tools/worldgen/export_terrain_bundle.py","plugins/therian-worldgen","plugins/therian-structures")) {
     if (-not (Test-Path (Join-Path $repo $path))) { throw "Repository file is missing: $path" }
 }
-Assert-Version $PythonExe @("--version") "Python 3\.12\." "Python 3.12"
-Assert-Version "java" @("-version") 'version "21\.' "Java 21"
-Assert-Version $GradleExe @("--version") "Gradle 8\.14\.3" "Gradle 8.14.3"
+Assert-Version -File $PythonExe -Arguments @("--version") -Pattern "Python 3\.12\." -Expected "Python 3.12"
+Assert-Version -File "java" -Arguments @("-version") -Pattern 'version "21\.' -Expected "Java 21"
+Assert-Version -File $GradleExe -Arguments @("--version") -Pattern "Gradle 8\.14\.3" -Expected "Gradle 8.14.3"
+if ($MemoryGb -lt 1 -or $MemoryGb -gt 64) { throw "MemoryGb must be between 1 and 64." }
 if (-not $AcceptMinecraftEula) {
     throw "Review https://aka.ms/MinecraftEULA first. If you agree, rerun with -AcceptMinecraftEula."
 }
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $venv = Join-Path $repo "build\worldgen-acceptance-venv"
 $venvPython = Join-Path $venv "Scripts\python.exe"
@@ -216,7 +218,7 @@ try {
 catch {
     if (-not $process.HasExited) {
         try { $process.StandardInput.WriteLine("stop") } catch {}
-        if (-not $process.WaitForExit(30000)) { $process.Kill($true) }
+        if (-not $process.WaitForExit(30000)) { $process.Kill() }
     }
     throw
 }
