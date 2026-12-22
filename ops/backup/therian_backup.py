@@ -69,7 +69,9 @@ def _hash_stream(
 
 def _is_excluded(relative: str, patterns: list[str]) -> bool:
     path = PurePosixPath(relative)
-    if any(part in DEFAULT_EXCLUDED_DIRS for part in path.parts):
+    # Only omit known transient directories at the server root. A nested
+    # plugin directory named "cache", "logs" or "backups" may hold durable data.
+    if path.parts and path.parts[0] in DEFAULT_EXCLUDED_DIRS:
         return True
     return any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns)
 
