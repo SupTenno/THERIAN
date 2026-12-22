@@ -91,4 +91,5 @@ class TradeConnectivityTests(unittest.TestCase):
         self.assertFalse(result["errors"])
 
 
-if __ (unittest.main())
+if __name__ == "__main__":
+    unittest.main()
