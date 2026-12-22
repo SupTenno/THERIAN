@@ -75,6 +75,12 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             sender.sendMessage("Мир therian не загружен. Проверь bukkit.yml.");
             return true;
         }
+        if (world.getMinHeight() != data.minY() || world.getMaxHeight() != data.maxY()) {
+            sender.sendMessage("THERIAN WorldGen: диапазон высот мира не совпадает с terrain.bundle.");
+            getLogger().severe("World height mismatch: bundle=[" + data.minY() + "," + data.maxY()
+                    + "), world=[" + world.getMinHeight() + "," + world.getMaxHeight() + ")");
+            return true;
+        }
         try {
             verifySpawn(world);
             verifyWaterSample(world, data.oceanSample(), "океан");
