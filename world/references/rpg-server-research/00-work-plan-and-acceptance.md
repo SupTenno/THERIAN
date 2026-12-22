@@ -657,3 +657,14 @@ Biome code mapping 0..8 согласован между producer/exporter; biome
 Ключевые инварианты: единицы измерения обязательны; available stock неотрицателен; добыча атомарна/idempotent; нельзя добыть больше остатка; невозобновляемые ресурсы не регенерируют по умолчанию; occurrence без подтверждённого stock не становится товаром; права доступа не выводятся из геологического наличия.
 
 Реальные типы ресурсов, количества, цены, скорость добычи и регенерация остаются открытыми решениями. Это проектный контракт, не реализация сервиса.
+
+
+## 54. Аудит совместимости экспортёра с целевой платформой (22.12.2026)
+
+Проверен `tools/worldgen/export_surface_to_java_world.py` из `world/surface-first-rebuild`. Добавлен `36-world-export-target-compatibility-audit.md`.
+
+Блокер: exporter жёстко требует Java Edition 26.3 (`JAVA_VERSION=(26,3,0)`, Amulet translation guard, export report), тогда как production target THERIAN — Paper 1.21.11 / Java 21. Это не готовый путь экспорта в production world.
+
+Статически проверено горизонтальное преобразование [z,x]→[x,z], inside mask для 1200×1200, ocean buffer 192 и отказ overwrite destination. Вертикальная индексация `chunk.blocks` для отрицательных Y не подтверждена: требуется Amulet runtime write/save/reopen/readback и затем Paper 1.21.11 load/readback.
+
+Исходник exporter не менялся. Runtime test не выполнялся.
