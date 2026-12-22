@@ -993,3 +993,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Добавлена `validate_bridge_span_endpoints(geometry, land_mask)`: проверяет LineString span, finite coordinates, rectangular 2D land mask, bounds и принадлежность обеих endpoint cells суше. Helper независим от atlas audit: текущий atlas не содержит утверждённой raster mask/transform в контракте валидатора.
 
 Добавлены 4 теста: оба конца на суше, конец в воде, конец вне маски, ragged mask. Четыре синтетических сценария локально выполнены — ожидаемые результаты получены. Файл исходника и тестов перечитан из GitHub. Полный unittest suite/Actions не подтверждён. Текущие atlas bridge markers остаются Point/proposed. Отчёт 66.
+
+
+## 90. Bridge approach-to-road connectivity (22.12.2026)
+
+Добавлена диагностическая `validate_bridge_approaches()`: проверяет два LineString подхода от bridge span bank endpoints до соответствующих route geometries. Проверяются bridge_id, bank start/end, route_id, snap tolerances, дубли банков, отсутствие одной стороны и walkable raster cells. Подходы для других bridge IDs игнорируются.
+
+Добавлены 8 синтетических тестов: valid two-bank connection, disconnected bridge endpoint, disconnected route endpoint, unknown route, water/non-walkable cell, missing bank, duplicate bank, unrelated bridge approach. Функция не подключена к worldgen pipeline; walkable mask передаётся явно и должна иметь тот же raster coordinate system. Полный unittest suite/Actions не подтверждён. Отчёт 67.
