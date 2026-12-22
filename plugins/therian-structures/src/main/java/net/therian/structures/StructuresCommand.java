@@ -1,6 +1,7 @@
 package net.therian.structures;
 
 import com.sk89q.worldedit.EditSession;
+import com.sk89q.worldedit.WorldEditException;
 import com.sk89q.worldedit.WorldEdit;
 import com.sk89q.worldedit.bukkit.BukkitAdapter;
 import com.sk89q.worldedit.extent.clipboard.Clipboard;
@@ -130,7 +131,7 @@ final class StructuresCommand implements CommandExecutor {
                 Operations.complete(operation);
             }
             player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
-        } catch (IOException | RuntimeException ex) {
+        } catch (IOException | WorldEditException | RuntimeException ex) {
             plugin.getLogger().severe("Could not paste schematic " + file.getName() + ": " + ex.getMessage());
             player.sendMessage(ChatColor.RED + "Не удалось разместить схему. Подробности записаны в журнал сервера.");
         }
