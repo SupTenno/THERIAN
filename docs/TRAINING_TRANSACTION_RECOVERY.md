@@ -30,7 +30,7 @@ The following transaction components now exist (the state, record, journal and s
 The journal enforces:
 - new records start only in `PREPARED`;
 - updates perform exactly one legal state transition;
-- transaction identity, resource details and inventory snapshots cannot be changed after creation;
+- transaction identity, resource details and inventory snapshots cannot be changed after creation; records reject malformed snapshots, mismatched slot lists and no-op reservations where before/after contents are identical;
 - recovery scans include `RECOVERY_REQUIRED` and return records in deterministic creation order;
 - malformed schemas, mismatched file/record IDs, symlinked directories/files and non-regular journal paths fail closed; journal reads use NOFOLLOW_LINKS, and temporary records are opened without following links before the required atomic move;
 - terminal records are retained as evidence; there is no delete operation.
@@ -129,11 +129,11 @@ Implemented:
 - immutable Bukkit-free transaction record with source/resource consistency checks;
 - atomic per-transaction file journal with schema validation, immutable reservation evidence and unresolved-record scanning;
 - asynchronous serialized journal service owned and closed by the plugin lifecycle;
-- shared transaction coordinator connected to mentor and scroll listeners;
+- shared transaction coordinator connected to mentor and scroll listeners, with recovery on player join and for players already online when the plugin enables;
 - `PREPARED` before resource mutation, `RESERVED` before profile learning, profile verification after ambiguous save errors, and `PROFILE_COMMITTED -> SETTLED` on success;
 - `REFUND_PENDING` exact-slot restoration with before/after comparison and `ABORTED` only after restore verification;
 - join-time recovery gate that blocks new training while unresolved records remain;
-- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched snapshots, service lifecycle and snapshot codec validation.
+- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched/no-op snapshots, service lifecycle and snapshot codec validation.
 
 Locally verified with Java 21:
 - a Java 21 local harness for the state/record/journal contracts, covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
