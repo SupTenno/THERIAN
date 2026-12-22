@@ -101,6 +101,28 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(self.archive.exists())
         original_unlink(leftovers[0])
 
+    def test_backup_does_not_publish_if_zip_finalization_fails(self):
+        original_close = zipfile.ZipFile.close
+        failed = False
+
+        def close_then_fail_writer(archive):
+            nonlocal failed
+            original_close(archive)
+            if archive.mode == "w" and not failed:
+                failed = True
+                raise OSError("simulated ZIP finalization failure")
+
+        with patch.object(zipfile.ZipFile, "close", autospec=True, side_effect=close_then_fail_writer):
+            with self.assertRaisesRegex(OSError, "simulated ZIP finalization failure"):
+                self.make_backup()
+
+        self.assertTrue(failed)
+        self.assertFalse(self.archive.exists())
+        self.assertEqual(
+            list(self.archive.parent.glob(f".{self.archive.name}.*.tmp")),
+            [],
+        )
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
