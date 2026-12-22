@@ -100,8 +100,11 @@ def validate_geojson(document: Any) -> tuple[list[str], list[str]]:
             coordinate_system = props.get("name") if isinstance(props, dict) else None
     if coordinate_system != "LOCAL_XZ_1200":
         errors.append("root: coordinate system must be explicitly LOCAL_XZ_1200")
-    if document.get("status") not in ROOT_STATUS:
-        errors.append("root.status: unknown or missing document status")
+    root_status = document.get("status")
+    if root_status is None:
+        warnings.append("root.status is absent; feature-level statuses remain authoritative")
+    elif root_status not in ROOT_STATUS:
+        errors.append("root.status: unknown document status")
 
     features = document.get("features")
     if not isinstance(features, list):
@@ -124,9 +127,14 @@ def validate_geojson(document: Any) -> tuple[list[str], list[str]]:
             errors.append(f"{label}.properties.id: duplicate ID {identifier}")
         else:
             seen.add(identifier)
-        for key in ("type", "name", "status"):
+        for key in ("type", "name"):
             if not isinstance(props.get(key), str) or not props[key].strip():
-                errors.append(f"{label}.properties.{key}: required non-empty string")
+                if status in {"checked", "approved", "implemented"}:
+                    errors.append(f"{label}.properties.{key}: required for an accepted feature")
+                else:
+                    warnings.append(f"{label} ({identifier}): {key} is missing; add it before approval")
+        if not isinstance(props.get("status"), str) or not props["status"].strip():
+            errors.append(f"{label}.properties.status: required non-empty string")
         status = props.get("status")
         if status not in FEATURE_STATUS:
             errors.append(f"{label}.properties.status: unknown status {status!r}")
@@ -147,7 +155,7 @@ def validate_geojson(document: Any) -> tuple[list[str], list[str]]:
             continue
         _positions(geometry, geometry.get("type"), label + ".geometry", errors)
 
-    if document.get("status") in {"approved", "implemented"}:
+    if root_status in {"approved", "implemented"}:
         for index, feature in enumerate(features):
             props = feature.get("properties", {}) if isinstance(feature, dict) else {}
             if isinstance(props, dict) and props.get("status") not in {"approved", "implemented"}:
