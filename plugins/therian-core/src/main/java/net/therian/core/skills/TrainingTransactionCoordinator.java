@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -33,9 +31,7 @@ public final class TrainingTransactionCoordinator implements Listener {
     private final TrainingTransactionService journal;
     private final BukkitScheduler scheduler;
     private final Logger logger;
-    private final ConcurrentMap<UUID, Boolean> pending = new ConcurrentHashMap<>();
-    private final java.util.Set<UUID> recoveryBlocked = ConcurrentHashMap.newKeySet();
-    private final java.util.Set<UUID> recovering = ConcurrentHashMap.newKeySet();
+    private final TrainingTransactionOwnership ownership = new TrainingTransactionOwnership();
 
     public TrainingTransactionCoordinator(
             Plugin plugin,
@@ -53,16 +49,15 @@ public final class TrainingTransactionCoordinator implements Listener {
     }
 
     public boolean claim(UUID playerId) {
-        if (playerId == null || recoveryBlocked.contains(playerId)) return false;
-        return pending.putIfAbsent(playerId, Boolean.TRUE) == null;
+        return ownership.claim(playerId);
     }
 
     public void release(UUID playerId) {
-        if (playerId != null) pending.remove(playerId);
+        ownership.release(playerId);
     }
 
     public boolean isBlocked(UUID playerId) {
-        return playerId == null || pending.containsKey(playerId) || recoveryBlocked.contains(playerId);
+        return ownership.isBlocked(playerId);
     }
 
     public void begin(
@@ -79,13 +74,13 @@ public final class TrainingTransactionCoordinator implements Listener {
         }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
-        if (!pending.containsKey(playerId)) {
+        if (!ownership.isPending(playerId)) {
             logger.warning("Rejected unclaimed training transaction for " + playerId);
             completion.accept(player, Outcome.NOT_RESERVED);
             return;
         }
         if (resourceKind != reservation.resourceKind() || resourceAmount != reservation.resourceAmount()) {
-            pending.remove(playerId);
+            ownership.finishTransaction(playerId, false);
             logger.severe("Training request metadata did not match its inventory reservation for " + playerId);
             completion.accept(player, Outcome.NOT_RESERVED);
             return;
@@ -108,7 +103,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                     "training intent persisted before inventory reservation"
             );
         } catch (RuntimeException exception) {
-            pending.remove(playerId);
+            ownership.finishTransaction(playerId, false);
             logger.log(Level.SEVERE, "Could not prepare training transaction for " + playerId, exception);
             completion.accept(player, Outcome.NOT_RESERVED);
             return;
@@ -144,16 +139,14 @@ public final class TrainingTransactionCoordinator implements Listener {
 
         flow.whenComplete((outcome, error) -> {
             if (error != null) {
-                recoveryBlocked.add(playerId);
-                pending.remove(playerId);
+                ownership.finishTransaction(playerId, true);
                 logger.log(Level.SEVERE, "Training transaction requires recovery for " + playerId
                         + " (transaction " + prepared.transactionId() + ")", unwrap(error));
                 notifyOnServer(playerId, player, completion, Outcome.RECOVERY_REQUIRED);
                 scheduleRecovery(playerId);
                 return;
             }
-            if (outcome == Outcome.RECOVERY_REQUIRED) recoveryBlocked.add(playerId);
-            pending.remove(playerId);
+            ownership.finishTransaction(playerId, outcome == Outcome.RECOVERY_REQUIRED);
             notifyOnServer(playerId, player, completion, outcome);
         });
     }
@@ -242,26 +235,24 @@ public final class TrainingTransactionCoordinator implements Listener {
         UUID playerId = player.getUniqueId();
         // A live transaction owns this player's journal record until its flow
         // finishes. Recovery must not inspect or mutate the same record in parallel.
-        if (pending.containsKey(playerId)) return;
-        if (!recovering.add(playerId)) return;
-        recoveryBlocked.add(playerId);
+        if (!ownership.beginRecovery(playerId)) return;
         String playerName = player.getName();
         journal.findUnresolved(playerId)
                 .thenCompose(records -> recoverRecords(player, playerName, records))
                 .thenCompose(ignored -> journal.findUnresolved(playerId))
                 .whenComplete((remaining, error) -> {
-                    recovering.remove(playerId);
                     if (error != null) {
+                        ownership.finishRecovery(playerId, false);
                         logger.log(Level.SEVERE, "Could not recover training transactions for " + playerId,
                                 unwrap(error));
                         notifyRecovery(playerId, player, "Не удалось восстановить обучение. Обратитесь к администрации.");
                         return;
                     }
                     if (remaining.isEmpty()) {
-                        recoveryBlocked.remove(playerId);
+                        ownership.finishRecovery(playerId, true);
                         notifyRecovery(playerId, player, "Проверка незавершённого обучения завершена.");
                     } else {
-                        recoveryBlocked.add(playerId);
+                        ownership.finishRecovery(playerId, false);
                         notifyRecovery(playerId, player,
                                 "Есть незавершённая операция обучения. Новое обучение временно недоступно; обратитесь к администрации.");
                     }
