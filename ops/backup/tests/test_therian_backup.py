@@ -577,6 +577,42 @@ class TherianBackupTests(unittest.TestCase):
         self.archive.unlink()
         temporary.unlink()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptor behavior is required")
+    def test_backup_parent_fsync_does_not_retry_close_after_close_error(self):
+        import therian_backup
+
+        root_info = Path("/").stat()
+        original_open = os.open
+        original_close = os.close
+        parent_descriptors = set()
+        close_attempts = {}
+
+        def capture_parent_descriptor(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if path == ".." and kwargs.get("dir_fd") is not None:
+                parent_descriptors.add(descriptor)
+            return descriptor
+
+        def close_then_report_error(descriptor):
+            if descriptor in parent_descriptors:
+                close_attempts[descriptor] = close_attempts.get(descriptor, 0) + 1
+                original_close(descriptor)
+                raise OSError("simulated ambiguous close failure")
+            original_close(descriptor)
+
+        with patch("therian_backup.os.open", side_effect=capture_parent_descriptor):
+            with patch("therian_backup.os.close", side_effect=close_then_report_error):
+                with patch("therian_backup.os.fsync"):
+                    with self.assertRaisesRegex(
+                        BackupError, "Не удалось синхронизировать каталог публикации"
+                    ):
+                        therian_backup._fsync_parent_directory(
+                            Path("/"), (root_info.st_dev, root_info.st_ino)
+                        )
+
+        self.assertEqual(len(parent_descriptors), 1)
+        self.assertEqual(close_attempts, {next(iter(parent_descriptors)): 1})
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
