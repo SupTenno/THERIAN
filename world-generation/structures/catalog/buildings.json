@@ -865,5 +865,38 @@
     "ci_output": "build/structures/",
     "note": "Original vanilla-block prototypes. Sponge NBT/VarInt validated by tests; in-game import and visual QA remain pending.",
     "data_version": 4671
+  },
+  "settlement_types": {
+    "hamlet": [
+      "house_rural_small_a",
+      "house_rural_small_b",
+      "farmstead_outbuilding_a",
+      "granary_village_a"
+    ],
+    "village": [
+      "house_rural_small_a",
+      "house_rural_small_b",
+      "house_rural_small_c",
+      "tavern_village_a",
+      "blacksmith_town_a",
+      "chapel_village_a",
+      "watermill_riverside_a",
+      "granary_village_a"
+    ],
+    "town": [
+      "house_town_medium_a",
+      "tavern_village_b",
+      "blacksmith_town_a",
+      "townhall_regional_a",
+      "chapel_village_a",
+      "watermill_riverside_a"
+    ],
+    "fort": [
+      "house_rural_small_c",
+      "blacksmith_town_a",
+      "watchtower_border_a",
+      "castle_regional_keep_a",
+      "granary_village_a"
+    ]
   }
 }
