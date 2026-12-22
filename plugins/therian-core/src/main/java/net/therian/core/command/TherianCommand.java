@@ -272,7 +272,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 1) {
             return List.of("menu", "profile", "skills", "xp", "points", "cast", "mentor", "scroll", "recovery").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
-                    .filter(value -> !List.of("xp", "points", "mentor", "scroll").contains(value)
+                    .filter(value -> !List.of("xp", "points", "mentor", "scroll", "recovery").contains(value)
                             || sender.hasPermission("therian.admin"))
                     .toList();
         }
