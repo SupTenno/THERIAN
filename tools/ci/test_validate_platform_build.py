@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import validate_platform_build
 
 from validate_platform_build import validate
 
@@ -10,6 +14,19 @@ from validate_platform_build import validate
 class PlatformBuildValidationTest(unittest.TestCase):
     def make_repository(self, root: Path) -> None:
         (root / "gradle").mkdir()
+        wrapper_dir = root / "gradle" / "wrapper"
+        wrapper_dir.mkdir()
+        (wrapper_dir / "gradle-wrapper.jar").write_bytes(b"test-wrapper-jar")
+        (wrapper_dir / "gradle-wrapper.properties").write_text(
+            chr(10).join((
+                "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip",
+                "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531",
+                "",
+            )),
+            encoding="utf-8",
+        )
+        (root / "gradlew").write_text("#!/bin/sh" + chr(10), encoding="utf-8")
+        (root / "gradlew.bat").write_text("@echo off" + chr(13) + chr(10), encoding="utf-8")
         (root / "gradle" / "libs.versions.toml").write_text(
             '[versions]\njava="21"\npaper-api="1.21.11-R0.1-SNAPSHOT"\n'
             'junit="5.11.4"\nworldedit="7.3.19"\nplugin="0.1.0-SNAPSHOT"\n'
@@ -50,11 +67,37 @@ class PlatformBuildValidationTest(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def validate_fixture(self, root: Path) -> list[str]:
+        jar = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+        with patch.object(validate_platform_build, "EXPECTED_WRAPPER_SHA256",
+                          hashlib.sha256(jar.read_bytes()).hexdigest()):
+            return validate(root)
+
     def test_accepts_shared_catalog_and_exact_module_graph(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.make_repository(root)
-            self.assertEqual([], validate(root))
+            self.assertEqual([], self.validate_fixture(root))
+
+    def test_rejects_unpinned_gradle_distribution(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_repository(root)
+            path = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
+            path.write_text(path.read_text(encoding="utf-8").replace("gradle-8.14.3-bin.zip", "gradle-8.14.2-bin.zip"),
+                            encoding="utf-8")
+            self.assertTrue(any("pinned Gradle 8.14.3" in error for error in self.validate_fixture(root)))
+
+    def test_rejects_modified_wrapper_jar(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_repository(root)
+            path = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+            expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
+            path.write_bytes(b"modified")
+            with patch.object(validate_platform_build, "EXPECTED_WRAPPER_SHA256", expected_sha256):
+                errors = validate(root)
+            self.assertTrue(any("Wrapper JAR SHA-256" in error for error in errors))
 
     def test_rejects_a_second_worldedit_dependency_in_core(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -63,7 +106,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             path = root / "plugins" / "therian-core" / "build.gradle.kts"
             path.write_text(path.read_text(encoding="utf-8") + "\nlibs.worldedit.bukkit\n", encoding="utf-8")
             self.assertTrue(any("unexpected dependency alias libs.worldedit.bukkit" in error
-                                for error in validate(root)))
+                                for error in self.validate_fixture(root)))
 
     def test_rejects_wrong_worldedit_version(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -72,7 +115,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             path = root / "gradle" / "libs.versions.toml"
             path.write_text(path.read_text(encoding="utf-8").replace('worldedit="7.3.19"', 'worldedit="7.4.6"'),
                             encoding="utf-8")
-            self.assertTrue(any("Version catalog 'worldedit'" in error for error in validate(root)))
+            self.assertTrue(any("Version catalog 'worldedit'" in error for error in self.validate_fixture(root)))
 
 
 if __name__ == "__main__":
