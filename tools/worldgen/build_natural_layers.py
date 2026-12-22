@@ -16,6 +16,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
+from tools.worldgen.raster_contract import canonical_metadata, metadata_json, validate_raster_array
+
 SIZE = 1200
 REGIONS = (
     ("REG-NORTH-FORESTS", "Северные леса", "minecraft:taiga"),
@@ -327,7 +329,20 @@ def main():
     )
 
     args.output.mkdir(parents=True,exist_ok=True)
+    raster_arrays = {
+        "height": height, "land": land, "filled_height": filled, "parent": parent,
+        "flow_accumulation": accumulation, "river_mask": river_mask,
+        "river_centerline": stream, "lake_mask": lakes, "depression_depth": depression,
+        "region_id": region_ids, "region_weights": weights, "biome_code": biome_codes,
+        "tree_mask": tree_mask, "tree_species": tree_species,
+        "settlement_site_candidates": settlement_sites, "water_distance": water_distance,
+    }
+    for array_name, array in raster_arrays.items():
+        errors = validate_raster_array(array, array_name)
+        if errors:
+            raise ValueError("; ".join(errors))
     np.savez_compressed(args.output/"therian-natural-layers.npz",
+        raster_metadata=np.asarray(metadata_json()),
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
