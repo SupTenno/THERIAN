@@ -362,6 +362,9 @@ final class SettlementBuildService {
                 }
             }
             JsonArray bridgeCells = array(item, "bridge_cells");
+            if (!bridgeCells.isEmpty()) {
+                throw new IllegalArgumentException("План требует мост, но мостовые опоры и настил ещё не реализованы. Перестройте маршрут по суше.");
+            }
             for (JsonElement pointElement : bridgeCells) {
                 JsonArray coords = pointElement.getAsJsonArray();
                 if (coords.size() != 2) throw new IllegalArgumentException("Координата моста должна быть [x,z].");
