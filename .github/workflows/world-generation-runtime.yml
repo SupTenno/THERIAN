@@ -19,6 +19,9 @@ on:
       - "world/maps/world-atlas-v0.2.geojson"
       - "settings.gradle.kts"
       - "build.gradle.kts"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
       - ".github/workflows/world-generation-runtime.yml"
   pull_request:
     paths:
@@ -29,6 +32,11 @@ on:
       - "plugins/therian-structures/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
       - ".github/workflows/world-generation-runtime.yml"
 
 permissions:
