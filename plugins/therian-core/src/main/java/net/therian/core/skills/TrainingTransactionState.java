@@ -1,7 +1,7 @@
 package net.therian.core.skills;
 
 /**
- * Durable training transaction lifecycle states.
+ * Training transaction lifecycle states.
  *
  * This enum defines the allowed state transitions only; it is not a journal
  * and does not make inventory/profile updates crash-safe by itself.
