@@ -465,3 +465,21 @@ PR #21 не является безопасным источником для п
 Не создавать кодовый PR-перенос поверх #36 до подготовки compatibility adapter и согласованного API ProfileService. Это предотвращает потерю уже внесённых изменений #19/#36. PR #155 остаётся независимым scheduler-hardening изменением на линии #118; он не считается реализацией durable journal.
 
 Проверки были статическими по GitHub source и compare metadata. Gradle/JUnit/Paper runtime не запускались; Actions runner остаётся неподтверждённым.
+
+
+## Follow-up: ProfileService persisted-read compatibility seam — 22.12.2026, 19:27 UTC
+
+На точном HEAD PR #36 (`fe6ead2d93997b4270d90e534885ee81077a6dde`) выполнен узкий совместимый шаг для будущего переноса training coordinator.
+
+Создан Draft PR #160: https://github.com/SupTenno/THERIAN/pull/160
+Ветка `fix/profile-persisted-read-api` основана непосредственно на HEAD PR #36; base PR #160 — `integration/core-progression-ui-current`.
+
+Изменения только в двух файлах:
+- `ProfileService.readPersisted(UUID, String)` читает через существующий `ProfileRepository.load`, обходя cache;
+- операция использует тот же сериализованный executor и lifecycle lock, что и остальные profile operations, поэтому чтение не должно обогнать ранее принятый save;
+- результат не заменяет live cache, чтобы recovery не перезаписал актуальное состояние устаревшим disk snapshot;
+- `ProfileServiceTest.readPersistedBypassesCacheWithoutReplacingCachedProfile` проверяет различие disk/cache и сохранение READY state.
+
+Проверка GitHub после создания PR: 2 commits ahead, 0 behind, 2 файла (24 additions в ProfileService, 32 additions в тесте), `mergeable=true`, Draft. Для head SHA `9610ae9523f595d85fe770df7c1497591a722a4c` workflow runs пока отсутствуют. Gradle/JUnit не исполнялись.
+
+Это совместимый API seam, а не перенос transaction coordinator. Следующий безопасный шаг после проверки CI — перенести Bukkit-free record/state/journal/service и тесты как отдельную часть; затем адаптировать coordinator к ProfileService API и только после этого менять listener wiring и plugin lifecycle. Не переносить `ProfileStorage`, `ProfileService` или `TherianPlugin` из PR #21 целиком.
