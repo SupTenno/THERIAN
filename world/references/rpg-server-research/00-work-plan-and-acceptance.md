@@ -1010,3 +1010,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 ## 92. Shared raster-grid contract (22.12.2026)
 
 Добавлен `tools/worldgen/raster_contract.py`: канонические metadata для LOCAL_XZ_1200 (1200×1200, array [z,x], column +X, row +Z, Python int(round()) mapping, допустимые индексы 0..1199), проверка metadata/shape и преобразование local XZ в cell. Minecraft origin/scale намеренно остаются unset. Добавлен test file с 11 сценариями. Генераторы и map inputs не изменялись; helper пока не интегрирован в producer/reader. Полный unittest/Actions не подтверждён. Отчёт 68.
+
+
+## 93. Natural-layer raster contract integration (22.12.2026)
+
+Подключён общий raster contract к `build_natural_layers.py`: все 16 raster arrays проверяются на форму (1200,1200), NPZ получает scalar JSON `raster_metadata`; derived-rivers GeoJSON и QA JSON получают raster_grid metadata. `build_spatial_annotations.py` требует metadata, проверяет NPZ members и shapes `land/river_mask/lake_mask` через `validate_npz_archive`, открывает NPZ с allow_pickle=False и записывает raster_grid metadata в выходной GeoJSON. Добавлен fallback импортов для package/direct script invocation.
+
+В raster contract добавлены metadata_json, validate_raster_array, validate_npz_archive. В test_raster_contract.py добавлено 6 сценариев, всего 17 уникальных методов. Полная генерация не запускалась: реальный heightmap/build output недоступен в текущем runtime. GitHub Actions для актуального HEAD не подтверждён. Старые NPZ без metadata требуют пересборки; исходные карты и параметры генерации не менялись. Отчёт 69.
