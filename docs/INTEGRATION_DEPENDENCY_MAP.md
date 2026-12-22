@@ -7,8 +7,8 @@
 
 ## Снимок состояния
 
-- 57 веток; все возвращённые refs имеют `protected: false`.
-- 50 открытых Pull Request; все 50 находятся в Draft.
+- 73 ветки; все возвращённые refs имеют `protected: false`.
+- 53 открытых Pull Request; все 53 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -92,6 +92,9 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #28 | `server/paper-rpg-1.21.11` → `ops/server-operations-foundation` | Offline backup/diagnostics foundation |
 | #33 | `server/paper-rpg-1.21.11` → `ops/deployment-and-rollback-runbook` | Развёртывание и rollback |
 | #54 | `ops/server-operations-foundation` → `ops/backup-stream-ownership-fix-v3` | Закрытие ZIP stream ownership |
+| #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
+| #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Исправления безопасности экипировки в цепочке навыков |
+| #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика
 
 ## Ветки без отдельного открытого PR на момент снимка
 
@@ -107,6 +110,10 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `research/ranobe-to-worldgen`
 - `world/lore-and-geography-tz2`
 - `world/minecraft-buildable-terrain`
+- `fix/ui-close-invalidates-menu-load`
+- `ops/deployment-artifact-tree-fix`
+- `fix/settlement-block-state-verification`
+- `fix/custom-weapon-family-integrated-chain`
 
 ## Очередь интеграции
 
