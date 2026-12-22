@@ -137,9 +137,9 @@ PR #96 перенаправлен непосредственно в `integration
 | #101 | #96 → `fix/runtime-reject-plaza-transit` | Open, Draft, mergeable | Независимый Paper-контракт: маршрут не пересекает внутреннюю область площади |
 | #115 | #101 → `fix/runtime-enforce-settlement-radius` | Open, Draft, mergeable | Schema v3: обязательный `site_radius`; Paper независимо проверяет дороги и footprint; planner сверяет wet cells/bridge markers, buildability, сухой grade и bridge span |
 | #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
-| #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Open, Draft, mergeable | Все пять placement QA-флагов false при нулевом количестве построек; перенесено на schema v3 |
+| #129 | #115 → `fix/empty-settlement-plan-qa-v3-rebased` | Open, Draft, mergeable | Повторно перенесён empty-plan QA на актуальный head #115; сохранены все router-contract проверки |
 | #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; есть регрессионный тест |
-| #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Изменения перенесены в #116; старую ветку не интегрировать |
+| #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Перенесено через #116 в #129; старую ветку не интегрировать |
 | #106 | `integration/settlement-runtime-v2` → `docs/settlement-runtime-followup-map` | Open, Draft, mergeable | Эта карта зависимостей и статуса проверок |
 
 ### История и интеграция
@@ -152,8 +152,9 @@ PR #96 перенаправлен непосредственно в `integration
 2. PR #101 — Paper plaza guard, поверх #96.
 3. PR #115 — schema v3 / site radius, поверх #101.
 4. После #115 можно переносить #102 (checkpoint) и #116 (empty QA) по одному; они не должны обходить #115, так как обе ветки теперь основаны на нём.
-5. PR #103 (генератор часовни) можно интегрировать отдельно после #96, с повторной проверкой diff.
-6. После каждого шага обновлять эту карту и acceptance record. Никаких непроверенных слияний в `main`.
+5. PR #129 (empty-plan QA) заменил #116 после обновления #115; интегрировать только после #115 и успешного Python CI.
+6. PR #103 (генератор часовни) можно интегрировать отдельно после #96, с повторной проверкой diff.
+7. После каждого шага обновлять эту карту и acceptance record. Никаких непроверенных слияний в `main`.
 
 ### CI для новых PR
 
@@ -163,7 +164,8 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #103: `51131754238`.
 - PR #106: `51135215868`.
 - PR #115: `51137527217`, `51137527124` (schema v3 radius and full router-contract validation).
-- PR #116: `51134653096`, `51134653135`.
+- PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
+- PR #129: workflow run ещё не появился на момент последней проверки.
 
 У всех завершённых jobs, проверенных для этих runs, `steps=null`: выполнение завершалось до первого шага. Для job PR #102 `157903186459` endpoint логов вернул `404 BlobNotFound`. Это не результат проваленных unit tests — Python unittest, Gradle/JUnit и Paper runtime фактически не выполнялись. PR #110 закрыт как superseded и не входит в список проверок активной ветки.
 
