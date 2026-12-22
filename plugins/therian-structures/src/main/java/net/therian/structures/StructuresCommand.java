@@ -22,8 +22,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -92,11 +90,7 @@ final class StructuresCommand implements CommandExecutor {
         try {
             schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
             File candidate = new File(plugin.getSchematicsDirectory(), id + ".schem");
-            if (Files.isSymbolicLink(candidate.toPath())) {
-                sender.sendMessage(ChatColor.RED + "Символические ссылки на схемы запрещены.");
-                return true;
-            }
-            file = candidate.getCanonicalFile();
+            file = SchematicFiles.resolve(schematicDirectory, candidate);
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
@@ -172,10 +166,7 @@ final class StructuresCommand implements CommandExecutor {
         for (File listedFile : files) {
             final File file;
             try {
-                if (Files.isSymbolicLink(listedFile.toPath())) {
-                    throw new IOException("symbolic links are not supported");
-                }
-                file = listedFile.getCanonicalFile();
+                file = SchematicFiles.resolve(schematicDirectory, listedFile);
             } catch (IOException exception) {
                 plugin.getLogger().warning("Rejected schematic path " + listedFile.getName() + ": " + exception.getMessage());
                 sender.sendMessage(ChatColor.RED + "Недопустимый путь схемы: " + listedFile.getName());
@@ -199,7 +190,7 @@ final class StructuresCommand implements CommandExecutor {
                 failed = true;
                 continue;
             }
-            try (var input = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS);
+            try (var input = SchematicFiles.open(file);
                  ClipboardReader reader = format.getReader(input)) {
                 Clipboard clipboard = reader.read();
                 long volume = clipboard.getRegion().getVolume();
