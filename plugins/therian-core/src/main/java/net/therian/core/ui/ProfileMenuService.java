@@ -32,10 +32,7 @@ public final class ProfileMenuService {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
 
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
-            if (!plugin.isEnabled()) {
-                return;
-            }
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
             runOnMainThread(playerId, online -> {
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
@@ -47,8 +44,7 @@ public final class ProfileMenuService {
                     return;
                 }
                 online.openInventory(createInventory(profile));
-            });
-        });
+            }));
     }
 
     public void allocateAttribute(Player player, int rawSlot) {
@@ -66,10 +62,7 @@ public final class ProfileMenuService {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
         profiles.allocateAttributePoint(playerId, playerName, attribute)
-                .whenComplete((profile, error) -> {
-                    if (!plugin.isEnabled()) {
-                        return;
-                    }
+                .whenComplete((profile, error) ->
                     runOnMainThread(playerId, online -> {
                         if (error != null) {
                             Throwable cause = rootCause(error);
@@ -90,8 +83,7 @@ public final class ProfileMenuService {
                         if (isProfileMenuOpen(online)) {
                             online.openInventory(createInventory(profile));
                         }
-                    });
-                });
+                    }));
     }
 
     private Inventory createInventory(PlayerProfile profile) {
@@ -164,6 +156,9 @@ public final class ProfileMenuService {
     private void runOnMainThread(UUID playerId, java.util.function.Consumer<Player> action) {
         try {
             Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!plugin.isEnabled()) {
+                    return;
+                }
                 Player online = Bukkit.getPlayer(playerId);
                 if (online != null) {
                     action.accept(online);
