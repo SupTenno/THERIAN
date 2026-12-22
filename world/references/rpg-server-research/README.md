@@ -196,3 +196,6 @@
 - `55-region-polygon-ring-integrity.md` — замыкание, самопересечения и нулевые рёбра восьми региональных полигонов atlas v0.2.
 
 - `55-terrain-manifest-generator-consistency-audit.md` — сверка высотных диапазонов, выходных имён, горных осей и версии контура между terrain manifest и генераторами.
+
+- `55-terrain-manifest-generator-consistency-audit.md` — сверка высотных диапазонов, выходных имён, горных осей и версии контура между terrain manifest и генераторами.
+- `56-natural-layers-ci-coverage-audit.md` — алгоритмы natural layers, пробелы тестирования и включение worldgen suite в CI.
