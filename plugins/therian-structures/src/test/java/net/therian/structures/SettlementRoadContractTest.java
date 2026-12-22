@@ -18,10 +18,19 @@ class SettlementRoadContractTest {
         }
     }
 
+    private static List<SettlementRoadContract.Point> horizontalRoute(int startX, int endX, int z) {
+        List<SettlementRoadContract.Point> points = new ArrayList<>();
+        int step = startX <= endX ? 1 : -1;
+        for (int x = startX; ; x += step) {
+            points.add(new SettlementRoadContract.Point(x, z));
+            if (x == endX) return points;
+        }
+    }
+
     @Test
-    void acceptsPlannerRouteFromNorthEntranceToSquarePerimeter() {
+    void acceptsPlannerRouteFromOutsideToSquarePerimeter() {
         assertDoesNotThrow(() -> SettlementRoadContract.validateRoute(
-                9, 20, 11, 0, 0, verticalRoute(9, 14, 0)));
+                20, 0, 1, 0, 0, horizontalRoute(20, 9, -1)));
     }
 
     @Test
@@ -29,6 +38,19 @@ class SettlementRoadContractTest {
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateRoute(
                         9, 20, 11, 0, 0, verticalRoute(8, 14, 0)));
+    }
+
+    @Test
+    void rejectsRouteThatTraversesPublicSquareBeforeReachingPerimeter() {
+        List<SettlementRoadContract.Point> points = new ArrayList<>();
+        for (int x = 20; x >= 0; x--) {
+            points.add(new SettlementRoadContract.Point(x, 0));
+        }
+        for (int z = -1; z >= -9; z--) {
+            points.add(new SettlementRoadContract.Point(0, z));
+        }
+        assertThrows(IllegalArgumentException.class, () ->
+                SettlementRoadContract.validateRoute(20, 1, 1, 0, 0, points));
     }
 
     @Test
