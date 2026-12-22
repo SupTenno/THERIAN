@@ -33,7 +33,7 @@ final class SchematicFiles {
         if (maximumBytes < 1) {
             throw new IllegalArgumentException("maximumBytes must be positive");
         }
-        File canonicalDirectory = directory.getCanonicalFile();
+        File canonicalDirectory = canonicalDirectory(directory);
         File[] candidates = directory.listFiles((parent, name) -> name.endsWith(".schem"));
         if (candidates == null) {
             throw new IOException("could not list the schematic directory");
@@ -59,7 +59,7 @@ final class SchematicFiles {
             throw new IOException("symbolic links are not supported");
         }
 
-        File canonicalDirectory = directory.getCanonicalFile();
+        File canonicalDirectory = canonicalDirectory(directory);
         File canonicalFile = candidate.getCanonicalFile();
         if (!canonicalFile.getParentFile().equals(canonicalDirectory) || !canonicalFile.isFile()) {
             throw new IOException("file must be a regular file directly inside the schematic directory");
@@ -141,6 +141,15 @@ final class SchematicFiles {
             }
             throw exception;
         }
+    }
+
+    private static File canonicalDirectory(File directory) throws IOException {
+        Path path = directory.toPath();
+        if (Files.isSymbolicLink(path)
+                || !Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("schematic directory must be a regular non-symlink directory");
+        }
+        return directory.getCanonicalFile();
     }
 
     private static boolean sameFile(BasicFileAttributes first, BasicFileAttributes second) {
