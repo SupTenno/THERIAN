@@ -1,4 +1,5 @@
 import hashlib
+import io
 import json
 import shutil
 import os
@@ -26,6 +27,7 @@ from therian_backup import (
     _open_source_file,
     _cleanup_staging,
     _open_zip_archive,
+    _read_manifest,
 )
 
 
@@ -1048,6 +1050,24 @@ class TherianBackupTests(unittest.TestCase):
         backup_dir.mkdir()
         with self.assertRaises(BackupError):
             prune_backups(backup_dir, keep=0, apply=True)
+    def test_manifest_decompressed_size_is_bounded_even_if_zip_size_lies(self):
+        class OversizedManifestArchive:
+            def __init__(self):
+                self.info = zipfile.ZipInfo(MANIFEST_NAME)
+                self.info.file_size = 1
+
+            def infolist(self):
+                return [self.info]
+
+            def open(self, info, mode):
+                self.asserted_info = info
+                return io.BytesIO(b"x" * 9)
+
+        archive = OversizedManifestArchive()
+        with patch("therian_backup.MAX_MANIFEST_BYTES", 8):
+            with self.assertRaisesRegex(BackupError, "превышает допустимый размер после распаковки"):
+                _read_manifest(archive)
+
     def test_rejects_unlisted_archive_entry(self):
         self.make_backup()
         bad_archive = self.root / "extra.zip"
