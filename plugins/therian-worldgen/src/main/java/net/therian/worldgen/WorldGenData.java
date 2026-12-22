@@ -158,10 +158,14 @@ final class WorldGenData {
                 if (hasWater && isLand && !isFreshwater) {
                     throw new IOException("Water over land must be classified as river or lake at cell " + i);
                 }
-                if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
+                int speciesCode = Byte.toUnsignedInt(species[i]);
+                if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || speciesCode == 0)) {
                     throw new IOException("Tree candidate must be dry land with a valid species at cell " + i);
                 }
-                if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
+                if ((mask & FLAG_TREE) == 0 && speciesCode != 0) {
+                    throw new IOException("Tree species code requires the tree flag at cell " + i);
+                }
+                if (Byte.toUnsignedInt(biome[i]) > 8 || speciesCode > 3) {
                     throw new IOException("Unknown biome or tree code at cell " + i);
                 }
                 int biomeCode = Byte.toUnsignedInt(biome[i]);

@@ -220,16 +220,17 @@ def region_map(atlas: dict, land: np.ndarray, feather_sigma: float = 18.0,
 def extract_lakes(depression: np.ndarray, land: np.ndarray,
                   min_depth: float = 2.5, min_area: int = 24):
     """Extract four-connected inland depression components above depth/area limits."""
-    if depression.ndim != 2 or land.ndim != 2 or depression.shape != land.shape:
-        raise ValueError("Depression depth and land mask must be matching 2D arrays")
+    if (depression.ndim != 2 or land.ndim != 2
+            or depression.shape != land.shape or not land.size):
+        raise ValueError("Depression depth and land mask must be matching non-empty 2D arrays")
     if land.dtype.kind != "b":
         raise ValueError("Land mask must use a boolean dtype")
-    if land.dtype.kind != "b":
-        raise ValueError("Lake land mask must use a boolean dtype")
     if depression.dtype.kind not in "fiu":
         raise ValueError("Depression depth must use a numeric dtype")
-    if not np.isfinite(min_depth) or min_depth <= 0:
-        raise ValueError("Lake minimum depth must be finite and positive")
+    if (isinstance(min_depth, (bool, np.bool_))
+            or not isinstance(min_depth, (int, float, np.integer, np.floating))
+            or not np.isfinite(min_depth) or min_depth <= 0):
+        raise ValueError("Lake minimum depth must be a finite positive number")
     if isinstance(min_area, (bool, np.bool_)) or not isinstance(min_area, (int, np.integer)) or min_area < 1:
         raise ValueError("Lake minimum area must be a positive integer")
     if not np.isfinite(depression).all():

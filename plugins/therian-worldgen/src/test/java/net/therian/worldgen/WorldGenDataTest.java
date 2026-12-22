@@ -186,6 +186,19 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsTreeSpeciesCodeWithoutTreeFlag() throws IOException {
+        Path file = writeBundle(true, true);
+        long speciesOffset = 44L + (5L * 16L + 5L) * 8L + 6L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(speciesOffset);
+            random.writeByte(1);
+        }
+
+        IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
+        assertTrue(error.getMessage().contains("requires the tree flag"));
+    }
+
+    @Test
     void rejectsWaterOverLandWithoutRiverOrLakeClassification() throws IOException {
         Path file = writeBundle(true, true);
         long cellOffset = 44L + (5L * 16L + 5L) * 8L;
