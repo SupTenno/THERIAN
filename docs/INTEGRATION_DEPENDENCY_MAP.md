@@ -43,7 +43,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Выбранный runtime placement candidate, портирован в integration; исходный PR остаётся Draft |
 | #69 | `feature/settlement-placement-runtime` → `fix/settlement-placement-ledger` | Дополнительный ledger для альтернативной реализации PR #16 |
 | #80 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback-current` | Актуальный fallback входа дороги к площади |
-| #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
 | #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика |
 | #40 | `feature/settlement-runtime-placement` → `fix/settlement-progress-validation-current` | Проверка checkpoint/resume |
 | #43 | `integration/settlement-planner` → `perf/settlement-water-distance-index` | Оптимизация поля расстояния до воды |
@@ -123,9 +122,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #28 | `server/paper-rpg-1.21.11` → `ops/server-operations-foundation` | Offline backup/diagnostics foundation |
 | #33 | `server/paper-rpg-1.21.11` → `ops/deployment-and-rollback-runbook` | Развёртывание и rollback |
 | #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
-| #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Исправления безопасности экипировки в цепочке навыков |
-| #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика
-
 ## Ветки без отдельного открытого PR на момент снимка
 
 Их нельзя удалять автоматически: они могут содержать незапрошенные изменения, актуальные фиксы или экспериментальные материалы. Перед закрытием/удалением требуется compare с интеграционной веткой и проверка уникальных файлов.
