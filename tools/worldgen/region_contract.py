@@ -2,10 +2,14 @@
 from __future__ import annotations
 from typing import Any
 
-REGION_IDS = (
-    "REG-NORTH-FORESTS", "REG-EAST-HIGHLANDS", "REG-WEST-VALLEYS",
-    "REG-CENTRAL-PLAINS", "REG-SOUTH-COAST",
+REGION_SPECS = (
+    ("REG-NORTH-FORESTS", "Северные леса", "minecraft:taiga"),
+    ("REG-EAST-HIGHLANDS", "Восточные нагорья", "minecraft:windswept_hills"),
+    ("REG-WEST-VALLEYS", "Западные долины", "minecraft:forest"),
+    ("REG-CENTRAL-PLAINS", "Центральные равнины", "minecraft:plains"),
+    ("REG-SOUTH-COAST", "Южные прибрежные леса", "minecraft:birch_forest"),
 )
+REGION_IDS = tuple(spec[0] for spec in REGION_SPECS)
 
 def region_features_by_id(atlas: dict[str, Any]) -> dict[str, dict[str, Any]]:
     if not isinstance(atlas, dict) or atlas.get("type") != "FeatureCollection":
