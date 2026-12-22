@@ -50,6 +50,20 @@ class TherianWorldGenPluginTest {
     }
 
     @Test
+    void rejectsSymbolicLinkWorldContainerBeforeNormalization() throws Exception {
+        Path realContainer = Files.createDirectory(directory.resolve("real-worlds"));
+        Path linkedContainer = directory.resolve("linked-worlds");
+        try {
+            Files.createSymbolicLink(linkedContainer, realContainer);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            abort("Directory symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.resolveWorldFolder(linkedContainer, "therian"));
+    }
+
+    @Test
     void rejectsWorldFolderThatIsASymbolicLink() throws Exception {
         Path container = Files.createDirectory(directory.resolve("worlds"));
         Path target = Files.createDirectory(directory.resolve("target-world"));
