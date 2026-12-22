@@ -100,13 +100,31 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
     for route in routes:
         for river in rivers:
             for point in crossings(route["geometry"], river["geometry"]):
-                nearest = min(((distance(point,b["point"][:2]),b) for b in bridges if len(b["point"]) >= 2), key=lambda pair: pair[0]) if any(len(b["point"]) >= 2 for b in bridges) else (None,None)
+                eligible = []
+                mismatched_refs = []
+                for bridge in bridges:
+                    if not isinstance(bridge.get("point"), list) or len(bridge["point"]) < 2:
+                        continue
+                    declared_route = bridge.get("route_id")
+                    declared_river = bridge.get("river_id")
+                    if declared_route is not None and declared_route != route["id"]:
+                        mismatched_refs.append(bridge["id"])
+                        continue
+                    if declared_river is not None and declared_river != river["id"]:
+                        mismatched_refs.append(bridge["id"])
+                        continue
+                    eligible.append((distance(point, bridge["point"][:2]), bridge))
+                nearest = min(eligible, key=lambda pair: (pair[0], str(pair[1]["id"]))) if eligible else (None, None)
                 matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
                 entry = {"route_id":route["id"],"river_id":river["id"],"intersection":[round(point[0],3),round(point[1],3)],"bridge_id":matched["id"] if matched else None,"route_status":route["status"],"river_status":river["status"]}
+                if not matched and mismatched_refs:
+                    entry["nearby_bridge_ref_mismatches"] = sorted(set(mismatched_refs))
                 report["crossings"].append(entry)
                 if not matched:
                     report["summary"]["unbridged"] += 1
-                    report["warnings"].append(f"{route['id']} crosses {river['id']} near ({point[0]:.2f}, {point[1]:.2f}) without a bridge point within tolerance {bridge_tolerance}")
+                    report["warnings"].append(f"{route['id']} crosses {river['id']} near ({point[0]:.2f}, {point[1]:.2f}) without a bridge point within tolerance {bridge_tolerance} and matching route/river references")
+                    if mismatched_refs:
+                        report["warnings"].append(f"nearby bridge markers have mismatched route_id/river_id references: {', '.join(sorted(set(mismatched_refs)))}")
                 elif matched.get("status") not in {"approved","implemented"}:
                     report["warnings"].append(f"{route['id']} / {river['id']} crossing uses {matched['id']} with non-approved status {matched.get('status')!r}")
                 if route.get("status") in {"approved","implemented"} and river.get("status") in {"approved","implemented"} and (not matched or matched.get("status") not in {"approved","implemented"}):
