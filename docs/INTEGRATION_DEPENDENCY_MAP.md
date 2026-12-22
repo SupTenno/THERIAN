@@ -136,3 +136,21 @@ PR #2 и #3 — параллельные ветви от географичес�
 - Ручная визуальная проверка обязательна для результата генерации мира и размещённых построек.
 
 Этот файл — карта зависимостей, а не разрешение на автоматическое объединение PR.
+
+
+
+## Решение по runtime placement в интеграционной ветке
+
+Для первой end-to-end проверки выбран кодовый вариант из PR #22 (`feature/settlement-runtime-placement`): `SettlementBuildService` + `therianstructures build`. Его parser теперь принимает только `schema_id=therian:settlement-plan`, `schema_version=2` и требует `road_elevations`. PR #16 остаётся альтернативой для сравнения и не копируется параллельно. Сам PR #22 остаётся Draft; его исходная ветка не изменялась.
+
+В интеграционной ветке добавлена runtime acceptance последовательность:
+
+1. один NPZ source используется для exporter и planner;
+2. planner сохраняет SHA-256 NPZ и точного `terrain.bundle` в plan metadata;
+3. Paper WorldGen логирует SHA-256 реально загруженного bundle;
+4. workflow сравнивает эти SHA;
+5. Paper загружает те же schematics и canonical plan;
+6. Structures размещает здания/дороги в world `therian`, проверяет блоки и сохраняет checkpoint;
+7. workflow после остановки Paper сверяет plan hash, число зданий/дорог, complete checkpoint и region files.
+
+Workflow подготовлен, но до успешного GitHub Actions run и артефакта с реальным Paper логом это **план проверки, а не доказанный успешный результат**.
