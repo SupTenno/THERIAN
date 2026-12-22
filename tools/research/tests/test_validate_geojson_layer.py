@@ -104,5 +104,25 @@ class GeoJSONLayerTests(unittest.TestCase):
         self.assertTrue(any("unknown status" in e for e in errors))
 
 
+    def test_sparse_algorithmic_candidate_layer_remains_non_approved(self):
+        data = valid_layer()
+        data.pop("status")
+        props = data["features"][0]["properties"]
+        props.pop("type")
+        props.pop("name")
+        props["status"] = "proposed_algorithmic"
+        props.pop("source")
+        props.pop("confidence")
+        errors, warnings = validate_geojson(data)
+        self.assertEqual([], errors)
+        self.assertGreaterEqual(len(warnings), 3)
+
+    def test_approved_feature_requires_type_and_name(self):
+        data = valid_layer()
+        del data["features"][0]["properties"]["name"]
+        errors, _ = validate_geojson(data)
+        self.assertTrue(any("name: required for an accepted feature" in e for e in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
