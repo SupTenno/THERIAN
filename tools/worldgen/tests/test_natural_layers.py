@@ -53,6 +53,7 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
             else:
                 self.assertTrue(coastal_land_mask(land)[z, x])
         self.assertGreater(filled[3, 3], elevation[3, 3])
+        self.assertAlmostEqual(float(filled[3, 3]), 0.0, places=5)
 
     def test_drainage_accumulation_conserves_land_cells_at_outlets(self):
         land = np.zeros((9, 9), dtype=bool)
@@ -212,6 +213,8 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         self.assertEqual(len(features), 2)
         self.assertEqual(int(lakes.sum()), 8)
         self.assertEqual([item["area_blocks"] for item in features], [4, 4])
+        self.assertEqual(features[0]["centroid_xz"], [2.5, 2.5])
+        self.assertEqual(features[1]["centroid_xz"], [4.5, 4.5])
 
     def test_lake_extraction_rejects_small_and_shallow_components(self):
         land = np.ones((8, 8), dtype=bool)
