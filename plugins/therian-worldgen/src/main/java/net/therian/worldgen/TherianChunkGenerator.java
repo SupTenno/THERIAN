@@ -135,7 +135,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
         int maxY = Math.min(world.getMaxHeight(), data.maxY());
         if (!hasUsableVerticalRange(minY, maxY)) return false;
         // The spawn floor and both player-clearance blocks must fit inside the world.
-        return groundY >= minY && (long) groundY + 2L < maxY;
+        return groundY >= (long) minY + 5L && (long) groundY + 2L < maxY;
     }
 
     @Override
@@ -143,7 +143,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
         int groundY = data.spawnGroundY();
         int minY = Math.max(world.getMinHeight(), data.minY());
         int maxY = Math.min(world.getMaxHeight(), data.maxY());
-        if (!hasUsableVerticalRange(minY, maxY) || groundY < minY || (long) groundY + 2L >= maxY) {
+        if (!hasUsableVerticalRange(minY, maxY) || groundY < (long) minY + 5L || (long) groundY + 2L >= maxY) {
             return null;
         }
         return new Location(world, data.worldSpawnX() + 0.5,
@@ -151,12 +151,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
     }
 
     private static boolean hasUsableVerticalRange(int minY, int maxY) {
-        return (long) maxY - minY >= 5L;
+        return (long) maxY - minY >= 7L;
     }
 
     private static void validateVerticalRange(int minY, int maxY) {
         if (!hasUsableVerticalRange(minY, maxY)) {
-            throw new IllegalStateException("Terrain bundle and Paper world have fewer than five overlapping vertical blocks for the bedrock foundation: ["
+            throw new IllegalStateException("Terrain bundle and Paper world have fewer than seven overlapping vertical blocks for bedrock and terrain clearance: ["
                     + minY + "," + maxY + ")");
         }
     }
@@ -164,7 +164,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     private int groundY(int x, int z, int minY, int maxY) {
         boolean wet = (data.flagsAt(x, z) & WorldGenData.FLAG_WATER) != 0;
         int highestGroundY = wet ? maxY - 2 : maxY - 1;
-        return clamp(data.seaLevel() + data.groundAt(x, z), minY + 1, highestGroundY);
+        return clamp(data.seaLevel() + data.groundAt(x, z), minY + 5, highestGroundY);
     }
 
     static boolean treeCanopyFitsChunk(int x, int z) {
