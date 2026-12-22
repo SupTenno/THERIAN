@@ -324,7 +324,7 @@ class TerrainBundleTests(unittest.TestCase):
             protected = root / "protected.bin"
             np.savez_compressed(layers_path, **layers)
             protected.write_bytes(b"do not overwrite")
-            output_path.symlink_to(protected)
+            self.create_symlink_or_skip(output_path, protected)
 
             with self.assertRaisesRegex(ValueError, "symbolic link"):
                 export_bundle(layers_path, output_path)
@@ -342,7 +342,7 @@ class TerrainBundleTests(unittest.TestCase):
             checksum_path = output_path.with_suffix(output_path.suffix + ".sha256")
             np.savez_compressed(layers_path, **layers)
             protected.write_bytes(b"do not overwrite")
-            checksum_path.symlink_to(protected)
+            self.create_symlink_or_skip(checksum_path, protected)
 
             with self.assertRaisesRegex(ValueError, "sidecar outputs"):
                 export_bundle(layers_path, output_path)
@@ -350,6 +350,13 @@ class TerrainBundleTests(unittest.TestCase):
             self.assertFalse(output_path.exists())
             self.assertEqual(b"do not overwrite", protected.read_bytes())
             self.assertTrue(checksum_path.is_symlink())
+
+
+    def create_symlink_or_skip(self, link, target):
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError) as exception:
+            self.skipTest(f"Symbolic links are unavailable: {exception}")
 
 
 if __name__ == "__main__":
