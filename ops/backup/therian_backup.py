@@ -1473,19 +1473,36 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
 
 
 @contextmanager
-def _open_zip_archive(archive_path: Path) -> Iterator[zipfile.ZipFile]:
-    """Open one regular archive and own the stream for its full context."""
+def _open_zip_archive(
+    archive_path: Path, directory_fd: int | None = None
+) -> Iterator[zipfile.ZipFile]:
+    """Open one regular archive, optionally relative to a held directory descriptor."""
     archive_path = archive_path.expanduser()
-    _reject_reparse_path_components(archive_path, "Путь архива")
-    try:
-        path_info = archive_path.lstat()
-    except OSError as exc:
-        raise BackupError(f"Не удалось проверить путь архива: {exc}") from exc
+    if directory_fd is None:
+        _reject_reparse_path_components(archive_path, "Путь архива")
+        path_name: str | Path = archive_path
+        try:
+            path_info = archive_path.lstat()
+        except OSError as exc:
+            raise BackupError(f"Не удалось проверить путь архива: {exc}") from exc
+    else:
+        path_name = archive_path.name
+        if path_name in ("", ".", "..") or Path(path_name).name != path_name:
+            raise BackupError("Для descriptor-relative открытия требуется имя файла без пути.")
+        try:
+            path_info = os.stat(
+                path_name, dir_fd=directory_fd, follow_symlinks=False
+            )
+        except OSError as exc:
+            raise BackupError(f"Не удалось проверить архив в открытом каталоге: {exc}") from exc
     if _is_link_or_reparse_point(path_info):
         raise BackupError("Архив не должен быть ссылкой или reparse point.")
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        descriptor = os.open(archive_path, flags)
+        if directory_fd is None:
+            descriptor = os.open(path_name, flags)
+        else:
+            descriptor = os.open(path_name, flags, dir_fd=directory_fd)
     except OSError as exc:
         raise BackupError(f"Не удалось безопасно открыть архив: {exc}") from exc
 
@@ -1547,8 +1564,10 @@ def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
         raise BackupError(f"Не удалось проверить содержимое ZIP-архива: {exc}") from exc
 
 
-def verify_archive(archive_path: Path) -> dict[str, Any]:
-    with _open_zip_archive(archive_path) as archive:
+def verify_archive(
+    archive_path: Path, *, directory_fd: int | None = None
+) -> dict[str, Any]:
+    with _open_zip_archive(archive_path, directory_fd=directory_fd) as archive:
         return _verify_open_archive(archive)
 
 
