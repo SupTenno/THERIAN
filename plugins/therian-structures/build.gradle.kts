@@ -11,7 +11,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
-    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.4.6")
+    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.3.19")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
 }
 
