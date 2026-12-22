@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.List;
@@ -156,6 +158,40 @@ class TerrainBundlePinTest {
         assertThrows(IOException.class,
                 () -> TerrainBundlePin.verifyOrCreate(linkedParent.resolve("world"), digest("bundle-v1")));
         assertFalse(Files.exists(realWorld.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
+    void usesCreationTimeWhenDirectoryFileKeysAreUnavailable() {
+        FileTime created = FileTime.fromMillis(1234L);
+        BasicFileAttributes same = new StubDirectoryAttributes(null, created);
+        BasicFileAttributes sameAgain = new StubDirectoryAttributes(null, created);
+        BasicFileAttributes replaced = new StubDirectoryAttributes(null, FileTime.fromMillis(5678L));
+        BasicFileAttributes differentKey = new StubDirectoryAttributes("directory-b", created);
+        BasicFileAttributes expectedKey = new StubDirectoryAttributes("directory-a", created);
+
+        assertTrue(TerrainBundlePin.sameDirectoryIdentity(same, sameAgain));
+        assertFalse(TerrainBundlePin.sameDirectoryIdentity(same, replaced));
+        assertFalse(TerrainBundlePin.sameDirectoryIdentity(expectedKey, differentKey));
+    }
+
+    private static final class StubDirectoryAttributes implements BasicFileAttributes {
+        private final Object key;
+        private final FileTime creationTime;
+
+        private StubDirectoryAttributes(Object key, FileTime creationTime) {
+            this.key = key;
+            this.creationTime = creationTime;
+        }
+
+        @Override public FileTime lastModifiedTime() { return creationTime; }
+        @Override public FileTime lastAccessTime() { return creationTime; }
+        @Override public FileTime creationTime() { return creationTime; }
+        @Override public boolean isRegularFile() { return false; }
+        @Override public boolean isDirectory() { return true; }
+        @Override public boolean isSymbolicLink() { return false; }
+        @Override public boolean isOther() { return false; }
+        @Override public long size() { return 0L; }
+        @Override public Object fileKey() { return key; }
     }
 
     private static byte[] digest(String value) throws Exception {
