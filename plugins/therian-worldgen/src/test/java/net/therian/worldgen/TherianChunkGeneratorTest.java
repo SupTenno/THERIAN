@@ -152,7 +152,7 @@ class TherianChunkGeneratorTest {
                         && region[3] == 6 && region[5] == 6
                         && region[1] == -63 && region[4] == 83));
         assertEquals(82, generator.getBaseHeight(
-                null, new Random(1), 5, 5, HeightMap.WORLD_SURFACE));
+                testWorldInfo(-64, 320), new Random(1), 5, 5, HeightMap.WORLD_SURFACE));
     }
 
     @Test
@@ -199,8 +199,8 @@ class TherianChunkGeneratorTest {
                     for (int iteration = 0; iteration < 500; iteration++) {
                         assertEquals(52, generator.getBaseHeight(worldInfo, random, 0, 0, HeightMap.OCEAN_FLOOR));
                         assertEquals(63, generator.getBaseHeight(worldInfo, random, 0, 0, HeightMap.WORLD_SURFACE));
-                        assertEquals(82, generator.getBaseHeight(testWorldInfo(-64, 320), random, 5, 5, HeightMap.WORLD_SURFACE));
-                        assertEquals(88, generator.getBaseHeight(testWorldInfo(-64, 320), random, 6, 5, HeightMap.MOTION_BLOCKING));
+                        assertEquals(82, generator.getBaseHeight(worldInfo, random, 5, 5, HeightMap.WORLD_SURFACE));
+                        assertEquals(88, generator.getBaseHeight(worldInfo, random, 6, 5, HeightMap.MOTION_BLOCKING));
                         assertEquals(Biome.OCEAN, biomes.getBiome(null, 0, 53, 0));
                         assertEquals(Biome.TAIGA, biomes.getBiome(null, 5, 83, 5));
                     }
