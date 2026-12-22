@@ -109,12 +109,22 @@ bridge-cell markers and a tri-state flood assessment. Unknown flood status
 blocks placement by default.
 It does not instantiate schematics or modify a Minecraft world.
 
+The CLI input must declare the coordinate contract and use Minecraft block coordinates
+for its requested site centre and bounds. The generated plan is converted back to
+LOCAL_XZ and keeps the corresponding world coordinates for traceability. It also
+stores the exact natural-layer NPZ SHA-256 and raster origin/dimensions. A logical
+target-world key is recommended; it is not a substitute for runtime world UUID
+verification.
+
 Example input format:
 
 ```json
 {
+  "coordinate_contract_version": 1,
+  "coordinate_system": "MINECRAFT_BLOCK_XZ",
   "site": {
     "id": "riverside_village_01",
+    "target_world_key": "continent_01",
     "type": "village",
     "center": {"x": 600, "z": 600},
     "seed": 20261222,
