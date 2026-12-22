@@ -1,6 +1,8 @@
 package net.therian.core;
 
 import net.therian.core.command.TherianCommand;
+import net.therian.core.items.ItemIdentityService;
+import net.therian.core.items.ItemRegistry;
 import net.therian.core.profile.ProfileListener;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.profile.ProfileStorage;
@@ -24,6 +26,8 @@ import java.util.logging.Level;
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
     private SkillCombatService combat;
+    private ItemRegistry itemRegistry;
+    private ItemIdentityService itemIdentity;
 
     @Override
     public void onEnable() {
@@ -78,6 +82,9 @@ public final class TherianPlugin extends JavaPlugin {
                 Duration.ofSeconds(shutdownTimeout)
         );
 
+        itemRegistry = new ItemRegistry();
+        itemIdentity = new ItemIdentityService(this, itemRegistry);
+
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
         MentorListener mentors = new MentorListener(this, profiles, skills);
@@ -102,6 +109,22 @@ public final class TherianPlugin extends JavaPlugin {
         command.setTabCompleter(handler);
 
         getLogger().info("THERIAN Core " + getPluginMeta().getVersion() + " загружен.");
+    }
+
+    /** Registry for server-owned item definitions; register content before issuing items. */
+    public ItemRegistry getItemRegistry() {
+        if (itemRegistry == null) {
+            throw new IllegalStateException("THERIAN item registry is not initialized");
+        }
+        return itemRegistry;
+    }
+
+    /** Creates and resolves item stacks carrying persistent THERIAN item IDs. */
+    public ItemIdentityService getItemIdentityService() {
+        if (itemIdentity == null) {
+            throw new IllegalStateException("THERIAN item identity service is not initialized");
+        }
+        return itemIdentity;
     }
 
     @Override
