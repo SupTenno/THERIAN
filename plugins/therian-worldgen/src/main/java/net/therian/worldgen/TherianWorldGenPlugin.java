@@ -39,8 +39,8 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     }
 
     private void loadBundle(Path path) throws IOException {
-        TerrainBundleIntegrity.verify(path);
-        data = WorldGenData.load(path);
+        byte[] expectedSha256 = TerrainBundleIntegrity.readExpectedDigest(path);
+        data = WorldGenData.load(path, expectedSha256);
         generator = new TherianChunkGenerator(data);
     }
 
