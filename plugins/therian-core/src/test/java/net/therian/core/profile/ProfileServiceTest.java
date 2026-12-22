@@ -517,6 +517,54 @@ class ProfileServiceTest {
     }
 
     @Test
+    void successfulPersistedReadDoesNotMarkAnUncachedProfileFailed() {
+        UUID playerId = UUID.randomUUID();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                // A reconciliation read must not write or cache the profile.
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            assertEquals(PlayerProfile.create(playerId, "Adventurer"),
+                    service.readPersisted(playerId, "Adventurer").join());
+            assertEquals(ProfileState.NOT_LOADED, service.state(playerId));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void failedPersistedReadMarksAnUncachedProfileFailed() {
+        UUID playerId = UUID.randomUUID();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) throws IOException {
+                throw new IOException("Simulated persisted profile read failure");
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                fail("save must not be called for a persisted read");
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            assertThrows(CompletionException.class,
+                    () -> service.readPersisted(playerId, "Adventurer").join());
+            assertEquals(ProfileState.FAILED, service.state(playerId));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
