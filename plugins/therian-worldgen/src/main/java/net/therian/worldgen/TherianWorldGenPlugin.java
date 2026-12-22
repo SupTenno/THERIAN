@@ -9,12 +9,17 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 public final class TherianWorldGenPlugin extends JavaPlugin {
     private WorldGenData data;
     private TherianChunkGenerator generator;
+    private String bundleSha256;
 
     @Override
     public void onEnable() {
@@ -31,12 +36,30 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             return;
         }
         getLogger().info("THERIAN WorldGen загружен: " + data.width() + "x" + data.height()
-                + ", spawn=" + data.worldSpawnX() + "," + data.worldSpawnZ());
+                + ", spawn=" + data.worldSpawnX() + "," + data.worldSpawnZ()
+                + ", terrain.bundle sha256=" + bundleSha256);
     }
 
     private void loadBundle(Path path) throws IOException {
         data = WorldGenData.load(path);
+        bundleSha256 = sha256(path);
         generator = new TherianChunkGenerator(data);
+    }
+
+    private static String sha256(Path path) throws IOException {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream input = Files.newInputStream(path)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    digest.update(buffer, 0, read);
+                }
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IOException("SHA-256 is unavailable", exception);
+        }
     }
 
     @Override
