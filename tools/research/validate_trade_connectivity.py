@@ -71,6 +71,11 @@ def analyze(data: Any = None) -> dict[str, Any]:
             errors.append(f"edges[{i}]: missing non-empty id")
             valid = False
             edge_id = f"<edges[{i}]>"
+        elif edge_id in seen_edge_ids:
+            errors.append(f"edges[{i}]: duplicate edge id {edge_id!r}")
+            valid = False
+        else:
+            seen_edge_ids.add(edge_id)
         if not isinstance(start, str) or start not in nodes:
             errors.append(f"edge {edge_id}: unknown from_node_id {start!r}")
             valid = False
