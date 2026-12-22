@@ -1,5 +1,6 @@
 package net.therian.core.skills;
 
+import net.therian.core.items.ItemIdentityService;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
@@ -13,6 +14,7 @@ import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
@@ -25,6 +27,7 @@ import java.util.logging.Logger;
 public final class WeaponMasteryListener implements Listener {
     private final Plugin plugin;
     private final ProfileService profiles;
+    private final ItemIdentityService itemIdentity;
     private final NamespacedKey projectileFamilyKey;
     private final BukkitScheduler scheduler;
     private final Logger logger;
@@ -33,9 +36,19 @@ public final class WeaponMasteryListener implements Listener {
     private final Map<UUID, Long> sessions = new HashMap<>();
     private final AtomicLong sessionSequence = new AtomicLong();
 
+    /** Compatibility constructor for vanilla weapon mastery integrations. */
     public WeaponMasteryListener(Plugin plugin, ProfileService profiles) {
+        this(plugin, profiles, null);
+    }
+
+    public WeaponMasteryListener(
+            Plugin plugin, ProfileService profiles, ItemIdentityService itemIdentity) {
+        if (plugin == null || profiles == null) {
+            throw new IllegalArgumentException("Plugin and profile service are required");
+        }
         this.plugin = plugin;
         this.profiles = profiles;
+        this.itemIdentity = itemIdentity;
         this.projectileFamilyKey = new NamespacedKey(plugin, "projectile_weapon_family");
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
@@ -60,7 +73,7 @@ public final class WeaponMasteryListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onProjectileLaunch(ProjectileLaunchEvent event) {
         if (!(event.getEntity().getShooter() instanceof Player player)) return;
-        WeaponFamily family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
+        WeaponFamily family = familyFor(player.getInventory().getItemInMainHand());
         if (family == null) return;
         event.getEntity().getPersistentDataContainer().set(
                 projectileFamilyKey, PersistentDataType.STRING, family.id());
@@ -72,7 +85,7 @@ public final class WeaponMasteryListener implements Listener {
         WeaponFamily family;
         if (event.getDamager() instanceof Player direct) {
             player = direct;
-            family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
+            family = familyFor(player.getInventory().getItemInMainHand());
         } else if (event.getDamager() instanceof Projectile projectile
                 && projectile.getShooter() instanceof Player shooter) {
             player = shooter;
@@ -117,6 +130,15 @@ public final class WeaponMasteryListener implements Listener {
         mastery.remove(id);
         String prefix = id + ":";
         lastGain.keySet().removeIf(key -> key.startsWith(prefix));
+    }
+
+    private WeaponFamily familyFor(ItemStack weapon) {
+        if (weapon == null || weapon.getType().isAir()) return null;
+        if (itemIdentity != null) {
+            WeaponFamily custom = WeaponFamily.fromId(itemIdentity.readWeaponFamilyId(weapon));
+            if (custom != null) return custom;
+        }
+        return WeaponFamily.from(weapon.getType());
     }
 
     private void runOnServer(Runnable task) {
