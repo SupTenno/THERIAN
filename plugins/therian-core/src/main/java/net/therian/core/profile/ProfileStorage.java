@@ -13,7 +13,7 @@ import java.util.UUID;
 /**
  * File storage implementation. Call from a worker thread, never the server thread.
  */
-public final class ProfileStorage {
+public final class ProfileStorage implements ProfileRepository {
     private static final int SCHEMA_VERSION = 1;
     private final Path directory;
 
@@ -21,6 +21,7 @@ public final class ProfileStorage {
         this.directory = directory;
     }
 
+    @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
         Path file = profilePath(playerId);
         if (!Files.exists(file)) {
@@ -57,6 +58,7 @@ public final class ProfileStorage {
         }
     }
 
+    @Override
     public void save(PlayerProfile profile) throws IOException {
         Files.createDirectories(directory);
         Path target = profilePath(profile.playerId());
