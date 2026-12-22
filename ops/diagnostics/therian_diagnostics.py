@@ -129,6 +129,7 @@ def collect_report(
 
         plugins_dir = resolved / "plugins"
         plugin_jars: list[dict[str, Any]] = []
+        plugin_file_snapshots: list[tuple[Path, tuple[int, int, int, int, int]]] = []
         try:
             plugins_info = plugins_dir.lstat()
         except FileNotFoundError:
@@ -153,6 +154,32 @@ def collect_report(
                     if not stat.S_ISREG(jar_info.st_mode):
                         raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {jar.name}")
                     plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
+                    plugin_file_snapshots.append((
+                        jar,
+                        (
+                            jar_info.st_dev,
+                            jar_info.st_ino,
+                            jar_info.st_size,
+                            jar_info.st_mtime_ns,
+                            jar_info.st_ctime_ns,
+                        ),
+                    ))
+                for jar, expected_identity in plugin_file_snapshots:
+                    try:
+                        current_jar_info = jar.lstat()
+                    except OSError as exc:
+                        raise DiagnosticsError(
+                            f"Не удалось повторно проверить JAR во время инвентаризации: {jar.name}: {exc}"
+                        ) from exc
+                    current_identity = (
+                        current_jar_info.st_dev,
+                        current_jar_info.st_ino,
+                        current_jar_info.st_size,
+                        current_jar_info.st_mtime_ns,
+                        current_jar_info.st_ctime_ns,
+                    )
+                    if not stat.S_ISREG(current_jar_info.st_mode) or current_identity != expected_identity:
+                        raise DiagnosticsError(f"JAR изменился во время инвентаризации: {jar.name}")
                 current_plugins_info = plugins_dir.lstat()
             except OSError as exc:
                 raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
