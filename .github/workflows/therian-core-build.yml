@@ -33,14 +33,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: Set up Gradle
+      - name: Verify official Gradle wrapper JAR
+        run: echo "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+      - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: '8.14.3'
           cache-disabled: true
       - name: Build plugin
-        working-directory: plugins/therian-core
-        run: gradle --no-daemon clean build
+        run: ./gradlew --no-daemon :plugins:therian-core:clean :plugins:therian-core:build
       - name: Prepare isolated Paper 1.21.11 smoke-test server
         working-directory: ${{ runner.temp }}
         run: |
@@ -64,15 +64,21 @@ jobs:
           if not isinstance(builds, list):
               raise SystemExit("PaperMC Downloads Service returned an unexpected response")
 
-          stable = next((item for item in builds if item.get("channel") == "STABLE"), None)
+          stable = next(
+              (item for item in builds if item.get("id") == 133 and item.get("channel") == "STABLE"),
+              None,
+          )
           if stable is None:
-              raise SystemExit(f"No stable Paper build is available for Minecraft {version}")
+              raise SystemExit(f"Pinned stable Paper {version} build 133 is unavailable")
 
           download = stable.get("downloads", {}).get("server:default", {})
           url = download.get("url")
           expected_sha256 = download.get("checksums", {}).get("sha256")
           if not url or not expected_sha256:
               raise SystemExit("Paper download metadata is missing URL or SHA-256")
+          pinned_sha256 = "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1"
+          if download.get("name") != "paper-1.21.11-133.jar" or expected_sha256.lower() != pinned_sha256:
+              raise SystemExit("Paper 1.21.11 build 133 metadata does not match the pinned artifact")
 
           jar_request = urllib.request.Request(
               url,
