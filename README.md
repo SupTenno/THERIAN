@@ -73,3 +73,7 @@ gradle --no-daemon clean build
 
 ## Дополнение: граничные случаи surface-first heightmap QA
 - Добавлен `55-surface-first-heightmap-validator-edge-cases.md`: ранний отказ на неверном bit depth, пустой маске суши и отсутствии океана; добавлены три synthetic tests.
+
+
+## Дополнение: устойчивость валидаторов
+- `56-adventurers-quarter-validator-malformed-inputs.md` — защита валидатора квартала от некорректных структур и координат; пять synthetic tests.
