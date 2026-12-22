@@ -60,6 +60,23 @@ class PlayerProfileTest {
     }
 
     @Test
+    void weaponMasteryStopsChangingOnceItReachesTheCap() {
+        PlayerProfile profile = PlayerProfile.create(playerId, "Adventurer")
+                .addWeaponMastery("therian:sword", 100);
+
+        assertEquals(100, profile.weaponMastery().get("therian:sword"));
+        assertSame(profile, profile.addWeaponMastery("therian:sword", 1));
+    }
+
+    @Test
+    void zeroWeaponMasteryAwardDoesNotCreateAChangedProfile() {
+        PlayerProfile profile = PlayerProfile.create(playerId, "Adventurer")
+                .addWeaponMastery("therian:bow", 10);
+
+        assertSame(profile, profile.addWeaponMastery("therian:bow", 0));
+    }
+
+    @Test
     void levelCapDoesNotOverflow() {
         PlayerProfile profile = new PlayerProfile(playerId, "Adventurer",
                 PlayerProfile.MAX_LEVEL, 0, 5, 5, 5, 5).addExperience(500);
