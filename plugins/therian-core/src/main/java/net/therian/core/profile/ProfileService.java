@@ -41,7 +41,7 @@ public final class ProfileService implements AutoCloseable {
         this.shutdownTimeout = shutdownTimeout;
         this.executor = Executors.newSingleThreadExecutor(task -> {
             Thread thread = new Thread(task, "THERIAN-Profile-Storage");
-            thread.setDaemon(false);
+            thread.setDaemon(true);
             return thread;
         });
     }
