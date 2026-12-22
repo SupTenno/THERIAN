@@ -8,6 +8,8 @@ import re
 import tomllib
 from pathlib import Path
 
+EXPECTED_WRAPPER_SHA256 = "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+
 MODULES = {
     "therian-core": {
         "path": "plugins/therian-core",
@@ -44,7 +46,6 @@ def validate(root: Path) -> list[str]:
 
     expected_distribution = "https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip"
     expected_distribution_sha256 = "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531"
-    expected_wrapper_sha256 = "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
     if properties.get("distributionUrl") != expected_distribution:
         errors.append("Gradle Wrapper must use the pinned Gradle 8.14.3 binary distribution")
     if properties.get("distributionSha256Sum") != expected_distribution_sha256:
@@ -54,7 +55,7 @@ def validate(root: Path) -> list[str]:
     except OSError as exc:
         errors.append(f"Cannot read Gradle Wrapper JAR: {exc}")
     else:
-        if actual_wrapper_sha256 != expected_wrapper_sha256:
+        if actual_wrapper_sha256 != EXPECTED_WRAPPER_SHA256:
             errors.append("Gradle Wrapper JAR SHA-256 does not match the official Gradle 8.14.3 checksum")
     for script in wrapper_scripts:
         if not script.is_file():
