@@ -62,10 +62,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         }
         try {
             Path worldContainer = Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
-            Path worldFolder = worldContainer.resolve(worldName).normalize();
-            if (!worldContainer.equals(worldFolder.getParent())) {
-                throw new IOException("World name must resolve to a direct child of the server world container");
-            }
+            Path worldFolder = resolveWorldFolder(worldContainer, worldName);
             if (Files.isSymbolicLink(worldFolder)) {
                 throw new IOException("World folder must not be a symbolic link");
             }
@@ -75,6 +72,28 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             throw new IllegalStateException("Cannot pin THERIAN terrain bundle for world '" + worldName + "'", exception);
         }
         return generator;
+    }
+
+    static Path resolveWorldFolder(Path worldContainer, String worldName) throws IOException {
+        if (worldContainer == null || worldName == null || worldName.isBlank()) {
+            throw new IOException("World container and world name must be provided");
+        }
+        Path name;
+        try {
+            name = Path.of(worldName);
+        } catch (java.nio.file.InvalidPathException exception) {
+            throw new IOException("World name is not a valid path component", exception);
+        }
+        if (name.isAbsolute() || name.getNameCount() != 1
+                || worldName.equals(".") || worldName.equals("..")) {
+            throw new IOException("World name must be a single direct-child directory name");
+        }
+        Path container = worldContainer.toAbsolutePath().normalize();
+        Path worldFolder = container.resolve(name).normalize();
+        if (!container.equals(worldFolder.getParent())) {
+            throw new IOException("World name must resolve to a direct child of the server world container");
+        }
+        return worldFolder;
     }
 
     @Override
