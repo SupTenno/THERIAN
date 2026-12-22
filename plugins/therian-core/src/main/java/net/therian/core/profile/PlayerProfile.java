@@ -69,10 +69,27 @@ public record PlayerProfile(
     }
 
     public PlayerProfile addWeaponMastery(String weaponId, int amount) {
-        if (weaponId == null || !isNamespacedId(weaponId) || amount < 0)
+        if (weaponId == null || !isNamespacedId(weaponId) || amount < 0) {
             throw new IllegalArgumentException("Invalid weapon mastery update");
+        }
+        return addWeaponMastery(Map.of(weaponId, amount));
+    }
+
+    /** Applies several weapon mastery gains in one immutable profile update. */
+    public PlayerProfile addWeaponMastery(Map<String, Integer> gains) {
+        if (gains == null) throw new IllegalArgumentException("Weapon mastery gains cannot be null");
         Map<String, Integer> updated = new HashMap<>(weaponMastery);
-        updated.put(weaponId, (int) Math.min(100L, (long) updated.getOrDefault(weaponId, 0) + amount));
+        for (var entry : gains.entrySet()) {
+            String weaponId = entry.getKey();
+            Integer amount = entry.getValue();
+            if (weaponId == null || !isNamespacedId(weaponId) || amount == null || amount < 0) {
+                throw new IllegalArgumentException("Invalid weapon mastery update");
+            }
+            if (amount == 0) continue;
+            updated.put(weaponId, (int) Math.min(100L,
+                    (long) updated.getOrDefault(weaponId, 0) + amount));
+        }
+        if (updated.equals(weaponMastery)) return this;
         return copy(playerName, level, experience, strength, vitality, agility, intelligence, learnedSkills, updated);
     }
 

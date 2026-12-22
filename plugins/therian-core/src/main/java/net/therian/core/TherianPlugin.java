@@ -19,6 +19,7 @@ import java.util.logging.Level;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
+    private WeaponMasteryListener masteryListener;
 
     @Override
     public void onEnable() {
@@ -54,7 +55,7 @@ public final class TherianPlugin extends JavaPlugin {
         MentorListener mentors = new MentorListener(this, profiles, skills);
         SkillCombatService combat = new SkillCombatService(this, profiles);
         SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
-        WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
+        masteryListener = new WeaponMasteryListener(this, profiles);
 
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         getServer().getPluginManager().registerEvents(mentors, this);
@@ -77,6 +78,7 @@ public final class TherianPlugin extends JavaPlugin {
     public void onDisable() {
         if (profiles == null) return;
         try {
+            if (masteryListener != null) masteryListener.stopAndFlush();
             profiles.close();
             getLogger().info("THERIAN Core остановлен.");
         } catch (RuntimeException exception) {

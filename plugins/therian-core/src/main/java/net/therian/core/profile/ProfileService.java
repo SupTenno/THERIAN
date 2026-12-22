@@ -184,17 +184,38 @@ public final class ProfileService implements AutoCloseable {
 
     public CompletableFuture<PlayerProfile> addWeaponMastery(
             UUID playerId, String playerName, String weaponId, int amount) {
-        if (playerId == null || playerName == null || playerName.isBlank()
-                || weaponId == null || !weaponId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+") || amount < 0) {
+        if (weaponId == null || !weaponId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+") || amount < 0) {
             return failed(new IllegalArgumentException("Invalid weapon mastery update"));
+        }
+        return addWeaponMastery(playerId, playerName, Map.of(weaponId, amount));
+    }
+
+    /** Persists multiple mastery gains with a single profile write. */
+    public CompletableFuture<PlayerProfile> addWeaponMastery(
+            UUID playerId, String playerName, Map<String, Integer> gains) {
+        if (playerId == null || playerName == null || playerName.isBlank() || gains == null || gains.isEmpty()) {
+            return failed(new IllegalArgumentException("Invalid weapon mastery batch"));
+        }
+        Map<String, Integer> safeGains;
+        try {
+            safeGains = Map.copyOf(gains);
+            for (var entry : safeGains.entrySet()) {
+                if (entry.getKey() == null || !entry.getKey().matches("[a-z0-9_.-]+:[a-z0-9_./-]+")
+                        || entry.getValue() == null || entry.getValue() < 0) {
+                    return failed(new IllegalArgumentException("Invalid weapon mastery batch entry"));
+                }
+            }
+        } catch (RuntimeException exception) {
+            return failed(new IllegalArgumentException("Invalid weapon mastery batch", exception));
         }
         synchronized (lifecycleLock) {
             if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
-                    PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
-                    storage.save(updated);
+                    PlayerProfile current = currentProfile(playerId, playerName);
+                    PlayerProfile updated = current.addWeaponMastery(safeGains);
+                    if (updated != current) storage.save(updated);
                     cache.put(playerId, updated);
                     return updated;
                 } catch (IOException | RuntimeException exception) {
