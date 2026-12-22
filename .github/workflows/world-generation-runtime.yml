@@ -161,9 +161,28 @@ jobs:
               encoding="utf-8",
           )
           print(f"Prepared Paper {version} build {stable.get('id')} ({actual})")
+
+          we_request = urllib.request.Request(
+              "https://api.modrinth.com/v2/version/2YDdVDmG",
+              headers={"User-Agent": "THERIAN-WorldGen-CI/1.0 (https://github.com/SupTenno/THERIAN)"},
+          )
+          with urllib.request.urlopen(we_request, timeout=30) as response:
+              we_version = json.load(response)
+          we_file = next((item for item in we_version.get("files", []) if item.get("primary")), None)
+          if we_file is None:
+              raise SystemExit("WorldEdit 7.3.19 release has no primary Bukkit artifact")
+          with urllib.request.urlopen(we_file["url"], timeout=120) as response:
+              we_jar = response.read()
+          we_sha = hashlib.sha256(we_jar).hexdigest()
+          if we_sha.lower() != we_file["hashes"]["sha256"].lower():
+              raise SystemExit("WorldEdit 7.3.19 SHA-256 mismatch")
+          (root / "worldedit-bukkit.jar").write_bytes(we_jar)
+          print(f"Prepared WorldEdit {we_version.get('version_number')} ({we_sha})")
           PY
           mkdir -p plugins/THERIANWorldGen
+          cp worldedit-bukkit.jar plugins/worldedit-bukkit.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
+          cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
       - name: Start Paper and verify generated spawn, ocean, rivers and lakes
         working-directory: ${{ runner.temp }}
@@ -182,6 +201,7 @@ jobs:
             sleep 2
           done
           if [ "$ready" != true ]; then cat paper-worldgen.log; echo "Paper startup timeout"; exit 1; fi
+          if ! grep -Fq "Loaded THERIAN structure service" paper-worldgen.log; then cat paper-worldgen.log; echo "THERIANStructures did not enable"; exit 1; fi
           printf 'therianworldgen verify\n' >&3
           verified=false
           for attempt in $(seq 1 30); do
