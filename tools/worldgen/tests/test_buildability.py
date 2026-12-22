@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from buildability import SITE_SPECS, _footprint_metrics, analyze_buildability
+from buildability import SITE_SPECS, _footprint_metrics, _footprint_metrics_with_reasons, analyze_buildability
 
 
 def sample_layers(size: int = 192) -> dict[str, np.ndarray]:
@@ -137,6 +137,33 @@ class BuildabilityTests(unittest.TestCase):
             self.assertEqual(props["status"], "candidate_only")
             self.assertFalse(props["construction"])
             self.assertFalse(props["grading_approved"])
+
+    def test_footprint_rejection_includes_specific_reason(self) -> None:
+        shape = (96, 96)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        water = np.zeros(shape, dtype=bool)
+        distance = np.full(shape, 10.0, dtype=np.float32)
+        slope = np.zeros(shape, dtype=np.float32)
+        spec = SITE_SPECS["village"]
+        slope[48, 48] = spec.max_slope + 0.1
+        metrics, reasons = _footprint_metrics_with_reasons(
+            height, slope, land, water, distance, distance, spec, 48, 48
+        )
+        self.assertIsNone(metrics)
+        self.assertIn("maximum_slope_exceeded", reasons)
+
+    def test_rejection_reasons_and_search_limits_are_reported(self) -> None:
+        result = analyze_buildability(sample_layers(), max_per_type=2)
+        metadata = result["metadata"]
+        self.assertEqual(set(metadata["rejected_candidate_reasons"]), set(SITE_SPECS))
+        self.assertEqual(set(metadata["candidate_search_diagnostics"]), set(SITE_SPECS))
+        self.assertTrue(any(
+            reasons for reasons in metadata["rejected_candidate_reasons"].values()
+        ))
+        for diagnostic in metadata["candidate_search_diagnostics"].values():
+            self.assertIn("candidate_limit", diagnostic)
+            self.assertIn("stopped_at_candidate_limit", diagnostic)
 
 
 if __name__ == "__main__":
