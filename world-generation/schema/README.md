@@ -4,6 +4,17 @@ The schema directory contains versioned exchange contracts for THERIAN world
 generation. Schema versions are immutable: breaking changes require a new
 version and an explicit migration policy.
 
+## Geography model 1.0.0
+
+`world-geography-1.0.0.schema.json` defines the canonical package shape for
+continent, region, water-feature, site-candidate, route-candidate and object-
+placement records. It fixes stable IDs, local X/Z geometry, status transitions,
+and the rule that route/object annotations do not themselves place blocks.
+
+This is the target exchange model for future integration. The current pipeline
+does not yet emit a complete document conforming to this schema; its existing
+GeoJSON/NPZ files remain separate artifacts referenced by the manifest.
+
 ## Manifest 1.0.0
 
 `world-manifest-1.0.0.schema.json` describes the deterministic index produced
