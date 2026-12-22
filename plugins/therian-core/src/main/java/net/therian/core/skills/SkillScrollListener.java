@@ -76,9 +76,10 @@ public final class SkillScrollListener implements Listener {
                 return;
             }
             Location refundLocation = online.getLocation().clone();
-            profiles.learnSkill(playerId, online.getName(), id).whenComplete((updated, saveError) -> {
+            String playerName = online.getName();
+            profiles.learnSkill(playerId, playerName, id).whenComplete((updated, saveError) -> {
                 if (saveError != null) {
-                    profiles.readPersisted(playerId, player.getName()).whenComplete((persisted, verifyError) ->
+                    profiles.readPersisted(playerId, playerName).whenComplete((persisted, verifyError) ->
                             runOnServer(playerId, () -> {
                                 Player current = Bukkit.getPlayer(playerId);
                                 if (verifyError != null) {
