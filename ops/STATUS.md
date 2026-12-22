@@ -255,3 +255,5 @@ Windows restore останется недоступным до реализац�
 - В open flags добавлен `O_NONBLOCK`, чтобы подмена имени FIFO между предварительной проверкой и `open()` не могла зависнуть на блокирующем чтении; после открытия всё равно требуется regular file.
 - Добавлены тесты `test_open_zip_archive_rejects_fifo_before_open` и `test_open_zip_archive_rejects_unavailable_file_index_before_open`.
 - Статическая инвентаризация: 197 методов — 140 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого тестового модуля нет. Фактическое выполнение не подтверждено.
+
+- CI run `51140237410` для ZIP input validation HEAD завершился failure на Ubuntu и Windows до первого шага; оба job-step endpoint вернули `steps: []`. Ни `py_compile`, ни unittest не подтверждены как запущенные. Это не результат тестирования кода.
