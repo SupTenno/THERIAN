@@ -15,6 +15,7 @@ from typing import Any
 ROUTE_TYPES = {"trade_route", "route"}
 RIVER_TYPES = {"river"}
 BRIDGE_TYPES = {"bridge"}
+SETTLEMENT_TYPES = {"settlement", "independent_city", "city", "town", "village", "port", "warehouse"}
 
 
 def line_parts(geometry: dict[str, Any]) -> list[list[list[float]]]:
@@ -79,7 +80,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
         raise ValueError("atlas must be a GeoJSON FeatureCollection")
     if type(bridge_tolerance) not in (int,float) or bridge_tolerance < 0:
         raise ValueError("bridge_tolerance must be a non-negative number")
-    routes, rivers, bridges = [], [], []
+    routes, rivers, bridges, settlements = [], [], [], []
     for feature in atlas.get("features", []):
         if not isinstance(feature, dict):
             continue
@@ -91,7 +92,9 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
             rivers.append(item)
         elif props.get("type") in BRIDGE_TYPES and geom.get("type") == "Point":
             bridges.append({**item, "point": geom.get("coordinates",[])})
-    report = {"crossings": [], "warnings": [], "bridge_dependencies": [], "shared_bridge_dependencies": [], "summary": {"routes":len(routes),"rivers":len(rivers),"bridges":len(bridges),"crossings":0,"unbridged":0,"shared_bridge_count":0}}
+        elif props.get("type") in SETTLEMENT_TYPES and geom.get("type") == "Point":
+            settlements.append({**item, "point": geom.get("coordinates",[])})
+    report = {"crossings": [], "warnings": [], "bridge_dependencies": [], "shared_bridge_dependencies": [], "route_endpoint_dependencies": [], "summary": {"routes":len(routes),"rivers":len(rivers),"bridges":len(bridges),"settlements":len(settlements),"crossings":0,"unbridged":0,"shared_bridge_count":0,"unmatched_route_endpoints":0}}
     for route in routes:
         for river in rivers:
             for point in crossings(route["geometry"], river["geometry"]):
@@ -107,6 +110,31 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
                 if route.get("status") in {"approved","implemented"} and river.get("status") in {"approved","implemented"} and (not matched or matched.get("status") not in {"approved","implemented"}):
                     report["warnings"].append(f"approved route/river crossing is not supported by an approved bridge")
     report["summary"]["crossings"] = len(report["crossings"])
+    # Geometric endpoint-to-settlement links are diagnostic, not runtime travel links.
+    for route in routes:
+        for part_index, part in enumerate(line_parts(route["geometry"])):
+            if len(part) < 2:
+                continue
+            for endpoint_name, endpoint in (("start", part[0]), ("end", part[-1])):
+                candidates = sorted(
+                    ((distance(endpoint, settlement["point"][:2]), settlement)
+                     for settlement in settlements
+                     if isinstance(settlement.get("point"), list) and len(settlement["point"]) >= 2),
+                    key=lambda pair: (pair[0], str(pair[1]["id"]))
+                )
+                nearest = candidates[0] if candidates else (None, None)
+                matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
+                ambiguous = bool(matched and len(candidates) > 1 and abs(candidates[1][0] - nearest[0]) <= 1e-6)
+                entry = {"route_id": route["id"], "part_index": part_index, "endpoint": endpoint_name,
+                         "settlement_id": matched["id"] if matched else None,
+                         "distance": round(nearest[0], 3) if nearest[0] is not None else None,
+                         "settlement_status": matched.get("status") if matched else None, "ambiguous": ambiguous}
+                report["route_endpoint_dependencies"].append(entry)
+                if not matched:
+                    report["summary"]["unmatched_route_endpoints"] += 1
+                    report["warnings"].append("{} part {} {}: no settlement point within tolerance {}".format(route["id"], part_index, endpoint_name, bridge_tolerance))
+                elif ambiguous:
+                    report["warnings"].append("{} part {} {}: settlement match is ambiguous".format(route["id"], part_index, endpoint_name))
     bridge_index = {bridge["id"]: bridge for bridge in bridges}
     usage: dict[str, dict[str, Any]] = {}
     for crossing in report["crossings"]:
