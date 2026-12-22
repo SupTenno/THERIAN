@@ -224,8 +224,14 @@ def extract_lakes(depression: np.ndarray, land: np.ndarray,
         raise ValueError("Depression depth and land mask must be matching 2D arrays")
     if land.dtype.kind != "b":
         raise ValueError("Land mask must use a boolean dtype")
-    if not np.isfinite(min_depth) or min_depth <= 0 or min_area < 1:
-        raise ValueError("Lake depth and area thresholds must be finite and positive")
+    if land.dtype.kind != "b":
+        raise ValueError("Lake land mask must use a boolean dtype")
+    if depression.dtype.kind not in "fiu":
+        raise ValueError("Depression depth must use a numeric dtype")
+    if not np.isfinite(min_depth) or min_depth <= 0:
+        raise ValueError("Lake minimum depth must be finite and positive")
+    if isinstance(min_area, (bool, np.bool_)) or not isinstance(min_area, (int, np.integer)) or min_area < 1:
+        raise ValueError("Lake minimum area must be a positive integer")
     if not np.isfinite(depression).all():
         raise ValueError("Depression depth contains NaN or infinite values")
     candidates = land & (depression >= min_depth)
