@@ -258,6 +258,7 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    @unittest.skipUnless(os.name == "posix", "Replacing an open temporary file requires POSIX semantics")
     def test_backup_writes_through_mkstemp_descriptor_when_temp_path_is_replaced(self):
         import therian_backup
 
