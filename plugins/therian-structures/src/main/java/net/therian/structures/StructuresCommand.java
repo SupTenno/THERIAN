@@ -183,22 +183,24 @@ final class StructuresCommand implements CommandExecutor {
                 failed = true;
                 continue;
             }
-            ClipboardFormat format = SchematicFiles.findFormat(file);
-            if (format == null) {
-                sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
-                failed = true;
-                continue;
-            }
-            try (var input = SchematicFiles.open(file);
-                 ClipboardReader reader = format.getReader(input)) {
-                Clipboard clipboard = reader.read();
-                long volume = clipboard.getRegion().getVolume();
-                if (volume <= 0 || volume > MAX_VOLUME) {
-                    sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
+            try {
+                ClipboardFormat format = SchematicFiles.findFormat(file);
+                if (format == null) {
+                    sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
                     failed = true;
                     continue;
                 }
-                validated++;
+                try (var input = SchematicFiles.open(file);
+                     ClipboardReader reader = format.getReader(input)) {
+                    Clipboard clipboard = reader.read();
+                    long volume = clipboard.getRegion().getVolume();
+                    if (volume <= 0 || volume > MAX_VOLUME) {
+                        sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
+                        failed = true;
+                        continue;
+                    }
+                    validated++;
+                }
             } catch (IOException | WorldEditException | RuntimeException ex) {
                 plugin.getLogger().warning("Invalid schematic " + file.getName() + ": " + ex.getMessage());
                 sender.sendMessage(ChatColor.RED + "Не удалось прочитать: " + file.getName());
@@ -217,13 +219,15 @@ final class StructuresCommand implements CommandExecutor {
             player.sendMessage(ChatColor.RED + "Недопустимый размер или тип файла схемы (1 байт — 32 MiB).");
             return;
         }
-        ClipboardFormat format = SchematicFiles.findFormat(file);
-        if (format == null) {
-            player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
-            return;
-        }
-        try (var input = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS); ClipboardReader reader = format.getReader(input)) {
-            Clipboard clipboard = reader.read();
+        try {
+            ClipboardFormat format = SchematicFiles.findFormat(file);
+            if (format == null) {
+                player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
+                return;
+            }
+            try (var input = SchematicFiles.open(file);
+                 ClipboardReader reader = format.getReader(input)) {
+                Clipboard clipboard = reader.read();
             long volume = clipboard.getRegion().getVolume();
             int structureWidth = clipboard.getRegion().getWidth();
             int structureHeight = clipboard.getRegion().getHeight();
@@ -263,7 +267,8 @@ final class StructuresCommand implements CommandExecutor {
                         .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).copyEntities(false).build();
                 Operations.complete(operation);
             }
-            player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
+                player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
+            }
         } catch (IOException | WorldEditException | RuntimeException ex) {
             plugin.getLogger().severe("Could not paste schematic " + file.getName() + ": " + ex.getMessage());
             player.sendMessage(ChatColor.RED + "Не удалось разместить схему. Подробности записаны в журнал сервера.");
