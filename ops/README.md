@@ -169,7 +169,7 @@ Linux systemd:
 1. RCON `save-off` и `save-all flush`.
 2. `/therian backup begin`: Core ставит барьер на новые операции профиля, ждёт сериализованную очередь и сохраняет все cached profiles.
 3. Скрипт ждёт `BACKUP_BARRIER_READY`.
-4. Snapshot provider создаёт неизменяемый filesystem snapshot.
+4. Snapshot provider создаёт неизменяемый filesystem snapshot и отдельной verify-командой подтверждает read-only статус (Btrfs пример проверяет `ro=true`).
 5. Барьер профилей снимается, Paper autosave включается.
 6. Offline backup utility архивирует snapshot, проверяет ZIP/manifest/SHA-256.
 7. `rclone copyto` отправляет архив в удалённое хранилище.
