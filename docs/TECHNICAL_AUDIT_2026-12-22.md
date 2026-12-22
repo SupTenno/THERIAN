@@ -393,3 +393,38 @@ CI уточнение после последнего изменения PR #118
 - Не выполнены локальные Gradle/Python команды и не запускался Paper сервер.
 - Не подтверждён доступ к Actions settings/runners.
 - Никакой PR не был объединён и main не изменялся.
+
+
+## Follow-up: rejected scheduler callbacks in skill learning — 22.12.2026, 19:25 UTC
+
+На cumulative Core baseline PR #118 (ветка fix/skill-callback-session-isolation) повторно проверены MentorListener и SkillScrollListener.
+
+### Finding
+
+Оба listener отправляли async completion через BukkitScheduler.runTask() и только логировали RuntimeException при отказе постановки задачи.
+
+- Если отклонён callback чтения профиля, ресурс ещё не списан, но pending оставался установленным до выключения плагина.
+- Если отклонён callback после списания ресурса, reservation уже содержит завершённый outcome, но её нельзя безопасно разрешить из async потока: возврат Inventory/World ресурса требует основного потока. Reservation должна остаться доступной для штатного shutdown reconciliation; неизвестный PENDING outcome нельзя возвращать.
+
+### Fix — Draft PR #155
+
+Создана ветка fix/skill-callback-scheduler-rejection поверх точного HEAD PR #118 и Draft PR #155:
+https://github.com/SupTenno/THERIAN/pull/155
+
+Изменения ограничены двумя listener:
+- callback чтения профиля передаёт rejection hook, который потокобезопасно снимает pending, поскольку ресурс ещё не резервировался;
+- callback после резервирования оставляет reservation в реестре и явно логирует необходимость shutdown recovery; Bukkit API из async потока не вызывается;
+- общая обёртка защищает сам rejection hook от RuntimeException;
+- session/view guards из #118 сохранены.
+
+### Проверка
+
+- Compare fix/skill-callback-session-isolation → fix/skill-callback-scheduler-rejection: 2 commits ahead, 0 behind, ровно 2 изменённых файла.
+- PR #155 повторно прочитан; GitHub подтвердил mergeable=true, Draft, 2 files, 24 additions / 6 deletions.
+- После создания PR workflow runs для head commit пока не обнаружены.
+- Баланс фигурных скобок обоих файлов совпадает; изменённые блоки и rejection hooks повторно прочитаны с GitHub.
+- Gradle/JUnit/Paper runtime не запускались. Это статическая проверка исходников, не подтверждение компиляции.
+
+### Оставшийся риск
+
+Резервирования emerald/scroll остаются in-memory. Новый код безопасно оставляет завершённый reservation для shutdown reconciliation при отказе scheduler, но не переживает аварийное завершение процесса до shutdown hook. Durable transaction journal из отдельной Core/UI ветки не подключён к реальным listener. Это остаётся отдельным обязательным этапом до production использования обучения.
