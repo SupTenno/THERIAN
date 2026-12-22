@@ -1,6 +1,10 @@
 import unittest
+from unittest.mock import patch
 
-from tools.worldgen.settlements.planner import plan_settlement, validate_site_bounds
+from tools.worldgen.settlements.planner import (
+    _plaza_goals, _route_to_public_square, plan_settlement, validate_site_bounds,
+)
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
@@ -16,6 +20,75 @@ def flat_window(size=141):
 
 
 class SettlementPlannerTests(unittest.TestCase):
+    def test_plaza_access_candidates_cover_multiple_sides_deterministically(self):
+        first = _plaza_goals((0, 0), (24, 0))
+        second = _plaza_goals((0, 0), (24, 0))
+        self.assertEqual(first, second)
+        self.assertEqual(len(first), 16)
+        self.assertEqual(len(set(first)), len(first))
+        self.assertEqual(_plaza_goals((0, 0), (24, 0), limit=1)[0], first[0])
+        self.assertGreaterEqual(len({
+            "north" if z == -9 else "south" if z == 9 else "west" if x == -9 else "east"
+            for x, z in first[:4]
+        }), 4)
+
+    def test_road_planner_tries_another_plaza_entry_when_nearest_is_unavailable(self):
+        terrain = flat_window()
+        start = (24, 0)
+        center = (0, 0)
+        goals = _plaza_goals(center, start)
+        attempted = []
+
+        def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
+            attempted.append(goal)
+            if len(attempted) == 1:
+                return None
+            return RoadRoute((route_start, goal), (), 1.0)
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
+            route, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells=set(), rules=RoadRules(allow_bridges=False),
+                site_radius=48,
+            )
+
+        self.assertEqual(attempted[:2], list(goals[:2]))
+        self.assertIsNotNone(route)
+        self.assertEqual(route.points, (start, goals[1]))
+        self.assertIsNone(failure)
+
+    def test_road_planner_reports_unavailable_when_no_plaza_entry_is_reachable(self):
+        with patch("tools.worldgen.settlements.planner.find_road_route", return_value=None):
+            route, failure = _route_to_public_square(
+                (24, 0), (0, 0), flat_window(),
+                blocked_cells=set(), rules=RoadRules(allow_bridges=False),
+                site_radius=48,
+            )
+
+        self.assertIsNone(route)
+        self.assertEqual(failure, "road_route_unavailable")
+
+    def test_default_runtime_road_rules_keep_bridges_disabled(self):
+        terrain = flat_window()
+        site = {
+            "id": "runtime_bridge_policy", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 1, "radius": 48,
+            "min_water_clearance": 2,
+        }
+        observed_rules = []
+
+        def route_finder(start, goal, _terrain, *, blocked_cells, rules):
+            observed_rules.append(rules)
+            return RoadRoute((start, goal), (), 1.0)
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
+            result = plan_settlement(site, terrain)
+
+        self.assertGreater(result["qa"]["placed"], 0)
+        self.assertTrue(observed_rules)
+        self.assertTrue(all(rule.allow_bridges is False for rule in observed_rules))
+
     def test_creates_non_overlapping_plan_on_complete_flat_terrain(self):
         terrain = flat_window()
         site = {
