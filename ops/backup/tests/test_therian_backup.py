@@ -863,6 +863,49 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual((target / "world" / "region-large.bin").stat().st_size, len(payload))
         self.assertEqual((target / "world" / "region-large.bin").read_bytes(), payload)
 
+    def test_open_zip_archive_preserves_interrupt_when_stream_close_fails(self):
+        self.make_backup()
+        opened_streams = []
+        opened_descriptors = []
+        original_fdopen = os.fdopen
+
+        class CloseRaisesAfterClosing:
+            def __init__(self, stream):
+                self.stream = stream
+
+            @property
+            def closed(self):
+                return self.stream.closed
+
+            def close(self):
+                self.stream.close()
+                raise OSError("simulated stream close failure")
+
+            def __getattr__(self, name):
+                return getattr(self.stream, name)
+
+        def fdopen_then_wrap(fd, *args, **kwargs):
+            opened_descriptors.append(fd)
+            wrapped = CloseRaisesAfterClosing(original_fdopen(fd, *args, **kwargs))
+            opened_streams.append(wrapped)
+            return wrapped
+
+        with patch("therian_backup.os.fdopen", side_effect=fdopen_then_wrap):
+            with patch(
+                "therian_backup.zipfile.ZipFile",
+                side_effect=KeyboardInterrupt("simulated interruption during ZIP open"),
+            ):
+                with self.assertRaisesRegex(
+                    KeyboardInterrupt, "simulated interruption during ZIP open"
+                ):
+                    verify_archive(self.archive)
+
+        self.assertEqual(len(opened_streams), 1)
+        self.assertTrue(opened_streams[0].closed)
+        self.assertEqual(len(opened_descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(opened_descriptors[0])
+
     def test_open_zip_archive_closes_owned_stream(self):
         self.make_backup()
         with _open_zip_archive(self.archive) as archive:
