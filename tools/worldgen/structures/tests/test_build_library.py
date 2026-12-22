@@ -1,4 +1,4 @@
-import gzip, struct, sys, unittest
+import gzip, json, struct, sys, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[4]
 sys.path.insert(0,str(ROOT/"tools"/"worldgen"/"structures"))
@@ -79,6 +79,15 @@ class SchematicTests(unittest.TestCase):
     stair_blocks=[block for block in blocks.values()
                   if block.startswith("minecraft:oak_stairs[")]
     self.assertGreaterEqual(len(stair_blocks),3,spec[0])
+
+ def test_catalog_matches_all_generated_assets(self):
+  catalog=json.loads((ROOT/"world-generation"/"structures"/"catalog"/"buildings.json").read_text(encoding="utf-8"))
+  entries={entry["id"]:entry for entry in catalog["entries"]}
+  self.assertEqual(set(entries),{spec[0] for spec in lib.SPECS})
+  for spec in lib.SPECS:
+   build=lib.make_build(spec); entry=entries[build.name]
+   self.assertEqual(entry["dimensions"],[build.width,build.height,build.length],build.name)
+   self.assertEqual(entry["footprint"],[build.width,build.length],build.name)
 
  def test_manifest_dimensions_match_build_specs(self):
   for spec in lib.SPECS:
