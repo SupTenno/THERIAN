@@ -179,7 +179,6 @@ def validate_dry_land_shorelines(
         dry = dry_land[dry_slice]
         if not np.any(dry):
             continue
-        bank_y = ground[dry_slice][dry].astype(np.int64)
         for name, mask in water_masks.items():
             pairs = dry & mask[wet_slice]
             if not np.any(pairs):
