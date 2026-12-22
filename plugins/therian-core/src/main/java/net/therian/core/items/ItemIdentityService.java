@@ -15,6 +15,7 @@ import org.bukkit.plugin.Plugin;
 public final class ItemIdentityService {
     private final ItemRegistry registry;
     private final NamespacedKey itemIdKey;
+    private final NamespacedKey weaponFamilyKey;
 
     public ItemIdentityService(Plugin plugin, ItemRegistry registry) {
         if (plugin == null || registry == null) {
@@ -22,6 +23,7 @@ public final class ItemIdentityService {
         }
         this.registry = registry;
         this.itemIdKey = new NamespacedKey(plugin, "item_id");
+        this.weaponFamilyKey = new NamespacedKey(plugin, "weapon_family");
     }
 
     public ItemStack create(String id) {
@@ -48,6 +50,10 @@ public final class ItemIdentityService {
             meta.setEquippable(equippable);
         }
         meta.getPersistentDataContainer().set(itemIdKey, PersistentDataType.STRING, definition.id());
+        if (definition.weaponFamilyId() != null) {
+            meta.getPersistentDataContainer().set(
+                    weaponFamilyKey, PersistentDataType.STRING, definition.weaponFamilyId());
+        }
         if (!item.setItemMeta(meta)) {
             throw new IllegalStateException("Could not apply THERIAN metadata to item " + definition.id());
         }
@@ -66,6 +72,19 @@ public final class ItemIdentityService {
         ItemDefinition definition = registry.get(id);
         if (definition == null || item.getType() != definition.material()) return null;
         return definition;
+    }
+
+    /**
+     * Returns the registered weapon family marker only when it matches the
+     * current catalogue definition for this exact THERIAN item.
+     */
+    public String readWeaponFamilyId(ItemStack item) {
+        ItemDefinition definition = resolve(item);
+        if (definition == null || definition.weaponFamilyId() == null) return null;
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return null;
+        String marker = meta.getPersistentDataContainer().get(weaponFamilyKey, PersistentDataType.STRING);
+        return definition.weaponFamilyId().equals(marker) ? marker : null;
     }
 
     private static void requirePrimaryThread() {
