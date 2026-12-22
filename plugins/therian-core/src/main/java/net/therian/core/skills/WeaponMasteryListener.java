@@ -145,8 +145,10 @@ public final class WeaponMasteryListener implements Listener {
         profiles.addWeaponMastery(id, playerName, batch).whenComplete((updated, error) -> {
             if (error != null) {
                 runOnServer(() -> {
-                    pendingGains.computeIfAbsent(id, ignored -> new HashMap<>())
-                            .forEach((weapon, amount) -> batch.merge(weapon, amount, Math::addExact));
+                    Map<String, Integer> newer = pendingGains.remove(id);
+                    if (newer != null) {
+                        newer.forEach((weapon, amount) -> batch.merge(weapon, amount, Math::addExact));
+                    }
                     pendingGains.put(id, batch);
                     logger.warning("Could not persist weapon mastery batch for " + id + ": " + error.getMessage());
                 });
@@ -154,7 +156,7 @@ public final class WeaponMasteryListener implements Listener {
             }
             runOnServer(() -> {
                 if (Long.valueOf(session).equals(sessions.get(id)) && Bukkit.getPlayer(id) != null) {
-                    mastery.put(id, updated.weaponMastery());
+                    mastery.put(id, mergePending(updated, pendingGains.get(id)));
                 }
             });
         });
