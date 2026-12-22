@@ -40,7 +40,7 @@
 
 ## Проверки CI и ограничения
 
-- Последний запуск с изменениями backup/restore — run `51098364435` для коммита `5a3a7d946094af471c755ebdc6d17bd80f8d0abc`; Ubuntu и Windows завершились failure до начала шагов. Raw Jobs API показывает `runner_id: 0`, пустой `runner_name` и `steps: []`; тесты не стартовали. Причина неназначения runner не установлена.
+- Последний запуск с изменениями backup/restore — run `51099213009` для HEAD `c7b00ccca8428660ed66dc6d8235e34c3db49b5b`; Ubuntu и Windows завершились failure до начала шагов. Raw Jobs API показывает `runner_id: 0`, пустой `runner_name` и `steps: []`; тесты не стартовали. Причина неназначения runner не установлена.
 - Локальный запуск тестов не подтверждён: рабочая среда не смогла получить исходники с GitHub из-за недоступности DNS `github.com`.
 - Реальный restore drill на отдельном Paper 1.21.11 / Java 21 не проводился.
 - Performance baseline на целевом хосте не измерялась.
