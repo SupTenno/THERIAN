@@ -133,6 +133,52 @@ class TherianBackupTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
     @unittest.skipUnless(os.name == "posix", "POSIX directory descriptor cleanup")
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
+    def test_cleanup_staging_preserves_tree_when_nested_child_fd_close_fails(self):
+        import therian_backup
+
+        staging = self.root / "staging-nested-child-close-error"
+        (staging / "nested").mkdir(parents=True)
+        (staging / "nested" / "payload.txt").write_text(
+            "keep staging for inspection", encoding="utf-8"
+        )
+        info = staging.lstat()
+        expected = (info.st_dev, info.st_ino)
+        original_open = os.open
+        original_close = os.close
+        captured = {}
+        child_close_attempted = False
+
+        def capture_nested_open(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if path == "nested" and kwargs.get("dir_fd") is not None:
+                captured["child"] = descriptor
+            return descriptor
+
+        def fail_after_closing_nested_child(descriptor):
+            nonlocal child_close_attempted
+            if (
+                captured
+                and descriptor == captured["child"]
+                and not child_close_attempted
+            ):
+                child_close_attempted = True
+                original_close(descriptor)
+                raise OSError("simulated nested staging child close failure")
+            return original_close(descriptor)
+
+        with patch("therian_backup.os.open", side_effect=capture_nested_open):
+            with patch("therian_backup.os.close", side_effect=fail_after_closing_nested_child):
+                with patch("therian_backup.shutil.rmtree") as rmtree:
+                    removed = _cleanup_staging(staging, expected)
+
+        self.assertFalse(removed)
+        self.assertTrue(child_close_attempted)
+        self.assertTrue((staging / "nested" / "payload.txt").is_file())
+        rmtree.assert_not_called()
+        with self.assertRaises(OSError):
+            os.fstat(captured["child"])
+
     def test_cleanup_staging_closes_parent_after_directory_fd_close_error(self):
         with tempfile.TemporaryDirectory() as temporary:
             staging = Path(temporary) / "staging"
