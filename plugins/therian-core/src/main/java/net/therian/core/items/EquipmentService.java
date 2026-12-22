@@ -5,8 +5,6 @@ import net.therian.core.profile.PlayerProfile;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.EnumMap;
-import java.util.Map;
 
 /**
  * Reads only the six actual equipment positions. Bukkit inventory access must
