@@ -93,3 +93,16 @@
 - для текущего seed получено 6 114 речных ячеек, 23 551 озёрная ячейка и 1 529 кандидатов деревьев.
 
 Это подтверждает только воспроизводимость текущего прототипного конвейера и runtime smoke test. **Визуальная приёмка мира в клиенте Minecraft не выполнялась**, глобальная система семи континентов и полный набор критериев buildability/маршрутов ещё не реализованы.
+
+
+## Buildability diagnostics and geography schema — 2026-12-22
+
+Implemented on the same work branch, but **not yet verified by a successful CI run**:
+
+- the buildability analyzer now records rejection reasons per site type;
+- the search report records sampled centres, shortlist size, candidate cap and whether the search stopped at that cap;
+- the default maximum is 20 candidates per type. It is a ceiling, not a target count; the generator does not fabricate sites;
+- the manifest validator now applies the published Draft 2020-12 JSON Schema in addition to cross-field, path-safety and SHA-256 checks;
+- `world-geography-1.0.0.schema.json` defines the target package structures for continents, regions, water features, site candidates, route candidates and object-placement annotations. Existing pipeline artifacts do not yet form a complete document conforming to this schema.
+
+The latest workflow attempts (#178 and #180) ended before a runner was assigned (`runner_id=0`, no executed steps). This is an infrastructure failure, not evidence that the tests passed or failed. The last complete successful run remains #145 at commit `1448c0c`; it predates these additional changes. Re-run CI before marking the new diagnostics and geography schema Verified.
