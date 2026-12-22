@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
@@ -47,6 +48,29 @@ class TerrainBundleIntegrityTest {
     }
 
     @Test
+    void rejectsOversizedChecksumSidecar() throws Exception {
+        Path bundle = writeValidPair();
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        Files.writeString(checksum, "x".repeat(257), StandardCharsets.UTF_8);
+
+        assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
+    }
+
+    @Test
+    void acceptsChecksumSidecarAtTheExactSizeLimit() throws Exception {
+        String longName = "b".repeat(189);
+        Path bundle = directory.resolve(longName);
+        Files.writeString(bundle, "payload", StandardCharsets.UTF_8);
+        String sidecar = sha256(bundle) + "  " + bundle.getFileName() + "\n";
+        assertEquals(256, sidecar.getBytes(StandardCharsets.UTF_8).length);
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        Files.writeString(checksum, sidecar, StandardCharsets.UTF_8);
+
+        assertArrayEquals(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(bundle)),
+                TerrainBundleIntegrity.readExpectedDigest(bundle));
+    }
+
+    @Test
     void rejectsSymbolicLinkBundleAndChecksumPaths() throws Exception {
         Path bundle = writeValidPair();
         Path bundleLink = directory.resolve("linked.bundle");
@@ -60,6 +84,23 @@ class TerrainBundleIntegrityTest {
         createSymlinkOrAbort(checksum, realChecksum);
         assertTrue(Files.isSymbolicLink(checksum));
         assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
+    }
+
+    @Test
+    void rejectsBundleAndSidecarInsideSymlinkedParentDirectory() throws Exception {
+        Path realParent = Files.createDirectory(directory.resolve("real-parent"));
+        Path realBundle = realParent.resolve("terrain.bundle");
+        Files.writeString(realBundle, "payload", StandardCharsets.UTF_8);
+        Files.writeString(realBundle.resolveSibling("terrain.bundle.sha256"),
+                sha256(realBundle) + "  terrain.bundle\n", StandardCharsets.UTF_8);
+        Path linkedParent = directory.resolve("linked-parent");
+        createSymlinkOrAbort(linkedParent, realParent);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundleIntegrity.readExpectedDigest(linkedParent.resolve("terrain.bundle")));
+        assertThrows(IOException.class,
+                () -> TerrainBundlePathSafety.rejectSymbolicLinks(
+                        linkedParent.resolve("terrain.bundle.sha256")));
     }
 
     private Path writeValidPair() throws Exception {

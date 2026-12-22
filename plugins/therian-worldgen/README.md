@@ -20,7 +20,20 @@ python tools/worldgen/export_terrain_bundle.py
 The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
 sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
 candidate and feature counts. The Paper plugin verifies the sidecar before loading
-the bundle; do not copy the bundle without its matching checksum file.
+the bundle; do not copy the bundle without its matching checksum file. The sidecar
+is limited to 256 bytes and read through one non-symlink file descriptor.
+
+When a world first selects this generator, the plugin stores
+`therian-worldgen.bundle.sha256` in that world's folder. The pin is first written
+and flushed to a temporary file, then published with an exclusive hard-link
+creation. A crash during the temporary write cannot leave a partially written
+final pin, and concurrent initializers cannot silently replace each other's
+digest. The world filesystem must support hard-link creation; if it does not,
+WorldGen fails closed instead of creating an unsafe pin. If the bundle digest
+changes, the plugin refuses to provide the generator for that world. Use a new
+world folder for a different terrain bundle; do not delete or rewrite the pin
+for a world that already contains generated chunks. Include the pin file in
+world backups.
 
 ## Build the plugin
 
