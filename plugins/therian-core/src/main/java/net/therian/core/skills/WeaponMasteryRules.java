@@ -13,4 +13,8 @@ public final class WeaponMasteryRules {
         if (current < 0 || current > 100 || amount < 0) throw new IllegalArgumentException("Invalid mastery");
         return (int) Math.min(100L, (long) current + amount);
     }
+
+    public static boolean isSuccessfulHit(boolean cancelled, double finalDamage) {
+        return !cancelled && Double.isFinite(finalDamage) && finalDamage > 0.0;
+    }
 }
