@@ -325,6 +325,37 @@ class DiagnosticsTests(unittest.TestCase):
 
         self.assertFalse(output.exists())
 
+    def test_report_is_not_visible_until_complete_json_is_written(self):
+        output = self.root / "atomic-report.json"
+        original_dump = json.dump
+        observed_visibility = []
+
+        def inspect_then_dump(report, stream, **kwargs):
+            observed_visibility.append(output.exists())
+            original_dump(report, stream, **kwargs)
+
+        with patch("therian_diagnostics.json.dump", side_effect=inspect_then_dump):
+            write_report({"complete": True}, output)
+
+        self.assertEqual(observed_visibility, [False])
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"complete": True})
+        self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
+
+    def test_report_publication_does_not_replace_destination_created_during_write(self):
+        output = self.root / "report-race.json"
+        original_link = os.link
+
+        def create_destination_then_link(source, destination):
+            Path(destination).write_text('{"external": true}', encoding="utf-8")
+            original_link(source, destination)
+
+        with patch("therian_diagnostics.os.link", side_effect=create_destination_then_link):
+            with self.assertRaisesRegex(DiagnosticsError, "уже существует"):
+                write_report({"internal": True}, output)
+
+        self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"external": True})
+        self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
+
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
         write_report({"safe": True}, output)
@@ -336,20 +367,24 @@ class DiagnosticsTests(unittest.TestCase):
         if sys.platform == "win32":
             self.skipTest("Open-file replacement semantics differ on Windows")
         output = self.root / "report-replaced-during-write.json"
+        displaced = self.root / "displaced-report-temp.json"
 
         def replace_then_fail(_report, _stream, **_kwargs):
-            output.unlink()
-            output.write_text('{"replacement": true}', encoding="utf-8")
+            temporary = next(self.root.glob(f".{output.name}.*.tmp"))
+            temporary.rename(displaced)
+            temporary.write_text('{"replacement": true}', encoding="utf-8")
             raise OSError("simulated write failure")
 
         with patch("therian_diagnostics.json.dump", side_effect=replace_then_fail):
-            with self.assertRaisesRegex(OSError, "simulated write failure"):
+            with self.assertRaisesRegex(DiagnosticsError, "не удалось безопасно удалить"):
                 write_report({"original": True}, output)
 
-        self.assertEqual(
-            output.read_text(encoding="utf-8"),
-            '{"replacement": true}',
-        )
+        temporary = next(self.root.glob(f".{output.name}.*.tmp"))
+        self.assertEqual(temporary.read_text(encoding="utf-8"), '{"replacement": true}')
+        self.assertTrue(displaced.is_file())
+        self.assertFalse(output.exists())
+        temporary.unlink()
+        displaced.unlink()
 
     def test_rejects_reparse_point_in_server_parent_path(self):
         import therian_diagnostics
