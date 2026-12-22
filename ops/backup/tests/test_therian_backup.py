@@ -1172,6 +1172,39 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory permission behavior is required")
+    def test_restore_cleans_staging_after_root_directory_becomes_unreadable(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "restore-restrictive-root"
+        original_apply_metadata = therian_backup._apply_metadata
+        restrictive_mode_applied = False
+
+        def apply_root_mode_then_fail(path, metadata, **kwargs):
+            nonlocal restrictive_mode_applied
+            original_apply_metadata(path, metadata, **kwargs)
+            if path.parent == self.root and path.name.startswith(f".{target.name}.restore-"):
+                os.chmod(path, 0)
+                restrictive_mode_applied = True
+                raise BackupError("simulated failure after staging root mode 000")
+
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=apply_root_mode_then_fail,
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "simulated failure after staging root mode 000"
+            ):
+                restore_backup(self.archive, target)
+
+        self.assertTrue(restrictive_mode_applied)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_cleans_staging_when_interrupted(self):
         import therian_backup
 
