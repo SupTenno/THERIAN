@@ -214,6 +214,10 @@ def main():
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
     args=ap.parse_args()
+    if args.river_threshold < 1:
+        ap.error("--river-threshold must be at least 1")
+    if args.major_threshold < args.river_threshold:
+        ap.error("--major-threshold must be greater than or equal to --river-threshold")
     height=read_heightmap(args.heightmap)
     outline=json.loads(args.outline.read_text(encoding="utf-8"))
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
@@ -222,6 +226,11 @@ def main():
     filled,parent,order=priority_flood(height,land)
     accumulation=drainage_accumulation(parent,order,land)
     stream,river_features=trace_rivers(accumulation,parent,land,args.river_threshold,args.major_threshold)
+    if not np.any(stream):
+        raise ValueError(
+            f"No river centerline cells meet threshold {args.river_threshold}; "
+            "lower --river-threshold or review the terrain accumulation."
+        )
     # Convert centre lines to navigable-looking 1/3/5-block channels. Width is
     # controlled by upstream catchment area, not by arbitrary named polylines.
     stream_distance,nearest_stream=distance_transform_edt(~stream,return_indices=True)
