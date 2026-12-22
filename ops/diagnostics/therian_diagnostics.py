@@ -512,12 +512,16 @@ def _remove_owned_report_temp(path: Path, expected: tuple[int, int]) -> None:
 def _fsync_report_parent_directory(
     directory: Path, expected_identity: tuple[int, int]
 ) -> None:
-    """Persist the report directory entry after verifying the parent directory."""
+    """Persist the published entry and newly created parent directories on POSIX."""
     if os.name != "posix":
         return
-    if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
+    if (
+        not getattr(os, "O_DIRECTORY", 0)
+        or not getattr(os, "O_NOFOLLOW", 0)
+        or os.open not in os.supports_dir_fd
+    ):
         raise DiagnosticsError(
-            "POSIX-система не поддерживает безопасный fsync каталога диагностического отчёта."
+            "POSIX-система не поддерживает безопасный fsync каталога публикации."
         )
     flags = (
         os.O_RDONLY
@@ -525,28 +529,54 @@ def _fsync_report_parent_directory(
         | os.O_NOFOLLOW
         | getattr(os, "O_CLOEXEC", 0)
     )
-    directory_fd = -1
+    current_fd = -1
     try:
-        directory_fd = os.open(directory, flags)
-        info = os.fstat(directory_fd)
+        current_fd = os.open(directory, flags)
+        current_info = os.fstat(current_fd)
         if (
-            _is_link_or_reparse_point(info)
-            or not stat.S_ISDIR(info.st_mode)
-            or (info.st_dev, info.st_ino) != expected_identity
+            _is_link_or_reparse_point(current_info)
+            or not stat.S_ISDIR(current_info.st_mode)
+            or (current_info.st_dev, current_info.st_ino) != expected_identity
         ):
             raise DiagnosticsError(
                 f"Каталог диагностического отчёта был заменён перед fsync: {directory}"
             )
-        os.fsync(directory_fd)
+
+        # Sync the directory containing the new hard link and walk upwards
+        # using only held descriptors. This also persists parent entries for
+        # directories created by mkdir(parents=True). Stop at filesystem root
+        # or a mount boundary; the mounted directory itself has been synced.
+        while True:
+            os.fsync(current_fd)
+            parent_fd = os.open("..", flags, dir_fd=current_fd)
+            parent_info = os.fstat(parent_fd)
+            if (
+                _is_link_or_reparse_point(parent_info)
+                or not stat.S_ISDIR(parent_info.st_mode)
+            ):
+                os.close(parent_fd)
+                raise DiagnosticsError(
+                    f"Не удалось безопасно проверить родительский каталог диагностического отчёта: {directory}"
+                )
+            if (
+                (parent_info.st_dev, parent_info.st_ino)
+                == (current_info.st_dev, current_info.st_ino)
+                or parent_info.st_dev != current_info.st_dev
+            ):
+                os.close(parent_fd)
+                break
+            os.close(current_fd)
+            current_fd = parent_fd
+            current_info = parent_info
     except OSError as exc:
         raise DiagnosticsError(
-            f"Не удалось синхронизировать каталог диагностического отчёта после публикации: "
+            f"Не удалось синхронизировать каталог диагностического отчёта и его родительские каталоги: "
             f"{directory}: {exc}"
         ) from exc
     finally:
-        if directory_fd >= 0:
+        if current_fd >= 0:
             try:
-                os.close(directory_fd)
+                os.close(current_fd)
             except OSError:
                 pass
 
