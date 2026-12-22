@@ -68,6 +68,37 @@ class TherianBackupTests(unittest.TestCase):
             _cleanup_staging(staging)
         self.assertFalse(staging.exists())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_cleanup_staging_unlinks_symlink_without_changing_target(self):
+        external = self.root / "external-staging-target"
+        external.mkdir()
+        payload = external / "keep.txt"
+        payload.write_text("keep", encoding="utf-8")
+        os.chmod(external, 0o500)
+        original_mode = stat.S_IMODE(external.stat().st_mode)
+        staging_link = self.root / "staging-link"
+        try:
+            staging_link.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Directory symlink creation is not permitted in this environment")
+
+        self.assertTrue(_cleanup_staging(staging_link))
+
+        self.assertFalse(os.path.lexists(staging_link))
+        self.assertEqual(stat.S_IMODE(external.stat().st_mode), original_mode)
+        self.assertEqual(payload.read_text(encoding="utf-8"), "keep")
+        os.chmod(external, 0o700)
+
+    def test_cleanup_staging_unlinks_dangling_symlink(self):
+        staging_link = self.root / "dangling-staging-link"
+        try:
+            staging_link.symlink_to(self.root / "missing-staging-target")
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+
+        self.assertTrue(_cleanup_staging(staging_link))
+        self.assertFalse(os.path.lexists(staging_link))
+
     def test_requires_explicit_stopped_confirmation(self):
         with self.assertRaises(BackupError):
             create_backup(self.source, self.archive, [], server_stopped=False)
