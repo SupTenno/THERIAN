@@ -475,6 +475,52 @@ class ProfileServiceTest {
     }
 
     @Test
+    void forcedShutdownCompletesFuturesForQueuedOperations() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        CountDownLatch loadStarted = new CountDownLatch(1);
+        CountDownLatch allowLoadToFinish = new CountDownLatch(1);
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                loadStarted.countDown();
+                boolean interrupted = false;
+                while (true) {
+                    try {
+                        allowLoadToFinish.await();
+                        break;
+                    } catch (InterruptedException exception) {
+                        interrupted = true;
+                    }
+                }
+                if (interrupted) Thread.currentThread().interrupt();
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                // No-op: this test isolates executor queue shutdown behavior.
+            }
+        };
+        ProfileService service = new ProfileService(repository, Duration.ofMillis(100));
+        CompletableFuture<PlayerProfile> loading = service.load(playerId, "Adventurer");
+        assertTrue(loadStarted.await(2, TimeUnit.SECONDS));
+        CompletableFuture<PlayerProfile> queued =
+                service.addExperience(playerId, "Adventurer", 10);
+
+        try {
+            assertThrows(IllegalStateException.class, service::close);
+            assertTrue(queued.isCompletedExceptionally(),
+                    "A task removed from the executor queue must not leave its future pending");
+        } finally {
+            allowLoadToFinish.countDown();
+        }
+
+        assertEquals(playerId, loading.get(2, TimeUnit.SECONDS).playerId());
+        assertEquals(ProfileState.READY, service.state(playerId));
+        assertThrows(CompletionException.class, queued::join);
+    }
+
+    @Test
     void concurrentExperienceAwardsAreSerializedWithoutLostUpdates() {
         UUID playerId = UUID.randomUUID();
         ProfileService service = new ProfileService(new ProfileStorage(directory));
