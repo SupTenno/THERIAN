@@ -126,8 +126,8 @@ final class SettlementPlacementService {
             throw new IllegalArgumentException("поддерживается только schema_version 1");
         }
         String siteId = requiredString(root, "site_id");
-        if (siteId.isBlank()) {
-            throw new IllegalArgumentException("site_id не должен быть пустым");
+        if (!SAFE_ID.matcher(siteId).matches()) {
+            throw new IllegalArgumentException("site_id должен содержать 3..80 символов a-z, 0-9 или _");
         }
         JsonObject qa = root.has("qa") && root.get("qa").isJsonObject()
                 ? root.getAsJsonObject("qa") : null;
@@ -158,6 +158,9 @@ final class SettlementPlacementService {
                 throw new IllegalArgumentException("недопустимый building_id: " + id);
             }
             String placementId = optionalString(item, "id", id + "_" + index);
+            if (!SAFE_ID.matcher(placementId).matches()) {
+                throw new IllegalArgumentException("недопустимый ID размещения: " + placementId);
+            }
             if (!placementIds.add(placementId)) {
                 throw new IllegalArgumentException("повторяется ID размещения: " + placementId);
             }
@@ -242,7 +245,13 @@ final class SettlementPlacementService {
 
     private static String optionalString(JsonObject object, String key, String fallback) {
         JsonElement value = object.get(key);
-        return value == null ? fallback : value.getAsString();
+        if (value == null) {
+            return fallback;
+        }
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            throw new IllegalArgumentException("поле " + key + " должно быть строкой");
+        }
+        return value.getAsString();
     }
 
     private static int requiredInt(JsonObject object, String key) {
