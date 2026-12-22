@@ -43,6 +43,47 @@ class ProfileServiceSkillOperationsTest {
         }
     }
 
+
+    @Test
+    void attributePointOperationsAreSerializedAndPersisted() {
+        UUID id = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        ProfileService service = new ProfileService(storage);
+        try {
+            service.load(id, "Adventurer").join();
+            PlayerProfile granted = service.grantAttributePoints(id, "Adventurer", 2).join();
+            assertEquals(2, granted.unspentAttributePoints());
+            PlayerProfile allocated = service.allocateAttributePoint(
+                    id, "Adventurer", CharacterAttribute.INTELLIGENCE).join();
+            assertEquals(1, allocated.unspentAttributePoints());
+            assertEquals(6, allocated.intelligence());
+        } finally {
+            service.close();
+        }
+
+        ProfileService restored = new ProfileService(storage);
+        try {
+            PlayerProfile loaded = restored.load(id, "Adventurer").join();
+            assertEquals(1, loaded.unspentAttributePoints());
+            assertEquals(6, loaded.intelligence());
+        } finally {
+            restored.close();
+        }
+    }
+
+    @Test
+    void cannotAllocateMoreAttributePointsThanOwned() {
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            UUID id = UUID.randomUUID();
+            service.load(id, "Adventurer").join();
+            assertThrows(java.util.concurrent.CompletionException.class,
+                    () -> service.allocateAttributePoint(id, "Adventurer", CharacterAttribute.STRENGTH).join());
+        } finally {
+            service.close();
+        }
+    }
+
     @Test
     void rejectsInvalidSkillAndMasteryUpdates() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
