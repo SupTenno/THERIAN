@@ -408,6 +408,82 @@ class ProfileServiceTest {
         }
     }
 
+
+    @Test
+    void concurrentCloseCallsWaitForTheSameFinalSave() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        CountDownLatch finalSaveStarted = new CountDownLatch(1);
+        CountDownLatch allowFinalSave = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (saves.incrementAndGet() == 2) {
+                    finalSaveStarted.countDown();
+                    try {
+                        if (!allowFinalSave.await(3, TimeUnit.SECONDS)) {
+                            throw new IOException("Timed out waiting for final save release");
+                        }
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted", exception);
+                    }
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository, Duration.ofSeconds(3));
+        service.load(playerId, "Adventurer").join();
+
+        java.util.concurrent.atomic.AtomicReference<Throwable> firstError =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> secondError =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        CountDownLatch firstFinished = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        CountDownLatch secondFinished = new CountDownLatch(1);
+
+        Thread first = new Thread(() -> {
+            try {
+                service.close();
+            } catch (Throwable throwable) {
+                firstError.set(throwable);
+            } finally {
+                firstFinished.countDown();
+            }
+        });
+        Thread second = new Thread(() -> {
+            secondStarted.countDown();
+            try {
+                service.close();
+            } catch (Throwable throwable) {
+                secondError.set(throwable);
+            } finally {
+                secondFinished.countDown();
+            }
+        });
+
+        first.start();
+        assertTrue(finalSaveStarted.await(2, TimeUnit.SECONDS));
+        second.start();
+        assertTrue(secondStarted.await(1, TimeUnit.SECONDS));
+        assertFalse(secondFinished.await(100, TimeUnit.MILLISECONDS),
+                "A concurrent close must not return before the final save finishes");
+
+        allowFinalSave.countDown();
+        assertTrue(firstFinished.await(2, TimeUnit.SECONDS));
+        assertTrue(secondFinished.await(2, TimeUnit.SECONDS));
+        assertNull(firstError.get());
+        assertNull(secondError.get());
+        assertEquals(2, saves.get());
+        first.join();
+        second.join();
+    }
+
     @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
