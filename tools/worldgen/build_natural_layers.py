@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
-from tools.worldgen.raster_contract import metadata_json, validate_raster_array
+from tools.worldgen.raster_contract import canonical_metadata, metadata_json, validate_raster_array
 
 SIZE = 1200
 REGIONS = (
@@ -360,7 +360,8 @@ def main():
     geo={"type":"FeatureCollection","name":"THERIAN derived drainage v0.1",
          "metadata":{"source_heightmap":str(args.heightmap),"river_threshold_cells":args.river_threshold,
                      "major_threshold_cells":args.major_threshold,"method":"priority_flood_D8",
-                     "status":"derived_prototype_requires_visual_review"},
+                     "status":"derived_prototype_requires_visual_review",
+                     "raster_grid":canonical_metadata()},
          "features":river_features}
     (args.output/"derived-rivers.geojson").write_text(json.dumps(geo,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     outlet_mask=land & (parent<0)
@@ -391,7 +392,7 @@ def main():
             pz,px=divmod(pidx,SIZE)
             if filled[pz,px] > filled[z,x] + 1e-5:
                 uphill_violations+=1
-    report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
+    report={"raster_grid":canonical_metadata(),"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "river_segments":len(river_features),
