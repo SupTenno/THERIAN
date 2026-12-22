@@ -32,7 +32,14 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(result["qa"]["all_placements_non_overlapping"])
         self.assertTrue(result["qa"]["roads_avoid_building_footprints"])
         self.assertTrue(result["qa"]["all_roads_inside_site_radius"])
+        self.assertEqual(result["schema_id"], "therian:settlement-plan")
+        self.assertEqual(result["schema_version"], 2)
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
+        for placement in result["placements"]:
+            self.assertEqual(len(placement["road_connection"]), len(placement["road_elevations"]))
+            for coordinate, elevation in zip(placement["road_connection"], placement["road_elevations"]):
+                self.assertEqual(elevation[:2], coordinate)
+                self.assertEqual(elevation[2], terrain[tuple(coordinate)].height)
 
     def test_rejects_partial_footprint_when_one_cell_is_missing(self):
         terrain = flat_window()
