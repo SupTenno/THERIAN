@@ -530,14 +530,19 @@ class TherianBackupTests(unittest.TestCase):
         outside_file.write_bytes(b"outside source data")
         moved_world = self.root / "original-source-world"
         original_open = os.open
+        world_open_count = 0
         replaced = False
 
         def replace_world_before_open(path, flags, *args, **kwargs):
-            nonlocal replaced
-            if path == "world" and kwargs.get("dir_fd") is not None and not replaced:
-                replaced = True
-                world.rename(moved_world)
-                world.symlink_to(external, target_is_directory=True)
+            nonlocal world_open_count, replaced
+            if path == "world" and kwargs.get("dir_fd") is not None:
+                world_open_count += 1
+                # First open reads directory metadata; replace on the second,
+                # when the file-reading path descends into world/ again.
+                if world_open_count == 2 and not replaced:
+                    replaced = True
+                    world.rename(moved_world)
+                    world.symlink_to(external, target_is_directory=True)
             return original_open(path, flags, *args, **kwargs)
 
         with patch("therian_backup.os.open", side_effect=replace_world_before_open):
@@ -545,8 +550,45 @@ class TherianBackupTests(unittest.TestCase):
                 self.make_backup()
 
         self.assertTrue(replaced)
+        self.assertEqual(world_open_count, 2)
         self.assertFalse(self.archive.exists())
         self.assertEqual(outside_file.read_bytes(), b"outside source data")
+        self.assertTrue((moved_world / "level.dat").is_file())
+        self.assertFalse(any(
+            path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp"
+            for path in self.archive.parent.iterdir()
+        ))
+        world.unlink()
+        shutil.rmtree(moved_world)
+        shutil.rmtree(external)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory-relative source I/O is required")
+    def test_backup_does_not_read_directory_metadata_through_nested_symlink_swapped_after_walk(self):
+        world = self.source / "world"
+        external = self.root / "external-metadata-world"
+        external.mkdir()
+        (external / "outside.dat").write_bytes(b"outside metadata target")
+        moved_world = self.root / "original-metadata-world"
+        original_open = os.open
+        replaced = False
+
+        def replace_world_before_metadata_open(path, flags, *args, **kwargs):
+            nonlocal replaced
+            if path == "world" and kwargs.get("dir_fd") is not None and not replaced:
+                replaced = True
+                world.rename(moved_world)
+                world.symlink_to(external, target_is_directory=True)
+            return original_open(path, flags, *args, **kwargs)
+
+        with patch("therian_backup.os.open", side_effect=replace_world_before_metadata_open):
+            with self.assertRaisesRegex(
+                BackupError, "Не удалось безопасно открыть исходный каталог world"
+            ):
+                self.make_backup()
+
+        self.assertTrue(replaced)
+        self.assertFalse(self.archive.exists())
+        self.assertEqual((external / "outside.dat").read_bytes(), b"outside metadata target")
         self.assertTrue((moved_world / "level.dat").is_file())
         self.assertFalse(any(
             path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp"
