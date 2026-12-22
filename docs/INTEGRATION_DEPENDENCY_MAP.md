@@ -8,7 +8,7 @@
 ## Снимок состояния
 
 - 107 веток; все возвращённые refs имеют `protected: false`.
-- 80 открытых Pull Request; все 80 находятся в Draft.
+- 81 открытый Pull Request; все 81 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -99,6 +99,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Общая проверка symlink для storage paths |
 | #89 | `fix/shared-path-symlink-policy` → `fix/skill-bukkit-thread-guards` | Запрет асинхронного доступа к Bukkit из skill handlers |
 | #91 | `fix/skill-bukkit-thread-guards` → `fix/profile-menu-click-safety` | Защита действий в меню профиля от некорректных inventory clicks |
+| #92 | `fix/profile-menu-click-safety` → `fix/mentor-menu-click-filter` | Запрет случайных покупок навыков от нестандартных кликов
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
@@ -131,7 +132,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/close-backup-zip-stream-current`
 - `fix/deployment-portable-paths`
 - `fix/deployment-runbook-links`
-- `fix/mentor-menu-click-filter`
 - `fix/settlement-plan-bounded-read`
 - `fix/settlement-plaza-route-fallback`
 - `fix/settlement-progress-validation`
@@ -156,7 +156,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 
 ## Очередь интеграции
 
-1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 107 веток и 80 открытых Draft PR.
+1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 107 веток и 81 открытый Draft PR.
 2. Интегрировать корневую сборку и quality gates в `integration/repository-stabilization`.
 3. Принимать Core/WorldGen только через отдельные PR с привязкой к конкретному head SHA.
 4. Для каждого PR выполнять compare, review diff, тесты и проверку файлов-владельцев.
