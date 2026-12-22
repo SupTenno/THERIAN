@@ -8,8 +8,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
+import stat
 import unicodedata
 from datetime import date, datetime, timezone
 from pathlib import Path, PurePosixPath
@@ -143,6 +145,56 @@ def _validate_artifact_path_collisions(artifacts: list[dict[str, str]]) -> None:
                 raise ManifestError(f"duplicate artifact path: {name}")
 
 
+def _stat_identity(info: os.stat_result) -> tuple[int, int, int, int, int, int]:
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_mode,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def _sha256_stable_file(path: Path, display_name: str) -> str:
+    """Hash one regular file and reject replacement or mutation during the read."""
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        before = path.stat(follow_symlinks=False)
+        if not stat.S_ISREG(before.st_mode):
+            raise ManifestError(f"artifact is not a regular file: {display_name}")
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise ManifestError(f"cannot safely open artifact {display_name}: {exc}") from exc
+
+    stream = None
+    try:
+        opened = os.fstat(descriptor)
+        if not stat.S_ISREG(opened.st_mode) or _stat_identity(before) != _stat_identity(opened):
+            raise ManifestError(f"artifact changed before hashing: {display_name}")
+        stream = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        after = os.fstat(stream.fileno())
+        stream.close()
+        current = path.stat(follow_symlinks=False)
+        if (
+            _stat_identity(opened) != _stat_identity(after)
+            or _stat_identity(after) != _stat_identity(current)
+        ):
+            raise ManifestError(f"artifact changed while hashing: {display_name}")
+        return digest.hexdigest()
+    except OSError as exc:
+        raise ManifestError(f"cannot read artifact {display_name}: {exc}") from exc
+    finally:
+        if stream is not None and not stream.closed:
+            stream.close()
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]:
     """Validate schema-level invariants and, when given, artifact file hashes."""
     manifest = _object(data, "manifest", TOP_LEVEL_KEYS)
@@ -250,11 +302,7 @@ def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]
             raise ManifestError(f"artifact is missing or escapes artifact root: {item['name']}") from exc
         if not resolved.is_file():
             raise ManifestError(f"artifact is not a regular file: {item['name']}")
-        digest = hashlib.sha256()
-        with resolved.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                digest.update(chunk)
-        actual = digest.hexdigest()
+        actual = _sha256_stable_file(resolved, item["name"])
         if actual != item["sha256"]:
             raise ManifestError(f"SHA-256 mismatch for {item['name']}")
         verified.append(item["name"])
