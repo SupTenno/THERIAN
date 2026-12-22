@@ -100,6 +100,31 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertTrue(any("duplicate edge id" in e for e in result["errors"]))
         self.assertEqual(0, result["active_trade_edge_count"])
 
+
+    def test_ordered_segments_must_share_junction(self):
+        data = network(["A", "B"], ["S-1", "S-2"], [
+            edge("E-AB", "A", "B", ["S-1", "S-2"])])
+        data["route_segments"][0].update({"from_junction_id":"J-A","to_junction_id":"J-B"})
+        data["route_segments"][1].update({"from_junction_id":"J-B","to_junction_id":"J-C"})
+        result = analyze(data, "A", "B")
+        self.assertTrue(result["target_reachable"])
+        self.assertFalse(any("discontinuous route segment chain" in e for e in result["errors"]))
+
+    def test_discontinuous_segment_chain_is_rejected(self):
+        data = network(["A", "B"], ["S-1", "S-2"], [
+            edge("E-AB", "A", "B", ["S-1", "S-2"])])
+        data["route_segments"][0].update({"from_junction_id":"J-A","to_junction_id":"J-B"})
+        data["route_segments"][1].update({"from_junction_id":"J-X","to_junction_id":"J-C"})
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("discontinuous route segment chain" in e for e in result["errors"]))
+
+    def test_partial_segment_junction_metadata_is_rejected(self):
+        data = network(["A", "B"], ["S-1"], [edge("E-AB", "A", "B", ["S-1"])])
+        data["route_segments"][0]["from_junction_id"] = "J-A"
+        result = analyze(data, "A", "B")
+        self.assertTrue(any("both junction refs must be supplied together" in e for e in result["errors"]))
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
