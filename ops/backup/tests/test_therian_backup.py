@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 import tempfile
@@ -181,7 +182,7 @@ class TherianBackupTests(unittest.TestCase):
                 {
                     "path": name,
                     "size": len(data),
-                    "sha256": __import__("hashlib").sha256(data).hexdigest(),
+                    "sha256": hashlib.sha256(data).hexdigest(),
                 }
                 for name, data in entries.items()
             ],
