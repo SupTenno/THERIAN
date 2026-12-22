@@ -37,7 +37,7 @@ Python-код загружает каталог через `tools/worldgen/struc
 3. Оценивает каждую клетку footprint, уклон, воду, flood risk и биом.
 4. Строит маршруты A* к общественной площади.
 5. Проверяет пересечения зданий и дорог.
-6. Выдаёт детерминированный JSON план с `schema_id: therian:settlement-plan`, `schema_version: 2`.
+6. Выдаёт детерминированный JSON план с `schema_id: therian:settlement-plan`, `schema_version: 2` и SHA-256 источника terrain bundle.
 
 Запуск:
 
