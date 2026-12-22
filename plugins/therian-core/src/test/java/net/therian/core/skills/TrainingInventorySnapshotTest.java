@@ -47,6 +47,10 @@ class TrainingInventorySnapshotTest {
                 () -> TrainingInventorySnapshot.of(List.of(3, 1), new byte[]{1}));
         assertThrows(IllegalArgumentException.class,
                 () -> TrainingInventorySnapshot.of(List.of(-1), new byte[]{1}));
+        var nullSlot = new java.util.ArrayList<Integer>();
+        nullSlot.add(null);
+        assertThrows(IllegalArgumentException.class,
+                () -> TrainingInventorySnapshot.of(nullSlot, new byte[]{1}));
         assertThrows(IllegalArgumentException.class,
                 () -> TrainingInventorySnapshot.of(List.of(1), new byte[0]));
     }
