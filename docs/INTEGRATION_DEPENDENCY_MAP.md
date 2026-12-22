@@ -119,7 +119,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/close-backup-zip-stream-current`
 - `fix/deployment-portable-paths`
 - `fix/deployment-runbook-links`
-- `fix/settlement-plaza-route-fallback`
+- `fix/schematic-decompression-limits`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
 - `fix/skill-cooldown-after-accepted-damage`
