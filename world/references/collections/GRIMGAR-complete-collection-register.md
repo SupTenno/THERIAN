@@ -89,6 +89,6 @@
 
 ## 5. Связанные документы
 
-- [Общее исследовательское досье Grimgar](../GRIMGAR-study.md)
+- [Общее исследовательское досье Grimgar](../GRIMGAR-study.md)\n- [Анализ Grimgar Level 1](../grimgar/volume-01-analysis.md)\n- [Реестр доказательств Grimgar Level 1](../grimgar/volume-01-evidence-ledger.md)
 - [Шаблон анализа тома](../../../world-generation/research/VOLUME-ANALYSIS-TEMPLATE.md)
 - [Шаблон проектного правила THERIAN](../../../world-generation/research/RULE-RECORD-TEMPLATE.md)
