@@ -396,6 +396,23 @@ def _cleanup_staging(path: Path) -> bool:
     return not os.path.lexists(path)
 
 
+def _verify_temporary_archive_identity(
+    path: Path, expected_identity: tuple[int, int]
+) -> None:
+    try:
+        info = path.lstat()
+    except OSError as exc:
+        raise BackupError(f"Временный архив исчез или стал недоступен: {path}: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected_identity
+    ):
+        raise BackupError(
+            f"Временный архив был заменён во время резервного копирования: {path}"
+        )
+
+
 def _unlink_owned_temporary_archive(
     path: Path, expected_identity: tuple[int, int]
 ) -> None:
@@ -557,8 +574,11 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 MANIFEST_NAME,
                 json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             )
-        # Verify the completed temporary archive before making it visible.
+        # Verify the same temporary file that mkstemp created. A path swap
+        # during verification must never be accepted for publication.
+        _verify_temporary_archive_identity(temp_path, temp_identity)
         verify_archive(temp_path)
+        _verify_temporary_archive_identity(temp_path, temp_identity)
         verify_source_directories()
         try:
             current_source_info = source.lstat()
@@ -570,7 +590,9 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             or (current_source_info.st_dev, current_source_info.st_ino) != source_identity
         ):
             raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
+        _verify_temporary_archive_identity(temp_path, temp_identity)
         os.chmod(temp_path, stat.S_IRUSR | stat.S_IWUSR)
+        _verify_temporary_archive_identity(temp_path, temp_identity)
         # Hard-link publication is exclusive and will not overwrite a concurrent output.
         try:
             os.link(temp_path, output)
