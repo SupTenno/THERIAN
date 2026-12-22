@@ -22,7 +22,7 @@ The following transaction components now exist (the state, record, journal and s
 
 - `TrainingTransactionState`: validates the only allowed forward transitions. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal.
 - `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, validated encoded before/after inventory snapshots covering the same slots, and last transition reason.
-- `TrainingTransactionJournal`: per-transaction versioned Properties files. It writes to a temporary file, forces file contents, and requires an atomic move for create/update. If the filesystem does not support atomic move, the operation fails instead of silently falling back to a non-atomic replacement.
+- `TrainingTransactionJournal`: per-player directories containing per-transaction versioned Properties files. Recovery scans only the joining player's directory rather than every transaction in the server. It writes to a temporary file, forces file contents, and requires an atomic move for create/update. If the filesystem does not support atomic move, the operation fails instead of silently falling back to a non-atomic replacement.
 - `TrainingTransactionService`: serializes journal operations on a dedicated worker, exposes futures instead of blocking calls, rejects new work during shutdown, drains accepted work, and completes queued futures exceptionally if shutdown times out. `TherianPlugin` owns its initialization and shutdown.
 - `TrainingInventorySnapshot`: immutable, versioned codec for affected storage-slot indexes and serialized item bytes. It validates ordering, duplicate slots, payload size, truncation and trailing data.
 - `PaperInventorySnapshotAdapter`: captures, compares and deserializes selected storage slots using Paper `ItemStack.serializeItemsAsBytes` and `ItemStack.deserializeItemsFromBytes`. It clones selected stacks before serialization. All adapter methods must run on the server thread.
@@ -31,7 +31,7 @@ The journal enforces:
 - new records start only in `PREPARED`;
 - updates perform exactly one legal state transition;
 - transaction identity, resource details and inventory snapshots cannot be changed after creation; records reject malformed snapshots, mismatched slot lists and no-op reservations where before/after contents are identical;
-- recovery scans include `RECOVERY_REQUIRED` and return records in deterministic creation order;
+- recovery scans are scoped to one player's directory, include `RECOVERY_REQUIRED`, and return records in deterministic creation order;
 - malformed schemas, mismatched file/record IDs, symlinked directories/files and non-regular journal paths fail closed; journal reads use NOFOLLOW_LINKS, and temporary records are opened without following links before the required atomic move;
 - terminal records are retained as evidence; there is no delete operation.
 
@@ -133,7 +133,7 @@ Implemented:
 - `PREPARED` before resource mutation, `RESERVED` before profile learning, profile verification after ambiguous save errors, and `PROFILE_COMMITTED -> SETTLED` on success;
 - `REFUND_PENDING` exact-slot restoration with before/after comparison and `ABORTED` only after restore verification;
 - join-time recovery gate that blocks new training while unresolved records remain;
-- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched/no-op snapshots, service lifecycle and snapshot codec validation.
+- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, per-player recovery isolation/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched/no-op snapshots, service lifecycle and snapshot codec validation.
 
 Locally verified with Java 21:
 - a Java 21 local harness for the state/record/journal contracts, covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
