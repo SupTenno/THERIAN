@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create non-structural kingdom, settlement, route and exploration annotations."""
 from __future__ import annotations
-import argparse, json, heapq
+import argparse, io, json, heapq
 from pathlib import Path
 import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -9,7 +9,7 @@ from scipy.special import expit
 
 from region_contract import REGION_IDS, region_features_by_id
 from atomic_output import atomic_write_text
-from provenance import file_sha256
+from provenance import sha256_bytes
 
 SIZE=1200
 
@@ -48,7 +48,7 @@ def validate_spatial_inputs(heightmap: np.ndarray, layers: dict, size: int = SIZ
     }
 
 
-def validate_spatial_provenance(layers: dict, heightmap_path: Path, atlas_path: Path) -> None:
+def validate_spatial_provenance(layers: dict, heightmap_sha256: str, atlas_sha256: str) -> None:
     """Reject natural layers produced from different heightmap or atlas inputs."""
     required = ("source_heightmap_sha256", "source_atlas_sha256")
     missing = [key for key in required if key not in layers]
@@ -57,8 +57,8 @@ def validate_spatial_provenance(layers: dict, heightmap_path: Path, atlas_path: 
             f"Natural layers lack source provenance {missing}; regenerate natural layers"
         )
     expected = {
-        "source_heightmap_sha256": file_sha256(heightmap_path),
-        "source_atlas_sha256": file_sha256(atlas_path),
+        "source_heightmap_sha256": heightmap_sha256,
+        "source_atlas_sha256": atlas_sha256,
     }
     for key, actual in expected.items():
         value = layers[key]
@@ -138,17 +138,19 @@ def main():
     ap.add_argument("--output",type=Path,default=Path("build/natural-layers/spatial-annotations.geojson"))
     args=ap.parse_args()
     from PIL import Image
-    encoded=np.asarray(Image.open(args.heightmap))
+    heightmap_bytes=args.heightmap.read_bytes()
+    atlas_bytes=args.atlas.read_bytes()
+    encoded=np.asarray(Image.open(io.BytesIO(heightmap_bytes)))
     with np.load(args.layers, allow_pickle=False) as archive:
         data = {key: archive[key] for key in archive.files}
-    validate_spatial_provenance(data, args.heightmap, args.atlas)
+    validate_spatial_provenance(data, sha256_bytes(heightmap_bytes), sha256_bytes(atlas_bytes))
     validated = validate_spatial_inputs(encoded, data)
     height = validated["height"]
     land = validated["land"]
     river = validated["river_mask"]
     lake = validated["lake_mask"]
     region_id = validated["region_id"]
-    atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
+    atlas=json.loads(atlas_bytes)
     region_features_by_id(atlas)
     freshwater=river|lake
     water_dist=distance_transform_edt(~freshwater)
