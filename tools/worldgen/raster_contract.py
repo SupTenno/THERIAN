@@ -62,3 +62,19 @@ def local_xz_to_cell(x: Any, z: Any) -> tuple[int, int]:
     if not (MIN_INDEX <= column <= MAX_INDEX_X and MIN_INDEX <= row <= MAX_INDEX_Z):
         raise ValueError("coordinate maps outside the 1200x1200 raster")
     return column, row
+
+
+def metadata_json() -> str:
+    """Serialize canonical raster metadata for storage inside NPZ archives."""
+    import json
+    return json.dumps(canonical_metadata(), sort_keys=True, separators=(",", ":"))
+
+
+def validate_raster_array(array: Any, name: str = "raster") -> list[str]:
+    """Validate one raster payload against the shared [z, x] grid shape."""
+    shape = getattr(array, "shape", None)
+    if shape is None:
+        return [f"{name} has no array shape"]
+    if tuple(shape) != (GRID_HEIGHT, GRID_WIDTH):
+        return [f"{name} shape must be (1200, 1200) in [z, x] order"]
+    return []
