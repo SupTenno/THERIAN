@@ -99,7 +99,8 @@ def validate(root: Path) -> list[str]:
         errors.append("Pinned Gradle Wrapper JAR and properties are required")
     else:
         properties_text = wrapper_properties.read_text(encoding="utf-8")
-        if "distributionUrl=https\\\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip" not in properties_text:
+        expected_url = "distributionUrl=https" + chr(92) + "://services.gradle.org/distributions/gradle-8.14.3-bin.zip"
+        if expected_url not in properties_text:
             errors.append("Gradle Wrapper distribution must be pinned to 8.14.3")
         if "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531" not in properties_text:
             errors.append("Gradle Wrapper distribution SHA-256 is missing or incorrect")
