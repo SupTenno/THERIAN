@@ -839,7 +839,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    files, directories, directory_identities = _iter_source_tree(source, exclude)
+    files, directories, directory_identities, file_identities = _iter_source_tree(source, exclude)
 
     def verify_source_directories(relative: str | None = None) -> None:
         if relative is None:
@@ -912,7 +912,13 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                     manifest["directories"].append({"path": relative, **metadata})
                 for file_path, relative in files:
                     verify_source_directories(relative)
-                    source_stream, opened_info = _open_source_file(file_path)
+                    source_stream, opened_info = _open_source_file_from_root(
+                        source,
+                        source_identity,
+                        relative,
+                        directory_identities,
+                        file_identities[relative],
+                    )
                     with source_stream:
                         metadata = _source_metadata(opened_info)
                         entry = zipfile.ZipInfo(relative)
