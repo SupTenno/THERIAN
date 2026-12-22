@@ -38,6 +38,7 @@
 Официальные карточки:
 - Том 1: https://sevenseasentertainment.com/books/mushoku-tensei-jobless-reincarnation-light-novel-vol-1/
 - Том 2: https://sevenseasentertainment.com/books/mushoku-tensei-jobless-reincarnation-light-novel-vol-2/
+- Том 3: https://sevenseasentertainment.com/books/mushoku-tensei-jobless-reincarnation-light-novel-vol-3/
 - Каталог серии: https://sevenseasentertainment.com/series/mushoku-tensei-jobless-reincarnation-light-novel/
 
 **АНАЛИЗ ПО АННОТАЦИИ:** том 2 явно выносит в фокус обучение дочери знатной семьи в крупнейшем городе региона. При чтении следует отдельно проверить, как наставник организует занятия, как оценивается прогресс, что влияет на дисциплину ученика и как статус семьи меняет доступ к обучению и услугам. Не переносить эти выводы на всю систему образования мира без дополнительных томов.
