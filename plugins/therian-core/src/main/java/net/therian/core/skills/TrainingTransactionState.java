@@ -30,7 +30,7 @@ public enum TrainingTransactionState {
                     || next == RECOVERY_REQUIRED;
             case REFUND_PENDING -> next == ABORTED
                     || next == RECOVERY_REQUIRED;
-            case PROFILE_COMMITTED -> next == SETTLED;
+            case PROFILE_COMMITTED -> next == SETTLED || next == RECOVERY_REQUIRED;
             case SETTLED, RECOVERY_REQUIRED, ABORTED -> false;
         };
     }
