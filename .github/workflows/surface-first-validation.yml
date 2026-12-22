@@ -15,14 +15,15 @@ on:
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
   pull_request:
-    branches:
-      - world/surface-first-rebuild
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
+      - "world-generation/structures/**"
       - ".github/workflows/surface-first-validation.yml"
+
+  workflow_dispatch:
 
 permissions:
   contents: read
