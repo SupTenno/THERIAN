@@ -17,6 +17,8 @@
 9. Проверить результат на синтетических данных, затем на отдельном Paper 1.21.11 мире.
 10. Обновить статус источника и реализации.
 
+- [ТЗ разработчику №1 — World Generation Core](DEVELOPER-1-WORLDGEN-TZ.md).
+- [ТЗ разработчику №2 — Settlements & Structures](DEVELOPER-2-SETTLEMENTS-TZ.md).
 ## Основные документы
 
 - [Исследовательская база четырёх ранобэ](../../world/references/README.md)
