@@ -104,6 +104,13 @@ class TradeConnectivityTests(unittest.TestCase):
         result = analyze(network(["SET-A"], [edge("TRADE-1", "SET-A", "SET-A")]))
         self.assertTrue(any("self-loop" in item for item in result["errors"]))
 
+    def test_non_string_edge_status_is_rejected_without_crash(self):
+        bad_edge = edge("TRADE-1", "SET-A", "SET-B")
+        bad_edge["status"] = ["active"]
+        result = analyze(network(["SET-A", "SET-B"], [bad_edge]))
+        self.assertTrue(any("unknown edge status" in item for item in result["errors"]))
+        self.assertEqual(0, result["active_edge_count"])
+
     def test_unknown_edge_status_is_rejected(self):
         result = analyze(network(["SET-A", "SET-B"],
                                  [edge("TRADE-1", "SET-A", "SET-B", status="enabled")]))
