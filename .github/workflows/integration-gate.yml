@@ -106,7 +106,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile operations tools
-        run: python -m py_compile ops/backup/therian_backup.py ops/backup/therian_live_backup.py ops/backup/therian_restore_drill.py ops/diagnostics/therian_diagnostics.py ops/monitor/therian_monitor.py
+        run: python -m py_compile ops/backup/therian_backup.py ops/backup/therian_live_backup.py ops/backup/therian_restore_drill.py ops/diagnostics/therian_diagnostics.py ops/monitor/therian_monitor.py ops/monitor/therian_alert.py
       - name: Test backup, restore and diagnostics
         run: |
           python -m unittest discover -s ops/backup/tests -v
