@@ -11,8 +11,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
@@ -21,7 +23,18 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onEnable() {
-        profiles = new ProfileService(new ProfileStorage(getDataFolder().toPath().resolve("players")));
+        saveDefaultConfig();
+        String storageDirectory = getConfig().getString("profiles.directory", "players");
+        long shutdownTimeout = getConfig().getLong("profiles.shutdown-timeout-seconds", 30L);
+        if (shutdownTimeout < 5 || shutdownTimeout > 120) {
+            getLogger().warning("profiles.shutdown-timeout-seconds вне диапазона 5..120; используется 30.");
+            shutdownTimeout = 30;
+        }
+
+        profiles = new ProfileService(
+                new ProfileStorage(getDataFolder().toPath().resolve(storageDirectory)),
+                Duration.ofSeconds(shutdownTimeout)
+        );
         getServer().getPluginManager().registerEvents(this, this);
         getLogger().info("THERIAN Core " + getPluginMeta().getVersion() + " загружен.");
     }
@@ -29,38 +42,46 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (profiles != null) {
-            profiles.close();
+            try {
+                profiles.close();
+            } catch (RuntimeException exception) {
+                getLogger().severe("Ошибка завершения THERIAN Core: " + rootMessage(exception));
+            }
         }
         getLogger().info("THERIAN Core остановлен.");
     }
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event) {
-        UUID playerId = event.getPlayer().getUniqueId();
-        String playerName = event.getPlayer().getName();
-        profiles.load(playerId, playerName).whenComplete((profile, error) -> {
+        Player player = event.getPlayer();
+        UUID playerId = player.getUniqueId();
+        profiles.load(playerId, player.getName()).whenComplete((profile, error) -> {
             if (error != null) {
                 getLogger().severe("Не удалось загрузить профиль " + playerId + ": " + rootMessage(error));
             }
         });
     }
 
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+        UUID playerId = event.getPlayer().getUniqueId();
+        profiles.unload(playerId).whenComplete((ignored, error) -> {
+            if (error != null) {
+                getLogger().severe("Не удалось выгрузить профиль " + playerId + ": " + rootMessage(error));
+            }
+        });
+    }
+
     @Override
-    public boolean onCommand(
-            CommandSender sender,
-            Command command,
-            String label,
-            String[] args
-    ) {
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!command.getName().equalsIgnoreCase("therian")) {
             return false;
         }
 
         if (args.length == 0) {
-            sender.sendMessage(Component.text(
-                    "THERIAN Core " + getPluginMeta().getVersion() + " — Paper 1.21.11"
-            ));
-            sender.sendMessage(Component.text("Использование: /therian profile"));
+            sender.sendMessage(Component.text("THERIAN Core " + getPluginMeta().getVersion()
+                    + " — Paper 1.21.11"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|xp>"));
             return true;
         }
 
@@ -97,19 +118,14 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
-        sender.sendMessage(Component.text("Использование: /therian profile"));
+        sender.sendMessage(Component.text("Использование: /therian <profile|xp>"));
         return true;
     }
 
     private void showProfile(Player player) {
         UUID playerId = player.getUniqueId();
-        String playerName = player.getName();
-        profiles.load(playerId, playerName).whenComplete((profile, error) ->
-                getServer().getScheduler().runTask(this, () -> {
-                    Player online = Bukkit.getPlayer(playerId);
-                    if (online == null) {
-                        return;
-                    }
+        profiles.load(playerId, player.getName()).whenComplete((profile, error) ->
+                runForOnlinePlayer(playerId, online -> {
                     if (error != null) {
                         online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
                         getLogger().severe("Ошибка профиля " + playerId + ": " + rootMessage(error));
@@ -122,11 +138,7 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
 
     private void grantExperience(UUID playerId, String playerName, long amount) {
         profiles.addExperience(playerId, playerName, amount).whenComplete((profile, error) ->
-                getServer().getScheduler().runTask(this, () -> {
-                    Player online = Bukkit.getPlayer(playerId);
-                    if (online == null) {
-                        return;
-                    }
+                runForOnlinePlayer(playerId, online -> {
                     if (error != null) {
                         online.sendMessage(Component.text("Не удалось начислить опыт."));
                         getLogger().severe("Ошибка начисления опыта " + playerId + ": " + rootMessage(error));
@@ -136,6 +148,24 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
                     sendProfile(online, profile);
                 })
         );
+    }
+
+    private void runForOnlinePlayer(UUID playerId, java.util.function.Consumer<Player> action) {
+        if (!isEnabled()) {
+            return;
+        }
+        try {
+            getServer().getScheduler().runTask(this, () -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online != null) {
+                    action.accept(online);
+                }
+            });
+        } catch (IllegalStateException exception) {
+            if (isEnabled()) {
+                throw exception;
+            }
+        }
     }
 
     private void sendProfile(Player player, PlayerProfile profile) {
@@ -151,8 +181,8 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
 
     private static String rootMessage(Throwable throwable) {
         Throwable current = throwable;
-        while ((current instanceof CompletionException || current.getCause() != null)
-                && current.getCause() != null) {
+        while (current.getCause() != null
+                && (current instanceof CompletionException || current.getCause() != null)) {
             current = current.getCause();
         }
         return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
