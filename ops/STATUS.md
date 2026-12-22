@@ -53,8 +53,8 @@
 
 ## Статическая проверка набора тестов
 
-На текущей ветке обнаружено **185 тестовых методов**:
-- backup/restore: 129;
+На текущей ветке обнаружено **186 тестовых методов**:
+- backup/restore: 130;
 - diagnostics: 55;
 - acceptance fixture: 1.
 
@@ -110,6 +110,12 @@
 - Вызов java -version использовал text=True без errors. Если вывод Java содержал байты, не декодируемые системной кодировкой, UnicodeDecodeError мог прервать сбор всего диагностического отчёта. Добавлен errors="replace": некорректные байты теперь заменяются символом замены, а сбор остальных диагностических данных продолжается.
 - Добавлен test_java_version_requests_replacement_for_decode_errors; проверяет параметр subprocess.run и ожидаемый результат разбора строк.
 - Код 9b2896f1d4da6330e6e54cc1cc5f24a1696ba29b, тест d3e899df18b486f24ca6629eb5545dd397583c4b. Исходник и тест перечитаны; фактическое выполнение не подтверждено.
+
+### Windows restore временно fail-closed
+
+- Обнаружено, что Windows path-based `lstat`/reparse проверки не могут закрыть конкурентную подмену вложенного каталога между проверкой и открытием. Эквивалентный handle-relative staging backend пока отсутствует.
+- Вместо небезопасного fallback `restore_backup()` теперь после проверки архива отказывает на `sys.platform == "win32"` до создания родительского каталога назначения и staging. На Windows восстановление временно недоступно; backup/verify/prune этим отказом не отключаются.
+- Добавлен `test_restore_fails_closed_on_windows_without_handle_relative_staging_io`: проверяет, что каталог назначения и staging не создаются. Код `5d59a7050825b97d1a297f4e711fe26abf59908f`, тест `bccf6c18fbc663b6a9be9af15b1bddd11abc7d6d`. Тест перечитан; запуск на Windows runner не подтверждён.
 
 ### Ограничение Windows path-based ротации
 
