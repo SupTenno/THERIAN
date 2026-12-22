@@ -64,6 +64,12 @@ class PlatformBuildValidationTest(unittest.TestCase):
             self.make_repository(root)
             self.assertEqual([], validate(root))
 
+    def test_rejects_missing_gradle_wrapper(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_repository(root)
+            (root / "gradle" / "wrapper" / "gradle-wrapper.jar").unlink()
+            self.assertTrue(any("Pinned Gradle Wrapper" in error for error in validate(root)))
     def test_rejects_a_second_worldedit_dependency_in_core(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
