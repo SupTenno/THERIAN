@@ -1,6 +1,17 @@
 # THERIAN — матрица интеграции веток
 
-**Снимок GitHub:** 2026-12-22. Состояния и SHA необходимо обновлять перед каждым merge. Документ не объединяет ветки.
+**Снимок GitHub:** 2026-12-22. Состояния и SHA необходимо обновлять перед каждым merge. Документ не объединяет исходные ветки.
+
+## Текущий интеграционный срез
+
+В `integration/platform-unified-baseline` выборочно сведены:
+- Core RPG исходники из `ui/connected-rpg-screens` и lifecycle guard из PR #149;
+- storage/journal изменения и тесты из PR #136;
+- callback error-handling изменения из PR #138;
+- актуальная WorldGen hardening цепочка с base `integration/worldgen-overworld-only-guard`;
+- единый Gradle composite build и общий version catalog.
+
+Это интеграционный срез в отдельной ветке, а не merge исходных PR. Ни один исходный PR не закрыт и не объединён. Корневой build и полный runtime ещё ожидают CI.
 
 ## 1. Почему нельзя делать общий merge сейчас
 
