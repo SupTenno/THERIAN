@@ -9,7 +9,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import struct
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -200,6 +202,53 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     }
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _atomic_write_text(path: Path, content: str, encoding: str) -> None:
+    if path.is_symlink():
+        raise ValueError(f"Refusing to replace symbolic-link output: {path}")
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding=encoding, newline="\n") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
+def _atomic_write_bundle(path: Path, header: bytes, cells: np.ndarray) -> None:
+    if path.is_symlink():
+        raise ValueError(f"Refusing to replace symbolic-link output: {path}")
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(header)
+            cells.tofile(stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
 def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
                   min_y=-64, max_y=320, origin_x=0, origin_z=0):
     with np.load(layers_path, allow_pickle=False) as data:
@@ -236,16 +285,25 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
             "No tree candidate fits Paper chunk-local canopy bounds and world height"
         )
 
+    requested_output = Path(output_path).expanduser()
+    if requested_output.is_symlink():
+        raise ValueError("Terrain bundle output must not be a symbolic link")
+    output_path = requested_output.resolve()
+    if output_path.exists() and not output_path.is_file():
+        raise ValueError("Terrain bundle output exists and is not a regular file")
+    checksum_path = output_path.with_suffix(output_path.suffix + ".sha256")
+    metadata_path = output_path.with_suffix(output_path.suffix + ".json")
+    if checksum_path.is_symlink() or metadata_path.is_symlink():
+        raise ValueError("Terrain bundle sidecar outputs must not be symbolic links")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     header = HEADER.pack(
         MAGIC, width, height, sea_level, min_y, max_y,
         origin_x, origin_z, spawn_x, spawn_z,
     )
-    with output_path.open("wb") as stream:
-        stream.write(header)
-        stream.write(cells.tobytes(order="C"))
+    _atomic_write_bundle(output_path, header, cells)
 
-    digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
+    digest = _sha256_file(output_path)
+    _atomic_write_text(checksum_path, f"{digest}  {output_path.name}\n", "ascii")
     metadata = {
         "format": "THERIAN terrain bundle",
         "format_version": FORMAT_VERSION,
@@ -277,8 +335,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
             "Visual acceptance in Minecraft 1.21.11 is still required.",
         ],
     }
-    metadata_path = output_path.with_suffix(output_path.suffix + ".json")
-    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _atomic_write_text(metadata_path, json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", "utf-8")
     return metadata
 
 
