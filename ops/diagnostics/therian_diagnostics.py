@@ -2,7 +2,9 @@
 """Collect a minimal, privacy-conscious host report for THERIAN support.
 
 The collector does not read server configs, plugin data, environment variables,
-logs, IP addresses, account names or world contents.
+logs, local interface addresses, account names or world contents. If an operator
+explicitly requests a TCP probe, only that supplied target host and port are
+included in the report.
 """
 from __future__ import annotations
 
