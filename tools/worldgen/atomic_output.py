@@ -1,6 +1,7 @@
 """Crash-safe atomic replacement for individual generated files."""
 from __future__ import annotations
 import os
+import stat
 import tempfile
 from pathlib import Path
 from typing import BinaryIO, Callable
@@ -17,6 +18,11 @@ def atomic_write(path: Path, writer: Callable[[BinaryIO], None]) -> None:
     )
     temporary = Path(temporary_name)
     try:
+        try:
+            output_mode = stat.S_IMODE(path.stat().st_mode)
+        except FileNotFoundError:
+            output_mode = 0o644
+        os.chmod(temporary, output_mode)
         with os.fdopen(fd, "wb") as stream:
             writer(stream)
             stream.flush()
