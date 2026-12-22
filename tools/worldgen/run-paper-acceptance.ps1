@@ -105,6 +105,7 @@ assert qa["river_mouths_reach_coast"] and qa["river_segments_well_formed"]
 assert qa["river_segments"] == qa["river_outlet_segments"] + qa["river_confluence_segments"]
 assert qa["river_cells"] > 0 and qa["lake_cells"] > 0
 assert qa["accepted_lakes"] > 0
+assert qa["region_weights_valid"] is True
 assert qa["lake_candidate_components"] >= qa["accepted_lakes"]
 assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0 and bundle["tree_candidates"] > 0
 assert bundle["runtime_safe_tree_candidates"] > 0
