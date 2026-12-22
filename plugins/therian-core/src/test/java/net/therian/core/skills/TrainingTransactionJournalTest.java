@@ -23,13 +23,13 @@ class TrainingTransactionJournalTest {
 
         journal.create(prepared);
 
-        assertEquals(Optional.of(prepared), journal.load(prepared.transactionId()));
+        assertEquals(Optional.of(prepared), journal.load(prepared.playerId(), prepared.transactionId()));
         assertThrows(IOException.class, () -> journal.create(prepared));
 
         TrainingTransactionRecord reserved =
                 prepared.transitionTo(TrainingTransactionState.RESERVED, "resource reservation confirmed");
         journal.update(reserved);
-        assertEquals(Optional.of(reserved), journal.load(prepared.transactionId()));
+        assertEquals(Optional.of(reserved), journal.load(prepared.playerId(), prepared.transactionId()));
 
         TrainingTransactionRecord committed =
                 reserved.transitionTo(TrainingTransactionState.PROFILE_COMMITTED, "profile save confirmed");
@@ -38,7 +38,7 @@ class TrainingTransactionJournalTest {
                 committed.transitionTo(TrainingTransactionState.SETTLED, "transaction settled");
         journal.update(settled);
 
-        assertEquals(Optional.of(settled), journal.load(prepared.transactionId()));
+        assertEquals(Optional.of(settled), journal.load(prepared.playerId(), prepared.transactionId()));
         assertTrue(journal.findUnresolved(prepared.playerId()).isEmpty());
     }
 
@@ -54,14 +54,14 @@ class TrainingTransactionJournalTest {
         TrainingTransactionRecord refundPending = reserved.transitionTo(
                 TrainingTransactionState.REFUND_PENDING, "profile confirms skill absent");
         journal.update(refundPending);
-        assertEquals(Optional.of(refundPending), journal.load(prepared.transactionId()));
+        assertEquals(Optional.of(refundPending), journal.load(prepared.playerId(), prepared.transactionId()));
         assertEquals(List.of(refundPending), journal.findUnresolved(prepared.playerId()));
 
         TrainingTransactionRecord aborted = refundPending.transitionTo(
                 TrainingTransactionState.ABORTED, "before snapshot restored and verified");
         journal.update(aborted);
 
-        assertEquals(Optional.of(aborted), journal.load(prepared.transactionId()));
+        assertEquals(Optional.of(aborted), journal.load(prepared.playerId(), prepared.transactionId()));
         assertTrue(journal.findUnresolved(prepared.playerId()).isEmpty());
     }
 
@@ -95,7 +95,7 @@ class TrainingTransactionJournalTest {
                 "tampered reservation"
         );
         assertThrows(IOException.class, () -> journal.update(altered));
-        assertEquals(Optional.of(prepared), journal.load(prepared.transactionId()));
+        assertEquals(Optional.of(prepared), journal.load(prepared.playerId(), prepared.transactionId()));
     }
 
     @Test
