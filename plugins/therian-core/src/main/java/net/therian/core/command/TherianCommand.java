@@ -23,6 +23,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class TherianCommand implements CommandExecutor, TabCompleter {
@@ -252,7 +253,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             if (error != null) {
                 // Persistence failures must be logged even if the player disconnects
                 // before the server-thread notification can be delivered.
-                logger.severe("Ошибка начисления опыта " + id + ": " + rootMessage(error));
+                logger.log(Level.SEVERE, "Ошибка начисления опыта " + id, error);
                 runForOnlinePlayer(id, online ->
                         online.sendMessage(Component.text("Не удалось начислить опыт.")));
                 return;
