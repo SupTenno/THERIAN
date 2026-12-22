@@ -2,6 +2,7 @@ package net.therian.core.skills;
 
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -136,11 +137,13 @@ public final class WeaponMasteryListener implements Listener {
         if (event.getDamager() instanceof Player direct
                 && direct.hasMetadata(SkillCombatService.SKILL_DAMAGE_METADATA)) return null;
         if (event.getDamager() instanceof Player direct) {
+            if (!WeaponMasteryRules.canEarnMastery(direct.getGameMode())) return null;
             WeaponFamily family = resolveFamily(direct.getInventory().getItemInMainHand());
             return family == null ? null : new WeaponHit(direct, family);
         }
         if (event.getDamager() instanceof Projectile projectile
                 && projectile.getShooter() instanceof Player shooter) {
+            if (!WeaponMasteryRules.canEarnMastery(shooter.getGameMode())) return null;
             String familyId = projectile.getPersistentDataContainer()
                     .get(projectileFamilyKey, PersistentDataType.STRING);
             WeaponFamily family = familyFromId(familyId);
