@@ -4,12 +4,23 @@ on:
   push:
     branches:
       - server/paper-rpg-1.21.11
+      - integration/repository-stabilization
     paths:
       - "plugins/therian-core/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
       - ".github/workflows/therian-core-build.yml"
   pull_request:
     paths:
       - "plugins/therian-core/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
       - ".github/workflows/therian-core-build.yml"
 
 permissions:
