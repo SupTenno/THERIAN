@@ -129,7 +129,7 @@ def make_build(spec):
         b.set(2,2,2,"minecraft:chain")
     elif kind=="mill":
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
-        b.set(w-3,2,2,"minecraft:grindstone[face=floor,facing=north]")
+        b.set(w-3,2,2,"minecraft:grindstone[face=floor,facing=west]")
         b.set(cx,2,l-3,"minecraft:crafting_table")
         # Decorative external mill sails.
         for y in range(4,min(h-1,9)):
@@ -151,7 +151,7 @@ def make_build(spec):
         ladder_z=l-3  # Rear wall provides support for every ladder block.
         b.set(cx,2,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
         b.set(cx,3,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
-        b.set(2,2,2,"minecraft:chest[facing=north,type=single]")
+        b.set(2,2,2,"minecraft:chest[facing=east,type=single]")
         if kind=="mage_tower":
             b.set(2,2,l-3,"minecraft:enchanting_table")
             b.set(w-3,2,l-3,"minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
