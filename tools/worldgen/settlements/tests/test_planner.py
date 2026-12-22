@@ -126,6 +126,23 @@ class SettlementPlannerTests(unittest.TestCase):
             self.assertTrue(all(len(point) == 3 for point in placement["road_elevations"]))
             self.assertTrue(all(point[2] == 70 for point in placement["road_elevations"]))
             self.assertEqual(placement["bridge_cells"], [])
+            road_points = [tuple(point) for point in placement["road_connection"]]
+            self.assertEqual(
+                road_points[0],
+                (placement["x"], placement["z"] - (placement["length"] - 1) // 2 - 1),
+            )
+            self.assertEqual(
+                max(
+                    abs(road_points[-1][0] - result["center"]["x"]),
+                    abs(road_points[-1][1] - result["center"]["z"]),
+                ),
+                9,
+            )
+            self.assertEqual(len(road_points), len(set(road_points)))
+            self.assertTrue(all(
+                abs(current[0] - previous[0]) + abs(current[1] - previous[1]) == 1
+                for previous, current in zip(road_points, road_points[1:])
+            ))
 
     def test_rejects_partial_footprint_when_one_cell_is_missing(self):
         terrain = flat_window()
@@ -163,6 +180,115 @@ class SettlementPlannerTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "water distances"):
             validate_site_bounds(site, (-40, -40, 41, 41))
+
+    def test_bounds_validation_rejects_fractional_coordinates(self):
+        site = {
+            "id": "fractional_bounds", "type": "village",
+            "center": {"x": 600, "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, r"bounds\[0\] must be an integer"):
+            validate_site_bounds(site, (520.5, 520, 680, 680))
+
+    def test_bounds_validation_rejects_boolean_coordinates(self):
+        site = {
+            "id": "boolean_bounds", "type": "village",
+            "center": {"x": 600, "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, r"bounds\[0\] must be an integer"):
+            validate_site_bounds(site, (True, 520, 680, 680))
+
+    def test_planner_rejects_fractional_center_coordinates(self):
+        site = {
+            "id": "fractional_center", "type": "village",
+            "center": {"x": 600.75, "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "center.x must be an integer"):
+            plan_settlement(site, flat_window())
+
+    def test_bounds_validation_rejects_string_center_coordinates(self):
+        site = {
+            "id": "string_center", "type": "village",
+            "center": {"x": "600", "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "center.x must be an integer"):
+            validate_site_bounds(site, (520, 520, 680, 680))
+
+    def test_rejects_fractional_boolean_and_string_planning_settings(self):
+        invalid_settings = (
+            ("radius", 48.5),
+            ("building_count", True),
+            ("seed", "17"),
+            ("min_water_clearance", 2.5),
+            ("max_adjacent_height_delta", False),
+            ("max_mill_water_distance", 24.5),
+            ("max_water_distance", 20.5),
+            ("road_max_height_delta", 1.5),
+        )
+        for key, value in invalid_settings:
+            with self.subTest(key=key, value=value):
+                site = {
+                    "id": "invalid_integer_setting", "type": "village",
+                    "center": {"x": 0, "z": 0}, key: value,
+                }
+                with self.assertRaisesRegex(ValueError, rf"{key} must be an integer"):
+                    plan_settlement(site, flat_window())
+
+    def test_rejects_more_buildings_than_runtime_can_place(self):
+        site = {
+            "id": "too_many_buildings", "type": "village",
+            "center": {"x": 0, "z": 0}, "building_count": 41,
+            "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "building_count must be from 1 to 40"):
+            plan_settlement(site, flat_window())
+
+    def test_bounds_validation_rejects_fractional_site_radius(self):
+        site = {
+            "id": "fractional_radius", "type": "village",
+            "center": {"x": 600, "z": 600}, "radius": 48.75,
+        }
+        with self.assertRaisesRegex(ValueError, "radius must be an integer"):
+            validate_site_bounds(site, (520, 520, 680, 680))
+
+    def test_rejects_allowed_biomes_string_instead_of_array(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": "code:1",
+        }
+        with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_null_allowed_biomes(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": None,
+        }
+        with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_non_string_allowed_biome_entries(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": ["code:1", 2],
+        }
+        with self.assertRaisesRegex(ValueError, "only non-empty strings"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_blank_allowed_biome_entries(self):
+        site = {
+            "id": "invalid_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 48,
+            "allowed_biomes": ["code:1", "  "],
+        }
+        with self.assertRaisesRegex(ValueError, "only non-empty strings"):
+            plan_settlement(site, flat_window())
+
+    def test_rejects_non_object_site(self):
+        with self.assertRaisesRegex(ValueError, "settlement site must be an object"):
+            plan_settlement(None, flat_window())
 
     def test_bounds_validation_rejects_unknown_settlement_type(self):
         site = {
