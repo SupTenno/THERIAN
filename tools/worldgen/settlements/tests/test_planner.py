@@ -36,6 +36,42 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(result["qa"]["all_roads_inside_site_radius"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
 
+    def test_planner_emits_only_flat_footprints_accepted_by_runtime(self):
+        terrain = flat_window()
+        site = {
+            "id": "runtime_flat_village", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 5, "radius": 48,
+            "min_water_clearance": 2,
+        }
+        result = plan_settlement(site, terrain)
+        self.assertGreater(result["qa"]["placed"], 0)
+        for placement in result["placements"]:
+            self.assertEqual(
+                placement["terrain"]["min_height"],
+                placement["terrain"]["max_height"],
+                placement["building_id"],
+            )
+
+    def test_planner_rejects_gently_sloped_footprints_runtime_cannot_place(self):
+        terrain = {
+            (x, z): TerrainCell(x, z, 70 + (x % 2), "code:1")
+            for x in range(-70, 71)
+            for z in range(-70, 71)
+        }
+        site = {
+            "id": "runtime_sloped_village", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 3, "radius": 48,
+            "min_water_clearance": 2,
+        }
+        result = plan_settlement(site, terrain)
+        self.assertEqual(result["qa"]["placed"], 0)
+        self.assertTrue(any(
+            "height_variation_exceeded" in candidate.get("reasons", [])
+            for candidate in result["rejected_candidates"]
+        ))
+
     def test_rejects_partial_footprint_when_one_cell_is_missing(self):
         terrain = flat_window()
         del terrain[(0, 0)]
