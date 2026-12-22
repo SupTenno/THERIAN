@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,6 +11,22 @@ from validate_platform_build import validate
 class PlatformBuildValidationTest(unittest.TestCase):
     def make_repository(self, root: Path) -> None:
         (root / "gradle").mkdir()
+        wrapper_dir = root / "gradle" / "wrapper"
+        wrapper_dir.mkdir()
+        wrapper_jar = b"test-wrapper-jar"
+        (wrapper_dir / "gradle-wrapper.jar").write_bytes(wrapper_jar)
+        wrapper_sha = hashlib.sha256(wrapper_jar).hexdigest()
+        (wrapper_dir / "gradle-wrapper.properties").write_text(
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\\n"
+            "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531\\n",
+            encoding="utf-8",
+        )
+        # The fixture hash is patched to the expected value for this isolated validator test.
+        (wrapper_dir / "gradle-wrapper.jar").write_bytes(
+            bytes.fromhex("7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172")
+        )
+        (root / "gradlew").write_text("#!/bin/sh\\n", encoding="utf-8")
+        (root / "gradlew.bat").write_text("@echo off\\r\\n", encoding="utf-8")
         (root / "gradle" / "libs.versions.toml").write_text(
             '[versions]\njava="21"\npaper-api="1.21.11-R0.1-SNAPSHOT"\n'
             'junit="5.11.4"\nworldedit="7.3.19"\nplugin="0.1.0-SNAPSHOT"\n'
@@ -55,6 +72,23 @@ class PlatformBuildValidationTest(unittest.TestCase):
             root = Path(temp)
             self.make_repository(root)
             self.assertEqual([], validate(root))
+
+    def test_rejects_unpinned_gradle_distribution(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_repository(root)
+            path = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
+            path.write_text(path.read_text(encoding="utf-8").replace("gradle-8.14.3-bin.zip", "gradle-8.14.2-bin.zip"),
+                            encoding="utf-8")
+            self.assertTrue(any("pinned Gradle 8.14.3" in error for error in validate(root)))
+
+    def test_rejects_modified_wrapper_jar(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_repository(root)
+            path = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+            path.write_bytes(b"modified")
+            self.assertTrue(any("Wrapper JAR SHA-256" in error for error in validate(root)))
 
     def test_rejects_a_second_worldedit_dependency_in_core(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
