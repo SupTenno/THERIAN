@@ -99,3 +99,5 @@
 - `tools/research/validate_trade_water_crossings.py` дополнительно сопоставляет концы картографических торговых линий с точками поселений и выдаёт `route_endpoint_dependencies`. Это геометрическая привязка draft-атласа, а не runtime travel graph; допуск переправ и допуск поселений задаются отдельно.
 
 - `14-surface-first-hydrology-pipeline-audit.md` — статический аудит derived drainage, ложноположительных QA-флагов, озёр-кандидатов, полноты проверки Java save и несовпадения Minecraft 26.3/Java 25 с целевой Paper 1.21.11/Java 21. Не меняет чужую ветку.
+
+- `15-surface-first-route-planner-audit.md` — статический аудит A* по суше: диагональное срезание водных углов, пробелы тестирования и ограничения выборочного route QA. Исправление оставлено владельцу surface-first ветки.
