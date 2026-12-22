@@ -33,11 +33,11 @@ subprojects {
 tasks.register("buildAll") {
     group = "verification"
     description = "Build and test every THERIAN Paper plugin module."
-    dependsOn(subprojects.map { it.tasks.named("build") })
+    dependsOn(subprojects.map { "${it.path}:build" })
 }
 
 tasks.register("verifyAll") {
     group = "verification"
     description = "Run checks and tests for every THERIAN Paper plugin module."
-    dependsOn(subprojects.map { it.tasks.named("check") })
+    dependsOn(subprojects.map { "${it.path}:check" })
 }
