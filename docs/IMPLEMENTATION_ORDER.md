@@ -5,9 +5,9 @@
 ## Этап 0. Общая инженерная основа
 
 - [x] Зафиксировать Paper 1.21.11 и Java 21.
-- [x] Создать единый корневой Gradle entrypoint для трёх first-party plugin builds.
+- [x] Создать единый корневой Gradle aggregator для трёх независимых first-party plugin builds.
 - [x] Вынести версии Paper API, JUnit, WorldEdit, Java и версии плагинов в общий version catalog.
-- [ ] Подтвердить root composite build на GitHub Actions.
+- [ ] Подтвердить root aggregator build на GitHub Actions.
 - [ ] Проверить, что standalone сборки каждого модуля по-прежнему работают.
 - [ ] Добавить общий Paper 1.21.11 runtime smoke test для Core + WorldGen + Structures.
 
