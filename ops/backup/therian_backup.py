@@ -49,8 +49,13 @@ def _safe_relative_path(value: str) -> PurePosixPath:
     path = PurePosixPath(value)
     if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
         raise BackupError(f"Небезопасный относительный путь: {value!r}")
-    if path.parts and ":" in path.parts[0]:
-        raise BackupError(f"Путь с диском запрещён: {value!r}")
+    reserved_windows_names = {"CON", "PRN", "AUX", "NUL"} | {
+        f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10)
+    }
+    for part in raw_parts:
+        device_name = part.split(".", 1)[0].upper()
+        if ":" in part or part.endswith((".", " ")) or device_name in reserved_windows_names:
+            raise BackupError(f"Недопустимый для Windows путь: {value!r}")
     if value == MANIFEST_NAME:
         raise BackupError("Имя manifest зарезервировано")
     return path
