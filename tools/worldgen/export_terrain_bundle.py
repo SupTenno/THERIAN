@@ -117,6 +117,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     filled = filled_raw.astype(np.float32)
     if np.any(filled_raw[land] + 1e-5 < height_raw[land]):
         raise ValueError("Filled drainage elevation cannot be below terrain height on land")
+    if np.any(filled_raw[_require_mask(data, "lake_mask", land.shape)] <= height_raw[_require_mask(data, "lake_mask", land.shape)]):
+        raise ValueError("Lake cells must have positive depression fill depth")
     river = _require_mask(data, "river_mask", shape)
     lake = _require_mask(data, "lake_mask", shape)
     biome_raw = _require_array(data, "biome_code", shape, "iu")
