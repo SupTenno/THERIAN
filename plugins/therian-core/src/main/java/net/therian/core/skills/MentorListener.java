@@ -17,6 +17,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,6 +25,12 @@ import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
     private static final int PRICE_EMERALDS = 5;
+    private static final int MENU_SIZE = 54;
+    private static final int SKILLS_PER_PAGE = 45;
+    private static final int PREVIOUS_SLOT = 45;
+    private static final int CLOSE_SLOT = 49;
+    private static final int NEXT_SLOT = 53;
+
     private final Plugin plugin;
     private final ProfileService profiles;
     private final SkillRegistry registry;
@@ -58,28 +65,41 @@ public final class MentorListener implements Listener {
             return;
         }
         event.setCancelled(true);
-        open(event.getPlayer(), discipline);
+        open(event.getPlayer(), discipline, 0);
     }
 
-    private void open(Player player, TrainingDiscipline discipline) {
-        MentorMenuHolder holder = new MentorMenuHolder(discipline);
-        var skills = registry.forDiscipline(discipline);
-        int size = Math.max(9, Math.min(54, ((skills.size() + 8) / 9) * 9));
-        var inventory = Bukkit.createInventory(holder, size, Component.text("Обучение: " + discipline.name()));
+    private void open(Player player, TrainingDiscipline discipline, int requestedPage) {
+        List<SkillDefinition> skills = List.copyOf(registry.forDiscipline(discipline));
+        int pageCount = Math.max(1, (skills.size() + SKILLS_PER_PAGE - 1) / SKILLS_PER_PAGE);
+        int page = Math.max(0, Math.min(requestedPage, pageCount - 1));
+        MentorMenuHolder holder = new MentorMenuHolder(discipline, page, pageCount);
+        var inventory = Bukkit.createInventory(holder, MENU_SIZE,
+                Component.text("Обучение: " + discipline.name() + " (" + (page + 1) + "/" + pageCount + ")"));
         holder.bind(inventory);
-        int slot = 0;
-        for (SkillDefinition skill : skills) {
-            if (slot >= size) break;
+
+        int start = page * SKILLS_PER_PAGE;
+        int end = Math.min(start + SKILLS_PER_PAGE, skills.size());
+        for (int index = start; index < end; index++) {
+            SkillDefinition skill = skills.get(index);
+            int slot = index - start;
             ItemStack icon = new ItemStack(Material.ENCHANTED_BOOK);
             var meta = icon.getItemMeta();
             meta.displayName(Component.text(skill.id()));
-            meta.lore(java.util.List.of(
+            meta.lore(List.of(
                     Component.text("Уровень: " + skill.requiredLevel()),
                     Component.text("Изумруды: " + PRICE_EMERALDS),
                     Component.text("Нажмите, чтобы изучить")));
             icon.setItemMeta(meta);
             inventory.setItem(slot, icon);
-            holder.add(slot++, skill.id());
+            holder.add(slot, skill.id());
+        }
+
+        if (page > 0) {
+            inventory.setItem(PREVIOUS_SLOT, navigationItem(Material.ARROW, "Предыдущая страница"));
+        }
+        inventory.setItem(CLOSE_SLOT, navigationItem(Material.BARRIER, "Закрыть"));
+        if (page + 1 < pageCount) {
+            inventory.setItem(NEXT_SLOT, navigationItem(Material.SPECTRAL_ARROW, "Следующая страница"));
         }
         player.openInventory(inventory);
     }
@@ -88,8 +108,21 @@ public final class MentorListener implements Listener {
     public void onMenuClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder holder)) return;
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() == null
+        if (!(event.getWhoClicked() instanceof Player player)
                 || event.getClickedInventory() != event.getView().getTopInventory()) return;
+
+        if (event.getSlot() == PREVIOUS_SLOT && holder.page() > 0) {
+            open(player, holder.discipline(), holder.page() - 1);
+            return;
+        }
+        if (event.getSlot() == NEXT_SLOT && holder.page() + 1 < holder.pageCount()) {
+            open(player, holder.discipline(), holder.page() + 1);
+            return;
+        }
+        if (event.getSlot() == CLOSE_SLOT) {
+            player.closeInventory();
+            return;
+        }
 
         String skillId = holder.skillAt(event.getSlot());
         UUID playerId = player.getUniqueId();
@@ -136,11 +169,22 @@ public final class MentorListener implements Listener {
         }));
     }
 
+    private static ItemStack navigationItem(Material material, String name) {
+        ItemStack item = new ItemStack(material);
+        var meta = item.getItemMeta();
+        meta.displayName(Component.text(name));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     private void runOnServer(Runnable task) {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule mentor completion: " + exception.getMessage());
+            // Bukkit state must not be touched from this completion thread.
+            // The server is stopping or its scheduler is unavailable.
+            pending.clear();
         }
     }
 
