@@ -56,6 +56,8 @@ jobs:
           python tools/worldgen/build_natural_layers.py
           python tools/worldgen/build_spatial_annotations.py
           python tools/ci/validate_spatial_annotations.py
+          python tools/worldgen/analyze_buildability.py
+          python tools/ci/validate_buildability.py
       - name: Export and validate Paper terrain bundle
         run: |
           python tools/worldgen/export_terrain_bundle.py
