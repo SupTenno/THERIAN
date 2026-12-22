@@ -31,9 +31,10 @@ gradle --no-daemon -p plugins/therian-structures clean test build
 ## Commands
 
 - `/therianstructures list` — list available schematic IDs.
+- `/therianstructures validate` — read every `.schem` through WorldEdit and check that its region is non-empty and within the configured volume limit.
 - `/therianstructures paste <id> <x> <y> <z>` — paste into the player's current world.
 
-The paste command is operator-only, validates IDs and world height, and limits a
+The commands are operator-only. `validate` checks the actual WorldEdit clipboard parser against every installed schematic. The paste command validates IDs and world height, and limits a
 single operation to 40,000 clipboard blocks. It executes on the main server thread
 because WorldEdit world mutations are not assumed to be thread-safe. Do not use it
 for mass placement or while players are active. Use it for controlled admin QA and
