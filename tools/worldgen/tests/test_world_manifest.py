@@ -43,7 +43,7 @@ class WorldManifestTests(unittest.TestCase):
             "metadata": {"status": "planning_candidates_only"}
         }), encoding="utf-8")
         (root / ARTIFACTS["spatial_annotations"]).write_text(json.dumps({
-            "metadata": {"coordinate_system": "LOCAL_XZ_1200"}
+            "metadata": {"coordinate_system": "LOCAL_XZ_1200", "status": "planning_annotations_only"}
         }), encoding="utf-8")
 
     def test_manifest_is_deterministic_and_contains_all_artifacts(self) -> None:
