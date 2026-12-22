@@ -7,6 +7,7 @@ the operator must stop Paper before creating it.
 from __future__ import annotations
 
 import argparse
+import ctypes
 from contextlib import contextmanager
 import fnmatch
 import hashlib
@@ -846,6 +847,41 @@ def verify_archive(archive_path: Path) -> dict[str, Any]:
         return _verify_open_archive(archive)
 
 
+def _publish_directory_noreplace(staging: Path, destination: Path) -> None:
+    """Atomically publish a directory only if the destination does not exist.
+
+    Windows os.rename has no-replace semantics. Linux uses renameat2 with
+    RENAME_NOREPLACE. Unknown platforms fail closed rather than falling back
+    to POSIX os.rename, which may replace an empty destination directory.
+    """
+    if os.name == "nt":
+        os.rename(staging, destination)
+        return
+    if sys.platform.startswith("linux"):
+        try:
+            renameat2 = getattr(ctypes.CDLL(None, use_errno=True), "renameat2")
+        except (AttributeError, OSError) as exc:
+            raise BackupError(
+                "На этой Linux-системе недоступен renameat2; безопасная публикация "
+                "каталога без перезаписи не поддерживается."
+            ) from exc
+        renameat2.argtypes = [
+            ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint
+        ]
+        renameat2.restype = ctypes.c_int
+        result = renameat2(
+            -100, os.fsencode(staging), -100, os.fsencode(destination), 1
+        )
+        if result != 0:
+            error_number = ctypes.get_errno()
+            raise OSError(error_number, os.strerror(error_number), os.fspath(destination))
+        return
+    raise BackupError(
+        f"Безопасная атомарная публикация каталога без перезаписи "
+        f"не реализована для платформы {sys.platform!r}."
+    )
+
+
 def restore_backup(archive_path: Path, destination: Path) -> Path:
     raw_destination = destination.expanduser()
     if raw_destination.name in ("", ".", ".."):
@@ -901,10 +937,15 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 _apply_metadata(staging, manifest["root_metadata"])
         if staging is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
-        # Recheck before publishing; staging is on the same filesystem, so rename is atomic.
-        if destination.exists() or destination.is_symlink():
-            raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
-        os.rename(staging, destination)
+        # The no-replace primitive closes the race between checking the target
+        # and publishing staging. A plain POSIX rename could replace an empty
+        # directory created by another process in that interval.
+        try:
+            _publish_directory_noreplace(staging, destination)
+        except FileExistsError as exc:
+            raise BackupError(
+                f"Каталог назначения появился во время восстановления: {destination}"
+            ) from exc
     except BaseException as original_error:
         # KeyboardInterrupt/SystemExit must not leave a partially extracted staging tree.
         if staging is not None and not _cleanup_staging(staging):
