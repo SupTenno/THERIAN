@@ -81,6 +81,25 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    def test_backup_reports_temp_archive_when_cleanup_fails_before_publish(self):
+        original_unlink = Path.unlink
+
+        def fail_temp_cleanup(path, *args, **kwargs):
+            if path.parent == self.archive.parent and path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp":
+                raise PermissionError("simulated temporary archive cleanup failure")
+            return original_unlink(path, *args, **kwargs)
+
+        with patch("therian_backup.verify_archive", side_effect=BackupError("simulated archive verification failure")):
+            with patch.object(Path, "unlink", autospec=True, side_effect=fail_temp_cleanup):
+                with self.assertRaisesRegex(BackupError, "Резервная копия не опубликована") as raised:
+                    self.make_backup()
+
+        self.assertIn("simulated archive verification failure", str(raised.exception))
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        self.assertFalse(self.archive.exists())
+        original_unlink(leftovers[0])
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
