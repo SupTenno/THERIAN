@@ -35,6 +35,13 @@
 - Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
 - Road grade defaults to a maximum one-block change between adjacent dry cells.
 
+## Static verification snapshot — 2026-12-22
+
+- All 15 structure IDs and footprint dimensions match across the structure catalog, `build_library.py`, and `FOOTPRINTS`; no mismatch was found.
+- Checked the planner's flat-footprint and land-only-road rules, tree-canopy clearance adapter, runtime's terrain/WorldBorder/clipboard checks, progress-resume fields, and the 8,000-position schematic cap.
+- Checked relative Markdown links in the settlement and Structures documentation; no missing targets were found.
+- These are source-level checks only. They do not replace Python tests, Gradle compilation, or a Paper runtime.
+
 ## Acceptance checklist
 
 The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
@@ -46,7 +53,7 @@ The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. The current GitHub Actions jobs terminate before runner allocation (`runner_id=0`, no steps); the available log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. The latest runs for this branch (PR runs `51066548986` and `51066548977`, head `a55a79ed55e2bb34e8c64739d4fe38240d8a4796`) terminate before runner allocation: both jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
 
 ## Remaining manual acceptance
 
