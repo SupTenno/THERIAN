@@ -7,7 +7,7 @@ It uses the public WorldEdit API; it does not use NMS or require client-side mod
 
 - Minecraft Java 1.21.11 / Paper 1.21.11
 - Java 21
-- WorldEdit Bukkit 7.4.6 or newer compatible with 1.21.11
+- WorldEdit Bukkit 7.3.19 compatible with 1.21.11
 
 WorldEdit is a required server-plugin dependency for THERIANStructures. Install a
 WorldEdit Bukkit build compatible with Minecraft 1.21.11 before enabling this plugin.
