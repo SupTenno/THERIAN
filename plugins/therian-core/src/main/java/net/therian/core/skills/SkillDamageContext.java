@@ -39,6 +39,23 @@ public final class SkillDamageContext {
         return scopes != null && !scopes.isEmpty();
     }
 
+    /** Returns true only for the exact damage event opened by a THERIAN skill call. */
+    public static boolean isSkillDamageEvent(UUID attackerId, UUID targetId, Object event) {
+        if (attackerId == null || targetId == null || event == null) return false;
+        Map<UUID, Deque<Scope>> active = ACTIVE_ATTACKERS.get();
+        Deque<Scope> scopes = active == null ? null : active.get(attackerId);
+        if (scopes == null) return false;
+
+        var iterator = scopes.descendingIterator();
+        while (iterator.hasNext()) {
+            Scope scope = iterator.next();
+            if (!scope.closed && targetId.equals(scope.targetId) && scope.damageEvent == event) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void observeDamageEvent(UUID attackerId, UUID targetId, Object event) {
         if (attackerId == null || targetId == null || event == null) return;
         Map<UUID, Deque<Scope>> active = ACTIVE_ATTACKERS.get();
