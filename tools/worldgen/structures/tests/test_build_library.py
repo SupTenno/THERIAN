@@ -60,6 +60,8 @@ class SchematicTests(unittest.TestCase):
     values=varints(root["BlockData"])
     self.assertEqual(len(values),b.width*b.length*b.height)
     self.assertTrue(all(0<=v<len(palette) for v in values))
+    self.assertEqual(sum(v != palette["minecraft:air"] for v in values),
+                     sum(block != lib.AIR for block in b.blocks.values()))
     self.assertGreater(len(set(values)),6)
     self.assertEqual(root["BlockEntities"],[]);self.assertEqual(root["Entities"],[])
  def test_roof_stair_block_ids_are_known_vanilla_ids(self):
