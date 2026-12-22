@@ -9,6 +9,7 @@ on:
     branches:
       - world/surface-first-rebuild
       - docs/project-start-readiness
+      - research/rpg-server-systems
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
