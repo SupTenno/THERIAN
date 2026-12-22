@@ -32,15 +32,14 @@ jobs:
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "21.0.13"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
-          gradle-version: '8.14.3'
           cache-disabled: true
       - name: Build plugin
         working-directory: plugins/therian-core
-        run: gradle --no-daemon clean build
+        run: ./gradlew --no-daemon -p plugins/therian-core clean build
       - name: Prepare isolated Paper 1.21.11 smoke-test server
         working-directory: ${{ runner.temp }}
         run: |
@@ -64,15 +63,19 @@ jobs:
           if not isinstance(builds, list):
               raise SystemExit("PaperMC Downloads Service returned an unexpected response")
 
-          stable = next((item for item in builds if item.get("channel") == "STABLE"), None)
-          if stable is None:
-              raise SystemExit(f"No stable Paper build is available for Minecraft {version}")
+          pinned_build_id = 133
+          pinned_sha256 = "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1"
+          stable = next((item for item in builds if item.get("id") == pinned_build_id), None)
+          if stable is None or stable.get("channel") != "STABLE":
+              raise SystemExit(f"Pinned stable Paper build {pinned_build_id} is unavailable for Minecraft {version}")
 
           download = stable.get("downloads", {}).get("server:default", {})
           url = download.get("url")
           expected_sha256 = download.get("checksums", {}).get("sha256")
           if not url or not expected_sha256:
               raise SystemExit("Paper download metadata is missing URL or SHA-256")
+          if expected_sha256.lower() != pinned_sha256:
+              raise SystemExit("Pinned Paper build metadata checksum changed")
 
           jar_request = urllib.request.Request(
               url,
@@ -82,7 +85,7 @@ jobs:
               jar = response.read()
 
           actual_sha256 = hashlib.sha256(jar).hexdigest()
-          if actual_sha256.lower() != expected_sha256.lower():
+          if actual_sha256.lower() != pinned_sha256:
               raise SystemExit(
                   f"Paper SHA-256 mismatch: expected {expected_sha256}, got {actual_sha256}"
               )
