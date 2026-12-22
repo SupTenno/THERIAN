@@ -8,7 +8,7 @@
 ## Снимок состояния
 
 - 100 веток; все возвращённые refs имеют `protected: false`.
-- 74 открытых Pull Request; все 74 находятся в Draft.
+- 76 открытых Pull Request; все 76 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -61,6 +61,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #79 | `fix/schematic-decompression-limits` → `fix/settlement-road-contract-runtime-stack` | Восстановление проверки road endpoint в runtime placement |
 | #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets |
 | #84 | `fix/schematic-list-valid-paths` → `feat/settlement-alternate-plaza-entries-v2` | Альтернативные входы площади в v2 planner |
+| #87 | `feat/settlement-alternate-plaza-entries-v2` → `fix/strict-settlement-planner-v2-inputs` | Строгая валидация входных данных planner v2 |
 | #77 | `fix/worldgen-pin-atomic-publish-current` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
@@ -92,7 +93,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #72 | `fix/projectile-mastery-source-item` → `fix/skill-cooldown-after-accepted-damage` | Cooldown списывается только при принятом уроне |
 | #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до начисления mastery |
 | #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Показывать полные требования навыка в меню наставника |
-| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Защита каталога предметов от symlink |
+| #82 | `fix/item-catalog-root-symlink-check` → `fix/mentor-requirement-preview` | Защита каталога предметов от symlink и preview requirements |
 | #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Общая проверка symlink для storage paths |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
@@ -134,8 +135,8 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
 - `fix/skill-menu-slot-layout`
-- `fix/strict-settlement-planner-v2-inputs`
 - `fix/ui-close-invalidates-menu-load`
+- `fix/worldgen-bundle-descriptor-size-check`
 - `fix/worldgen-pin-atomic-publish`
 - `fix/worldgen-pin-atomic-publish-current`
 - `integration/core-progression-ui`
