@@ -104,6 +104,21 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             verify_archive(bad_dot_archive)
 
+    def test_rejects_windows_reserved_device_path(self):
+        bad_manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{"path": "plugins/NUL.txt", "size": 1, "sha256": "0" * 64}],
+        }
+        bad_archive = self.root / "windows-device.zip"
+        with zipfile.ZipFile(bad_archive, "w") as zf:
+            zf.writestr("plugins/NUL.txt", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
+        with self.assertRaises(BackupError):
+            verify_archive(bad_archive)
+
     def test_rejects_unlisted_archive_entry(self):
         self.make_backup()
         bad_archive = self.root / "extra.zip"
