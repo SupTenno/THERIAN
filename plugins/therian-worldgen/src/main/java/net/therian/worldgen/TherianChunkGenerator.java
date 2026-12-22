@@ -54,6 +54,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
         }
     }
 
+    static void validateEnvironment(World.Environment environment) {
+        if (environment != World.Environment.NORMAL) {
+            throw new IllegalStateException("THERIAN terrain bundle supports NORMAL worlds only");
+        }
+    }
+
     @Override public boolean shouldGenerateNoise() { return false; }
     @Override public boolean shouldGenerateSurface() { return false; }
     @Override public boolean shouldGenerateCaves() { return false; }
@@ -64,6 +70,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateNoise(@NotNull WorldInfo worldInfo, @NotNull Random random,
                               int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        validateEnvironment(worldInfo.getEnvironment());
         pinWorld(worldInfo.getName());
         validateGenerationHeightBounds(data.minY(), data.maxY(),
                 chunkData.getMinHeight(), chunkData.getMaxHeight());
@@ -89,6 +96,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateSurface(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        validateEnvironment(worldInfo.getEnvironment());
         pinWorld(worldInfo.getName());
         validateGenerationHeightBounds(data.minY(), data.maxY(),
                 chunkData.getMinHeight(), chunkData.getMaxHeight());
@@ -120,6 +128,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateBedrock(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        validateEnvironment(worldInfo.getEnvironment());
         pinWorld(worldInfo.getName());
         int minY = chunkData.getMinHeight();
         for (int z = 0; z < 16; z++) {
@@ -135,6 +144,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
+        validateEnvironment(worldInfo.getEnvironment());
         validateGenerationHeightBounds(data.minY(), data.maxY(),
                 worldInfo.getMinHeight(), worldInfo.getMaxHeight());
         return baseHeightAt(data, x, z, heightMap);
@@ -154,11 +164,13 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public BiomeProvider getDefaultBiomeProvider(@NotNull WorldInfo worldInfo) {
+        validateEnvironment(worldInfo.getEnvironment());
         return biomeProvider;
     }
 
     @Override
     public boolean canSpawn(@NotNull World world, int x, int z) {
+        validateEnvironment(world.getEnvironment());
         int flags = data.flagsAt(x, z);
         return (flags & WorldGenData.FLAG_LAND) != 0
                 && (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) == 0;
@@ -166,6 +178,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
+        validateEnvironment(world.getEnvironment());
         validateSpawnHeight(data.spawnGroundY(), world.getMinHeight(), world.getMaxHeight());
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
