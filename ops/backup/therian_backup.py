@@ -396,6 +396,30 @@ def _cleanup_staging(path: Path) -> bool:
     return not os.path.lexists(path)
 
 
+def _unlink_owned_temporary_archive(
+    path: Path, expected_identity: tuple[int, int]
+) -> None:
+    """Unlink a temporary archive only while its directory entry is still ours."""
+    try:
+        current_info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить временный архив перед удалением: {path}: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(current_info)
+        or not stat.S_ISREG(current_info.st_mode)
+        or (current_info.st_dev, current_info.st_ino) != expected_identity
+    ):
+        raise BackupError(
+            f"Временный путь архива был заменён; посторонний объект оставлен без изменений: {path}"
+        )
+    try:
+        path.unlink()
+    except OSError as exc:
+        raise BackupError(f"Не удалось удалить временный архив: {path}: {exc}") from exc
+
+
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
@@ -490,6 +514,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     }
 
     fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
+    temp_info = os.fstat(fd)
+    temp_identity = (temp_info.st_dev, temp_info.st_ino)
     os.close(fd)
     temp_path = Path(temp_name)
     published = False
@@ -552,17 +578,17 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
         published = True
         try:
-            temp_path.unlink()
-        except OSError as exc:
+            _unlink_owned_temporary_archive(temp_path, temp_identity)
+        except (BackupError, OSError) as exc:
             raise BackupError(
                 f"Резервная копия создана и проверена: {output}. "
-                f"Не удалось удалить временный файл {temp_path.name}: {exc}"
+                f"Не удалось безопасно удалить временный файл {temp_path.name}: {exc}"
             ) from exc
     except BaseException as original_error:
         if not published:
             try:
-                temp_path.unlink(missing_ok=True)
-            except OSError as cleanup_error:
+                _unlink_owned_temporary_archive(temp_path, temp_identity)
+            except (BackupError, OSError) as cleanup_error:
                 raise BackupError(
                     f"Резервная копия не опубликована; временный архив не удалось удалить: "
                     f"{temp_path}. Исходная ошибка: {original_error}; ошибка очистки: {cleanup_error}"
