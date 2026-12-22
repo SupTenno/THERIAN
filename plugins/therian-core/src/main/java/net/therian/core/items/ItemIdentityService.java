@@ -32,6 +32,7 @@ public final class ItemIdentityService {
         ItemStack item = ItemStack.of(definition.material());
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Component.text(definition.displayName()));
+        meta.setMaxStackSize(1);
         if (definition.equipmentSlot() != EquipmentSlot.MAIN_HAND
                 && definition.equipmentSlot() != EquipmentSlot.OFF_HAND) {
             var equippable = meta.getEquippable();
@@ -47,7 +48,7 @@ public final class ItemIdentityService {
 
     /** Returns a registered definition only when the persistent ID is known. */
     public ItemDefinition resolve(ItemStack item) {
-        if (item == null || item.getType().isAir() || !item.hasItemMeta()) {
+        if (item == null || item.getType().isAir() || item.getAmount() != 1 || !item.hasItemMeta()) {
             return null;
         }
         String id = item.getItemMeta().getPersistentDataContainer()
