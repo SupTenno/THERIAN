@@ -43,7 +43,7 @@
 
 ## GitHub branch protection
 
-Точные требуемые правила описаны в [GITHUB_BRANCH_PROTECTION.md](GITHUB_BRANCH_PROTECTION.md). Доступная GitHub-интеграция в этой сессии не имеет административной записи branch protection/rulesets; поэтому включение защиты нужно подтвердить владельцу репозитория в Settings → Rules → Rulesets.
+Точные требуемые правила описаны в [GITHUB_BRANCH_PROTECTION.md](GITHUB_BRANCH_PROTECTION.md). GitHub branches API возвращает `protected: false`; endpoint чтения подробной branch protection/rulesets в этой сессии отвечает 403, а инструмента записи rulesets нет; поэтому включение защиты нужно подтвердить владельцу репозитория в Settings → Rules → Rulesets.
 
 
 ## WorldGen / Structures runtime acceptance
