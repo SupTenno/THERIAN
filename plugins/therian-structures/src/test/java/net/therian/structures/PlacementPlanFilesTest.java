@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -48,6 +49,57 @@ class PlacementPlanFilesTest {
         }
 
         assertThrows(IOException.class, () -> PlacementPlanFiles.read(link, 1024));
+    }
+
+    @Test
+    void resolvesRegularChildWithoutFollowingAnInDirectorySymbolicLink() throws IOException {
+        Path target = Files.writeString(temporaryDirectory.resolve("real.schem"), "schematic");
+        Path link = temporaryDirectory.resolve("linked.schem");
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            assumeTrue(false, "Symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class,
+                () -> PlacementPlanFiles.resolveRegularChild(temporaryDirectory, "linked.schem"));
+        assertEquals("schematic", Files.readString(target));
+    }
+
+    @Test
+    void boundedReaderConsumesOnlyOneOverflowProbeByte() {
+        byte[] data = new byte[32_768];
+        class CountingChannel implements ReadableByteChannel {
+            private int offset;
+
+            @Override
+            public int read(ByteBuffer destination) {
+                int count = Math.min(destination.remaining(), data.length - offset);
+                if (count == 0) {
+                    return -1;
+                }
+                destination.put(data, offset, count);
+                offset += count;
+                return count;
+            }
+
+            @Override
+            public boolean isOpen() {
+                return true;
+            }
+
+            @Override
+            public void close() {}
+            
+            int consumed() {
+                return offset;
+            }
+        }
+        CountingChannel channel = new CountingChannel();
+
+        assertThrows(IOException.class, () -> PlacementPlanFiles.readBounded(channel, 4));
+        assertEquals(5, channel.consumed());
     }
 
     @Test
