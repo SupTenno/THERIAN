@@ -8,6 +8,7 @@ on:
     paths:
       - "ops/backup/**"
       - "ops/diagnostics/**"
+      - "ops/monitor/**"
       - ".github/workflows/ops-backup-tests.yml"
   pull_request:
     branches:
@@ -43,7 +44,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile backup utility
-        run: python -m py_compile ops/backup/therian_backup.py ops/backup/therian_live_backup.py ops/backup/therian_restore_drill.py ops/diagnostics/therian_diagnostics.py ops/monitor/therian_monitor.py
+        run: python -m py_compile ops/backup/therian_backup.py ops/backup/therian_live_backup.py ops/backup/therian_restore_drill.py ops/diagnostics/therian_diagnostics.py ops/monitor/therian_monitor.py ops/monitor/therian_alert.py
       - name: Run backup and restore tests
         run: |
           python -m unittest discover -s ops/backup/tests -v
