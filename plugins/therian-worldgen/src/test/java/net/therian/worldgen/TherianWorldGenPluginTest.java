@@ -59,6 +59,25 @@ class TherianWorldGenPluginTest {
     }
 
     @Test
+    void rejectsSymlinkedAncestorBeforeParentTraversalNormalization() throws Exception {
+        Path realParent = Files.createDirectory(directory.resolve("real-parent"));
+        Path nested = Files.createDirectory(realParent.resolve("nested"));
+        Path linkedParent = directory.resolve("linked-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, nested);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        Path deceptiveContainer = linkedParent.resolve("..").resolve("worlds");
+        assertThrows(IOException.class,
+                () -> TherianWorldGenPlugin.resolveWorldFolder(deceptiveContainer, "therian"));
+        assertTrue(Files.notExists(realParent.resolve("worlds")));
+        assertTrue(Files.notExists(directory.resolve("worlds")));
+    }
+
+    @Test
     void resolvesWorldAsDirectChildOfContainer() throws Exception {
         Path container = directory.resolve("worlds");
 
