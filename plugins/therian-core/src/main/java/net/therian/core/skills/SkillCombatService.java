@@ -148,7 +148,9 @@ public final class SkillCombatService implements Listener {
             return;
         }
         cooldowns.put(key, now + COOLDOWN_MILLIS);
-        target.damage(damage, player);
+        try (SkillDamageContext.Scope ignored = SkillDamageContext.begin(player.getUniqueId())) {
+            target.damage(damage, player);
+        }
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
     }
 
