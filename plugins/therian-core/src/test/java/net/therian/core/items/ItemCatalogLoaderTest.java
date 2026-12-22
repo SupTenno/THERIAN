@@ -147,6 +147,23 @@ class ItemCatalogLoaderTest {
         assertThrows(IOException.class, () -> ItemCatalogLoader.load(target, allowedRoot));
     }
 
+    @Test
+    void rejectsSymbolicLinkInAllowedRootItself() throws IOException {
+        Path realRoot = Files.createDirectory(temporaryDirectory.resolve("real-root"));
+        Path file = realRoot.resolve("items.yml");
+        Files.writeString(file, "items: {}\n");
+        Path linkedRoot = temporaryDirectory.resolve("linked-root");
+        try {
+            Files.createSymbolicLink(linkedRoot, realRoot.getFileName());
+        } catch (UnsupportedOperationException | SecurityException | IOException ignored) {
+            // Symlink creation is not available in every test environment.
+            return;
+        }
+
+        assertThrows(IOException.class,
+                () -> ItemCatalogLoader.load(linkedRoot.resolve("items.yml"), linkedRoot));
+    }
+
     private Path write(String content) throws IOException {
         Path file = temporaryDirectory.resolve("items-" + System.nanoTime() + ".yml");
         Files.writeString(file, content);

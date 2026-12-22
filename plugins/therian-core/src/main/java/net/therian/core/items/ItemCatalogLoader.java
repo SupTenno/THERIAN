@@ -39,14 +39,11 @@ public final class ItemCatalogLoader {
         if (!normalizedFile.startsWith(normalizedRoot)) {
             throw new IOException("Item catalogue must stay inside the THERIAN data directory");
         }
-        Path realRoot = normalizedRoot.toRealPath();
-        Path cursor = normalizedRoot;
-        for (Path segment : normalizedRoot.relativize(normalizedFile)) {
-            cursor = cursor.resolve(segment);
-            if (Files.isSymbolicLink(cursor)) {
-                throw new IOException("Symbolic links are not allowed in the item catalogue path: " + cursor);
-            }
+        rejectSymbolicLinks(normalizedFile);
+        if (!Files.isDirectory(normalizedRoot, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Item catalogue root must be a directory: " + normalizedRoot);
         }
+        Path realRoot = normalizedRoot.toRealPath();
         if (!Files.isRegularFile(normalizedFile, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Item catalogue must be a regular file: " + normalizedFile);
         }
@@ -99,6 +96,19 @@ public final class ItemCatalogLoader {
             }
         }
         return registry;
+    }
+
+    private static void rejectSymbolicLinks(Path path) throws IOException {
+        Path cursor = path.getRoot();
+        if (cursor == null) {
+            throw new IOException("Item catalogue path must be absolute: " + path);
+        }
+        for (Path segment : path) {
+            cursor = cursor.resolve(segment);
+            if (Files.isSymbolicLink(cursor)) {
+                throw new IOException("Symbolic links are not allowed in the item catalogue path: " + cursor);
+            }
+        }
     }
 
     private static String optionalWeaponFamily(
