@@ -17,9 +17,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
@@ -31,7 +29,6 @@ public final class MentorListener implements Listener {
     private final NamespacedKey mentorKey;
     private final BukkitScheduler scheduler;
     private final Logger logger;
-    private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
 
     public MentorListener(Plugin plugin, ProfileService profiles, SkillRegistry registry,
                           TrainingTransactionCoordinator transactions) {
@@ -97,14 +94,12 @@ public final class MentorListener implements Listener {
 
         String skillId = holder.skillAt(event.getSlot());
         UUID playerId = player.getUniqueId();
-        if (skillId == null || !pending.add(playerId)) return;
+        if (skillId == null) return;
         if (!transactions.claim(playerId)) {
-            pending.remove(playerId);
             return;
         }
         SkillDefinition skill = registry.get(skillId);
         if (skill == null) {
-            pending.remove(playerId);
             transactions.release(playerId);
             return;
         }
@@ -113,20 +108,17 @@ public final class MentorListener implements Listener {
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> runOnServer(playerId, () -> {
             Player online = Bukkit.getPlayer(playerId);
             if (online == null || online != player) {
-                pending.remove(playerId);
                 transactions.release(playerId);
                 return;
             }
             if (error != null || profile == null) {
                 online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
                 if (error != null) logger.warning("Could not read profile for mentor training: " + error.getMessage());
-                pending.remove(playerId);
                 transactions.release(playerId);
                 return;
             }
             if (!SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
                 online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
-                pending.remove(playerId);
                 transactions.release(playerId);
                 return;
             }
