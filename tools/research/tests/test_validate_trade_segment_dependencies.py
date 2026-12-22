@@ -355,6 +355,29 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertTrue(result["cross_segment_intersections"])
         self.assertTrue(any("intersect without a shared endpoint junction" in e for e in result["errors"]))
 
+
+    def test_shared_junction_does_not_allow_a_second_crossing(self):
+        data = network(["A", "B", "C"], ["S-AB", "S-BC"], [
+            edge("E-AB", "A", "B", ["S-AB"]), edge("E-BC", "B", "C", ["S-BC"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":20,"z":20}},
+            {"id":"J-C","status":"approved","local_position":{"x":30,"z":10}},
+        ]
+        for node, jid, x, z in zip(data["nodes"], ["J-A","J-B","J-C"], [10,20,30], [20,20,10]):
+            node.update({"junction_id":jid,"local_position":{"x":x,"z":z}})
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,20],[20,10],[20,20]],
+        })
+        data["route_segments"][1].update({
+            "from_junction_id":"J-B","to_junction_id":"J-C",
+            "coordinates":[[20,20],[10,10],[30,10]],
+        })
+        result = analyze(data, "A", "C")
+        self.assertTrue(any("intersect without a shared endpoint junction" in e for e in result["errors"]))
+        self.assertFalse(result["target_reachable"])
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
