@@ -112,7 +112,6 @@ public final class SkillScrollListener implements Listener {
                             case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
                                     "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное использование свитков временно заблокировано."));
                         }
-                        transactions.release(playerId);
                     }
                 );
             } catch (RuntimeException exception) {
