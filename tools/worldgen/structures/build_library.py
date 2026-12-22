@@ -98,7 +98,7 @@ def make_build(spec):
         elif kind in {"townhouse","townhall"}:
             # Three-step internal stair connects the ground floor to the upper floor.
             for step in range(3):
-                b.set(2,y-2+step,2+step,
+                b.set(3,y-2+step,2+step,
                       stair("oak","south"))
         else:
             b.fill(2,y+1,l//2,2,y+2,l-3,"minecraft:oak_planks")
