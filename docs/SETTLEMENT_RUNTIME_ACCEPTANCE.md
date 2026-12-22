@@ -57,7 +57,7 @@ The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. The follow-up PR runs are recorded in `docs/BRANCH_RECONCILIATION.md`: #96 (`51117587067`, `51117587070`), #101 (`51117796992`), #102 (`51131516671`, `51131516761`) and #103 (`51131754238`). PR #110 had no workflow run visible at the time of this snapshot. Every corresponding job returned `steps=null`; the log endpoint for PR #102 job `157903186459` returned `404 BlobNotFound`. The workflows therefore failed before test steps ran. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Compilation, automated tests and runtime acceptance remain **unconfirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. The follow-up PR runs are recorded in `docs/BRANCH_RECONCILIATION.md`: #96 (`51117587067`, `51117587070`), #101 (`51117796992`), #102 (`51131516671`, `51131516761`) and #103 (`51131754238`). PR #110 runs `51133063851` and `51133063685` also failed before the first step (`steps=null`). Every corresponding job returned `steps=null`; the log endpoint for PR #102 job `157903186459` returned `404 BlobNotFound`. The workflows therefore failed before test steps ran. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Compilation, automated tests and runtime acceptance remain **unconfirmed**.
 
 ## Remaining manual acceptance
 
