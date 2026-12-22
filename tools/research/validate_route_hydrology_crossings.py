@@ -16,7 +16,7 @@ from typing import Any
 
 
 def point(value: Any) -> tuple[float, float] | None:
-    if (not isinstance(value, (list, tuple)) or len(value) < 2 or
+    if (not isinstance(value, (list, tuple)) or len(value) != 2 or
         isinstance(value[0], bool) or not isinstance(value[0], (int, float)) or
         isinstance(value[1], bool) or not isinstance(value[1], (int, float)) or
         not math.isfinite(value[0]) or not math.isfinite(value[1]) or
@@ -126,6 +126,8 @@ def analyze(data: Any) -> dict[str, Any]:
             points = line_coordinates(geom)
             if points is None:
                 result["errors"].append(f"river {props['id']}: expected valid LineString in LOCAL_XZ_1200")
+            elif any(distance(points[j], points[j + 1]) <= 1e-9 for j in range(len(points) - 1)):
+                result["errors"].append(f"river {props['id']}: zero-length consecutive coordinates")
             else:
                 rivers.append((props["id"], props.get("status"), points))
         elif props.get("type") in {"bridge", "ford"} and isinstance(geom, dict) and geom.get("type") == "Point":
