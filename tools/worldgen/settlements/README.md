@@ -53,6 +53,13 @@ are impassable; steep adjacent height steps are rejected; short water/river runs
 can be returned as bridge cells when bridge policy allows them. The output is a
 coordinate path and bridge-cell list, not a Minecraft road or bridge schematic.
 
+`bridge_planner.py` now derives a conservative road elevation profile from the same
+terrain cells. Dry road points sit one block above the canonical ground Y. A water
+run is accepted only when water-surface elevations are present, both banks are
+buildable and close in height, and a deck can maintain the configured water
+clearance without an unsupported steep approach. It emits deck Y and support-point
+markers. These are planning annotations, not bridge structures or block placement.
+
 Run tests:
 
 ```bash
@@ -63,7 +70,7 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
-- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck elevation, bridge structures, road block palettes, and controlled terraforming are not implemented.
+- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge profile planning emits deck elevation/support markers, but bridge structures, road block palettes, actual block placement and controlled terraforming are not implemented.
 - No automatic schematic placement in Paper.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
