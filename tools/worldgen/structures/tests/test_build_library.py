@@ -73,13 +73,18 @@ class SchematicTests(unittest.TestCase):
    for block in lib.make_build(spec).blocks.values():
     if block.endswith("_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]") or block.endswith("_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"):
      self.assertIn(block.split("[")[0],allowed)
- def test_two_storey_buildings_have_an_internal_stair_connection(self):
+ def test_two_storey_buildings_have_an_unbroken_internal_stair_connection(self):
   for spec in lib.SPECS:
    if spec[1] in {"townhouse","townhall"}:
     blocks=lib.make_build(spec).blocks
-    stair_blocks=[block for block in blocks.values()
-                  if block.startswith("minecraft:oak_stairs[")]
-    self.assertGreaterEqual(len(stair_blocks),3,spec[0])
+    expected=lib.stair("oak","south")
+    for position in ((3,2,2),(3,3,3),(3,4,4)):
+     self.assertEqual(blocks.get(position),expected,
+                      f"{spec[0]} staircase missing at {position}")
+    # The original fixture at the old stair start must remain intact.
+    expected_fixture=("minecraft:lantern[hanging=false]" if spec[1]=="townhouse"
+                      else "minecraft:bookshelf")
+    self.assertEqual(blocks.get((2,2,2)),expected_fixture,spec[0])
 
  def test_generated_manifest_sha256_matches_schematic_files(self):
   with tempfile.TemporaryDirectory() as directory:
