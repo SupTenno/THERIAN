@@ -52,6 +52,17 @@ class RoadRouterTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertEqual(set(route.bridge_cells), {(3, 2), (4, 2)})
 
+    def test_rejects_river_crossing_when_bridges_are_disabled(self):
+        terrain = grid()
+        for x in (3, 4):
+            terrain[(x, 2)] = TerrainCell(x, 2, 64, "river", water=True, river=True)
+        blocked = {(x, z) for x in range(9) for z in (0, 1, 3, 4)}
+        route = find_road_route(
+            (0, 2), (8, 2), terrain, blocked_cells=blocked,
+            rules=RoadRules(allow_bridges=False),
+        )
+        self.assertIsNone(route)
+
     def test_rejects_crossing_longer_than_bridge_limit(self):
         terrain = grid()
         for x in (2, 3, 4, 5):
