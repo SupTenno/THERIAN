@@ -23,6 +23,7 @@ def load_canonical_terrain_cells(
     *,
     origin_x: int = 0,
     origin_z: int = 0,
+    bounds: tuple[int, int, int, int],
     sea_level: int = 63,
 ) -> dict[tuple[int, int], TerrainCell]:
     """Load in-memory settlement cells from the existing natural-layer NPZ.
