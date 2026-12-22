@@ -402,6 +402,21 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertFalse(any(path.name.startswith(".insufficient-space.restore-") for path in self.root.iterdir()))
 
+    def test_restore_removes_staging_when_metadata_application_fails(self):
+        self.make_backup()
+        target = self.root / "metadata-failure-restore"
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=BackupError("simulated metadata failure"),
+        ):
+            with self.assertRaisesRegex(BackupError, "simulated metadata failure"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(
+            any(path.name.startswith(f".{target.name}.restore-") for path in self.root.iterdir())
+        )
+
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
         target = self.root / "existing"
