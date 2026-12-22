@@ -1,7 +1,8 @@
 # THERIAN settlement runtime — acceptance record
 
-**Implementation branch:** `feature/settlement-runtime-placement`  
-**Draft PR:** [#22 — Execute terrain-aware settlement plans in Paper](https://github.com/SupTenno/THERIAN/pull/22)  
+**Implementation branch:** `integration/settlement-runtime-v2` (integration candidate; not merged)  
+**Current PR chain:** #40 → #61 → #62 → #64 → #65 → #67 → #70 → #73 → #79 → #81 → #84 → #87 → #90. See [branch reconciliation](BRANCH_RECONCILIATION.md) for ownership and dependencies.  
+**Acceptance:** Draft; automated and in-game checks remain pending.  
 **Plan contract:** schema version 2  
 **Target runtime:** Paper 1.21.11, Java 21, WorldEdit Bukkit 7.3.19
 
@@ -19,26 +20,27 @@
 - Rejects plan versions other than 2 and plans that fail planner QA. JSON input is limited to 2 MiB, with at most 25,000 unique road cells.
 - Rejects overlapping building footprints and road paths that intersect building footprints.
 - Requires one connected road route and a terrain elevation for each road point. Road coordinates must be exact integers within the Minecraft `int` range; adjacency checks use `long` arithmetic.
-- Rejects missing schematics, oversized files, unsupported formats, mismatched footprint dimensions and oversized clipboard regions.
+- Rejects missing schematics, unsupported formats, mismatched footprint dimensions and clipboard regions above 8,000 block positions. Schematic paths must resolve to regular files directly inside the schematics directory; symlinks are rejected and reads do not follow links. Compressed files are limited to 32 MiB; decompressed GZIP/NBT is limited to 8 MiB per file and 32 MiB across unique schematics in one settlement build.
 - Computes paste bounds relative to the clipboard origin, using long arithmetic before conversion to Minecraft coordinates.
 - Checks world height and WorldBorder before the first edit, then verifies the actual target-world surface Y and solid ground under every not-yet-started building footprint. Every road cell is also preflighted against live surface height, solid support and target-block obstruction; an already placed coarse-dirt cell is accepted only at the planned elevation.
-- Places one building per tick and road cells in batches of 128 per tick. Each synchronous schematic paste is capped at 8,000 block positions; the current largest generated asset is 5,814 positions.
-- Verifies the block ID at every clipboard coordinate after paste, including air, and checks the non-air block count.
+- Places one building per tick and road cells in batches of 128 per tick. Each synchronous schematic paste is capped at 8,000 block positions; the current largest generated asset is 5,814 positions. Each unique schematic is loaded into a clipboard once per build request and reused for repeated placements.
+- Verifies the complete Bukkit BlockData at every clipboard coordinate after paste, including air and block-state properties such as facing, axis, stair shape, door hinge and waterlogging; it also checks the non-air count. Block-entity payloads (container inventories or custom data) are not compared. Entity copying from schematics is disabled in both paste paths.
 - Persists the plan hash, world UUID, next building/road indexes and the in-progress building marker using atomic file replacement. The marker is preserved during preflight and an interrupted building is re-pasted and block-verified on resume; completed buildings are not treated as untouched terrain. Another incomplete plan is rejected. Empty, malformed or structurally invalid progress files fail closed instead of being treated as a fresh build.
 
 ## Planner-to-world coordinate contract
 
 - Building `x,z` are footprint centers. Schematic region minimum is aligned to the centered footprint; clipboard origin offsets are accounted for separately.
 - Building `y` is the planned ground base elevation. The complete footprint must have `min_height == max_height == y`; the planner and runtime reject uneven fixed-height foundations until controlled terraforming exists.
-- Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
+- Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Every route starts one block north of its building entrance, uses contiguous four-neighbour cells without repeats, and ends on the public-square perimeter at clear_radius=9. The planner tries up to 16 deterministic access points across the four sides. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
 - Tree candidate cells and the surrounding 5x5 canopy-clearance window are not considered buildable for footprints or roads.
 - Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
 - Road grade is limited to a maximum one-block change between adjacent dry cells; the planner rejects configuration values outside 0 or 1 to match the Paper runtime.
+- Planner coordinates and numeric settings must be actual integers. Floats, strings and booleans are rejected; building_count is limited to 1–40 to match the runtime.
 
 ## Static verification snapshot — 2026-12-22
 
 - All 15 structure IDs and footprint dimensions match across the structure catalog, `build_library.py`, and `FOOTPRINTS`; no mismatch was found.
-- Checked the planner's flat-footprint and land-only-road rules, tree-canopy clearance adapter, runtime's terrain/WorldBorder/clipboard checks, progress-resume fields, fail-closed checkpoint parsing, live-world preflight for every road cell, matching one-block road-grade limits in planner and runtime, 2 MiB plan cap, 25,000-road-cell cap, and 8,000-position schematic cap.
+- Checked the planner's strict integer inputs, 1–40 building cap, alternate plaza goals, road start/end/connectivity contract, land-only routing, tree-canopy clearance, full block-state verification, file/symlink policy, compressed and decompressed schematic limits, per-build clipboard reuse, disabled entity copying, WorldBorder checks and checkpoint resume safeguards. Existing limits remain 2 MiB per plan, 25,000 unique road cells and 8,000 block positions per schematic.
 - Checked relative Markdown links in the settlement and Structures documentation; no missing targets were found.
 - These are source-level checks only. They do not replace Python tests, Gradle compilation, or a Paper runtime.
 
@@ -53,7 +55,7 @@ The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. The latest code-bearing runs for head `da819cc5712107f3c8578680c9e977debe929c0f` (PR runs `51069966195` and `51069966247`) terminate before runner allocation: both jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. Latest code-bearing workflow runs for this branch stack are listed in `docs/BRANCH_RECONCILIATION.md`; the most recent PR #87 runs `51106871326` and `51106871221` failed on both the original attempt and attempt 2 with jobs returning `steps=null`. Earlier runs for PR #73, #79, #81 and #84 show the same pre-step failure. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Therefore compilation, automated tests and runtime acceptance remain **unconfirmed**.
 
 ## Remaining manual acceptance
 
@@ -61,8 +63,8 @@ Even after CI passes, inspect the generated settlement in-game for:
 
 - foundation contact with actual terrain and absence of floating/buried floors;
 - roof shape, doors, stairs/ladders and interior clearance;
-- lighting, block-state orientation and visual consistency;
+- lighting, block-state orientation and visual consistency (the source-level BlockData verifier does not inspect block-entity NBT);
 - road joins and transitions;
 - player navigation and chunk/tick impact.
 
-The first runtime does not terraform uneven plots, rotate schematics, build bridges, or roll back a partially pasted building. Use a disposable world and take a backup before production placement.
+The first runtime does not terraform uneven plots, rotate schematics, build bridges, or roll back a partially pasted building. It does not place schematic entities or verify block-entity payloads such as container inventories. Use a disposable world and take a backup before production placement.
