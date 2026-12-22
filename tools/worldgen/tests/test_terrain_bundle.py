@@ -61,6 +61,7 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertTrue(np.all((cells["flags"][8:11, 8:11] & FLAG_LAKE) != 0))
         self.assertTrue((cells["flags"][20, 20] & FLAG_TREE) != 0)
         self.assertTrue(np.all(cells["ground"][15:18, 4:28] < cells["water"][15:18, 4:28]))
+        self.assertTrue(np.all(cells["ground"][8:11, 8:11] < cells["water"][8:11, 8:11]))
 
     def test_spawn_is_dry_flat_and_reproducible(self):
         layers = sample_layers()
@@ -245,6 +246,12 @@ class TerrainBundleTests(unittest.TestCase):
         layers["height"] = layers["height"].astype(np.float64)
         layers["height"][10, 10] = 1_000_000_000_000.0
         with self.assertRaisesRegex(ValueError, "Terrain elevations.*int16"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_lake_below_minimum_depression_depth(self):
+        layers = sample_layers()
+        layers["filled_height"][layers["lake_mask"]] = layers["height"][layers["lake_mask"]] + 2.49
+        with self.assertRaisesRegex(ValueError, "2.5-block minimum depression depth"):
             build_cells(layers)
 
     def test_export_bundle_rejects_filled_elevation_below_original_terrain(self):
