@@ -126,7 +126,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
         return x >= 2 && x <= 13 && z >= 2 && z <= 13;
     }
 
-    private static Material surfaceMaterial(int biome, boolean wet) {
+    static Material surfaceMaterial(int biome, boolean wet) {
         if (wet) return biome == 7 ? Material.SAND : Material.GRAVEL;
         return switch (biome) {
             case 6 -> Material.STONE;
