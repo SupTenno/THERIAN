@@ -159,4 +159,27 @@ class ProfileServiceSkillOperationsTest {
             service.close();
         }
     }
+
+    @Test
+    void unloadRunsAfterQueuedUpdatesAndReloadsThePersistedProfile() {
+        UUID id = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        ProfileService service = new ProfileService(storage);
+        try {
+            service.load(id, "Adventurer").join();
+
+            var grant = service.grantAttributePoints(id, "Adventurer", 3);
+            var unload = service.unload(id);
+
+            assertEquals(3, grant.join().unspentAttributePoints());
+            unload.join();
+            assertEquals(ProfileState.NOT_LOADED, service.state(id));
+
+            PlayerProfile reloaded = service.load(id, "Adventurer").join();
+            assertEquals(3, reloaded.unspentAttributePoints());
+            assertEquals(ProfileState.READY, service.state(id));
+        } finally {
+            service.close();
+        }
+    }
 }
