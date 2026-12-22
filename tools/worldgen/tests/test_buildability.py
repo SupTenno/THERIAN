@@ -105,11 +105,11 @@ class BuildabilityTests(unittest.TestCase):
         self.assertTrue(result["features"])
         for feature in result["features"]:
             props = feature["properties"]
-            self.assertGreaterEqual(props["estimated_cut_m3"], 0.0)
-            self.assertGreaterEqual(props["estimated_fill_m3"], 0.0)
+            self.assertGreaterEqual(props["estimated_cut_blocks3"], 0.0)
+            self.assertGreaterEqual(props["estimated_fill_blocks3"], 0.0)
             self.assertAlmostEqual(
-                props["estimated_total_earthworks_m3"],
-                props["estimated_cut_m3"] + props["estimated_fill_m3"],
+                props["estimated_total_earthworks_blocks3"],
+                props["estimated_cut_blocks3"] + props["estimated_fill_blocks3"],
                 places=2,
             )
 
