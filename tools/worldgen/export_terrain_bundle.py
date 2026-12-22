@@ -91,8 +91,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     int32 = np.iinfo(np.int32)
     if any(value < int32.min or value > int32.max for value in (sea_level, min_y, max_y)):
         raise ValueError("World height settings must fit signed int32 bundle fields")
-    if min_y >= sea_level or sea_level >= max_y or max_y - min_y > 1024:
-        raise ValueError("Invalid world vertical range for THERIAN1 bundle")
+    if min_y >= sea_level or sea_level >= max_y or max_y - min_y < 5 or max_y - min_y > 1024:
+        raise ValueError("Invalid world vertical range for THERIAN1 bundle; at least five blocks are required")
     if "land" not in data:
         raise ValueError("Missing natural-layer array: land")
     land_raw = np.asarray(data["land"])
@@ -174,8 +174,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     ground[wet] = np.minimum(ground[wet], water[wet] - 1)
     ground_y = sea_level + ground.astype(np.int64)
     water_y = sea_level + water[wet].astype(np.int64)
-    if np.any(ground_y < min_y + 1) or np.any(ground_y >= max_y - 1):
-        raise ValueError("Terrain ground lies outside the configured Minecraft height range")
+    if np.any(ground_y < min_y + 5) or np.any(ground_y >= max_y - 1):
+        raise ValueError("Terrain ground intersects the five-block bedrock foundation or exceeds the configured Minecraft height range")
     if np.any(water_y < min_y + 1) or np.any(water_y >= max_y):
         raise ValueError("Water surface lies outside the configured Minecraft height range")
     if np.any(ground < np.iinfo(np.int16).min + 1) or np.any(ground > np.iinfo(np.int16).max):
