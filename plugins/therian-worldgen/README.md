@@ -223,6 +223,6 @@ malformed, mismatched-filename and symbolic-link sidecars.
 
 
 The terrain bundle is a surface-world format. The Paper generator explicitly
-accepts only `World.Environment.NORMAL`; Nether and End worlds are rejected
+accepts only `World.Environment.NORMAL`; Nether, End and custom-dimension worlds are rejected
 from every generation, height, biome and spawn callback. Use a separate
 world-generation format and plugin contract if those dimensions are ever added.
