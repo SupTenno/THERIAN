@@ -102,3 +102,29 @@ PR #2 и #3 основаны на более старом общем предк�
 Не требуется считать проект неготовым только из-за отсутствия NPC, экономики, классов, боевой системы, готового города или готового resource pack: это будущие этапы. Но нельзя объявлять их реализованными, пока нет кода и проверок.
 
 Первый практический этап разработки после согласования веток — завершение географического аудита входных данных и подготовка воспроизводимого процесса создания и проверки Minecraft-сохранения под Paper 1.21.11. Параллельно можно развивать THERIAN Core небольшими вертикальными срезами.
+
+
+## Состояние объединения THERIAN Core и WorldGen — 22.12.2026
+
+Сейчас ведётся отдельная staging-ветка `integration/core-worldgen-staging`. Она объединяет Core skills foundation, WorldGen acceptance, защиту world pin/path, безопасную инициализацию генератора, Paper environment guard и закреплённый CI toolchain. Это интеграционная площадка, а не готовый production release.
+
+### Что действительно запускалось
+
+- **THERIAN Core baseline:** Paper 1.21.11 smoke test прошёл в run `50869235072` на commit `e48e5d38`; дополнительный build + smoke test прошёл в run `51015812785` на commit `fe2ead95`. Проверялись сборка, запуск Paper, загрузка плагина и базовая команда. Это не доказывает работу всех новых skills/progression функций.
+- **WorldGen baseline:** полный terrain bundle + Paper runtime acceptance прошёл в run `51010122016` на commit `ffdc7a7b`. Последующие изменения в WorldGen, включая новые проверки pin/path, entities/poi storage, generator environment и staging merge, этим запуском не покрыты.
+- **Surface-first QA:** отдельная проверка исходного terrain pipeline прошла в run `50869234658`; она не заменяет Paper runtime acceptance.
+- **Текущие PR:** последние Core, WorldGen и repository-quality jobs завершаются до первого шага с `runner_id=0`, пустым списком steps и без логов. Поэтому новые изменения пока не имеют полного CI подтверждения.
+
+### Интеграционные правила
+
+THERIAN Core и THERIANWorldGen остаются независимыми Paper-плагинами. Core владеет профилями и игровым прогрессом; WorldGen — terrain bundle, генератором чанков, биомами и world pin. Ни один плагин не должен требовать обязательной загрузки другого. Подробная граница зафиксирована в [CORE_WORLDGEN_BOUNDARIES.md](architecture/CORE_WORLDGEN_BOUNDARIES.md).
+
+### Оставшиеся условия допуска
+
+1. Восстановить назначение GitHub-hosted runners и получить реальные Gradle/JUnit/Paper jobs на текущем staging HEAD.
+2. Завершить dependency locking и Gradle verification metadata: `paper-api:1.21.11-R0.1-SNAPSHOT` пока остаётся изменяемой зависимостью.
+3. Выполнить единый Paper 1.21.11 acceptance с обоими JAR, проверкой профиля после перезапуска и `/therianworldgen verify`.
+4. Согласовать отдельно стоящие ветки Core progression/UI и альтернативные WorldGen hardening branches до их интеграции.
+5. Закрыть остаточный TOCTOU-риск Java NIO при одновременной злонамеренной подмене world container между проверкой родителя и созданием каталога.
+
+Подробная карта веток, PR, CI и блокеров: [INTEGRATION_AUDIT_2026-12-22.md](INTEGRATION_AUDIT_2026-12-22.md).

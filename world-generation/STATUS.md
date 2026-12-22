@@ -1426,3 +1426,39 @@ Actions runs `51143839731` и `51143839757` завершились до выпо
 size guard и использование полного regex match; `TerrainBundleIntegrityTest`
 содержит 7 уникальных тестов без дубликатов.
 Коммит `87d511d` пока не имеет опубликованного workflow run; тесты не запускались.
+
+
+## Интеграционный аудит Core + WorldGen — 22.12.2026
+
+### Защита world pin и путей
+
+- Pin создаётся во временный файл, синхронизируется через `FileChannel.force(true)` и публикуется эксклюзивным hard link. Прерванная запись не должна оставлять частичный конечный pin; оставшийся временный файл после аварии не мешает следующему запуску.
+- При каждом выборе генератора проверяются каталоги `region`, `entities` и `poi`. Symlink и объект неправильного типа отклоняются; если pin отсутствует, непустое хранилище любого из этих типов запрещает привязку мира к новому bundle.
+- Восстановленный мир принимается только при совпадающем digest pin.
+- `getDefaultWorldGenerator` больше не должен рекурсивно вызывать `Files.createDirectories(worldFolder)`: имя мира и исходный world-container path проверяются до нормализации, затем используется создание одного дочернего каталога через `TerrainBundlePathSafety.createDirectChildDirectory`.
+- Генератор поддерживает только `World.Environment.NORMAL`; Nether, End и custom dimensions отклоняются из generation/height/biome/spawn callbacks.
+
+### Статические и изолированные проверки
+
+- `TerrainBundlePinTest`: 26 тестовых методов.
+- `TerrainBundleIntegrityTest`: 9 тестовых методов.
+- `TherianWorldGenPluginTest`: 9 тестовых методов.
+- `TherianChunkGeneratorTest`: 21 тестовый метод.
+- Изолированный Java 21 path-safety harness: 6/6 PASS с `javac -Xlint:all -Werror` — создание/повторное использование каталога, отказ для файла, symlink, symlink перед `..` и конкурентное создание.
+- Изолированный Java 21 storage harness: 4/4 PASS — отклонение старых entities/poi данных, файлов вместо storage directories и symlink; пустые storage directories разрешены.
+- Проверка Java Properties подтвердила, что Gradle wrapper URL после чтения корректно становится `https://...`.
+
+Эти harnesses проверяют копии helper/path-resolution logic и не являются запуском Gradle/JUnit из репозитория.
+
+### Runtime и CI
+
+Исторический полный Paper 1.21.11 WorldGen runtime acceptance прошёл в run `51010122016` на commit `ffdc7a7b`. Он не включает последующие pin/path/storage/environment изменения и не подтверждает текущую staging-ветку.
+
+Текущий combined workflow собирает THERIAN Core, WorldGen и Structures, устанавливает оба основных JAR в один Paper 1.21.11 сервер, проверяет Core `/therian`, structures validation и WorldGen `/therianworldgen verify`. Текущие Actions jobs завершаются до первого шага с `runner_id=0`, пустым `steps` и без логов; этот сценарий ещё не получил успешного запуска. Поэтому Gradle compile, JUnit и Paper runtime на текущем HEAD не подтверждены. Run `51015812785` также показал исчерпание artifact storage quota; публикация QA artifacts переведена в best-effort, но все тестовые и runtime assertions остаются обязательными.
+
+### Оставшиеся ограничения
+
+- Portable Java NIO не даёт атомарного `mkdirat/openat`-эквивалента: между проверкой родителя и созданием дочернего каталога остаётся узкое TOCTOU-окно при злонамеренной одновременной подмене пути. Повторная проверка обнаруживает замену, но не отменяет уже созданный внешний каталог.
+- Paper API в Gradle остаётся mutable `1.21.11-R0.1-SNAPSHOT`; dependency locks и verification metadata ещё не созданы.
+- Нужен combined Paper acceptance с THERIAN Core и THERIANWorldGen на одном сервере, включая сохранение профиля после рестарта и `/therianworldgen verify`.
+- Windows acceptance script ещё не запускался на реальном Windows host.

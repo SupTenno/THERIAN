@@ -1,15 +1,17 @@
-name: THERIAN terrain bundle and Paper runtime verification
+name: THERIAN Core + WorldGen Paper runtime verification
 
 on:
   push:
     branches:
       - world/generation-pipeline-hardening
       - world/worldgen-acceptance-and-runtime
+      - integration/core-worldgen-staging
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
+      - "plugins/therian-core/**"
       - "plugins/therian-structures/**"
       - "COMPATIBILITY.md"
       - "docs/PROJECT_START.md"
@@ -24,6 +26,7 @@ on:
       - "tools/ci/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
+      - "plugins/therian-core/**"
       - "plugins/therian-structures/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
@@ -34,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: therian-worldgen-${{ github.ref }}
+  group: therian-core-worldgen-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -53,10 +56,9 @@ jobs:
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "21.0.13"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
-          gradle-version: "8.14.3"
           cache-disabled: true
       - name: Install world-generation dependencies
         run: python -m pip install -r tools/worldgen/requirements.txt
@@ -81,7 +83,8 @@ jobs:
           assert plan["plans"][0]["qa"]["placed"] == 8
           print(f"Validated {len(manifest['assets'])} structures and {plan['plans'][0]['qa']['placed']} settlement placements")
           PY
-      - name: Publish generated THERIAN structure schematics
+      - name: Publish generated THERIAN structure schematics (optional)
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: therian-original-structure-schematics
@@ -124,9 +127,11 @@ jobs:
                             "lake_cells": bundle["lake_cells"]}, ensure_ascii=False, indent=2))
           PY
       - name: Build and test Paper 1.21.11 generator plugin
-        run: gradle --no-daemon -p plugins/therian-worldgen clean test build
+        run: ./gradlew --no-daemon -p plugins/therian-worldgen clean test build
+      - name: Build and test THERIAN Core plugin for combined runtime
+        run: ./gradlew --no-daemon -p plugins/therian-core clean test build
       - name: Build THERIAN structure placement plugin against WorldEdit 7.3.19
-        run: gradle --no-daemon -p plugins/therian-structures clean test build
+        run: ./gradlew --no-daemon -p plugins/therian-structures clean test build
       - name: Prepare isolated Paper 1.21.11 server
         working-directory: ${{ runner.temp }}
         run: |
@@ -145,21 +150,25 @@ jobs:
               builds = json.load(response)
           if not isinstance(builds, list):
               raise SystemExit("PaperMC Downloads Service returned an unexpected response")
-          stable = next((item for item in builds if item.get("channel") == "STABLE"), None)
-          if stable is None:
-              raise SystemExit(f"No stable Paper build for Minecraft {version}")
+          pinned_build_id = 133
+          pinned_sha256 = "2b1e11c038d4ea44d7932c3bbd00c41b120f7e5b7824dd008fdc4dd18e5e8db1"
+          stable = next((item for item in builds if item.get("id") == pinned_build_id), None)
+          if stable is None or stable.get("channel") != "STABLE":
+              raise SystemExit(f"Pinned stable Paper build {pinned_build_id} is unavailable for Minecraft {version}")
           download = stable.get("downloads", {}).get("server:default", {})
           url = download.get("url")
           expected = download.get("checksums", {}).get("sha256")
           if not url or not expected:
               raise SystemExit("Paper download metadata lacks URL or SHA-256")
+          if expected.lower() != pinned_sha256:
+              raise SystemExit("Pinned Paper build metadata checksum changed")
           jar_request = urllib.request.Request(url, headers={
               "User-Agent": "THERIAN-WorldGen-CI/1.0 (https://github.com/SupTenno/THERIAN)"
           })
           with urllib.request.urlopen(jar_request, timeout=120) as response:
               jar = response.read()
           actual = hashlib.sha256(jar).hexdigest()
-          if actual.lower() != expected.lower():
+          if actual.lower() != pinned_sha256:
               raise SystemExit(f"Paper SHA-256 mismatch: expected {expected}, got {actual}")
           root = pathlib.Path.cwd()
           (root / "paper.jar").write_bytes(jar)
@@ -197,10 +206,11 @@ jobs:
           cp "${{ github.workspace }}"/build/structures/*.schem plugins/THERIANStructures/schematics/
           cp worldedit-bukkit.jar plugins/worldedit-bukkit.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
+          cp "${{ github.workspace }}/plugins/therian-core/build/libs/therian-core-0.1.0-SNAPSHOT.jar" plugins/therian-core.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle.sha256" plugins/THERIANWorldGen/terrain.bundle.sha256
-      - name: Start Paper and verify terrain grid, chunk edges, biomes, water and trees
+      - name: Start Paper with Core, Structures and WorldGen; verify commands and terrain
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
@@ -218,6 +228,14 @@ jobs:
           done
           if [ "$ready" != true ]; then cat paper-worldgen.log; echo "Paper startup timeout"; exit 1; fi
           if ! grep -Fq "Loaded THERIAN structure service" paper-worldgen.log; then cat paper-worldgen.log; echo "THERIANStructures did not enable"; exit 1; fi
+          if ! grep -Fq "THERIAN Core 0.1.0-SNAPSHOT загружен." paper-worldgen.log; then cat paper-worldgen.log; echo "THERIAN Core did not enable"; exit 1; fi
+          printf 'therian\n' >&3
+          core_verified=false
+          for attempt in $(seq 1 30); do
+            if grep -Fq "THERIAN Core 0.1.0-SNAPSHOT — Paper 1.21.11" paper-worldgen.log; then core_verified=true; break; fi
+            sleep 2
+          done
+          if [ "$core_verified" != true ]; then cat paper-worldgen.log; echo "THERIAN Core command verification timeout"; exit 1; fi
           printf 'therianstructures validate\n' >&3
           structures_validated=false
           for attempt in $(seq 1 30); do
@@ -238,11 +256,14 @@ jobs:
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
+          grep -F "THERIAN Core 0.1.0-SNAPSHOT загружен." paper-worldgen.log
           grep -F "Worldgen grid verification passed" paper-worldgen.log
-      - name: Publish verified Paper 1.21.11 test world
+      - name: Publish verified Paper 1.21.11 test world (optional)
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: therian-paper-1.21.11-worldgen-acceptance
+          name: therian-core-worldgen-paper-1.21.11-acceptance
           path: |
             ${{ runner.temp }}/therian/
             ${{ runner.temp }}/paper-worldgen.log

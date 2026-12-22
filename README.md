@@ -31,6 +31,9 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - [Критерии готовности функций](QUALITY_GATES.md)
 - [Стратегия тестирования](TESTING_STRATEGY.md)
 - [Матрица совместимости](COMPATIBILITY.md)
+- [Граница ответственности THERIAN Core и WorldGen](docs/architecture/CORE_WORLDGEN_BOUNDARIES.md)
+- [Срез интеграционного аудита и блокеры](docs/INTEGRATION_AUDIT_2026-12-22.md)
+- [Воспроизводимость сборки](BUILD_REPRODUCIBILITY.md)
 - [Журнал технических решений](DECISIONS.md)
 - [Правила участия в разработке](CONTRIBUTING.md)
 - [История изменений](CHANGELOG.md)
@@ -57,13 +60,18 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 Исходные карты и генераторы не удалять и не дублировать без аудита. Результаты генерации хранить отдельно от источников.
 
-## Сборка THERIAN Core
+## Сборка плагинов
 
-Требуется Java 21 и Gradle 8.14.3:
+Требуется Java 21. В корне репозитория находится Gradle Wrapper 8.14.3 с проверкой SHA-256 дистрибутива. Запускай команды из корня репозитория:
 
 ```bash
-cd plugins/therian-core
-gradle --no-daemon clean test build
+./gradlew --no-daemon -p plugins/therian-core clean build
+./gradlew --no-daemon -p plugins/therian-worldgen clean test build
+./gradlew --no-daemon -p plugins/therian-structures clean test build
 ```
 
-Результат появится в `plugins/therian-core/build/libs/`. Сборка и unit-тесты не заменяют запуск на Paper 1.21.11. Для него в GitHub Actions предусмотрен отдельный smoke test. Не устанавливать непроверенные сборки на основной сервер.
+Каждый плагин остаётся отдельным Gradle build; общий wrapper фиксирует версию Gradle, но не создаёт обязательной runtime-зависимости между плагинами. JAR появятся в `plugins/<module>/build/libs/`.
+
+Paper 1.21.11 runtime smoke tests в CI используют build 133 с закреплённым SHA-256. Полная воспроизводимость dependency graph пока не завершена: Paper API указан как изменяемый `1.21.11-R0.1-SNAPSHOT`, lock-файлы и verification metadata ещё не созданы. Подробности — в [BUILD_REPRODUCIBILITY.md](BUILD_REPRODUCIBILITY.md).
+
+Сборка и unit-тесты не заменяют runtime acceptance на чистом Paper 1.21.11. Не устанавливать непроверенные сборки на основной сервер.
