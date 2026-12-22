@@ -90,6 +90,12 @@ class TradeConnectivityTests(unittest.TestCase):
         self.assertEqual(result["dead_ends"], ["SET-A", "SET-B"])
         self.assertFalse(result["errors"])
 
+    def test_duplicate_edge_ids_are_rejected(self):
+        result = analyze(network(["SET-A", "SET-B"],
+                                 [edge("TRADE-1", "SET-A", "SET-B"),
+                                  edge("TRADE-1", "SET-A", "SET-B")]))
+        self.assertTrue(any("duplicate edge id" in item for item in result["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()
