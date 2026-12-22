@@ -542,6 +542,17 @@ final class SettlementBuildService {
                 }
             }
         }
+        for (RoadPoint road : roads.values()) {
+            for (Building building : buildings) {
+                long minX = (long) building.x - (building.width - 1L) / 2L;
+                long minZ = (long) building.z - (building.length - 1L) / 2L;
+                if ((long) road.x >= minX && (long) road.x < minX + building.width
+                        && (long) road.z >= minZ && (long) road.z < minZ + building.length) {
+                    throw new IllegalArgumentException("Дорожная клетка пересекает footprint постройки "
+                            + building.schematicId + ".");
+                }
+            }
+        }
         return new SettlementPlan(siteId, type, List.copyOf(buildings), List.copyOf(roads.values()));
     }
 
