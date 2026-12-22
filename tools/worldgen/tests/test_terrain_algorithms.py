@@ -202,6 +202,17 @@ class RouteCompletenessTests(unittest.TestCase):
 
 
 class AtomicOutputTests(unittest.TestCase):
+    def test_npz_writer_stores_river_centerline_array_not_file_handle(self):
+        import tempfile
+        from build_natural_layers import write_natural_layers_archive
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "layers.npz"
+            centreline = np.array([[True, False], [False, True]], dtype=bool)
+            write_natural_layers_archive(target, river_centerline=centreline)
+            with np.load(target, allow_pickle=False) as archive:
+                np.testing.assert_array_equal(archive["river_centerline"], centreline)
+                self.assertEqual(archive["river_centerline"].dtype, np.bool_)
+
     def test_writer_failure_preserves_old_file_and_cleans_temp(self):
         import tempfile
         from atomic_output import atomic_write
