@@ -568,6 +568,35 @@ class DiagnosticsTests(unittest.TestCase):
             with self.assertRaises(DiagnosticsError):
                 collect_report(server)
 
+    def test_report_writer_preserves_temp_when_file_identity_is_unavailable(self):
+        output = self.root / "report.json"
+        original_mkstemp = tempfile.mkstemp
+        original_fstat = os.fstat
+        created = {}
+
+        def capture_temp_file(*args, **kwargs):
+            fd, name = original_mkstemp(*args, **kwargs)
+            created["fd"] = fd
+            created["path"] = Path(name)
+            return fd, name
+
+        with patch(
+            "therian_diagnostics.tempfile.mkstemp", side_effect=capture_temp_file
+        ):
+            with patch(
+                "therian_diagnostics.os.fstat",
+                return_value=SimpleNamespace(st_dev=7, st_ino=0),
+            ):
+                with self.assertRaisesRegex(
+                    DiagnosticsError, "Не удалось определить владельца временного отчёта"
+                ):
+                    write_report({"safe": True}, output)
+
+        self.assertFalse(output.exists())
+        self.assertTrue(created["path"].is_file())
+        with self.assertRaises(OSError):
+            original_fstat(created["fd"])
+
     def test_report_writer_rejects_symlink_without_touching_target(self):
         target = self.root / "existing-report.json"
         target.write_text('{"keep": true}', encoding="utf-8")
