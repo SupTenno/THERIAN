@@ -51,6 +51,15 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         self.assertFalse(cells[(1208, -392)].buildable)
         self.assertEqual(cells[(1207, -392)].biome, "code:1")
 
+    def test_rejects_bounds_clipped_by_raster_edge(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path)
+            with self.assertRaisesRegex(ValueError, "extend outside"):
+                load_canonical_terrain_cells(
+                    path, bounds=(-1, 0, 8, 8), origin_x=0, origin_z=0
+                )
+
     def test_rejects_invalid_core_layer_data(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "invalid.npz"
