@@ -139,7 +139,7 @@ PR #96 перенаправлен непосредственно в `integration
 | #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
 | #129 | #115 → `fix/empty-settlement-plan-qa-v3-rebased` | Open, Draft, mergeable | Повторно перенесён empty-plan QA на актуальный head #115; сохранены все router-contract проверки |
 | #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Closed, superseded | Устаревшая база после изменений planner в #115; перенесено в #129 |
-| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; свеча сохраняется; двухэтажные townhouse/townhall имеют три ступени и двухблочный проход через перекрытие; все 15 построек сохраняют внутренний фонарь с опорой; добавлены регрессионные проверки |
+| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; свеча сохраняется; двухэтажные townhouse/townhall имеют три ступени и двухблочный проход через перекрытие; все 15 построек сохраняют внутренний фонарь с опорой; входной проход свободен во всех 15 постройках; свеча часовни перенесена с оси входа; добавлены регрессионные проверки |
 | #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Перенесено через #116 в #129; старую ветку не интегрировать |
 | #106 | `integration/settlement-runtime-v2` → `docs/settlement-runtime-followup-map` | Open, Draft, mergeable | Эта карта зависимостей и статуса проверок |
 
@@ -162,7 +162,7 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #96: `51117587067`, `51117587070`.
 - PR #101: `51117796992`.
 - PR #102: `51131516671`, `51131516761`.
-- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Current head `3fe59ad2` adds ladder-continuity/support checks for watchtower, mage_tower and keep; run `51141702334`, job `157938837489`, stopped before the first step.
+- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Current head `924f5eea` adds clear entrance-approach checks for all 15 structures and moves the chapel candle away from the doorway; run `51142859500`, job `157942906627`, stopped before the first step.
 - PR #106: `51141795122` (previous docs head; job `157939169160` завершился до первого шага). At the time of this snapshot, the latest docs head had no workflow run; see PR #106 for the current head and run status.
 - PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
 - PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
