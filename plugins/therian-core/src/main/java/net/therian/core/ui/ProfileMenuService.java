@@ -32,19 +32,21 @@ public final class ProfileMenuService {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
 
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                // Record storage failures even when the player leaves before the GUI callback runs.
+                plugin.getLogger().log(Level.SEVERE,
+                        "Profile menu load failed for " + playerId, error);
+            }
             runOnMainThread(playerId, online -> {
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
-                    if (error != null) {
-                        plugin.getLogger().log(Level.SEVERE,
-                                "Profile menu load failed for " + playerId, error);
-                    }
                     return;
                 }
                 online.openInventory(createInventory(profile));
-            }));
+            });
+        });
     }
 
     public void allocateAttribute(Player player, int rawSlot) {
@@ -62,17 +64,20 @@ public final class ProfileMenuService {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
         profiles.allocateAttributePoint(playerId, playerName, attribute)
-                .whenComplete((profile, error) ->
+                .whenComplete((profile, error) -> {
+                    Throwable cause = error == null ? null : rootCause(error);
+                    if (error != null && !(cause instanceof InsufficientAttributePointsException)) {
+                        // Logging must not depend on the player still being online.
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Attribute allocation failed for " + playerId, error);
+                    }
                     runOnMainThread(playerId, online -> {
                         if (error != null) {
-                            Throwable cause = rootCause(error);
                             if (cause instanceof InsufficientAttributePointsException) {
                                 online.sendMessage(Component.text("Нет свободных очков характеристик."));
                             } else {
                                 online.sendMessage(Component.text(
                                         "Не удалось распределить очко. Сообщите администратору."));
-                                plugin.getLogger().log(Level.SEVERE,
-                                        "Attribute allocation failed for " + playerId, error);
                             }
                             if (isProfileMenuOpen(online)) {
                                 open(online);
@@ -83,7 +88,8 @@ public final class ProfileMenuService {
                         if (isProfileMenuOpen(online)) {
                             online.openInventory(createInventory(profile));
                         }
-                    }));
+                    });
+                });
     }
 
     private Inventory createInventory(PlayerProfile profile) {
