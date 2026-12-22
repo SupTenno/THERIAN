@@ -4,7 +4,9 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_terrain_cells
+from tools.worldgen.settlements.terrain_bundle_adapter import (
+    describe_terrain_source, load_canonical_terrain_cells,
+)
 from tools.worldgen.settlements.site_evaluator import FloodStatus
 
 
@@ -52,6 +54,28 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         self.assertFalse(cells[(1208, -392)].buildable)
         self.assertEqual(cells[(1207, -392)].flood_status, FloodStatus.UNKNOWN)
         self.assertEqual(cells[(1207, -392)].biome, "code:1")
+
+    def test_source_fingerprint_and_coordinate_contract_are_explicit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path)
+            metadata = describe_terrain_source(
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388),
+            )
+        self.assertEqual(metadata["coordinate_contract_version"], 1)
+        self.assertEqual(metadata["raster_coordinate_system"], "LOCAL_XZ")
+        self.assertEqual(metadata["world_coordinate_system"], "MINECRAFT_BLOCK_XZ")
+        self.assertEqual(metadata["origin_status"], "local_generation_origin_only")
+        self.assertEqual(metadata["resolution"], [16, 16])
+        self.assertEqual(len(metadata["sha256"]), 64)
+
+    def test_rejects_bounds_outside_raster_instead_of_clipping(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path)
+            with self.assertRaisesRegex(ValueError, "not fully covered"):
+                load_canonical_terrain_cells(path, bounds=(-1, 0, 4, 4))
 
     def test_rejects_invalid_core_layer_data(self):
         with tempfile.TemporaryDirectory() as temp:
