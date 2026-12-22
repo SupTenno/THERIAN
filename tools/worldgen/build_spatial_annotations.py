@@ -7,7 +7,7 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 try:
-    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive
+    from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive, validate_source_fingerprint
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
     from raster_contract import canonical_metadata, sha256_file, validate_heightmap_array, validate_npz_archive
 from scipy.special import expit
@@ -161,7 +161,6 @@ def main():
         raster_metadata, archive_errors=validate_npz_archive(data,("land","river_mask","lake_mask"))
         if archive_errors:
             raise ValueError("Invalid natural-layer NPZ: "+"; ".join(archive_errors))
-        from tools.worldgen.raster_contract import validate_source_fingerprint
         fingerprint_errors=validate_source_fingerprint(raster_metadata,source_heightmap_sha256)
         if fingerprint_errors:
             raise ValueError("Natural-layer source mismatch: "+"; ".join(fingerprint_errors))
