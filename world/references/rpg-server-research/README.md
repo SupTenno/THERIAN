@@ -127,3 +127,5 @@
 - `27-settlement-candidate-spatial-audit.md` — аудит глобального расстояния между поселениями, конфликтов с точками атласа, политической принадлежности, доступности пресной воды и footprint suitability.
 
 - `28-settlement-route-network-integration-contract.md` — контракт стабильных Node IDs, связи settlement candidates с route candidates и разделения физической дороги, TradeEdge и SupplyContract.
+
+- `29-political-boundaries-and-settlement-membership-audit.md` — проверка пересечений королевств, выхода границ за контур суши, непокрытых территорий и принадлежности пяти поселений.
