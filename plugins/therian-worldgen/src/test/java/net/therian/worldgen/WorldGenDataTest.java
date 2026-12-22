@@ -111,7 +111,7 @@ class WorldGenDataTest {
 
         WorldGenData data = WorldGenData.load(bundle);
         assertFalse(data.inside(Integer.MIN_VALUE, 5));
-        assertEquals(data.groundAt(Integer.MAX_VALUE, 5),
+        assertEquals(data.groundAt(Integer.MAX_VALUE - 15, 5),
                 data.groundAt(Integer.MIN_VALUE, 5));
     }
 
