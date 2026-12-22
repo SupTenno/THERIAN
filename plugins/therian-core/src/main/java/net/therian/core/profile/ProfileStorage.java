@@ -20,6 +20,7 @@ import java.util.UUID;
  */
 public final class ProfileStorage implements ProfileRepository {
     private static final int SCHEMA_VERSION = 2;
+    private static final System.Logger LOGGER = System.getLogger(ProfileStorage.class.getName());
     private final Path directory;
 
     public ProfileStorage(Path directory) {
@@ -170,8 +171,8 @@ public final class ProfileStorage implements ProfileRepository {
 
             moveReplace(temporary, target);
         } finally {
-            Files.deleteIfExists(temporary);
-            if (backupTemporary != null) Files.deleteIfExists(backupTemporary);
+            cleanupTemporary(temporary);
+            cleanupTemporary(backupTemporary);
         }
     }
 
@@ -181,7 +182,22 @@ public final class ProfileStorage implements ProfileRepository {
             Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
             moveReplace(temporary, target);
         } finally {
+            cleanupTemporary(temporary);
+        }
+    }
+
+    /**
+     * A cleanup failure must not turn a completed atomic profile replacement
+     * into a reported save failure. Callers use save failures to decide whether
+     * to refund training resources, so masking a successful commit is unsafe.
+     */
+    private static void cleanupTemporary(Path temporary) {
+        if (temporary == null) return;
+        try {
             Files.deleteIfExists(temporary);
+        } catch (IOException exception) {
+            LOGGER.log(System.Logger.Level.WARNING,
+                    "Could not remove temporary profile file " + temporary, exception);
         }
     }
 
