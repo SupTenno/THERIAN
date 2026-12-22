@@ -98,7 +98,8 @@ python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian --output
 
 Порядок изолированной подготовки тестового экземпляра: [STAGING_RUNBOOK.md](STAGING_RUNBOOK.md).  
 Порядок полной проверки восстановления на отдельном Paper 1.21.11: [RESTORE_DRILL.md](RESTORE_DRILL.md).  
-Процедура измерения производительности и шаблон базовой линии: [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).
+Процедура измерения производительности и шаблон базовой линии: [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).  
+Шаблон отчёта об инциденте с правилами очистки секретов и фиксации доказательств: [INCIDENT_REPORT_TEMPLATE.md](INCIDENT_REPORT_TEMPLATE.md).
 
 **Ограничение:** символические ссылки намеренно запрещены. На Windows POSIX-права не применяются, поскольку модель ACL отличается; защищайте каталог архивов средствами NTFS ACL. Это не образ диска и не сохраняет ACL, владельцев, alternate data streams или hard links.
 
