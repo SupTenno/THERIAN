@@ -1,13 +1,13 @@
 # THERIAN — карта зависимостей интеграции
 
-**Срез GitHub:** 22.12.2026, перед началом интеграционной стабилизации.  
+**Срез GitHub:** 22.12.2026, после последней сверки GitHub refs.  
 **Интеграционная ветка:** `integration/repository-stabilization`.  
 **База новой ветки:** `integration/settlement-planner` на commit `2620490038a6b901f6370f4d97f9955421fb6f30`.  
 **Смысл стрелки:** `A → B` означает, что PR с веткой B направлен в A (A — базовая ветка, B — зависимый head). Сначала проверяется и интегрируется A, затем B.
 
 ## Снимок состояния
 
-- 100 веток; все возвращённые refs имеют `protected: false`.
+- 103 ветки; все возвращённые refs имеют `protected: false`.
 - 78 открытых Pull Request; все 78 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
@@ -61,10 +61,16 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #79 | `fix/schematic-decompression-limits` → `fix/settlement-road-contract-runtime-stack` | Восстановление проверки road endpoint в runtime placement |
 | #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets |
 | #84 | `fix/schematic-list-valid-paths` → `feat/settlement-alternate-plaza-entries-v2` | Альтернативные входы площади в v2 planner |
-| #87 | `feat/settlement-alternate-plaza-entries-v2` → `fix/strict-settlement-planner-v2-inputs` | Строгая валидация входных данных planner v2 |
+| #87 | `feat/settlement-alternate-plaza-entries-v2` → `fix/strict-settlement-planner-v2-inputs` | Строгая валидация входных данных planner v2; портировано в integration |
+| #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Единая проверка symlink в абсолютных путях Core |
+| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Запрет symlink в корне item catalogue |
+| #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Полные требования навыков в mentor UI |
+| #75 | `fix/skill-cast-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до weapon mastery
 | #77 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar |
 | #86 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-generator-id-validation-order` | Проверять generator ID до загрузки terrain bundle |
-| #88 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-bundle-descriptor-size-check` | Проверять размер bundle по открытому file descriptor |
+| #88 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-bundle-descriptor-size-check` | Проверять размер bundle по открытому file descriptor; портировано в integration |
+| #86 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-generator-id-validation-order` | Отклонять неизвестный generator ID до чтения bundle; портировано в integration |
+| #89 | `fix/shared-path-symlink-policy` → `fix/skill-bukkit-thread-guards` | Проверка Bukkit thread guards для skill API
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
 
@@ -152,10 +158,11 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `research/ranobe-to-worldgen`
 - `tmp/schematic-decompression-rebase`
 - `world/lore-and-geography-tz2`
+- `world/minecraft-buildable-terrain`
 
 ## Очередь интеграции
 
-1. Обновить карту SHA/PR и проверить, что ветки не изменились после этого снимка.
+1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 103 ветки и 78 открытых Draft PR.
 2. Интегрировать корневую сборку и quality gates в `integration/repository-stabilization`.
 3. Принимать Core/WorldGen только через отдельные PR с привязкой к конкретному head SHA.
 4. Для каждого PR выполнять compare, review diff, тесты и проверку файлов-владельцев.
@@ -191,4 +198,15 @@ PR #2 и #3 — параллельные ветви от географичес�
 6. Structures размещает здания/дороги в world `therian`, проверяет блоки и сохраняет checkpoint;
 7. workflow после остановки Paper сверяет plan hash, число зданий/дорог, complete checkpoint и region files.
 
-Workflow подготовлен, но до успешного GitHub Actions run и артефакта с реальным Paper логом это **план проверки, а не доказанный успешный результат**.
+Workflow подготовлен, но GitHub Actions jobs пока завершаются до первого шага: API возвращает `runner_id: 0`, пустой `runner_name` и `steps: []`. Поэтому это **план проверки, а не доказанный успешный результат**.
+
+## Дополнительные принятые изменения из свежих PR
+
+- PR #77: bounded SHA-256 sidecar reader, безопасная публикация world bundle pin и запрет смешивания чанков от разных версий bundle — перенесено в integration.
+- PR #88: размер и SHA проверяются по одному открытому `FileChannel`, чтобы проверка размера не переключалась на другой файл после открытия — перенесено.
+- PR #86: неизвестный generator ID отклоняется до чтения terrain bundle — перенесено, добавлен unit test.
+- PR #79: Paper runtime проверяет начало дороги у входа здания, непрерывность маршрута и конечную точку на периметре площади — перенесено, добавлены unit tests.
+- PR #84: planner проверяет до 16 детерминированных входов площади вместо отказа после одной заблокированной стороны — перенесено, добавлены unit tests.
+- PR #87: координаты, границы и числовые параметры принимаются только как реальные целые JSON-числа; лимит зданий согласован с Paper runtime — перенесено, добавлены негативные tests.
+
+Исходные ветки PR не переписывались. Перенос означает кодовую интеграцию в эту ветку, а не принятие или закрытие исходных PR.
