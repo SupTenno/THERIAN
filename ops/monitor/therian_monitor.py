@@ -119,8 +119,9 @@ def read_new_error_count(log_path: Path, state_path: Path) -> int:
             state = json.loads(state_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             state = {}
+    first_run = not state_path.is_file()
     same_file = state.get("inode") == getattr(info, "st_ino", 0)
-    offset = state.get("offset", info.st_size) if same_file else 0
+    offset = info.st_size if first_run else (state.get("offset", 0) if same_file else 0)
     if type(offset) is not int or offset < 0 or offset > info.st_size:
         offset = 0
     with log_path.open("rb") as stream:
