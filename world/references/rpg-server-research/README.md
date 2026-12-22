@@ -111,3 +111,5 @@
 - `19-natural-layers-drainage-region-audit.md` — аудит Priority-Flood: циклические края `np.roll`, береговые outlet seeds, семантика концов рек, неиспользуемые biome weights и нормировка региональных весов.
 
 - `20-biome-layer-export-contract-audit.md` — сопоставление `biome_code`/`region_weights` с Amulet exporter: weights не экспортируются, 4×4 majority включает ocean cells в смешанных береговых quart patches.
+
+- `21-vegetation-generation-export-audit.md` — согласованность tree mask/species, chunk-safe margin, проверки NPZ и диагностика фактически поставленных крон.
