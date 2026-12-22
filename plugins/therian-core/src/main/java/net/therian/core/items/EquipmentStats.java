@@ -5,7 +5,7 @@ import net.therian.core.profile.CharacterAttribute;
 import java.util.Map;
 
 /** Immutable equipment contribution to a character's four base attributes. */
-public record EquipmentStats(int strength, int vitality, int agility, int intelligence) {
+public record EquipmentStats(long strength, long vitality, long agility, long intelligence) {
     public static EquipmentStats from(Map<EquipmentSlot, ItemDefinition> equipped) {
         if (equipped == null) throw new IllegalArgumentException("Equipped items cannot be null");
         EquipmentStats result = empty();
@@ -23,7 +23,7 @@ public record EquipmentStats(int strength, int vitality, int agility, int intell
         return new EquipmentStats(0, 0, 0, 0);
     }
 
-    public int bonus(CharacterAttribute attribute) {
+    public long bonus(CharacterAttribute attribute) {
         return switch (attribute) {
             case STRENGTH -> strength;
             case VITALITY -> vitality;
