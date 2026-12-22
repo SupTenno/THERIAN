@@ -463,7 +463,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     if destination.exists() or destination.is_symlink():
         raise BackupError(f"Каталог назначения уже существует или является ссылкой: {destination}")
     parent.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
+    staging: Path | None = None
     try:
         # Verification and extraction share one open file descriptor. Replacing
         # the archive path after validation cannot substitute different bytes.
@@ -472,6 +472,16 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             _, expected_files, expected_directories = _read_manifest(archive)
             directory_items = {item["path"]: item for item in manifest["directories"]}
             file_items = {item["path"]: item for item in manifest["files"]}
+
+            required_bytes = sum(item["size"] for item in file_items.values())
+            free_bytes = shutil.disk_usage(parent).free
+            safety_margin = min(64 * 1024 * 1024, max(1024 * 1024, required_bytes // 20))
+            if required_bytes + safety_margin > free_bytes:
+                raise BackupError(
+                    f"Недостаточно свободного места для восстановления: "
+                    f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
+                )
+            staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
 
             # Create all directories first, including empty directories.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
@@ -501,13 +511,16 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             if "root_metadata" in manifest:
                 _apply_metadata(staging, manifest["root_metadata"])
 
+        if staging is None:
+            raise BackupError("Не удалось подготовить временный каталог восстановления.")
         # Recheck immediately before publishing the restored directory.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
         # Staging is on the same filesystem, so directory rename is atomic.
         os.rename(staging, destination)
     except Exception:
-        _cleanup_staging(staging)
+        if staging is not None:
+            _cleanup_staging(staging)
         raise
     return destination
 
