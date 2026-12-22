@@ -181,6 +181,25 @@ class DiagnosticsTests(unittest.TestCase):
             write_report({"safe": False}, output)
         self.assertTrue(json.loads(output.read_text(encoding="utf-8"))["safe"])
 
+    def test_report_writer_does_not_delete_replacement_after_write_failure(self):
+        if sys.platform == "win32":
+            self.skipTest("Open-file replacement semantics differ on Windows")
+        output = self.root / "report-replaced-during-write.json"
+
+        def replace_then_fail(_report, _stream, **_kwargs):
+            output.unlink()
+            output.write_text('{"replacement": true}', encoding="utf-8")
+            raise OSError("simulated write failure")
+
+        with patch("therian_diagnostics.json.dump", side_effect=replace_then_fail):
+            with self.assertRaisesRegex(OSError, "simulated write failure"):
+                write_report({"original": True}, output)
+
+        self.assertEqual(
+            output.read_text(encoding="utf-8"),
+            '{"replacement": true}',
+        )
+
     def test_rejects_server_symlink(self):
         server = self.root / "server"
         server.mkdir()
