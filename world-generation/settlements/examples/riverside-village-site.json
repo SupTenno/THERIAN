@@ -10,6 +10,8 @@
     "building_count": 8,
     "radius": 48,
     "min_water_clearance": 5,
+    "max_height_delta": 0,
+    "allow_bridges": false,
     "max_mill_water_distance": 24
   },
   "bounds": [520, 520, 680, 680]
