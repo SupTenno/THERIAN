@@ -117,14 +117,15 @@ public final class ProfileStorage implements ProfileRepository {
             }
 
             if (Files.exists(target)) {
+                boolean primaryIsValid;
                 try {
                     readProfile(target, profile.playerId(), profile.playerName());
-                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
-                    moveReplace(backupTemporary, backup);
+                    primaryIsValid = true;
                 } catch (UnsupportedProfileSchemaException exception) {
                     throw new IOException("Refusing to overwrite a profile with an unsupported schema: "
                             + profile.playerId(), exception);
                 } catch (IOException primaryFailure) {
+                    primaryIsValid = false;
                     if (!Files.exists(backup)) {
                         throw new IOException("Refusing to overwrite a damaged profile without a backup: "
                                 + profile.playerId(), primaryFailure);
@@ -136,6 +137,12 @@ public final class ProfileStorage implements ProfileRepository {
                         throw new IOException("Refusing to overwrite a damaged profile because its backup "
                                 + "is also unreadable: " + profile.playerId(), primaryFailure);
                     }
+                }
+
+                if (primaryIsValid) {
+                    // If the current valid file cannot be backed up, do not replace it.
+                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    moveReplace(backupTemporary, backup);
                 }
             } else if (Files.exists(backup)) {
                 // Keep a valid backup intact when the primary file is missing.
