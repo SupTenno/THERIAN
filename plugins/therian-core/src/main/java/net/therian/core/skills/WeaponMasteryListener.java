@@ -78,7 +78,7 @@ public final class WeaponMasteryListener implements Listener {
         int current = values == null ? 0 : values.getOrDefault(hit.family().id(), 0);
         double damage = event.getDamage();
         if (!Double.isFinite(damage) || damage <= 0.0) return;
-        event.setDamage(damage * WeaponMasteryRules.damageMultiplier(current));
+        event.setDamage(WeaponMasteryRules.scaleDamage(damage, current));
     }
 
     /**
