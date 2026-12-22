@@ -135,3 +135,5 @@
 - `31-natural-region-overlap-and-biome-assignment-audit.md` — аудит пробелов/перекрытий природных полигонов, hard/soft region assignment, settlement membership и biome quart majority.
 
 - `32-natural-region-index-contract-audit.md` — аудит скрытой зависимости annotations от порядка natural_region features в atlas и region_id mapping producer.
+
+- `33-exploration-and-dungeon-candidate-audit.md` — аудит score подземелий и зон исследования, fail-open anchor при пустом score, единиц радиуса и отсутствия геологических данных.
