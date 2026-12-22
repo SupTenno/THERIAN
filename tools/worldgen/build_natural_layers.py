@@ -16,6 +16,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
+from region_contract import region_features_by_id
+
 SIZE = 1200
 REGIONS = (
     ("REG-NORTH-FORESTS", "Северные леса", "minecraft:taiga"),
@@ -101,11 +103,10 @@ def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarra
 
 
 def region_map(atlas: dict, land: np.ndarray):
+    region_features = region_features_by_id(atlas)
     masks=[]
     for rid, name, biome in REGIONS:
-        feature=next((f for f in atlas["features"] if f.get("properties",{}).get("id")==rid),None)
-        if feature is None:
-            raise ValueError(f"Missing atlas region {rid}")
+        feature = region_features[rid]
         masks.append(raster_polygon(feature["geometry"]["coordinates"][0]))
     # Region interiors win; uncovered land is assigned to the nearest polygon.
     distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
@@ -169,6 +170,7 @@ def main():
     height=read_heightmap(args.heightmap)
     outline=json.loads(args.outline.read_text(encoding="utf-8"))
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
+    region_features_by_id(atlas)
     land=raster_polygon(outline["geometry"]["coordinates"][0])
     if not np.any(land): raise ValueError("Empty continent mask")
     filled,parent,order=priority_flood(height,land)
