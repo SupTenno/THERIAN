@@ -6,14 +6,13 @@
 
 На момент снимка GitHub API показывал:
 
-- 194 ветки;
-- 150 открытых Pull Request;
-- 44 ветки, которые не являются head-веткой открытого PR;
+- В начале аудита: 194 ветки, 150 открытых PR и 44 ветки без открытого PR.
+- После создания staging PR #173 и параллельной работы других веток: 196 веток, 154 открытых PR и 42 ветки без открытого PR.
 - основные префиксы веток: `fix` — 100, `integration` — 38, `build` — 8, `docs` — 7, `ops` — 7, `world` — 7, `server` — 6.
 
 Ветки без открытого PR не удалялись: среди них есть рабочие интеграционные и альтернативные архитектурные линии. Большое количество веток и PR требует дальнейшей поэтапной сверки; полный построчный аудит всех 150 PR не следует считать завершённым.
 
-`main` не изменялся. На момент проверки его HEAD: `3b3cca18e112a584de718260a1b6e021d31ce569`.
+Наши изменения не записывались в `main`. Во время аудита `main` независимо продвинулся с `3b3cca18e112a584de718260a1b6e021d31ce569` до `b70367e43ee4ba09a617ec3830945fe1e5e67fc8` (commit message: `Remove misplaced research report from default branch`).
 
 ## 2. Основные линии Core и WorldGen
 
@@ -31,6 +30,7 @@
 | Artifact quota | `fix/worldgen-artifact-quota-tolerant`, PR #153 | QA artifact uploads больше не прерывают тестовую job при исчерпании quota |
 | Reproducible toolchain | `build/reproducible-gradle-and-paper-toolchain`, PR #156 | Wrapper, Java и Paper runtime inputs закреплены; основан на #153 |
 | Plugin boundary | `docs/core-worldgen-plugin-boundary`, PR #159 | Документирует независимость Core и WorldGen |
+| Combined staging | `integration/core-worldgen-staging`, PR #173 | Сводит Core skills, WorldGen hardening и pinned toolchain для совместной проверки |
 
 Core skills и WorldGen runtime развивались параллельно: относительно друг друга линии расходятся на 588 commits ahead / 122 behind. Пересечение изменённых файлов ограничено главным образом документацией и CI; исходники `plugins/therian-core` и `plugins/therian-worldgen` не конфликтуют напрямую. Для проверки объединения создана текущая ветка `integration/core-worldgen-staging`.
 
@@ -81,7 +81,7 @@ PR #148–#152 образуют линейную цепочку на отдел�
 ### Какие CI workflows существуют
 
 1. `.github/workflows/therian-core-build.yml` — Core compile/build, JUnit и Paper smoke test с проверкой загрузки плагина и базовой команды.
-2. `.github/workflows/world-generation-runtime.yml` — Python pipeline/tests, генерация bundle, Gradle tests/build WorldGen и Structures, Paper 1.21.11 runtime acceptance и QA artifacts.
+2. `.github/workflows/world-generation-runtime.yml` — Python pipeline/tests, генерация bundle, Gradle tests/build Core, WorldGen и Structures, совместный Paper 1.21.11 runtime acceptance и QA artifacts. Теперь он устанавливает оба JAR, проверяет загрузку Core и команду `/therian`, затем запускает structures validation и `/therianworldgen verify`.
 3. `.github/workflows/surface-first-validation.yml` — исходные terrain generation/QA проверки; не заменяет runtime test плагина.
 4. `.github/workflows/repository-quality.yml` — Markdown links, JSON и структурные проверки репозитория.
 
@@ -89,7 +89,7 @@ PR #148–#152 образуют линейную цепочку на отдел�
 
 - Run `51015812785` подтвердил отказ GitHub artifact upload: `Artifact storage quota has been hit`. В PR #153 загрузка schematics и test-world переведена в best-effort. `continue-on-error` применяется только к upload-artifact; compile, JUnit, terrain QA и Paper assertions остаются обязательными.
 - Несколько последних jobs в независимых workflows завершаются до первого шага: `runner_id=0`, пустой `steps`, отсутствуют логи. Это не свидетельство ошибки кода. GitHub Status page на момент проверки показывала operational: https://www.githubstatus.com/. Точная причина назначения runner недоступна в job logs; владельцу репозитория нужно проверить Actions usage/billing limits и job annotations.
-- До восстановления runner allocation текущий staging не имеет подтверждённых Gradle/JUnit/Paper результатов.
+- Staging PR #173: runs `51154467622` (Core smoke), `51154467569` (combined Core + WorldGen Paper runtime) и `51154467831` (repository quality) завершились до первого шага; у всех `runner_id=0`, `steps=[]`, логов нет. До восстановления runner allocation текущий staging не имеет подтверждённых Gradle/JUnit/Paper результатов.
 
 ## 5. Core и WorldGen: согласованная граница
 
@@ -126,7 +126,7 @@ PR #148–#152 образуют линейную цепочку на отдел�
 
 1. Восстановить GitHub-hosted runner allocation и получить реальные CI jobs на текущем staging HEAD.
 2. Создать dependency lockfiles и Gradle verification metadata после успешного wrapper build.
-3. Провести combined Paper 1.21.11 acceptance с обоими JAR: Core profile load/save/restart и WorldGen `/therianworldgen verify`.
+3. Получить успешный run нового combined Paper 1.21.11 workflow с обоими JAR: Core enable + `/therian`, structures validation и WorldGen `/therianworldgen verify`; затем отдельно проверить player profile load/save/restart.
 4. Согласовать Core progression/UI PR #19/#21/#149 до их интеграции.
 5. Разобрать WorldGen hardening PR #148–#152 выборочно, не сливая расходящуюся ветку целиком.
 6. Выбрать одну root build architecture вместо двух альтернативных integration branches.
