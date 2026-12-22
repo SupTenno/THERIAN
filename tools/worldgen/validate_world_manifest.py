@@ -25,7 +25,10 @@ def validate_file(root: Path, manifest_path: Path) -> list[str]:
             record = artifacts.get(name)
             if not isinstance(record, dict):
                 continue
-            relative = Path(record.get("path", ""))
+            path_value = record.get("path")
+            if not isinstance(path_value, str) or not path_value:
+                continue
+            relative = Path(path_value)
             if relative.is_absolute() or ".." in relative.parts:
                 errors.append(f"Artifact path escapes repository root: {name}")
                 continue
