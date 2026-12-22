@@ -134,7 +134,10 @@ def plan_settlement(
 
             mill = building_id == "watermill_riverside_a"
             rules = SiteRules(
-                max_height_delta=int(site.get("max_height_delta", 2)),
+                # The current Paper runtime places a fixed-height schematic and
+                # does not terraform. Every block under its foundation must share
+                # one Y level; a mean-height compromise would float or bury it.
+                max_height_delta=0,
                 max_adjacent_height_delta=int(site.get("max_adjacent_height_delta", 1)),
                 min_water_clearance=1 if mill else int(site.get("min_water_clearance", 5)),
                 max_water_distance=(
