@@ -43,6 +43,8 @@ Two of four existing river features also extend beyond the draft outline. This i
 4. Boundary-touching endpoints that do not continue outside are classified as inside, not as an exit.
 5. No coordinates, source GeoJSON features, statuses, or game-world origins were changed.
 
+Дополнительно добавлен интеграционный тест по четырём river features atlas v0.2: RIVER-01/02 внутри, RIVER-03/04 пересекают границу и имеют внешние концы.
+
 ## Tooling
 
 `tools/research/validate_hydrology_land_boundary.py` compares LineStrings with a Polygon exterior ring and reports endpoint positions, crossings and outside segments. It warns when the outline is not approved. It never snaps or rewrites geometry.
