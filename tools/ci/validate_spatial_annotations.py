@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
+from tools.worldgen.raster_contract import canonical_metadata, validate_npz_archive
+
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/natural-layers/spatial-annotations.geojson"
 LAYERS = ROOT / "build/natural-layers/therian-natural-layers.npz"
@@ -99,13 +101,20 @@ def main() -> int:
         print("Spatial annotations or source layers are missing")
         return 1
 
-    data = np.load(LAYERS)
-    land = data["land"].astype(bool)
-    region_id = data["region_id"]
+    with np.load(LAYERS, allow_pickle=False) as data:
+        _, archive_errors = validate_npz_archive(data, ("land", "region_id"))
+        if archive_errors:
+            print("Invalid natural-layer NPZ: " + "; ".join(archive_errors))
+            return 1
+        land = data["land"].astype(bool)
+        region_id = data["region_id"]
     document = json.loads(OUTPUT.read_text(encoding="utf-8"))
     metadata = document.get("metadata", {})
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
         print("Unexpected spatial annotation coordinate system")
+        return 1
+    if metadata.get("raster_grid") != canonical_metadata():
+        print("Spatial annotation raster-grid metadata does not match the shared contract")
         return 1
     if metadata.get("game_origin_not_set") is not True:
         print("Annotations must not silently claim an approved game origin")
