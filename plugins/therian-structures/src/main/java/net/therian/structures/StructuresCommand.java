@@ -12,6 +12,7 @@ import com.sk89q.worldedit.function.operation.Operations;
 import com.sk89q.worldedit.math.BlockVector3;
 import com.sk89q.worldedit.session.ClipboardHolder;
 import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -103,8 +104,23 @@ final class StructuresCommand implements CommandExecutor {
         try (FileInputStream input = new FileInputStream(file); ClipboardReader reader = format.getReader(input)) {
             Clipboard clipboard = reader.read();
             long volume = clipboard.getRegion().getVolume();
+            BlockVector3 dimensions = clipboard.getRegion().getDimensions();
             if (volume <= 0 || volume > MAX_VOLUME) {
                 player.sendMessage(ChatColor.RED + "Размер схемы превышает лимит " + MAX_VOLUME + " блоков.");
+                return;
+            }
+            long maxY = (long) y + dimensions.getBlockY() - 1L;
+            if (maxY >= world.getMaxHeight()) {
+                player.sendMessage(ChatColor.RED + "Схема выходит за верхнюю границу мира.");
+                return;
+            }
+            Location borderCenter = world.getWorldBorder().getCenter();
+            double borderHalf = world.getWorldBorder().getSize() / 2.0;
+            long maxX = (long) x + dimensions.getBlockX() - 1L;
+            long maxZ = (long) z + dimensions.getBlockZ() - 1L;
+            if (x < borderCenter.getX() - borderHalf || maxX >= borderCenter.getX() + borderHalf
+                    || z < borderCenter.getZ() - borderHalf || maxZ >= borderCenter.getZ() + borderHalf) {
+                player.sendMessage(ChatColor.RED + "Схема выходит за границы WorldBorder.");
                 return;
             }
             // WorldEdit mutations are deliberately synchronous; the strict volume cap bounds admin edits.
