@@ -23,7 +23,7 @@
 - Core `ProfileService.beginBackupBarrier()`: блокирует новые profile operations, ждёт сериализованную очередь, сохраняет cache и возвращает AutoCloseable token.
 - Команды `/therian backup begin|status|end` для RCON-управления profile barrier.
 - Пример Btrfs + rclone конфигурации и ежедневный systemd timer.
-- Restore drill `ops/backup/therian_restore_drill.py`: выбирает последний проверенный архив, восстанавливает staging, принудительно переводит server.properties на loopback, отключает RCON, запускает Paper jar, проверяет startup и обязательные плагины, штатно останавливает сервер.
+- Restore drill `ops/backup/therian_restore_drill.py`: выбирает последний проверенный архив, восстанавливает staging, принудительно переводит server.properties на loopback, отключает RCON, запускает Paper jar, проверяет startup и загрузку THERIAN, THERIANWorldGen и THERIANStructures, штатно останавливает сервер.
 - Ежемесячный systemd restore-drill timer.
 
 ### Monitoring / alerts
