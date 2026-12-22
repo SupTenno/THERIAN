@@ -94,6 +94,7 @@ final class TerrainBundlePin {
     }
 
     private static void verifyExistingPin(Path pin, String expected) throws IOException {
+        TerrainBundlePathSafety.rejectSymbolicLinks(pin);
         BasicFileAttributes attributes = Files.readAttributes(
                 pin, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isRegularFile() || attributes.isSymbolicLink()
@@ -122,6 +123,7 @@ final class TerrainBundlePin {
     }
 
     private static Object verifyWorldFolder(Path worldFolder) throws IOException {
+        TerrainBundlePathSafety.rejectSymbolicLinks(worldFolder);
         BasicFileAttributes attributes = Files.readAttributes(
                 worldFolder, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isDirectory() || attributes.isSymbolicLink()) {
