@@ -22,7 +22,8 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -90,7 +91,12 @@ final class StructuresCommand implements CommandExecutor {
         final File file;
         try {
             schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
-            file = new File(schematicDirectory, id + ".schem").getCanonicalFile();
+            File candidate = new File(plugin.getSchematicsDirectory(), id + ".schem");
+            if (Files.isSymbolicLink(candidate.toPath())) {
+                sender.sendMessage(ChatColor.RED + "Символические ссылки на схемы запрещены.");
+                return true;
+            }
+            file = candidate.getCanonicalFile();
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
@@ -151,11 +157,39 @@ final class StructuresCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.YELLOW + "Нет схем для проверки.");
             return;
         }
+
+        final File schematicDirectory;
+        try {
+            schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not resolve schematic directory: " + exception.getMessage());
+            sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
+            return;
+        }
+
         int validated = 0;
         boolean failed = false;
-        for (File file : files) {
-            if (file.length() > MAX_FILE_BYTES) {
-                sender.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB: " + file.getName());
+        for (File listedFile : files) {
+            final File file;
+            try {
+                if (Files.isSymbolicLink(listedFile.toPath())) {
+                    throw new IOException("symbolic links are not supported");
+                }
+                file = listedFile.getCanonicalFile();
+            } catch (IOException exception) {
+                plugin.getLogger().warning("Rejected schematic path " + listedFile.getName() + ": " + exception.getMessage());
+                sender.sendMessage(ChatColor.RED + "Недопустимый путь схемы: " + listedFile.getName());
+                failed = true;
+                continue;
+            }
+            if (!file.getParentFile().equals(schematicDirectory) || !file.isFile()) {
+                sender.sendMessage(ChatColor.RED + "Схема должна быть обычным файлом внутри каталога: " + listedFile.getName());
+                failed = true;
+                continue;
+            }
+            long size = file.length();
+            if (size <= 0 || size > MAX_FILE_BYTES) {
+                sender.sendMessage(ChatColor.RED + "Недопустимый размер схемы (1 байт — 32 MiB): " + file.getName());
                 failed = true;
                 continue;
             }
@@ -165,7 +199,7 @@ final class StructuresCommand implements CommandExecutor {
                 failed = true;
                 continue;
             }
-            try (FileInputStream input = new FileInputStream(file);
+            try (var input = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS);
                  ClipboardReader reader = format.getReader(input)) {
                 Clipboard clipboard = reader.read();
                 long volume = clipboard.getRegion().getVolume();
@@ -189,8 +223,8 @@ final class StructuresCommand implements CommandExecutor {
     }
 
     private void paste(Player player, World world, File file, int x, int y, int z) {
-        if (file.length() > MAX_FILE_BYTES) {
-            player.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB.");
+        if (!file.isFile() || file.length() <= 0 || file.length() > MAX_FILE_BYTES) {
+            player.sendMessage(ChatColor.RED + "Недопустимый размер или тип файла схемы (1 байт — 32 MiB).");
             return;
         }
         ClipboardFormat format = ClipboardFormats.findByFile(file);
@@ -198,7 +232,7 @@ final class StructuresCommand implements CommandExecutor {
             player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
             return;
         }
-        try (FileInputStream input = new FileInputStream(file); ClipboardReader reader = format.getReader(input)) {
+        try (var input = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS); ClipboardReader reader = format.getReader(input)) {
             Clipboard clipboard = reader.read();
             long volume = clipboard.getRegion().getVolume();
             int structureWidth = clipboard.getRegion().getWidth();
