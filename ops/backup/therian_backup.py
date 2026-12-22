@@ -275,7 +275,14 @@ def _open_source_file_from_root(
                     os.close(previous_fd)
             finally:
                 if child_fd >= 0:
-                    os.close(child_fd)
+                    closing_child_fd = child_fd
+                    child_fd = -1
+                    close_error = _close_descriptors_once((closing_child_fd,))
+                    if close_error is not None and sys.exc_info()[0] is None:
+                        raise BackupError(
+                            f"Не удалось закрыть промежуточный каталог исходного файла "
+                            f"{relative}: {close_error}"
+                        ) from close_error
 
         try:
             file_fd = os.open(safe_path.name, file_flags, dir_fd=current_fd)
@@ -419,7 +426,14 @@ def _source_directory_info_from_root(
                     os.close(previous_fd)
             finally:
                 if child_fd >= 0:
-                    os.close(child_fd)
+                    closing_child_fd = child_fd
+                    child_fd = -1
+                    close_error = _close_descriptors_once((closing_child_fd,))
+                    if close_error is not None and sys.exc_info()[0] is None:
+                        raise BackupError(
+                            f"Не удалось закрыть промежуточный каталог исходных metadata "
+                            f"{relative or '.'}: {close_error}"
+                        ) from close_error
         return os.fstat(current_fd)
     except OSError as exc:
         raise BackupError(
