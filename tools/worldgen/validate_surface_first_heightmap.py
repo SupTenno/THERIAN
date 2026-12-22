@@ -33,9 +33,13 @@ def validate(heightmap_path: Path, outline_path: Path) -> list[str]:
     if values.shape != (1200, 1200):
         return [f"Expected 1200x1200 heightmap, got {values.shape}"]
     if values.dtype != np.uint16:
-        errors.append(f"Expected 16-bit unsigned image, got {values.dtype}")
+        return [f"Expected 16-bit unsigned image, got {values.dtype}"]
 
     land = load_land_mask(outline_path, 1200)
+    if not np.any(land):
+        return ["Outline rasterizes to an empty land mask"]
+    if np.all(land):
+        return ["Outline leaves no ocean pixels in 1200x1200 raster"]
     heights = -100.0 + values.astype(np.float32) / 65535.0 * 250.0
     land_heights = heights[land]
     sea_heights = heights[~land]
