@@ -4,7 +4,12 @@ from tools.worldgen.raster_contract import (
     canonical_metadata,
     local_xz_to_cell,
     validate_metadata,
+    metadata_json,
+    validate_npz_archive,
+    validate_raster_array,
 )
+
+import numpy as np
 
 
 class RasterContractTests(unittest.TestCase):
@@ -49,6 +54,60 @@ class RasterContractTests(unittest.TestCase):
     def test_non_finite_coordinate_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "finite number"):
             local_xz_to_cell(float("nan"), 2)
+
+
+    def test_metadata_json_round_trips(self):
+        import json
+        self.assertEqual(canonical_metadata(), json.loads(metadata_json()))
+
+    def test_raster_array_requires_exact_grid_shape(self):
+        self.assertEqual([], validate_raster_array(np.zeros((1200, 1200)), "land"))
+        self.assertTrue(validate_raster_array(np.zeros((1200, 1199)), "land"))
+
+    def test_npz_archive_accepts_valid_metadata_and_required_arrays(self):
+        class Archive:
+            files = ["raster_metadata", "land", "river_mask", "lake_mask"]
+            values = {
+                "raster_metadata": np.asarray(metadata_json()),
+                "land": np.zeros((1200, 1200), dtype=bool),
+                "river_mask": np.zeros((1200, 1200), dtype=bool),
+                "lake_mask": np.zeros((1200, 1200), dtype=bool),
+            }
+            def __getitem__(self, key):
+                return self.values[key]
+        metadata, errors = validate_npz_archive(Archive(), ("land", "river_mask", "lake_mask"))
+        self.assertEqual(canonical_metadata(), metadata)
+        self.assertEqual([], errors)
+
+    def test_npz_archive_rejects_missing_metadata(self):
+        class Archive:
+            files = ["land"]
+            def __getitem__(self, key):
+                return np.zeros((1200, 1200), dtype=bool)
+        _, errors = validate_npz_archive(Archive(), ("land",))
+        self.assertIn("missing required raster_metadata", errors)
+
+    def test_npz_archive_rejects_wrong_raster_shape(self):
+        class Archive:
+            files = ["raster_metadata", "land"]
+            values = {
+                "raster_metadata": np.asarray(metadata_json()),
+                "land": np.zeros((1199, 1200), dtype=bool),
+            }
+            def __getitem__(self, key):
+                return self.values[key]
+        _, errors = validate_npz_archive(Archive(), ("land",))
+        self.assertTrue(any("shape must be (1200, 1200)" in error for error in errors))
+
+    def test_npz_archive_rejects_missing_required_array(self):
+        class Archive:
+            files = ["raster_metadata", "land"]
+            def __getitem__(self, key):
+                if key == "raster_metadata":
+                    return np.asarray(metadata_json())
+                return np.zeros((1200, 1200), dtype=bool)
+        _, errors = validate_npz_archive(Archive(), ("land", "river_mask"))
+        self.assertIn("missing arrays: river_mask", errors)
 
 
 if __name__ == "__main__":
