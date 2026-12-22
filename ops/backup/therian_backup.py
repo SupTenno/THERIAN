@@ -266,7 +266,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     size, digest = _hash_stream(source_stream, target_stream)
                 if size != item["size"] or digest != item["sha256"]:
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
-        # destination is required to be absent; rename stays on the same filesystem.
+        # Recheck immediately before publishing the restored directory.
+        if destination.exists() or destination.is_symlink():
+            raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
+        # Staging is on the same filesystem, so directory rename is atomic.
         os.rename(staging, destination)
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
