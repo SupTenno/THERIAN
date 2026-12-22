@@ -106,6 +106,29 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn(str(server), json.dumps(report))
         self.assertNotIn("readme.txt", json.dumps(report))
 
+    def test_detects_plugin_directory_created_after_initial_missing_check(self):
+        server = self.root / "server"
+        server.mkdir()
+        plugins = server / "plugins"
+        original_lstat = Path.lstat
+        created = False
+
+        def create_after_missing_lookup(path):
+            nonlocal created
+            if path == plugins and not created:
+                created = True
+                plugins.mkdir()
+                (plugins / "THERIAN-Core.jar").write_bytes(b"plugin")
+                raise FileNotFoundError("simulated missing result before directory creation")
+            return original_lstat(path)
+
+        with patch.object(Path, "lstat", autospec=True, side_effect=create_after_missing_lookup):
+            with self.assertRaisesRegex(DiagnosticsError, "появился во время инвентаризации"):
+                collect_report(server)
+
+        self.assertTrue(created)
+        self.assertTrue((plugins / "THERIAN-Core.jar").is_file())
+
     def test_rejects_plugin_directory_symlink(self):
         server = self.root / "server"
         server.mkdir()
