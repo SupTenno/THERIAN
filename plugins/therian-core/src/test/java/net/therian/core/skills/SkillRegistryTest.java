@@ -47,6 +47,18 @@ class SkillRegistryTest {
     }
 
     @Test
+    void resolvesCustomWeaponFamilyIdsIncludingStaff() {
+        assertEquals(WeaponFamily.STAFF, WeaponFamily.fromId("therian:staff"));
+        assertEquals(WeaponFamily.SPEAR, WeaponFamily.fromId("therian:spear"));
+    }
+
+    @Test
+    void rejectsUnknownOrMissingCustomWeaponFamilyIds() {
+        assertNull(WeaponFamily.fromId("therian:unknown"));
+        assertNull(WeaponFamily.fromId(null));
+    }
+
+    @Test
     void doesNotClassifyMiningToolsAsWeaponFamilies() {
         assertNull(WeaponFamily.from(Material.STONE_PICKAXE));
     }
