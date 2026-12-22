@@ -26,6 +26,15 @@ REGIONS = REGION_SPECS
 NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
 
+def validate_thresholds(threshold: int, major_threshold: int) -> None:
+    """Require positive, ordered catchment thresholds for river classification."""
+    if isinstance(threshold, bool) or not isinstance(threshold, int) or threshold <= 0:
+        raise ValueError("river threshold must be a positive integer")
+    if (isinstance(major_threshold, bool) or not isinstance(major_threshold, int)
+            or major_threshold < threshold):
+        raise ValueError("major threshold must be an integer greater than or equal to river threshold")
+
+
 def read_heightmap_bytes(content: bytes) -> np.ndarray:
     encoded = np.asarray(Image.open(io.BytesIO(content)))
     if encoded.shape != (SIZE, SIZE) or encoded.dtype != np.uint16:
@@ -187,6 +196,10 @@ def main():
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
     args=ap.parse_args()
+    try:
+        validate_thresholds(args.river_threshold, args.major_threshold)
+    except ValueError as exc:
+        ap.error(str(exc))
     heightmap_bytes=args.heightmap.read_bytes()
     outline_bytes=args.outline.read_bytes()
     atlas_bytes=args.atlas.read_bytes()
