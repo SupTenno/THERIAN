@@ -170,7 +170,7 @@ public final class WeaponMasteryListener implements Listener {
             return family == null ? null : new WeaponHit(direct, family);
         }
         if (directEntity instanceof Projectile projectile) {
-            Entity projectileSource = projectile.getShooter() instanceof Entity entity ? entity : null;
+            var projectileSource = projectile.getShooter();
             Player projectileShooter = projectileSource instanceof Player player ? player : null;
             Player causingPlayer = causingEntity instanceof Player player ? player : null;
             if (!WeaponMasteryRules.isConsistentProjectileAttribution(
