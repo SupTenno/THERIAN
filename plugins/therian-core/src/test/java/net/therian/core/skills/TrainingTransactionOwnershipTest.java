@@ -62,6 +62,24 @@ class TrainingTransactionOwnershipTest {
         assertTrue(ownership.isBlocked(active));
     }
 
+    @Test void shutdownDoesNotCancelRecoveryAlreadyInProgress() {
+        TrainingTransactionOwnership ownership = new TrainingTransactionOwnership();
+        UUID player = UUID.randomUUID();
+        assertTrue(ownership.beginRecovery(player));
+        ownership.stopAccepting();
+        assertTrue(ownership.isBlocked(player));
+        ownership.finishRecovery(player, false);
+        assertTrue(ownership.isBlocked(player));
+        assertFalse(ownership.beginRecovery(player));
+    }
+
+    @Test void stopAcceptingIsIdempotent() {
+        TrainingTransactionOwnership ownership = new TrainingTransactionOwnership();
+        ownership.stopAccepting();
+        ownership.stopAccepting();
+        assertFalse(ownership.isAccepting());
+    }
+
     @Test void successfulRecoveryAllowsNewTransaction() {
         TrainingTransactionOwnership ownership = new TrainingTransactionOwnership();
         UUID player = UUID.randomUUID();
