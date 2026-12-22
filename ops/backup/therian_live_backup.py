@@ -164,8 +164,15 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
                 errors.append(f"Could not re-enable Paper autosave: {exc}")
 
     if errors:
+        if snapshot_path.exists() and not snapshot_path.is_symlink():
+            try:
+                _run_command(remove_command, timeout=int(snapshot_config.get("timeout_seconds", 180)))
+            except Exception as cleanup_error:
+                errors.append(f"Could not remove incomplete snapshot: {cleanup_error}")
         raise LiveBackupError("; ".join(errors))
     if not snapshot_created:
+        if snapshot_path.exists() and not snapshot_path.is_symlink():
+            _run_command(remove_command, timeout=int(snapshot_config.get("timeout_seconds", 180)))
         raise LiveBackupError("Snapshot was not created; backup aborted")
 
     try:
