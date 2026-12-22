@@ -26,6 +26,14 @@ Tests:
 python -m unittest tools.worldgen.settlements.tests.test_site_selector -v
 ```
 
+## Automatic center selection
+
+`planner.py` supports an optional `--auto-center` mode. The default remains the explicit center in the input JSON. Automatic mode ranks candidates from the supplied canonical terrain window, after reserving the full settlement radius and water-search halo; the ranking routine additionally requires a complete selection-radius window.
+
+Example input: `world-generation/settlements/examples/auto-center-riverside-village-site.json`. It uses a larger bounded window than the fixed-center example so the selector can evaluate complete candidate areas. The runtime CI invokes this example after canonical natural layers are generated and checks that the selected center and settlement QA are present in the output.
+
+This remains bounded heuristic screening, not global geography placement or lore approval.
+
 ## First implemented component
 
 `site_evaluator.py` evaluates every terrain cell under a rectangular building
