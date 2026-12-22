@@ -96,6 +96,7 @@ def plan(site):
                 rejected.append({"building":building,"x":x,"z":z,"reason":"water_source_too_far"}); continue
             candidate={"id":f"{building}_{idx+1:02d}","building_id":building,"x":x,"z":z,
                        "y":round(sample["height"]),"width":w,"length":l,"rotation":0,
+                       "paste_origin":{"x":x-w//2,"y":round(sample["height"]),"z":z-l//2},
                        "biome":sample.get("biome","unknown")}
             if any(intersects(candidate,other) for other in placements):
                 rejected.append({"building":building,"x":x,"z":z,"reason":"overlap"}); continue
