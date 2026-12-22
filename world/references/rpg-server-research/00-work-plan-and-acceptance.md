@@ -466,3 +466,23 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - report создаётся только после финального save, поэтому авария до отчёта оставляет неполный output.
 
 Рекомендовано staging → save/close → report → atomic publish, плюс readback QA. Исходники чужой ветки не менялись, Amulet export не запускался.
+
+
+## 42. Аудит метаданных мира, spawn и readback QA (22.12.2026)
+
+Проверены `export_surface_to_java_world.py`, `validate_java_world.py` и `surface-first-validation.yml`. Добавлен `24-world-metadata-spawn-and-readback-audit.md`.
+
+Подтверждено:
+- workflow создаёт Java 26.3 template, экспортирует в `build/THERIAN`, меняет level-name, устанавливает spawn командой `setworldspawn`, затем запускает Amulet validator;
+- hardcoded ocean sample (10,600) находится вне draft outline v0.3;
+- ожидается 10 000 чанков, но validator проверяет лишь `len(chunks) >= 9000`.
+
+Пробелы:
+- readback не проверяет фактическую spawn position и безопасную колонну блоков;
+- пустые river/lake/tree маски приводят к IndexError;
+- fallback land sample не гарантирует ровную безопасную площадку;
+- metadata DataVersion/world name/seed/dimension/spawn не сверяются с export report;
+- нет проверки точного множества chunk coords и vertical section coverage;
+- export report создаётся до spawn update, поэтому не описывает финальные world metadata.
+
+Код чужой ветки не менялся. Minecraft/Amulet/Paper runtime не запускались.
