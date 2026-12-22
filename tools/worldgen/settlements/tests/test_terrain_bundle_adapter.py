@@ -16,9 +16,10 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         river = np.zeros(shape, dtype=bool)
         lake = np.zeros(shape, dtype=bool)
         trees = np.zeros(shape, dtype=bool)
-        if tree:
-            trees[8, 8] = True
         tree_species = np.zeros(shape, dtype=np.uint8)
+        if tree:
+            trees[6, 6] = True
+            tree_species[6, 6] = 1
         centerline = np.zeros(shape, dtype=bool)
         accumulation = np.zeros(shape, dtype=np.uint32)
         centerline[8, 8] = True
@@ -99,8 +100,8 @@ class TerrainBundleAdapterTests(unittest.TestCase):
                 path, origin_x=1200, origin_z=-400,
                 bounds=(1204, -396, 1212, -388), sea_level=63
             )
-        self.assertFalse(cells[(1208, -392)].buildable)
-        self.assertFalse(cells[(1206, -392)].buildable)
+        self.assertFalse(cells[(1206, -394)].buildable)
+        self.assertFalse(cells[(1207, -393)].buildable)
 
     def test_rejects_bounds_clipped_by_raster_edge(self):
         with tempfile.TemporaryDirectory() as temp:
