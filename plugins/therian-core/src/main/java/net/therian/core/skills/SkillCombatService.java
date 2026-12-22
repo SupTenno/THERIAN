@@ -52,19 +52,28 @@ public final class SkillCombatService implements Listener {
         }
 
         UUID playerId = player.getUniqueId();
+        if (!pendingCasts.add(playerId)) {
+            player.sendMessage(Component.text("Предыдущее применение умения ещё обрабатывается."));
+            return;
+        }
         profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
             try {
                 scheduler.runTask(plugin, () -> {
-                    Player online = Bukkit.getPlayer(playerId);
-                    if (online == null || online != player) return;
-                    if (error != null || profile == null || !profile.learnedSkills().contains(skill.id())) {
-                        online.sendMessage(Component.text("Вы ещё не изучили это умение."));
-                        if (error != null) logger.warning("Could not read profile before skill cast: " + error.getMessage());
-                        return;
+                    try {
+                        Player online = Bukkit.getPlayer(playerId);
+                        if (online == null || online != player) return;
+                        if (error != null || profile == null || !profile.learnedSkills().contains(skill.id())) {
+                            online.sendMessage(Component.text("Вы ещё не изучили это умение."));
+                            if (error != null) logger.warning("Could not read profile before skill cast: " + error.getMessage());
+                            return;
+                        }
+                        execute(online, skill, profile);
+                    } finally {
+                        pendingCasts.remove(playerId);
                     }
-                    execute(online, skill, profile);
                 });
             } catch (RuntimeException exception) {
+                pendingCasts.remove(playerId);
                 logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
             }
         });
@@ -82,6 +91,7 @@ public final class SkillCombatService implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+        pendingCasts.remove(playerId);
         Wolf wolf = summonedWolves.remove(playerId);
         if (wolf != null && wolf.isValid()) wolf.remove();
     }
@@ -97,6 +107,7 @@ public final class SkillCombatService implements Listener {
         }
         summonedWolves.clear();
         cooldowns.clear();
+        pendingCasts.clear();
     }
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
