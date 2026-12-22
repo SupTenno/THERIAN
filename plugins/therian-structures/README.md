@@ -43,7 +43,7 @@ The current runtime accepts settlement plan schema version 2 (including a terrai
 therianstructures build therian riverside-village-plan.json
 ```
 
-The runtime validates the plan QA flags, rejects overlapping footprints and non-flat building foundations, reads every referenced schematic, checks its dimensions and clipboard-origin offset, and checks the complete paste bounds against world height and WorldBorder before changing blocks. It pastes one building per tick. After each paste it compares the block ID at every clipboard coordinate with the actual world block, including air, and checks the non-air count. Roads are placed in batches of 128 blocks per tick at planner-exported terrain elevations; bridge cells use oak planks and dry paths use coarse dirt.
+The runtime validates the plan QA flags, rejects overlapping footprints and non-flat building foundations, reads every referenced schematic, checks its dimensions and clipboard-origin offset, and checks the complete paste bounds against world height and WorldBorder before changing blocks. It pastes one building per tick. After each paste it compares the block ID at every clipboard coordinate with the actual world block, including air, and checks the non-air count. Roads are placed in batches of 128 blocks per tick at planner-exported ground elevations and use coarse dirt. Plans containing bridge cells are rejected before any world changes because bridge decks, supports and railings are not implemented; the planner disables water crossings by default.
 
 Progress is saved to `settlement-progress.yml` after each building and road batch. Re-running the same plan in the same world resumes from the last saved checkpoint. A different plan cannot replace an incomplete build until the existing world has been inspected and the progress file deliberately cleared. Repeated road batches are safe to replay.
 
@@ -56,7 +56,7 @@ Progress is saved to `settlement-progress.yml` after each building and road batc
 
 ## Current limits
 
-This is the first real placement runtime, not the final settlement simulation. It does not terraform uneven footprints (the planner and runtime reject them), rotate schematics, create bridge supports or railings, or roll back a partially pasted building. Verification compares block IDs at every clipboard coordinate, including air, and checks the non-air count. It does not yet compare block-state properties such as stair direction or door hinge. Generated assets still need visual review of roofs, doors, vertical circulation, interiors, lighting, terrain fit and navigation.
+This is the first real placement runtime, not the final settlement simulation. It does not terraform uneven footprints (the planner and runtime reject them), rotate schematics, create bridges, or roll back a partially pasted building. Verification compares block IDs at every clipboard coordinate, including air, and checks the non-air count. It does not yet compare block-state properties such as stair direction or door hinge. Generated assets still need visual review of roofs, doors, vertical circulation, interiors, lighting, terrain fit and navigation.
 
 Test in a disposable world and back up production worlds before use. Do not run mass placement while players are active.
 
