@@ -107,10 +107,15 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         int y = data.spawnGroundY();
         world.getChunkAt(x >> 4, z >> 4);
         Material ground = world.getBlockAt(x, y, z).getType();
-        Material air = world.getBlockAt(x, y + 1, z).getType();
-        if (ground.isAir() || ground == Material.WATER || !air.isAir()) {
+        Material feet = world.getBlockAt(x, y + 1, z).getType();
+        Material head = world.getBlockAt(x, y + 2, z).getType();
+        if (ground.isAir() || ground == Material.WATER || !hasSpawnClearance(feet, head)) {
             throw new IllegalStateException("spawn column is not safe at " + x + "," + z);
         }
+    }
+
+    static boolean hasSpawnClearance(Material feet, Material head) {
+        return feet.isAir() && head.isAir();
     }
 
     private void verifyWaterSample(World world, int sample, String label) {
