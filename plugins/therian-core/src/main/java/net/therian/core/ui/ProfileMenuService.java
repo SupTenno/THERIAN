@@ -1,6 +1,7 @@
 package net.therian.core.ui;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.profile.CharacterAttribute;
 import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
@@ -13,6 +14,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public final class ProfileMenuService {
     private static final int MENU_SIZE = 45;
@@ -32,28 +34,53 @@ public final class ProfileMenuService {
             if (!plugin.isEnabled()) {
                 return;
             }
-            try {
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    Player online = Bukkit.getPlayer(playerId);
-                    if (online == null) {
-                        return;
+            runOnMainThread(playerId, online -> {
+                if (error != null || profile == null) {
+                    online.sendMessage(Component.text(
+                            "Не удалось открыть профиль. Сообщите администратору."));
+                    if (error != null) {
+                        plugin.getLogger().log(Level.SEVERE,
+                                "Profile menu load failed for " + playerId, error);
                     }
-                    if (error != null || profile == null) {
-                        online.sendMessage(Component.text(
-                                "Не удалось открыть профиль. Сообщите администратору."));
-                        String reason = error == null ? "Profile snapshot was null" : rootMessage(error);
-                        plugin.getLogger().severe("Profile menu load failed for " + playerId + ": " + reason);
-                        return;
-                    }
-                    online.openInventory(createInventory(profile));
-                });
-            } catch (RuntimeException exception) {
-                if (plugin.isEnabled()) {
-                    plugin.getLogger().warning("Could not schedule profile menu for " + playerId
-                            + ": " + rootMessage(exception));
+                    return;
                 }
-            }
+                online.openInventory(createInventory(profile));
+            });
         });
+    }
+
+    public void allocateAttribute(Player player, int rawSlot) {
+        CharacterAttribute attribute = switch (rawSlot) {
+            case 21 -> CharacterAttribute.STRENGTH;
+            case 22 -> CharacterAttribute.VITALITY;
+            case 23 -> CharacterAttribute.AGILITY;
+            case 24 -> CharacterAttribute.INTELLIGENCE;
+            default -> null;
+        };
+        if (attribute == null) {
+            return;
+        }
+
+        UUID playerId = player.getUniqueId();
+        String playerName = player.getName();
+        profiles.allocateAttributePoint(playerId, playerName, attribute)
+                .whenComplete((profile, error) -> {
+                    if (!plugin.isEnabled()) {
+                        return;
+                    }
+                    runOnMainThread(playerId, online -> {
+                        if (error != null) {
+                            online.sendMessage(Component.text(
+                                    "Не удалось распределить очко. Проверьте свободные очки характеристик."));
+                            plugin.getLogger().log(Level.WARNING,
+                                    "Attribute allocation failed for " + playerId, error);
+                            open(online);
+                            return;
+                        }
+                        online.sendMessage(Component.text("Очко распределено: " + attributeName(attribute) + "."));
+                        online.openInventory(createInventory(profile));
+                    });
+                });
     }
 
     private Inventory createInventory(PlayerProfile profile) {
@@ -70,8 +97,7 @@ public final class ProfileMenuService {
         }
 
         inventory.setItem(4, item(Material.NETHER_STAR, profile.playerName(),
-                List.of("Уровень персонажа: " + profile.level(),
-                        "ID: " + profile.playerId())));
+                List.of("Уровень персонажа: " + profile.level())));
 
         long required = profile.experienceRequiredForNextLevel();
         inventory.setItem(20, item(Material.EXPERIENCE_BOTTLE, "Опыт",
@@ -80,18 +106,18 @@ public final class ProfileMenuService {
                                 + (required == 0 ? "Максимальный уровень" : required),
                         progress(profile.experience(), required))));
 
-        inventory.setItem(21, item(Material.IRON_SWORD, "Сила",
-                List.of("Текущее значение: " + profile.strength())));
-        inventory.setItem(22, item(Material.SHIELD, "Живучесть",
-                List.of("Текущее значение: " + profile.vitality())));
-        inventory.setItem(23, item(Material.FEATHER, "Ловкость",
-                List.of("Текущее значение: " + profile.agility())));
-        inventory.setItem(24, item(Material.BOOK, "Интеллект",
-                List.of("Текущее значение: " + profile.intelligence())));
+        inventory.setItem(21, attributeItem(Material.IRON_SWORD, "Сила",
+                profile.strength(), profile.unspentAttributePoints()));
+        inventory.setItem(22, attributeItem(Material.SHIELD, "Живучесть",
+                profile.vitality(), profile.unspentAttributePoints()));
+        inventory.setItem(23, attributeItem(Material.FEATHER, "Ловкость",
+                profile.agility(), profile.unspentAttributePoints()));
+        inventory.setItem(24, attributeItem(Material.BOOK, "Интеллект",
+                profile.intelligence(), profile.unspentAttributePoints()));
 
         inventory.setItem(30, item(Material.AMETHYST_SHARD, "Очки характеристик",
                 List.of("Свободно: " + profile.unspentAttributePoints(),
-                        "Распределение очков пока не подключено.")));
+                        "Нажмите на характеристику, чтобы потратить 1 очко.")));
         inventory.setItem(31, item(Material.ENCHANTED_BOOK, "Изученные навыки",
                 List.of("Количество: " + profile.learnedSkills().size())));
         inventory.setItem(32, item(Material.IRON_CHESTPLATE, "Мастерство оружия",
@@ -100,6 +126,15 @@ public final class ProfileMenuService {
         inventory.setItem(40, item(Material.BARRIER, "Закрыть",
                 List.of("Нажмите, чтобы закрыть меню.")));
         return inventory;
+    }
+
+    private static ItemStack attributeItem(
+            Material material, String name, int value, int availablePoints) {
+        String instruction = availablePoints > 0
+                ? "Нажмите, чтобы увеличить на 1."
+                : "Нет свободных очков.";
+        return item(material, name, List.of("Текущее значение: " + value,
+                "Свободных очков: " + availablePoints, instruction));
     }
 
     private static ItemStack item(Material material, String name, List<String> lore) {
@@ -111,6 +146,20 @@ public final class ProfileMenuService {
         return stack;
     }
 
+    private void runOnMainThread(UUID playerId, java.util.function.Consumer<Player> action) {
+        try {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online != null) {
+                    action.accept(online);
+                }
+            });
+        } catch (RuntimeException exception) {
+            plugin.getLogger().log(Level.WARNING,
+                    "Could not schedule profile GUI update for " + playerId, exception);
+        }
+    }
+
     private static String progress(long current, long required) {
         if (required <= 0) {
             return "Прогресс: максимальный уровень";
@@ -119,12 +168,12 @@ public final class ProfileMenuService {
         return "Прогресс: " + "■".repeat(filled) + "□".repeat(10 - filled);
     }
 
-    private static String rootMessage(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null) {
-            current = current.getCause();
-        }
-        return current.getMessage() == null
-                ? current.getClass().getSimpleName() : current.getMessage();
+    private static String attributeName(CharacterAttribute attribute) {
+        return switch (attribute) {
+            case STRENGTH -> "Сила";
+            case VITALITY -> "Живучесть";
+            case AGILITY -> "Ловкость";
+            case INTELLIGENCE -> "Интеллект";
+        };
     }
 }
