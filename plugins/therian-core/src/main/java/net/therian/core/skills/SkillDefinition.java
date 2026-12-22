@@ -17,6 +17,10 @@ public record SkillDefinition(
         if (requiredLevel < 1 || requiredAgility < 0 || requiredStrength < 0 || requiredIntelligence < 0)
             throw new IllegalArgumentException("Requirements cannot be negative");
         prerequisites = Set.copyOf(Objects.requireNonNull(prerequisites, "prerequisites"));
+        for (String prerequisite : prerequisites) {
+            if (prerequisite == null || !prerequisite.matches("[a-z0-9_.-]+:[a-z0-9_./-]+"))
+                throw new IllegalArgumentException("Prerequisite IDs must be namespaced");
+        }
         if (prerequisites.contains(id)) throw new IllegalArgumentException("A skill cannot require itself");
     }
 }
