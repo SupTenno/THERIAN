@@ -88,3 +88,41 @@ Run adapter tests:
 ```bash
 python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter -v
 ```
+
+
+## Integrated terrain-aware settlement planner
+
+`planner.py` composes the Core adapter, footprint evaluator and A* road router.
+It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
+duplicate building IDs or dimensions. The planner checks every block cell of
+each footprint, reserves accepted footprints, and connects each building's
+north-facing entrance to the public-square perimeter using terrain-aware routes.
+It returns a JSON placement plan, including terrain QA and bridge-cell markers.
+It does not instantiate schematics or modify a Minecraft world.
+
+Example input format:
+
+```json
+{
+  "site": {
+    "id": "riverside_village_01",
+    "type": "village",
+    "center": {"x": 600, "z": 600},
+    "seed": 20261222,
+    "building_count": 8,
+    "radius": 48,
+    "min_water_clearance": 5
+  },
+  "bounds": [520, 520, 680, 680]
+}
+```
+
+Run planner tests:
+
+```bash
+python -m unittest tools.worldgen.settlements.tests.test_planner -v
+```
+
+The bounds must cover the full settlement radius, every building footprint,
+road corridors and the configured water-distance halo. Do not treat a cropped
+window as evidence that omitted terrain contains no water.
