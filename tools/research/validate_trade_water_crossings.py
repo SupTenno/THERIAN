@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Audit trade-route crossings with mapped rivers and bridge candidates.
+
+The check is diagnostic only: draft/proposed geometry is never promoted or edited.
+Only Python's standard library is required.
+"""
+from __future__ import annotations
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+ROUTE_TYPES = {"trade_route", "route"}
+RIVER_TYPES = {"river"}
+BRIDGE_TYPES = {"bridge"}
+
+
+def line_parts(geometry: dict[str, Any]) -> list[list[list[float]]]:
+    kind, coords = geometry.get("type"), geometry.get("coordinates", [])
+    if kind == "LineString":
+        return [coords]
+    if kind == "MultiLineString":
+        return coords
+    return []
+
+
+def orient(a, b, c):
+    return (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0])
+
+
+def on_segment(p, a, b, eps=1e-8):
+    return (abs(orient(a, b, p)) <= eps and
+            min(a[0], b[0])-eps <= p[0] <= max(a[0], b[0])+eps and
+            min(a[1], b[1])-eps <= p[1] <= max(a[1], b[1])+eps)
+
+
+def segment_intersection_point(a, b, c, d):
+    """Return a proper/touch intersection point; None for disjoint/overlap."""
+    o1, o2, o3, o4 = orient(a,b,c), orient(a,b,d), orient(c,d,a), orient(c,d,b)
+    if o1*o2 < 0 and o3*o4 < 0:
+        dx1, dy1 = b[0]-a[0], b[1]-a[1]
+        dx2, dy2 = d[0]-c[0], d[1]-c[1]
+        den = dx1*dy2 - dy1*dx2
+        t = ((c[0]-a[0])*dy2 - (c[1]-a[1])*dx2) / den
+        return [a[0]+t*dx1, a[1]+t*dy1]
+    touches = []
+    for p, x, y in ((c,a,b),(d,a,b),(a,c,d),(b,c,d)):
+        if on_segment(p,x,y):
+            touches.append([p[0],p[1]])
+    if not touches:
+        return None
+    # A shared endpoint is a crossing candidate; collinear overlap is not.
+    unique = {(round(p[0],8),round(p[1],8)) for p in touches}
+    if len(unique) > 1 and abs(o1) <= 1e-8 and abs(o2) <= 1e-8:
+        return None
+    return list(next(iter(unique)))
+
+
+def distance(a, b):
+    return math.hypot(a[0]-b[0], a[1]-b[1])
+
+
+def crossings(route_geometry, river_geometry):
+    found = []
+    for rpart in line_parts(route_geometry):
+        for wpart in line_parts(river_geometry):
+            for a,b in zip(rpart,rpart[1:]):
+                for c,d in zip(wpart,wpart[1:]):
+                    point = segment_intersection_point(a,b,c,d)
+                    if point is not None and not any(distance(point, old) <= 1e-6 for old in found):
+                        found.append(point)
+    return found
+
+
+def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> dict[str, Any]:
+    if not isinstance(atlas, dict) or atlas.get("type") != "FeatureCollection":
+        raise ValueError("atlas must be a GeoJSON FeatureCollection")
+    if type(bridge_tolerance) not in (int,float) or bridge_tolerance < 0:
+        raise ValueError("bridge_tolerance must be a non-negative number")
+    routes, rivers, bridges = [], [], []
+    for feature in atlas.get("features", []):
+        if not isinstance(feature, dict):
+            continue
+        props, geom = feature.get("properties") or {}, feature.get("geometry") or {}
+        item = {"id": props.get("id","<missing>"), "status": props.get("status"), "geometry": geom}
+        if props.get("type") in ROUTE_TYPES:
+            routes.append(item)
+        elif props.get("type") in RIVER_TYPES:
+            rivers.append(item)
+        elif props.get("type") in BRIDGE_TYPES and geom.get("type") == "Point":
+            bridges.append({**item, "point": geom.get("coordinates",[])})
+    report = {"crossings": [], "warnings": [], "summary": {"routes":len(routes),"rivers":len(rivers),"bridges":len(bridges),"crossings":0,"unbridged":0}}
+    for route in routes:
+        for river in rivers:
+            for point in crossings(route["geometry"], river["geometry"]):
+                nearest = min((distance(point,b["point"][:2]),b) for b in bridges if len(b["point"]) >= 2) if any(len(b["point"]) >= 2 for b in bridges) else (None,None)
+                matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
+                entry = {"route_id":route["id"],"river_id":river["id"],"intersection":[round(point[0],3),round(point[1],3)],"bridge_id":matched["id"] if matched else None,"route_status":route["status"],"river_status":river["status"]}
+                report["crossings"].append(entry)
+                if not matched:
+                    report["summary"]["unbridged"] += 1
+                    report["warnings"].append(f"{route['id']} crosses {river['id']} near ({point[0]:.2f}, {point[1]:.2f}) without a bridge point within tolerance {bridge_tolerance}")
+                elif matched.get("status") not in {"approved","implemented"}:
+                    report["warnings"].append(f"{route['id']} / {river['id']} crossing uses {matched['id']} with non-approved status {matched.get('status')!r}")
+                if route.get("status") in {"approved","implemented"} and river.get("status") in {"approved","implemented"} and (not matched or matched.get("status") not in {"approved","implemented"}):
+                    report["warnings"].append(f"approved route/riv er crossing is not supported by an approved bridge")
+    report["summary"]["crossings"] = len(report["crossings"])
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("atlas")
+    parser.add_argument("--bridge-tolerance", type=float, default=8.0)
+    args = parser.parse_args()
+    try:
+        atlas = json.loads(Path(args.atlas).read_text(encoding="utf-8"))
+        report = audit_trade_water_crossings(atlas, args.bridge_tolerance)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        print(f"Cannot audit trade/water crossings: {exc}")
+        return 2
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
