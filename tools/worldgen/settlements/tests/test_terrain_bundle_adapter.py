@@ -8,7 +8,7 @@ from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_ter
 
 
 class TerrainBundleAdapterTests(unittest.TestCase):
-    def make_layers(self, path: Path, base_height: float = 10.0, depression: bool = False):
+    def make_layers(self, path: Path, base_height: float = 10.0, depression: bool = False, tree: bool = False):
         shape = (16, 16)
         land = np.ones(shape, dtype=bool)
         land[[0, -1], :] = False
@@ -16,6 +16,8 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         river = np.zeros(shape, dtype=bool)
         lake = np.zeros(shape, dtype=bool)
         trees = np.zeros(shape, dtype=bool)
+        if tree:
+            trees[8, 8] = True
         tree_species = np.zeros(shape, dtype=np.uint8)
         centerline = np.zeros(shape, dtype=bool)
         accumulation = np.zeros(shape, dtype=np.uint32)
@@ -88,6 +90,17 @@ class TerrainBundleAdapterTests(unittest.TestCase):
                 bounds=(1204, -396, 1212, -388), sea_level=63
             )
         self.assertTrue(cells[(1206, -392)].flood_risk)
+
+    def test_marks_tree_canopy_clearance_as_unbuildable(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path, tree=True)
+            cells = load_canonical_terrain_cells(
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388), sea_level=63
+            )
+        self.assertFalse(cells[(1208, -392)].buildable)
+        self.assertFalse(cells[(1206, -392)].buildable)
 
     def test_rejects_bounds_clipped_by_raster_edge(self):
         with tempfile.TemporaryDirectory() as temp:
