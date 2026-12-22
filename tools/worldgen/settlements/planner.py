@@ -132,6 +132,11 @@ def plan_settlement(
                     rejected.append({"building_id": building_id, "x": x, "z": z,
                                      "reasons": ["road_route_unavailable"]})
                 continue
+            if any(math.hypot(px - cx, pz - cz) > radius for px, pz in route.points):
+                if len(rejected) < 500:
+                    rejected.append({"building_id": building_id, "x": x, "z": z,
+                                     "reasons": ["road_route_outside_site_radius"]})
+                continue
             if set(route.points) & (occupied | cells):
                 continue
             chosen = {
@@ -197,6 +202,10 @@ def plan_settlement(
                     & _footprint_cells(other["x"], other["z"], other["width"], other["length"])
                 )
                 for building in placed for other in placed
+            ),
+            "all_roads_inside_site_radius": all(
+                math.hypot(point[0] - cx, point[1] - cz) <= radius
+                for building in placed for point in building["road_connection"]
             ),
             "needs_world_runtime_validation": True,
         },
