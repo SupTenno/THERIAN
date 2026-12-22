@@ -169,3 +169,5 @@
 - `45-route-segment-failure-diagnostic.md` — отказоустойчивость RouteSegment, junction chain и координатная сверка геометрии сегментов с junction registry.
 
 - `47-route-segment-geometry-integrity.md` — самопересечения, нулевые отрезки и endpoint geometry checks для RouteSegment.
+
+- `47-route-segment-geometry-integrity.md` — самопересечения, нулевые отрезки, межсегментные пересечения и наложения.
