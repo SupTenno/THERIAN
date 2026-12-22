@@ -162,10 +162,10 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #101: `51117796992`.
 - PR #102: `51131516671`, `51131516761`.
 - PR #103: `51131754238`.
-- PR #106: `51138353721`.
-- PR #115: `51137527217`, `51137527124` (schema v3 radius and full router-contract validation).
+- PR #106: `51138353721` (previous docs head; latest docs head has no run yet).
+- PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
 - PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
-- PR #129: workflow run ещё не появился на момент последней проверки.
+- PR #129: `51138217850`, `51138217893` (both jobs stopped before the first step).
 
 У всех завершённых jobs, проверенных для этих runs, `steps=null`: выполнение завершалось до первого шага. Для job PR #102 `157903186459` endpoint логов вернул `404 BlobNotFound`. Это не результат проваленных unit tests — Python unittest, Gradle/JUnit и Paper runtime фактически не выполнялись. PR #110 закрыт как superseded и не входит в список проверок активной ветки.
 
