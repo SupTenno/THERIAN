@@ -77,7 +77,52 @@ def _valid_line(feature):
     return parts, errors
 
 
-def audit_hydrology_candidates(candidates: Any, atlas: Any) -> dict[str, Any]:
+
+
+def _point_relation(point, ring):
+    inside = False
+    for a, b in zip(ring, ring[1:]):
+        if _on_segment(point, a, b):
+            return "boundary"
+        if (a[1] > point[1]) != (b[1] > point[1]):
+            crossing_x = (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]
+            if point[0] < crossing_x:
+                inside = not inside
+    return "inside" if inside else "outside"
+
+
+def _outline_ring(outline):
+    if not isinstance(outline, dict):
+        raise ValueError("outline must be a GeoJSON Feature or geometry")
+    geometry = outline.get("geometry", outline)
+    if geometry.get("type") != "Polygon":
+        raise ValueError("outline geometry must be Polygon")
+    rings = geometry.get("coordinates") or []
+    if not rings or len(rings[0]) < 4 or rings[0][0] != rings[0][-1]:
+        raise ValueError("outline exterior ring must be closed and contain at least four positions")
+    return rings[0]
+
+
+def _coastline_audit(parts, ring):
+    endpoints, crossings = [], []
+    for part_index, part in enumerate(parts):
+        if len(part) < 2:
+            continue
+        for endpoint_name, point in (("start", part[0]), ("end", part[-1])):
+            if isinstance(point, list) and len(point) >= 2 and all(type(v) in (int, float) and math.isfinite(v) for v in point[:2]):
+                endpoints.append({"part": part_index, "endpoint": endpoint_name, "relation": _point_relation(point[:2], ring)})
+        for segment_index, (a, b) in enumerate(zip(part, part[1:])):
+            if not (isinstance(a, list) and isinstance(b, list) and len(a) >= 2 and len(b) >= 2):
+                continue
+            if not all(type(v) in (int, float) and math.isfinite(v) for v in a[:2] + b[:2]):
+                continue
+            for coast_index, (coast_a, coast_b) in enumerate(zip(ring, ring[1:])):
+                relation = _segment_relation(a[:2], b[:2], coast_a, coast_b)
+                if relation:
+                    crossings.append({"part": part_index, "segment": segment_index, "coast_segment": coast_index, "relation": relation})
+    return {"endpoints": endpoints, "coastline_relations": crossings}
+
+def audit_hydrology_candidates(candidates: Any, atlas: Any, outline: Any = None) -> dict[str, Any]:
     if not isinstance(candidates, dict) or candidates.get("type") != "FeatureCollection":
         raise ValueError("candidates must be a GeoJSON FeatureCollection")
     if not isinstance(atlas, dict) or atlas.get("type") != "FeatureCollection":
@@ -90,6 +135,7 @@ def audit_hydrology_candidates(candidates: Any, atlas: Any) -> dict[str, Any]:
     trade_routes = [f for f in atlas_features
                     if (f.get("properties") or {}).get("type") in {"trade_route", "route"}]
     reports, warnings = [], []
+    coast_ring = _outline_ring(outline) if outline is not None else None
     valid_parts = {}
     for feature in candidate_features:
         props = feature.get("properties") or {}
@@ -122,11 +168,14 @@ def audit_hydrology_candidates(candidates: Any, atlas: Any) -> dict[str, Any]:
                                          "candidate_part": pi, "candidate_segment": si,
                                          "other_part": pj, "other_segment": sj, "relation": relation})
             return hits
-        reports.append({"id": fid, "status": props.get("status"), "confidence": props.get("confidence"),
-                        "vertex_count": sum(len(p) for p in parts), "errors": errors,
-                        "self_intersections": self_hits,
-                        "atlas_river_relations": compare(atlas_rivers),
-                        "trade_route_relations": compare(trade_routes)})
+        report_item = {"id": fid, "status": props.get("status"), "confidence": props.get("confidence"),
+                       "vertex_count": sum(len(p) for p in parts), "errors": errors,
+                       "self_intersections": self_hits,
+                       "atlas_river_relations": compare(atlas_rivers),
+                       "trade_route_relations": compare(trade_routes)}
+        if coast_ring is not None:
+            report_item["coastline"] = _coastline_audit(parts, coast_ring)
+        reports.append(report_item)
         warnings.extend(f"{fid}: {error}" for error in errors)
         if self_hits:
             warnings.append(f"{fid}: self-intersection/touch/overlap detected")
@@ -169,11 +218,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidates")
     parser.add_argument("atlas")
+    parser.add_argument("--outline", help="optional draft coastline Polygon GeoJSON")
     args = parser.parse_args()
     try:
         candidates = json.loads(Path(args.candidates).read_text(encoding="utf-8"))
         atlas = json.loads(Path(args.atlas).read_text(encoding="utf-8"))
-        report = audit_hydrology_candidates(candidates, atlas)
+        outline = json.loads(Path(args.outline).read_text(encoding="utf-8")) if args.outline else None
+        report = audit_hydrology_candidates(candidates, atlas, outline)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"Cannot audit hydrology candidates: {exc}")
         return 2
