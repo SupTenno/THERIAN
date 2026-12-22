@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 try:
-    from tools.worldgen.raster_contract import canonical_metadata, metadata_json, validate_raster_array
+    from tools.worldgen.raster_contract import canonical_metadata, metadata_json, sha256_file, validate_raster_array
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
     from raster_contract import canonical_metadata, metadata_json, validate_raster_array
 
@@ -295,6 +295,7 @@ def main():
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
     args=ap.parse_args()
+    source_heightmap_sha256=sha256_file(args.heightmap)
     height=read_heightmap(args.heightmap)
     outline=json.loads(args.outline.read_text(encoding="utf-8"))
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
@@ -345,7 +346,7 @@ def main():
         if errors:
             raise ValueError("; ".join(errors))
     np.savez_compressed(args.output/"therian-natural-layers.npz",
-        raster_metadata=np.asarray(metadata_json()),
+        raster_metadata=np.asarray(metadata_json(source_heightmap_sha256)),
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
@@ -364,7 +365,7 @@ def main():
          "metadata":{"source_heightmap":str(args.heightmap),"river_threshold_cells":args.river_threshold,
                      "major_threshold_cells":args.major_threshold,"method":"priority_flood_D8",
                      "status":"derived_prototype_requires_visual_review",
-                     "raster_grid":canonical_metadata()},
+                     "raster_grid":canonical_metadata(), "source_heightmap_sha256":source_heightmap_sha256},
          "features":river_features}
     (args.output/"derived-rivers.geojson").write_text(json.dumps(geo,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     outlet_mask=land & (parent<0)
@@ -395,7 +396,7 @@ def main():
             pz,px=divmod(pidx,SIZE)
             if filled[pz,px] > filled[z,x] + 1e-5:
                 uphill_violations+=1
-    report={"raster_grid":canonical_metadata(),"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
+    report={"raster_grid":canonical_metadata(),"source_heightmap_sha256":source_heightmap_sha256,"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "river_segments":len(river_features),
