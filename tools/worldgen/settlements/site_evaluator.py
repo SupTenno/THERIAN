@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Terrain-aware settlement site evaluation.
+"""Terrain-aware settlement site evaluation primitives.
 
-This module consumes a normalized terrain snapshot. It does not generate terrain
-and does not mutate Minecraft worlds. Coordinates are absolute world X/Z values.
+This module evaluates terrain cells supplied by the owning World Generation Core
+adapter. It defines no serialized terrain format and does not generate terrain.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from math import hypot
-from typing import Any, Mapping
+from typing import Mapping
 
 
 @dataclass(frozen=True)
@@ -26,7 +26,7 @@ class TerrainCell:
 @dataclass(frozen=True)
 class SiteRules:
     max_height_delta: int = 2
-    max_slope: float = 0.18
+    max_adjacent_height_delta: int = 1
     min_water_clearance: int = 4
     max_water_distance: int = 96
     allow_flood_risk: bool = False
@@ -91,7 +91,7 @@ def assess_footprint(
             neighbor = terrain.get(neighbor_pos)
             if neighbor is not None:
                 max_slope = max(max_slope, abs(cell.height - neighbor.height))
-    if max_slope > rules.max_slope * 16:
+    if max_slope > rules.max_adjacent_height_delta:
         reasons.append("local_slope_exceeded")
     if any(not cell.buildable for cell in actual):
         reasons.append("not_buildable")
@@ -125,28 +125,3 @@ def assess_footprint(
     )
 
 
-def terrain_from_snapshot(snapshot: Mapping[str, Any]) -> dict[tuple[int, int], TerrainCell]:
-    """Load the documented normalized JSON snapshot format.
-
-    This is an adapter fixture format, not a claim that the current binary
-    THERIAN terrain bundle already exposes these fields.
-    """
-    if snapshot.get("schema") != "therian.terrain.snapshot.v1":
-        raise ValueError("unsupported terrain snapshot schema")
-    result: dict[tuple[int, int], TerrainCell] = {}
-    for raw in snapshot.get("cells", []):
-        cell = TerrainCell(
-            x=int(raw["x"]), z=int(raw["z"]), height=int(raw["height"]),
-            biome=str(raw.get("biome", "unknown")),
-            water=bool(raw.get("water", False)),
-            river=bool(raw.get("river", False)),
-            flood_risk=bool(raw.get("flood_risk", False)),
-            buildable=bool(raw.get("buildable", True)),
-        )
-        key = (cell.x, cell.z)
-        if key in result:
-            raise ValueError(f"duplicate terrain coordinate: {key}")
-        result[key] = cell
-    if not result:
-        raise ValueError("terrain snapshot contains no cells")
-    return result
