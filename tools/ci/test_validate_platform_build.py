@@ -22,6 +22,16 @@ class PlatformBuildValidationTest(unittest.TestCase):
             'rootProject.name = "therian-platform"\n',
             encoding="utf-8",
         )
+        wrapper = root / "gradle" / "wrapper"
+        wrapper.mkdir(parents=True)
+        (wrapper / "gradle-wrapper.properties").write_text(
+            "distributionUrl=https\\\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\\n"
+            "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531\\n",
+            encoding="utf-8",
+        )
+        (wrapper / "gradle-wrapper.jar").write_bytes(b"test wrapper")
+        (root / "gradlew").write_text("#!/bin/sh\\n", encoding="utf-8")
+        (root / "gradlew.bat").write_text("@echo off\\r\\n", encoding="utf-8")
         for module, aliases in (
             ("therian-core", "libs.paper.api libs.junit.jupiter"),
             ("therian-worldgen", "libs.paper.api libs.junit.jupiter"),
