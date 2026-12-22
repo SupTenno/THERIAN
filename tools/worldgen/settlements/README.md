@@ -115,6 +115,30 @@ python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter 
 
 ## Integrated terrain-aware settlement planner
 
+### Automatic center selection
+
+planner.py can optionally choose a settlement center from a bounded canonical terrain window instead of using the fixed center in the input JSON:
+
+```bash
+python -m tools.worldgen.settlements.planner \
+  --input world-generation/settlements/examples/riverside-village-site.json \
+  --layers build/natural-layers/therian-natural-layers.npz \
+  --output build/settlements/auto-riverside-village-plan.json \
+  --origin-x 0 --origin-z 0 --sea-level 63 \
+  --auto-center --selection-radius 24 --candidate-step 8 --min-center-spacing 64
+```
+
+The selector ranks only complete candidate windows and uses the same TerrainCell mapping as the planner. It insets candidate-center bounds by the complete settlement radius plus the planner's water-search halo; a selected center therefore cannot make the existing site window silently clip the settlement or its configured water search. The selected center and screening metrics are recorded under site_selection in the resulting plan. The fixed-center path remains the default and retains early bounds validation.
+
+This remains a first-pass heuristic: the selector does not model regional climate, resource access, ownership, travel-network cost or lore suitability. A flat test window can rank deterministically but is not evidence that a real generated location is appropriate. The planner still performs detailed building-footprint and road checks after a center is selected.
+
+Run the planner tests, including automatic-center selection:
+
+```bash
+python -m unittest tools.worldgen.settlements.tests.test_planner -v
+```
+
+
 `planner.py` composes the Core adapter, footprint evaluator and A* road router.
 It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
