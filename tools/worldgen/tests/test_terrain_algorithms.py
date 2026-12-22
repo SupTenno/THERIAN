@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
 from build_natural_layers import (
+    build_tree_layers,
     coastal_land_mask,
     drainage_accumulation,
     extract_lakes,
@@ -209,6 +210,71 @@ class HydrologyTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "finite and non-negative"):
             normalize_region_weights(weights, ids, land)
+
+
+    def test_tree_layers_are_deterministic_for_same_seed(self) -> None:
+        shape = (32, 32)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        regions = np.zeros(shape, dtype=np.uint8)
+        rivers = np.zeros(shape, dtype=bool)
+        lakes = np.zeros(shape, dtype=bool)
+
+        first, first_species, _ = build_tree_layers(height, land, regions, rivers, lakes)
+        second, second_species, _ = build_tree_layers(height, land, regions, rivers, lakes)
+
+        np.testing.assert_array_equal(first, second)
+        np.testing.assert_array_equal(first_species, second_species)
+        self.assertGreater(int(first.sum()), 0)
+
+    def test_tree_layers_exclude_water_rivers_lakes_and_chunk_edges(self) -> None:
+        shape = (32, 32)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        land[0, :] = False
+        regions = np.zeros(shape, dtype=np.uint8)
+        rivers = np.zeros(shape, dtype=bool)
+        rivers[8:24, 8] = True
+        lakes = np.zeros(shape, dtype=bool)
+        lakes[18:22, 18:22] = True
+
+        trees, species, _ = build_tree_layers(height, land, regions, rivers, lakes)
+
+        self.assertFalse(np.any(trees[~land]))
+        self.assertFalse(np.any(trees[rivers]))
+        self.assertFalse(np.any(trees[lakes]))
+        self.assertFalse(np.any(trees[:, :3]))
+        self.assertFalse(np.any(trees[:, 13:19]))
+        self.assertFalse(np.any(trees[:, 29:]))
+        self.assertTrue(np.all(species[trees] == 1))
+        self.assertTrue(np.all(species[~trees] == 0))
+
+    def test_tree_layers_exclude_out_of_range_heights_and_steep_slopes(self) -> None:
+        shape = (32, 32)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        height[:, 16:] = np.arange(16, dtype=np.float32)[None, :] * 20.0 + 20.0
+        height[:, :4] = 5.0
+        land = np.ones(shape, dtype=bool)
+        regions = np.zeros(shape, dtype=np.uint8)
+        rivers = np.zeros(shape, dtype=bool)
+        lakes = np.zeros(shape, dtype=bool)
+
+        trees, _, slope = build_tree_layers(height, land, regions, rivers, lakes)
+
+        self.assertFalse(np.any(trees[height <= 8]))
+        self.assertFalse(np.any(trees[height >= 58]))
+        self.assertFalse(np.any(trees[slope >= 0.14]))
+
+    def test_tree_layers_reject_invalid_region_ids(self) -> None:
+        shape = (4, 4)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        regions = np.zeros(shape, dtype=np.uint8)
+        regions[1, 1] = 5
+        empty = np.zeros(shape, dtype=bool)
+
+        with self.assertRaisesRegex(ValueError, "five region IDs"):
+            build_tree_layers(height, land, regions, empty, empty)
 
 
 class PathfindingTests(unittest.TestCase):
