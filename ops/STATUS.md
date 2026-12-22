@@ -27,14 +27,14 @@
 - Ежемесячный systemd restore-drill timer.
 
 ### Monitoring / alerts
-- `ops/monitor/therian_monitor.py`: TPS/MSPT через RCON, RSS процесса Paper, новые ERROR/SEVERE/FATAL/Exception строки в latest.log.
+- `ops/monitor/therian_monitor.py`: TPS через `/tps`, MSPT через фактический avg/min/max ответ Paper `/mspt` (используется среднее 1m окно), RSS процесса Paper, новые ERROR/SEVERE/FATAL/Exception строки в latest.log.
 - Первый запуск фиксирует baseline offset и не отправляет исторические ошибки.
 - Пороговые оповещения отправляются через webhook; содержимое логов не передаётся.
 - Ежеминутный systemd timer.
 - `therian_alert.py` и systemd OnFailure template для уведомлений об отказе scheduled units.
 
 ### Тесты и документация
-- Добавлены unit tests для profile backup barrier, snapshot command rendering, barrier polling, monitor parsing, error log offsets и restore drill staging settings.
+- Добавлены unit tests для profile backup barrier, snapshot command rendering, barrier polling, Paper-native MSPT parsing, threshold alerts, error log offsets/corrupt cursor state и restore drill staging settings.
 - Добавлены Linux systemd templates и примеры конфигурации; пример live backup рассчитан на Btrfs + rclone remote, другие filesystem требуют отдельного snapshot adapter.
 - Все секреты вынесены в environment/rclone config вне репозитория.
 
