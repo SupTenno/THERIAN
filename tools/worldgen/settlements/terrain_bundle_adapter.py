@@ -12,7 +12,7 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt
 
 from tools.worldgen.export_terrain_bundle import (
-    FLAG_LAND, FLAG_RIVER, FLAG_WATER, build_cells,
+    FLAG_LAND, FLAG_RIVER, FLAG_TREE, FLAG_WATER, build_cells,
 )
 from .site_evaluator import TerrainCell
 
@@ -72,6 +72,7 @@ def load_canonical_terrain_cells(
                 flags = int(encoded["flags"][z, x])
                 world_x, world_z = origin_x + x, origin_z + z
                 water = bool(flags & FLAG_WATER)
+                tree = bool(flags & FLAG_TREE)
                 result[(world_x, world_z)] = TerrainCell(
                     x=world_x,
                     z=world_z,
@@ -80,6 +81,7 @@ def load_canonical_terrain_cells(
                     water=water,
                     river=bool(flags & FLAG_RIVER),
                     flood_risk=bool(flood_risk_mask[z, x]),
-                    buildable=bool(flags & FLAG_LAND) and not water,
+                    buildable=bool(flags & FLAG_LAND) and not water and not tree,
+                    water_surface=(sea_level + int(encoded["water"][z, x])) if water else None,
                 )
     return result
