@@ -26,7 +26,6 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.io.File;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
