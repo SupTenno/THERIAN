@@ -69,7 +69,7 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(mainMenus), this);
         getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
-        getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills), this);
+        getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills, skillMenus), this);
         getServer().getPluginManager().registerEvents(mentors, this);
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
