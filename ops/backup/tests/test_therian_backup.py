@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -833,6 +834,18 @@ class TherianBackupTests(unittest.TestCase):
             with zipfile.ZipFile(archive, "w") as zf:
                 zf.writestr(MANIFEST_NAME, json.dumps(manifest))
             self.assertEqual(verify_archive(archive)["created_utc"], value)
+
+    def test_backup_emits_canonical_utc_timestamp(self):
+        self.make_backup()
+        with zipfile.ZipFile(self.archive) as zf:
+            manifest = json.loads(zf.read(MANIFEST_NAME))
+        timestamp = manifest["created_utc"]
+        self.assertTrue(timestamp.endswith("Z"))
+        self.assertNotIn("+", timestamp)
+        self.assertEqual(
+            datetime.fromisoformat(timestamp[:-1] + "+00:00").utcoffset().total_seconds(),
+            0,
+        )
 
     def test_rejects_nonstandard_zip_compression_methods(self):
         payload = b"compression-method-rejection"
