@@ -5,6 +5,8 @@ import java.io.File;
 
 public final class TherianStructuresPlugin extends JavaPlugin {
     private File schematicsDirectory;
+    private File plansDirectory;
+    private SettlementPlacementService settlementPlacement;
 
     @Override
     public void onEnable() {
@@ -14,6 +16,13 @@ public final class TherianStructuresPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        plansDirectory = new File(getDataFolder(), "plans");
+        if (!plansDirectory.exists() && !plansDirectory.mkdirs()) {
+            getLogger().severe("Could not create settlement plans directory: " + plansDirectory);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        settlementPlacement = new SettlementPlacementService(this);
         if (getCommand("therianstructures") == null) {
             getLogger().severe("Command therianstructures is missing from plugin.yml");
             getServer().getPluginManager().disablePlugin(this);
@@ -24,4 +33,6 @@ public final class TherianStructuresPlugin extends JavaPlugin {
     }
 
     File getSchematicsDirectory() { return schematicsDirectory; }
+    File getPlansDirectory() { return plansDirectory; }
+    SettlementPlacementService getSettlementPlacement() { return settlementPlacement; }
 }

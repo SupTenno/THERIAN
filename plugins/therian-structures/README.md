@@ -24,8 +24,9 @@ gradle --no-daemon -p plugins/therian-structures clean test build
 1. Install WorldEdit Bukkit 7.3.19 for Minecraft 1.21.11 (Java 21).
 2. Copy the built plugin JAR to the server plugins folder.
 3. Generate assets with `python tools/worldgen/structures/build_library.py`.
-4. Copy generated `.schem` files from `build/structures/`
-   to `plugins/THERIANStructures/schematics/`.
+4. By default, generated `.schem` files and `manifest.json` are written to
+   `world-generation/structures/schematics/`. Copy the `.schem` files from that
+   directory to `plugins/THERIANStructures/schematics/`.
 5. Restart Paper and run `/therianstructures list`.
 
 ## Commands
@@ -44,9 +45,41 @@ must schedule bounded work and persist progress separately.
 Air is included in the paste: the selected volume is cleared so interior spaces do
 not retain terrain blocks. Always test in a disposable world or take a backup.
 
-## Limitations
+## Размещение плана поселения
 
-This is a controlled schematic loader, not the final automatic settlement runtime.
+Первый runtime-проход поддерживает JSON-план schema_version 1, который создаёт
+tools.worldgen.settlements.planner. Скопируйте готовый JSON в
+plugins/THERIANStructures/plans/<plan-id>.json, а схемы — в
+plugins/THERIANStructures/schematics/. Затем выполните в нужном мире:
+
+```text
+/therianstructures place-plan <plan-id>
+```
+
+Перед изменением мира сервис проверяет JSON, QA-флаги плана, IDs схем, размеры
+footprint, пересечения, WorldBorder и ограничения объёма. Затем в отдельном
+server task он предварительно читает все схемы и проверяет их размеры. Если
+preflight не пройден, блоки мира не меняются. После успешной проверки здания
+вставляются по одному за тик. WorldBorder и высотные границы повторно проверяются непосредственно перед каждой вставкой. Одновременно разрешён только один план на сервер.
+
+На этом этапе принимаются только ровные площадки (min_height == max_height),
+до 12 построек, до 20 000 блоков на одну схему и до 80 000 блоков суммарно.
+Повороты 0/90/180/270 поддерживаются через ClipboardHolder и origin в центре
+footprint. Принимаются только схемы с началом region в `(0, 0, 0)` — это необходимо для однозначного центрирования и проверки высоты. Воздух схемы вставляется и очищает объём здания.
+
+Это административный тестовый механизм, а не безопасный production worldgen:
+одна вставка здания выполняется синхронно на основном потоке, частичный rollback
+после ошибки вставки не реализован. Используйте отдельный тестовый мир/backup.
+Дороги и мосты пока не размещаются блоками; планировщик выдаёт только их
+координатные пути и bridge markers. Террасирование и фундаменты на склонах
+пока не поддерживаются.
+
+## Detailed design and limitations
+
+See [PLACEMENT_RUNTIME.md](../../world-generation/settlements/PLACEMENT_RUNTIME.md) for the plan contract, runtime limits, validation stages and remaining work.
+
+This is an initial controlled settlement-plan placement slice, not the final
+automatic settlement runtime.
 The Python planner emits coordinates and road connection paths; it does not yet
 invoke this command automatically. The first in-game acceptance pass must check
 block states, roof silhouettes, doors, vertical circulation, interior collision,
