@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import java.util.zip.GZIPOutputStream;
 
@@ -66,6 +67,22 @@ class SchematicFilesTest {
 
         assertThrows(IOException.class,
                 () -> SchematicFiles.validateGzipSize(schematic.toFile(), 1024));
+    }
+
+    @Test
+    void listsOnlyNonEmptyRegularSchematicFilesWithinTheSizeLimit() throws IOException {
+        Path directory = Files.createDirectory(tempDirectory.resolve("list-check"));
+        Path valid = Files.writeString(directory.resolve("valid.schem"), "1234");
+        Files.createFile(directory.resolve("empty.schem"));
+        Files.writeString(directory.resolve("oversized.schem"), "12345");
+        Files.createDirectory(directory.resolve("directory.schem"));
+        try {
+            Files.createSymbolicLink(directory.resolve("linked.schem"), valid.getFileName());
+        } catch (IOException | UnsupportedOperationException | SecurityException ignored) {
+            // The remaining assertions still cover empty files, directories and size limits.
+        }
+
+        assertEquals(List.of(valid.toRealPath().toFile()), SchematicFiles.list(directory.toFile(), 4));
     }
 
     @Test
