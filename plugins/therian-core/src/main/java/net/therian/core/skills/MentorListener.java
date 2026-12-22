@@ -44,6 +44,10 @@ public final class MentorListener implements Listener {
     }
 
     public void markMentor(Entity entity, TrainingDiscipline discipline) {
+        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        if (entity == null || discipline == null) {
+            throw new IllegalArgumentException("Mentor entity and discipline are required");
+        }
         entity.getPersistentDataContainer().set(mentorKey, PersistentDataType.STRING, discipline.name());
         entity.customName(Component.text("Наставник: " + discipline.name()));
         entity.setCustomNameVisible(true);
