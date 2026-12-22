@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import errno
 from contextlib import contextmanager
 import fnmatch
 import hashlib
@@ -873,7 +874,25 @@ def _publish_directory_noreplace(staging: Path, destination: Path) -> None:
             -100, os.fsencode(staging), -100, os.fsencode(destination), 1
         )
         if result != 0:
-            error_number = ctypes.get_errno()
+            error_number = ctypes.get_errno() or errno.EIO
+            if error_number == errno.EEXIST:
+                raise FileExistsError(
+                    error_number, os.strerror(error_number), os.fspath(destination)
+                )
+            unsupported_errors = {
+                errno.ENOSYS,
+                errno.EINVAL,
+                getattr(errno, "EOPNOTSUPP", errno.ENOTSUP),
+                getattr(errno, "ENOTSUP", errno.EOPNOTSUPP),
+            }
+            if error_number in unsupported_errors:
+                raise BackupError(
+                    "Ядро Linux или файловая система не поддерживает атомарную "
+                    "публикацию каталога с RENAME_NOREPLACE. Восстановление отменено; "
+                    "небезопасная замена через обычный rename не выполняется."
+                ) from OSError(
+                    error_number, os.strerror(error_number), os.fspath(destination)
+                )
             raise OSError(error_number, os.strerror(error_number), os.fspath(destination))
         return
     raise BackupError(
