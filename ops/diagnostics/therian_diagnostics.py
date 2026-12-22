@@ -18,6 +18,7 @@ import socket
 import stat
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -257,6 +258,42 @@ def collect_report(
     return report
 
 
+def _report_temp_identity(path: Path, expected: tuple[int, int]) -> None:
+    try:
+        info = path.lstat()
+    except OSError as exc:
+        raise DiagnosticsError(f"Временный диагностический отчёт недоступен: {path}: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected
+    ):
+        raise DiagnosticsError(
+            f"Временный диагностический отчёт был заменён; посторонний файл оставлен: {path}"
+        )
+
+
+def _remove_owned_report_temp(path: Path, expected: tuple[int, int]) -> None:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise DiagnosticsError(f"Не удалось проверить временный отчёт перед очисткой: {path}: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISREG(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected
+    ):
+        raise DiagnosticsError(
+            f"Временный путь отчёта заменён; посторонний объект оставлен без изменений: {path}"
+        )
+    try:
+        path.unlink()
+    except OSError as exc:
+        raise DiagnosticsError(f"Не удалось удалить временный отчёт: {path}: {exc}") from exc
+
+
 def write_report(report: dict[str, Any], output: Path) -> Path:
     output = output.expanduser()
     _reject_reparse_path_components(output, "Путь диагностического отчёта")
@@ -271,37 +308,63 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             raise DiagnosticsError(f"Файл отчёта не должен быть ссылкой или reparse point: {output}")
         raise DiagnosticsError(f"Файл отчёта уже существует: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-    fd = os.open(output, flags, stat.S_IRUSR | stat.S_IWUSR)
-    created_identity = None
+
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{output.name}.", suffix=".tmp", dir=output.parent
+    )
+    temp_path = Path(temp_name)
+    temp_info = os.fstat(fd)
+    temp_identity = (temp_info.st_dev, temp_info.st_ino)
+    published = False
     try:
-        created_identity = os.fstat(fd)
         stream = os.fdopen(fd, "w", encoding="utf-8")
-        fd = -1  # Ownership transferred to the file object.
+        fd = -1
         with stream:
             json.dump(report, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
-    except BaseException:
+            stream.write("\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        _report_temp_identity(temp_path, temp_identity)
+        try:
+            # The final path becomes visible only after the complete JSON is durable.
+            os.link(temp_path, output)
+        except FileExistsError as exc:
+            raise DiagnosticsError(f"Файл отчёта уже существует: {output}") from exc
+        published = True
+        _remove_owned_report_temp(temp_path, temp_identity)
+    except BaseException as original_error:
         if fd >= 0:
             try:
                 os.close(fd)
             except OSError:
                 pass
-        if created_identity is not None:
+        if not published:
             try:
-                current_identity = output.lstat()
+                final_info = output.lstat()
             except OSError:
-                pass
-            else:
-                if (
-                    stat.S_ISREG(current_identity.st_mode)
-                    and current_identity.st_dev == created_identity.st_dev
-                    and current_identity.st_ino == created_identity.st_ino
-                ):
-                    try:
-                        output.unlink()
-                    except OSError:
-                        pass
+                final_info = None
+            if (
+                final_info is not None
+                and stat.S_ISREG(final_info.st_mode)
+                and (final_info.st_dev, final_info.st_ino) == temp_identity
+            ):
+                published = True
+        if published:
+            try:
+                _remove_owned_report_temp(temp_path, temp_identity)
+            except DiagnosticsError as cleanup_error:
+                raise DiagnosticsError(
+                    f"Диагностический отчёт создан: {output}. "
+                    f"Не удалось удалить временный файл {temp_path}: {cleanup_error}"
+                ) from original_error
+        else:
+            try:
+                _remove_owned_report_temp(temp_path, temp_identity)
+            except DiagnosticsError as cleanup_error:
+                raise DiagnosticsError(
+                    f"Отчёт не опубликован; временный файл не удалось безопасно удалить: "
+                    f"{temp_path}: {cleanup_error}"
+                ) from original_error
         raise
     return output
 
