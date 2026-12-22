@@ -315,6 +315,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
     temp_path = Path(temp_name)
     temp_identity: tuple[int, int] | None = None
     published = False
+    published_verified = False
     try:
         temp_info = os.fstat(fd)
         temp_identity = (temp_info.st_dev, temp_info.st_ino)
@@ -332,6 +333,24 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
         except FileExistsError as exc:
             raise DiagnosticsError(f"Файл отчёта уже существует: {output}") from exc
         published = True
+        try:
+            final_info = output.lstat()
+        except OSError as exc:
+            raise DiagnosticsError(
+                f"Диагностический отчёт опубликован, но его identity не удалось проверить: "
+                f"{output}. Не используйте этот файл до ручной проверки."
+            ) from exc
+        if (
+            _is_link_or_reparse_point(final_info)
+            or not stat.S_ISREG(final_info.st_mode)
+            or (final_info.st_dev, final_info.st_ino) != temp_identity
+        ):
+            raise DiagnosticsError(
+                f"Конечный путь отчёта опубликован, но не ссылается на проверенный "
+                f"временный JSON: {output}. Не используйте его; временный путь "
+                f"оставлен для проверки: {temp_path}"
+            )
+        published_verified = True
         _remove_owned_report_temp(temp_path, temp_identity)
     except BaseException as original_error:
         if fd >= 0:
@@ -359,6 +378,13 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
                 and (final_info.st_dev, final_info.st_ino) == temp_identity
             ):
                 published = True
+                published_verified = True
+        if published and not published_verified:
+            raise DiagnosticsError(
+                f"Конечный путь отчёта опубликован, но не прошёл проверку identity: "
+                f"{output}. Не используйте его; временный путь оставлен для проверки: "
+                f"{temp_path}. Исходная ошибка: {original_error}"
+            ) from original_error
         if published:
             try:
                 _remove_owned_report_temp(temp_path, temp_identity)
