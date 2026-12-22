@@ -3,6 +3,7 @@ package net.therian.worldgen;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -39,7 +40,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     }
 
     @Override
-    public TherianChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+    public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
         if (generator == null) {
             Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
             try {
@@ -89,6 +90,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         int x = data.worldSpawnX();
         int z = data.worldSpawnZ();
         int y = data.spawnGroundY();
+        world.getChunkAt(x >> 4, z >> 4);
         Material ground = world.getBlockAt(x, y, z).getType();
         Material air = world.getBlockAt(x, y + 1, z).getType();
         if (ground.isAir() || ground == Material.WATER || !air.isAir()) {
@@ -101,6 +103,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         int x = data.sampleX(sample);
         int z = data.sampleZ(sample);
         int y = data.seaLevel() + data.waterAt(x, z);
+        world.getChunkAt(x >> 4, z >> 4);
         if (world.getBlockAt(x, y, z).getType() != Material.WATER) {
             throw new IllegalStateException(label + " water block missing at " + x + "," + y + "," + z);
         }
