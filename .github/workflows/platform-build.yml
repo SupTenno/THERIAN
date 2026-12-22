@@ -20,6 +20,8 @@ on:
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
       - "plugins/therian-core/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
