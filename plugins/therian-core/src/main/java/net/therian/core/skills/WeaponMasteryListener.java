@@ -152,6 +152,13 @@ public final class WeaponMasteryListener implements Listener {
         Entity causingEntity = event.getDamageSource().getCausingEntity();
 
         if (directEntity instanceof Player direct) {
+            // A direct player hit is valid only if Paper does not attribute it to
+            // a different (or non-player) causing entity.
+            UUID causingPlayerId = causingEntity instanceof Player causingPlayer
+                    ? causingPlayer.getUniqueId() : null;
+            if (!WeaponMasteryRules.isConsistentPlayerAttribution(
+                    direct.getUniqueId(), causingEntity != null, causingPlayerId)) return null;
+
             // Skill effects call LivingEntity#damage(amount, player), which exposes
             // the player as the direct and causing entity too.
             if (direct.hasMetadata(SkillCombatService.SKILL_DAMAGE_METADATA)) return null;
