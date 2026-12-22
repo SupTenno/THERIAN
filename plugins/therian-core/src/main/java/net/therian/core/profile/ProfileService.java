@@ -77,12 +77,14 @@ public final class ProfileService implements AutoCloseable {
                 PlayerProfile profile = cache.get(playerId);
                 if (profile == null) {
                     profile = storage.load(playerId, playerName);
-                } else {
+                    storage.save(profile);
+                    cache.put(playerId, profile);
+                } else if (!profile.playerName().equals(playerName)) {
                     profile = profile.withName(playerName);
+                    storage.save(profile);
+                    cache.put(playerId, profile);
                 }
 
-                storage.save(profile);
-                cache.put(playerId, profile);
                 states.put(playerId, ProfileState.READY);
                 return profile;
             } catch (IOException | RuntimeException exception) {
