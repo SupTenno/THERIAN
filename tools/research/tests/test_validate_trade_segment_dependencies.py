@@ -293,6 +293,68 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertFalse(result["target_reachable"])
         self.assertTrue(any("zero-length segment" in e for e in result["errors"]))
 
+
+    def test_crossing_segments_without_shared_junction_are_rejected(self):
+        data = network(["A", "B", "C", "D"], ["S-AB", "S-CD"], [
+            edge("E-AB", "A", "B", ["S-AB"]), edge("E-CD", "C", "D", ["S-CD"])])
+        junctions = [
+            ("J-A", 10, 10), ("J-B", 30, 30),
+            ("J-C", 10, 30), ("J-D", 30, 10),
+        ]
+        data["route_junctions"] = [
+            {"id": jid, "status": "approved", "local_position": {"x": x, "z": z}}
+            for jid, x, z in junctions
+        ]
+        for node, jid, x, z in zip(data["nodes"], ["J-A","J-B","J-C","J-D"], [10,30,10,30], [10,30,30,10]):
+            node.update({"junction_id": jid, "local_position": {"x": x, "z": z}})
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,10],[30,30]],
+        })
+        data["route_segments"][1].update({
+            "from_junction_id":"J-C","to_junction_id":"J-D",
+            "coordinates":[[10,30],[30,10]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertTrue(any("S-AB" == item["left_segment_id"] and "S-CD" == item["right_segment_id"]
+                            for item in result["cross_segment_intersections"]))
+        self.assertTrue(any("intersect without a shared endpoint junction" in e for e in result["errors"]))
+
+    def test_segments_meeting_at_shared_endpoint_junction_are_allowed(self):
+        data = network(["A", "B", "C"], ["S-AB", "S-BC"], [
+            edge("E-AB", "A", "B", ["S-AB"]), edge("E-BC", "B", "C", ["S-BC"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":10}},
+            {"id":"J-B","status":"approved","local_position":{"x":20,"z":20}},
+            {"id":"J-C","status":"approved","local_position":{"x":30,"z":10}},
+        ]
+        for node, jid, x, z in zip(data["nodes"], ["J-A","J-B","J-C"], [10,20,30], [10,20,10]):
+            node.update({"junction_id":jid,"local_position":{"x":x,"z":z}})
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B","coordinates":[[10,10],[20,20]]})
+        data["route_segments"][1].update({
+            "from_junction_id":"J-B","to_junction_id":"J-C","coordinates":[[20,20],[30,10]]})
+        result = analyze(data, "A", "C")
+        self.assertEqual([], result["cross_segment_intersections"])
+        self.assertTrue(result["target_reachable"])
+
+    def test_overlapping_segments_without_shared_junction_are_rejected(self):
+        data = network(["A", "B", "C", "D"], ["S-AB", "S-CD"], [
+            edge("E-AB", "A", "B", ["S-AB"]), edge("E-CD", "C", "D", ["S-CD"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":10}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":10}},
+            {"id":"J-C","status":"approved","local_position":{"x":15,"z":10}},
+            {"id":"J-D","status":"approved","local_position":{"x":25,"z":10}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B","coordinates":[[10,10],[30,10]]})
+        data["route_segments"][1].update({
+            "from_junction_id":"J-C","to_junction_id":"J-D","coordinates":[[15,10],[25,10]]})
+        result = analyze(data, "A", "B")
+        self.assertTrue(result["cross_segment_intersections"])
+        self.assertTrue(any("intersect without a shared endpoint junction" in e for e in result["errors"]))
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
