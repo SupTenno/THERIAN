@@ -110,7 +110,29 @@ def priority_flood(elevation: np.ndarray, land: np.ndarray):
 
 
 def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarray):
+    if not isinstance(parent, np.ndarray) or parent.ndim != 2:
+        raise ValueError("Parent pointers must be a two-dimensional NumPy array")
+    if not isinstance(land, np.ndarray) or land.ndim != 2 or land.dtype != np.bool_:
+        raise ValueError("Land mask must be a two-dimensional boolean array")
+    if parent.shape != land.shape:
+        raise ValueError("Parent pointers and land mask must have identical shapes")
+    if not isinstance(order, np.ndarray) or order.ndim != 1 or not np.issubdtype(order.dtype, np.integer):
+        raise ValueError("Drainage order must be a one-dimensional integer array")
     h,w = parent.shape
+    land_indices = np.flatnonzero(land)
+    if order.size != land_indices.size or np.any(order < 0) or np.any(order >= h*w):
+        raise ValueError("Drainage order must contain every land cell exactly once")
+    if np.unique(order).size != order.size or not np.all(land.flat[order]):
+        raise ValueError("Drainage order must contain every land cell exactly once")
+    positions = np.full(h*w, -1, dtype=np.int64)
+    positions[order] = np.arange(order.size, dtype=np.int64)
+    for idx in land_indices:
+        z,x = divmod(int(idx),w)
+        p = int(parent[z,x])
+        if p < -1 or p >= h*w or (p >= 0 and not land.flat[p]):
+            raise ValueError("Parent pointers must reference land cells or -1 outlets")
+        if p >= 0 and positions[p] >= positions[idx]:
+            raise ValueError("Parent cells must precede children in drainage order")
     acc = np.zeros((h,w), dtype=np.uint32)
     acc[land] = 1
     for idx in order[::-1]:
