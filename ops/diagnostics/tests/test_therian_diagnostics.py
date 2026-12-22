@@ -819,8 +819,6 @@ class DiagnosticsTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "Descriptor-relative publication requires POSIX")
     def test_report_publication_stays_in_open_parent_when_path_is_replaced(self):
-        import therian_diagnostics
-
         output = self.root / "reports" / "report.json"
         original_link = os.link
         displaced_parent = self.root / "displaced-report-parent"
