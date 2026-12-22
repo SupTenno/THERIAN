@@ -46,6 +46,10 @@ final class SettlementCheckpointFile {
                 }
             }
 
+            if (Files.isSymbolicLink(temporary)
+                    || !Files.isRegularFile(temporary, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Temporary checkpoint changed to an unsafe file during save.");
+            }
             if (Files.isSymbolicLink(normalizedTarget)) {
                 throw new IOException("Checkpoint target became a symbolic link during save.");
             }
