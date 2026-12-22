@@ -105,7 +105,10 @@ def collect_report(
             raise DiagnosticsError(f"Не удалось открыть каталог сервера: {exc}") from exc
         if not resolved.is_dir():
             raise DiagnosticsError("Указанный путь не является каталогом.")
-        usage = shutil.disk_usage(resolved)
+        try:
+            usage = shutil.disk_usage(resolved)
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось получить сведения о дисковом пространстве: {exc}") from exc
         report["server_storage"] = {
             "directory_accessible": True,
             "readable": os.access(resolved, os.R_OK),
