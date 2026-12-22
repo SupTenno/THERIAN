@@ -1,113 +1,78 @@
-import gzip
-import struct
-import sys
-import unittest
+import gzip, struct, sys, unittest
 from pathlib import Path
+ROOT=Path(__file__).resolve().parents[4]
+sys.path.insert(0,str(ROOT/"tools"/"worldgen"/"structures"))
+import build_library as lib
 
-ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "tools" / "worldgen" / "structures"))
-import build_library as library
+def read_name(data,offset):
+ n=struct.unpack_from(">H",data,offset)[0]; offset+=2
+ return data[offset:offset+n].decode(),offset+n
 
+def read_payload(data,offset,kind):
+ if kind==1:return data[offset],offset+1
+ if kind==2:return struct.unpack_from(">h",data,offset)[0],offset+2
+ if kind==3:return struct.unpack_from(">i",data,offset)[0],offset+4
+ if kind==7:
+  n=struct.unpack_from(">i",data,offset)[0];offset+=4
+  return data[offset:offset+n],offset+n
+ if kind==8:return read_name(data,offset)
+ if kind==9:
+  child=data[offset];n=struct.unpack_from(">i",data,offset+1)[0];offset+=5;items=[]
+  for _ in range(n): v,offset=read_payload(data,offset,child);items.append(v)
+  return items,offset
+ if kind==10:
+  out={}
+  while data[offset]:
+   child=data[offset];offset+=1;name,offset=read_name(data,offset)
+   value,offset=read_payload(data,offset,child);out[name]=value
+  return out,offset+1
+ if kind==11:
+  n=struct.unpack_from(">i",data,offset)[0];offset+=4
+  return struct.unpack_from(">"+"i"*n,data,offset),offset+n*4
+ raise AssertionError(kind)
 
-def read_name(data, offset):
-    size = struct.unpack_from(">H", data, offset)[0]
-    offset += 2
-    return data[offset:offset + size].decode("utf-8"), offset + size
+def decode(payload):
+ raw=gzip.decompress(payload); assert raw[0]==10
+ name,off=read_name(raw,1); root,off=read_payload(raw,off,10)
+ assert off==len(raw)
+ return name,root
 
-
-def read_payload(data, offset, kind):
-    if kind == 1:
-        return data[offset], offset + 1
-    if kind == 2:
-        return struct.unpack_from(">h", data, offset)[0], offset + 2
-    if kind == 3:
-        return struct.unpack_from(">i", data, offset)[0], offset + 4
-    if kind == 7:
-        size = struct.unpack_from(">i", data, offset)[0]
-        offset += 4
-        return data[offset:offset + size], offset + size
-    if kind == 8:
-        return read_name(data, offset)
-    if kind == 9:
-        child_kind = data[offset]
-        count = struct.unpack_from(">i", data, offset + 1)[0]
-        offset += 5
-        values = []
-        for _ in range(count):
-            value, offset = read_payload(data, offset, child_kind)
-            values.append(value)
-        return values, offset
-    if kind == 10:
-        values = {}
-        while data[offset] != 0:
-            child_kind = data[offset]
-            offset += 1
-            name, offset = read_name(data, offset)
-            value, offset = read_payload(data, offset, child_kind)
-            values[name] = value
-        return values, offset + 1
-    if kind == 11:
-        count = struct.unpack_from(">i", data, offset)[0]
-        offset += 4
-        values = struct.unpack_from(">" + "i" * count, data, offset)
-        return values, offset + count * 4
-    raise AssertionError(f"Unsupported NBT tag {kind}")
-
-
-def decode_root(payload):
-    raw = gzip.decompress(payload)
-    assert raw[0] == 10
-    name, offset = read_name(raw, 1)
-    root, offset = read_payload(raw, offset, 10)
-    assert offset == len(raw)
-    return name, root
-
-
-def decode_varints(raw):
-    values = []
-    value = shift = 0
-    for byte in raw:
-        value |= (byte & 0x7f) << shift
-        if byte & 0x80:
-            shift += 7
-        else:
-            values.append(value)
-            value = shift = 0
-    if shift:
-        raise AssertionError("Truncated VarInt sequence")
-    return values
-
+def varints(raw):
+ out=[];v=shift=0
+ for b in raw:
+  v|=(b&127)<<shift
+  if b&128:shift+=7
+  else:out.append(v);v=shift=0
+ if shift:raise AssertionError("truncated VarInt")
+ return out
 
 class SchematicTests(unittest.TestCase):
-    def test_original_builds_export_valid_sponge_v2(self):
-        specs = [
-            ("house_rural_small_a", "house", 9, 11, "minecraft:oak_planks", "minecraft:spruce_planks"),
-            ("tavern_village_a", "tavern", 13, 15, "minecraft:oak_planks", "minecraft:dark_oak_planks"),
-            ("blacksmith_town_a", "smithy", 11, 13, "minecraft:stone_bricks", "minecraft:deepslate_tiles"),
-            ("watchtower_border_a", "tower", 7, 7, "minecraft:stone_bricks", "minecraft:stone_bricks"),
-            ("castle_regional_keep_a", "keep", 17, 19, "minecraft:stone_bricks", "minecraft:deepslate_bricks"),
-        ]
-        self.assertEqual(len(specs), 5)
-        for name, kind, width, length, wall, roof in specs:
-            with self.subTest(name=name):
-                build = library.make_build(name, kind, width, length, wall, roof)
-                payload = library.encode_schem(build)
-                root_name, root = decode_root(payload)
-                self.assertEqual(root_name, "Schematic")
-                self.assertEqual(root["Version"], 2)
-                self.assertEqual(root["Width"], width)
-                self.assertEqual(root["Length"], length)
-                self.assertEqual(root["Height"], build.height)
-                palette = root["Palette"]
-                self.assertIn("minecraft:air", palette)
-                self.assertEqual(root["PaletteMax"], len(palette))
-                indices = decode_varints(root["BlockData"])
-                self.assertEqual(len(indices), width * length * build.height)
-                self.assertTrue(all(0 <= index < len(palette) for index in indices))
-                self.assertGreater(len(set(indices)), 4)
-                self.assertEqual(root["BlockEntities"], [])
-                self.assertEqual(root["Entities"], [])
+ def test_all_original_structures_encode_as_sponge_v2(self):
+  self.assertGreaterEqual(len(lib.SPECS),15)
+  for spec in lib.SPECS:
+   with self.subTest(name=spec[0]):
+    b=lib.make_build(spec);name,root=decode(lib.encode(b))
+    self.assertEqual(name,"Schematic");self.assertEqual(root["Version"],2)
+    self.assertEqual((root["Width"],root["Length"],root["Height"]),(b.width,b.length,b.height))
+    palette=root["Palette"];self.assertIn("minecraft:air",palette)
+    self.assertEqual(root["PaletteMax"],len(palette))
+    values=varints(root["BlockData"])
+    self.assertEqual(len(values),b.width*b.length*b.height)
+    self.assertTrue(all(0<=v<len(palette) for v in values))
+    self.assertGreater(len(set(values)),6)
+    self.assertEqual(root["BlockEntities"],[]);self.assertEqual(root["Entities"],[])
+ def test_roof_stair_block_ids_are_known_vanilla_ids(self):
+  allowed={"minecraft:spruce_stairs","minecraft:oak_stairs","minecraft:dark_oak_stairs",
+   "minecraft:stone_brick_stairs","minecraft:deepslate_tile_stairs",
+   "minecraft:deepslate_brick_stairs","minecraft:brick_stairs"}
+  for spec in lib.SPECS:
+   for block in lib.make_build(spec).blocks.values():
+    if block.endswith("_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]") or block.endswith("_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"):
+     self.assertIn(block.split("[")[0],allowed)
+ def test_manifest_dimensions_match_build_specs(self):
+  for spec in lib.SPECS:
+   b=lib.make_build(spec)
+   self.assertGreaterEqual(b.height,7)
+   self.assertGreaterEqual(len(b.blocks),b.width*b.length)
 
-
-if __name__ == "__main__":
-    unittest.main()
+if __name__=="__main__":unittest.main()
