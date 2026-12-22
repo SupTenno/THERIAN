@@ -302,21 +302,19 @@ class HydrologyTests(unittest.TestCase):
     def test_settlement_suitability_returns_only_components_over_minimum_area(self) -> None:
         shape = (30, 30)
         height = np.full(shape, 20.0, dtype=np.float32)
-        land = np.ones(shape, dtype=bool)
+        land = np.zeros(shape, dtype=bool)
         slope = np.zeros(shape, dtype=np.float32)
         water = np.zeros(shape, dtype=bool)
-        land[:2, :] = False
-        land[10:13, 10:13] = False
-        height[10:13, 10:13] = 20.0
-        land[10:13, 10:13] = True
-        height[4:8, 4:8] = 20.0
+        land[3:8, 3:8] = True
+        land[18:20, 18:20] = True
 
         mask, patches, _ = build_settlement_suitability(
             height, land, slope, water, water, water_buffer=0.0, min_patch_area=10
         )
 
         self.assertEqual(len(patches), 1)
-        self.assertEqual(patches[0]["area_cells"], int(mask.sum()))
+        self.assertEqual(patches[0]["area_cells"], 25)
+        self.assertEqual(int(mask.sum()), 25)
         self.assertGreaterEqual(patches[0]["area_cells"], 10)
 
     def test_settlement_suitability_rejects_mismatched_shapes(self) -> None:
