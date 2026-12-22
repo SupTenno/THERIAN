@@ -72,6 +72,7 @@ final class WorldGenData {
     }
 
     static WorldGenData load(Path path, byte[] expectedSha256) throws IOException {
+        TerrainBundlePathSafety.rejectSymbolicLinks(path);
         if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Terrain bundle must be a regular non-symlink file");
         }
