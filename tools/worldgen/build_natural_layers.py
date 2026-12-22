@@ -107,8 +107,14 @@ def region_map(atlas: dict, land: np.ndarray):
         if feature is None:
             raise ValueError(f"Missing atlas region {rid}")
         masks.append(raster_polygon(feature["geometry"]["coordinates"][0]))
-    # Region interiors win; uncovered land is assigned to the nearest polygon.
-    distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
+    # Prefer the deepest polygon interior where source regions overlap.
+    # Outside all polygons, retain nearest-polygon assignment for uncovered land.
+    region_distances=[]
+    for mask in masks:
+        outside_distance=distance_transform_edt(~mask)
+        inside_distance=distance_transform_edt(mask)
+        region_distances.append(np.where(mask,-inside_distance,outside_distance))
+    distances=np.stack(region_distances,axis=0)
     ids=np.argmin(distances,axis=0).astype(np.uint8)
     covered=np.any(np.stack(masks,axis=0),axis=0)
     # Feather region borders over 28 blocks to avoid hard biome seams.
