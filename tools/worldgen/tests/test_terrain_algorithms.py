@@ -404,12 +404,12 @@ class HydrologyTests(unittest.TestCase):
         self.assertEqual(path, [])
 
     def test_astar_does_not_cut_diagonal_between_blocked_cells(self) -> None:
-        land = np.ones((4, 4), dtype=bool)
-        land[1, 2] = False
-        land[2, 1] = False
-        slope = np.zeros((4, 4), dtype=np.float32)
+        land = np.ones((2, 2), dtype=bool)
+        land[0, 1] = False
+        land[1, 0] = False
+        slope = np.zeros((2, 2), dtype=np.float32)
 
-        path = astar_land((1, 1), (2, 2), land, slope)
+        path = astar_land((0, 0), (1, 1), land, slope)
 
         self.assertEqual(path, [])
 
