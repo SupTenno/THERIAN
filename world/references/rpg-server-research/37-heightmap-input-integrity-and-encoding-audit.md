@@ -2,20 +2,19 @@
 
 **Статус:** статический анализ трёх скриптов из ветки `world/surface-first-rebuild`. Никакие raster artifacts не пересоздавались.
 
-## 1. Проверка контракта высот
+## 1. Проверка контрактов высот
 
-В `tools/worldgen/generate_heightmap.py`:
+Фактический producer surface-first найден: `tools/worldgen/generate_surface_first_heightmap.py`. Он задаёт `MIN_HEIGHT=-100.0`, `MAX_HEIGHT=150.0`; consumer decoders в natural layers/exporter используют тот же диапазон. Это корректное соответствие.
+
+Отдельный legacy generator `tools/worldgen/generate_heightmap.py`:
 - `MIN_HEIGHT=-150.0`;
 - `MAX_HEIGHT=220.0`;
 - encode: `(height - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT) * 65535`;
 - metadata decode: `-150 + gray/65535*370`.
 
-В `tools/worldgen/build_natural_layers.py` и `tools/worldgen/export_surface_to_java_world.py`:
-- decode: `-100 + gray/65535*250`.
+Его диапазон `[-150,220]` не совместим с consumer decoder `-100 + gray/65535*250`, но этот legacy output path не используется в surface-first workflow. Поэтому mismatch существует только между двумя разными генераторами/профилями; это не дефект фактической surface-first цепочки.
 
-Для одного и того же uint16 pixel значения несовместимы. Например, encoded=0 означает -150 в producer и -100 в consumers; encoded=65535 означает 220 и 150 соответственно. Среднее значение 32768 даёт примерно 35 и 25. Это подтверждённый mismatch формул.
-
-**Важное ограничение:** natural layers по умолчанию используют другой файл `build/surface-first/therian-surface-first-heightmap-16bit.png`, тогда как старый `generate_heightmap.py` пишет `build/therian-heightmap-16bit.png`. Поэтому доказано несовпадение контракта этого генератора с consumers, но не доказано, что именно этот legacy generator создаёт текущий surface-first input. До установления реального producer нельзя вслепую менять decoder.
+В фактическом surface-first producer `generate_surface_first_heightmap.py` encode использует `[-100,150]`, metadata записывает те же границы и формулу, а consumers decode тем же диапазоном. Формулы согласованы.
 
 ## 2. Отсутствует криптографическая привязка источников
 
@@ -44,11 +43,11 @@ Exporter также берёт первый ring напрямую. Неверн�
 
 ## 4. Разные входные профили
 
-- Legacy generator пишет `build/therian-heightmap-16bit.png`.
-- Natural layers по умолчанию читают `build/surface-first/therian-surface-first-heightmap-16bit.png`.
-- Exporter требует путь heightmap от CLI, поэтому может получить любой файл, прошедший только размер/dtype.
+- Legacy generator пишет `build/therian-heightmap-16bit.png` с encoding `[-150,220]`.
+- Surface-first generator пишет `build/surface-first/therian-surface-first-heightmap-16bit.png` с encoding `[-100,150]`.
+- Natural layers default path указывает на surface-first artifact; exporter принимает explicit CLI path.
 
-Это не обязательно ошибка — возможно, существуют два отдельных профиля генерации. Но они не описаны как разные versioned contracts, а их параметры декодирования различаются.
+Это два разных versioned profiles. Не передавать legacy PNG в surface-first consumers: shape/dtype совпадут, но декодирование даст неправильные высоты.
 
 ## 5. Что исправить в архитектуре
 
@@ -73,4 +72,4 @@ Exporter также берёт первый ring напрямую. Неверн�
 
 ## 7. Ограничения
 
-Реальные surface-first producer artifacts и metadata не запускались и не проверялись. Поэтому mismatch legacy decoder vs consumer decoder доказан по коду, но фактическое искажение текущего surface-first pipeline остаётся неподтверждённым до обнаружения его producer. Источники и карты не менялись.
+Реальные surface-first producer artifacts и metadata не запускались и не проверялись. Поэтому surface-first producer найден, его encode/decode contract согласован. Риск остаётся на границе CLI: exporter не сверяет metadata профиля и может принять legacy PNG той же формы/dtype. Источники и карты не менялись.
