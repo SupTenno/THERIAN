@@ -15,6 +15,8 @@ from tools.worldgen.raster_contract import (
     build_generation_manifest,
     validate_generation_manifest,
     generation_manifest_from_archive,
+    runtime_versions,
+    validate_runtime_versions,
 )
 
 import numpy as np
@@ -238,6 +240,24 @@ class RasterContractTests(unittest.TestCase):
         manifest, errors = generation_manifest_from_archive(Archive())
         self.assertIsNone(manifest)
         self.assertIn("missing required generation_manifest", errors)
+
+
+    def test_runtime_versions_are_recorded_in_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.geojson"
+            path.write_text("{}", encoding="utf-8")
+            manifest = build_generation_manifest({"atlas": path}, {"runtime": runtime_versions()})
+            self.assertEqual([], validate_runtime_versions(manifest))
+
+    def test_runtime_version_mismatch_is_rejected(self):
+        manifest = {
+            "parameters": {"runtime": {"python": "0.0.0", "implementation": "CPython",
+                                       "numpy": "0", "scipy": "0", "pillow": "0"}}
+        }
+        self.assertIn(
+            "generation runtime versions do not match current environment",
+            validate_runtime_versions(manifest),
+        )
 
 
 if __name__ == "__main__":
