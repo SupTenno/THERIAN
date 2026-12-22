@@ -1021,6 +1021,33 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(missing_parent.exists())
         self.assertFalse(target.exists())
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "renameat2 race test is Linux-specific")
+    def test_restore_does_not_replace_destination_created_before_publication(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "restore-race"
+        original_publish = therian_backup._publish_directory_noreplace
+
+        def create_destination_then_publish(staging, destination):
+            destination.mkdir()
+            sentinel = destination / "keep.txt"
+            sentinel.write_text("external data", encoding="utf-8")
+            original_publish(staging, destination)
+
+        with patch(
+            "therian_backup._publish_directory_noreplace",
+            side_effect=create_destination_then_publish,
+        ):
+            with self.assertRaisesRegex(BackupError, "появился во время восстановления"):
+                restore_backup(self.archive, target)
+
+        self.assertEqual((target / "keep.txt").read_text(encoding="utf-8"), "external data")
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
         target = self.root / "existing"
