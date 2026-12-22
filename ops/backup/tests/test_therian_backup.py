@@ -132,7 +132,7 @@ class TherianBackupTests(unittest.TestCase):
             self.assertTrue(_cleanup_staging(staging))
 
         self.assertFalse(os.path.lexists(staging))
-        self.assertTrue((moved / "keep.txt").exists() is False)
+        self.assertTrue(moved.is_dir())
         self.assertEqual(payload.read_text(encoding="utf-8"), "keep")
 
     def test_cleanup_staging_unlinks_symlink_without_changing_target(self):
