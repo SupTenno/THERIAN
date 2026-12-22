@@ -127,6 +127,7 @@ def validate_geojson(document: Any) -> tuple[list[str], list[str]]:
             errors.append(f"{label}.properties.id: duplicate ID {identifier}")
         else:
             seen.add(identifier)
+        status = props.get("status")
         for key in ("type", "name"):
             if not isinstance(props.get(key), str) or not props[key].strip():
                 if status in {"checked", "approved", "implemented"}:
@@ -135,7 +136,6 @@ def validate_geojson(document: Any) -> tuple[list[str], list[str]]:
                     warnings.append(f"{label} ({identifier}): {key} is missing; add it before approval")
         if not isinstance(props.get("status"), str) or not props["status"].strip():
             errors.append(f"{label}.properties.status: required non-empty string")
-        status = props.get("status")
         if status not in FEATURE_STATUS:
             errors.append(f"{label}.properties.status: unknown status {status!r}")
 
