@@ -15,6 +15,7 @@ from tools.worldgen.raster_contract import (
     build_generation_manifest,
     validate_generation_manifest,
     generation_manifest_from_archive,
+    runtime_fingerprint,
 )
 
 import numpy as np
@@ -238,6 +239,39 @@ class RasterContractTests(unittest.TestCase):
         manifest, errors = generation_manifest_from_archive(Archive())
         self.assertIsNone(manifest)
         self.assertIn("missing required generation_manifest", errors)
+
+
+    def test_generation_manifest_records_exact_runtime_versions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "height.png"
+            path.write_bytes(b"height")
+            manifest = build_generation_manifest({"heightmap": path}, {"tree_seed": 20261212})
+            self.assertEqual(runtime_fingerprint(), manifest["runtime"])
+            self.assertEqual({"numpy", "scipy", "Pillow"}, set(manifest["runtime"]["packages"]))
+            self.assertEqual([], validate_generation_manifest(manifest, expected_runtime=True))
+
+    def test_generation_manifest_rejects_runtime_mismatch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "height.png"
+            path.write_bytes(b"height")
+            manifest = build_generation_manifest({"heightmap": path}, {})
+            manifest["runtime"]["packages"]["numpy"] = "0.0-test"
+            import hashlib, json
+            payload = {key: manifest[key] for key in ("schema_version", "grid", "sources", "parameters", "runtime")}
+            canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+            manifest["manifest_sha256"] = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            self.assertIn(
+                "generation manifest runtime does not match current Python/dependency versions",
+                validate_generation_manifest(manifest, expected_runtime=True),
+            )
+
+    def test_generation_manifest_rejects_missing_runtime_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "height.png"
+            path.write_bytes(b"height")
+            manifest = build_generation_manifest({"heightmap": path}, {})
+            del manifest["runtime"]
+            self.assertIn("generation manifest missing fields: runtime", validate_generation_manifest(manifest))
 
 
 if __name__ == "__main__":
