@@ -773,8 +773,15 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             verify_archive(bad_archive)
 
-    def test_rejects_missing_or_invalid_created_utc(self):
-        invalid_values = ("not-a-timestamp", "2026-12-22T00:00:00", 123, None)
+    def test_rejects_missing_invalid_or_noncanonical_created_utc(self):
+        invalid_values = (
+            "not-a-timestamp",
+            "2026-12-22T00:00:00",
+            "2026-12-22T00:00:00+00:00",
+            "2026-12-22T03:00:00+03:00",
+            123,
+            None,
+        )
         for index, value in enumerate(invalid_values):
             manifest = {
                 "schema_version": 2,
@@ -806,6 +813,26 @@ class TherianBackupTests(unittest.TestCase):
             zf.writestr(MANIFEST_NAME, json.dumps(missing_manifest))
         with self.assertRaisesRegex(BackupError, "created_utc"):
             verify_archive(archive)
+
+    def test_accepts_canonical_utc_created_utc(self):
+        for index, value in enumerate((
+            "2026-12-22T00:00:00Z",
+            "2026-12-22T00:00:00.123456Z",
+        )):
+            manifest = {
+                "schema_version": 2,
+                "created_utc": value,
+                "source_directory_name": "server",
+                "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+                "file_count": 0,
+                "directory_count": 0,
+                "directories": [],
+                "files": [],
+            }
+            archive = self.root / f"canonical-created-utc-{index}.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+            self.assertEqual(verify_archive(archive)["created_utc"], value)
 
     def test_rejects_nonstandard_zip_compression_methods(self):
         payload = b"compression-method-rejection"
