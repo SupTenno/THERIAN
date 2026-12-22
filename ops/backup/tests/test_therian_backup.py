@@ -3,6 +3,7 @@ import json
 import os
 import stat
 import sys
+import time
 import tempfile
 import unittest
 import zipfile
@@ -14,6 +15,7 @@ from therian_backup import (
     BackupError,
     MANIFEST_NAME,
     create_backup,
+    prune_backups,
     restore_backup,
     verify_archive,
 )
@@ -264,6 +266,33 @@ class TherianBackupTests(unittest.TestCase):
             zf.writestr(MANIFEST_NAME, json.dumps(manifest))
         with self.assertRaisesRegex(BackupError, "родительский каталог"):
             verify_archive(archive)
+    def test_prune_is_dry_run_by_default_and_deletes_only_verified_old_archives(self):
+        backup_dir = self.root / "retention"
+        backup_dir.mkdir()
+        archives = [backup_dir / f"backup-{index}.zip" for index in range(3)]
+        for archive in archives:
+            create_backup(self.source, archive, [], server_stopped=True)
+            time.sleep(0.02)
+        (backup_dir / "broken.zip").write_bytes(b"not-a-zip")
+
+        preview = prune_backups(backup_dir, keep=1, apply=False)
+        self.assertEqual(preview["verified_count"], 3)
+        self.assertEqual(len(preview["would_remove"]), 2)
+        self.assertEqual(preview["removed"], [])
+        self.assertTrue(all(path.exists() for path in archives))
+
+        result = prune_backups(backup_dir, keep=1, apply=True)
+        self.assertEqual(len(result["removed"]), 2)
+        self.assertEqual(len(result["kept"]), 1)
+        self.assertTrue(any(name == "broken.zip" for name in result["skipped"]))
+        self.assertEqual(sum(path.exists() for path in archives), 1)
+        self.assertTrue((backup_dir / "broken.zip").exists())
+
+    def test_prune_requires_at_least_one_backup_to_keep(self):
+        backup_dir = self.root / "retention"
+        backup_dir.mkdir()
+        with self.assertRaises(BackupError):
+            prune_backups(backup_dir, keep=0, apply=True)
     def test_rejects_unlisted_archive_entry(self):
         self.make_backup()
         bad_archive = self.root / "extra.zip"
