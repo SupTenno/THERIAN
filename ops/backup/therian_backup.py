@@ -585,6 +585,33 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 f"Не удалось безопасно удалить временный файл {temp_path.name}: {exc}"
             ) from exc
     except BaseException as original_error:
+        # The hard link may already have published the final archive even if a
+        # signal arrived before the in-memory published flag was updated.
+        try:
+            output_info = output.lstat()
+        except OSError:
+            output_info = None
+        if (
+            output_info is not None
+            and not _is_link_or_reparse_point(output_info)
+            and stat.S_ISREG(output_info.st_mode)
+            and (output_info.st_dev, output_info.st_ino) == temp_identity
+        ):
+            cleanup_error = None
+            try:
+                _unlink_owned_temporary_archive(temp_path, temp_identity)
+            except (BackupError, OSError) as exc:
+                cleanup_error = exc
+            if cleanup_error is not None:
+                raise BackupError(
+                    f"Резервная копия создана и проверена: {output}. "
+                    f"После публикации поступило прерывание или ошибка: {original_error}. "
+                    f"Временный файл {temp_path} оставлен без изменения: {cleanup_error}"
+                ) from original_error
+            raise BackupError(
+                f"Резервная копия создана и проверена: {output}. "
+                f"После публикации поступило прерывание или ошибка: {original_error}"
+            ) from original_error
         if not published:
             try:
                 _unlink_owned_temporary_archive(temp_path, temp_identity)
