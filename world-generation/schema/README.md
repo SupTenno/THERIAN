@@ -27,8 +27,9 @@ python tools/worldgen/build_world_manifest.py
 python tools/worldgen/validate_world_manifest.py
 ```
 
-The validator checks the manifest contract, rejects unsafe artifact paths,
-checks that all required artifacts exist, and verifies their digests.
+The validator applies the published Draft 2020-12 JSON Schema, runs additional
+cross-field checks, rejects unsafe artifact paths, checks that all required
+artifacts exist, and verifies their SHA-256 digests.
 
 ## Coordinate contract
 
