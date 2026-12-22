@@ -1068,6 +1068,17 @@ class TherianBackupTests(unittest.TestCase):
             with self.assertRaisesRegex(BackupError, "превышает допустимый размер после распаковки"):
                 _read_manifest(archive)
 
+    def test_verify_archive_converts_member_read_oserror_to_backup_error(self):
+        import therian_backup
+
+        self.make_backup()
+        with patch(
+            "therian_backup._hash_stream",
+            side_effect=OSError("simulated storage read failure"),
+        ):
+            with self.assertRaisesRegex(BackupError, "Не удалось проверить содержимое ZIP-архива"):
+                verify_archive(self.archive)
+
     def test_rejects_unlisted_archive_entry(self):
         self.make_backup()
         bad_archive = self.root / "extra.zip"
