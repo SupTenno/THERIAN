@@ -516,5 +516,32 @@ class NaturalLayerThresholdValidationTests(unittest.TestCase):
 
 
 
+class PriorityFloodInputContractTests(unittest.TestCase):
+    def test_shape_mismatch_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "identical shapes"):
+            priority_flood(np.zeros((2, 3)), np.ones((3, 2), dtype=bool))
+
+    def test_non_boolean_land_mask_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "boolean dtype"):
+            priority_flood(np.zeros((2, 2)), np.ones((2, 2), dtype=np.uint8))
+
+    def test_non_finite_elevation_is_rejected(self):
+        elevation = np.zeros((2, 2), dtype=float)
+        elevation[0, 0] = np.nan
+        with self.assertRaisesRegex(ValueError, "finite numeric"):
+            priority_flood(elevation, np.ones((2, 2), dtype=bool))
+
+    def test_empty_and_all_water_rasters_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "must not be empty"):
+            priority_flood(np.empty((0, 0)), np.empty((0, 0), dtype=bool))
+        with self.assertRaisesRegex(ValueError, "at least one land cell"):
+            priority_flood(np.zeros((2, 2)), np.zeros((2, 2), dtype=bool))
+
+    def test_non_array_inputs_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "two-dimensional NumPy array"):
+            priority_flood([[1, 2], [3, 4]], np.ones((2, 2), dtype=bool))
+
+
+
 if __name__ == "__main__":
     unittest.main()
