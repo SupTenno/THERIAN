@@ -48,8 +48,16 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         generator = new TherianChunkGenerator(data);
     }
 
+    static boolean supportsGeneratorId(String id) {
+        return id == null || id.isBlank() || id.equalsIgnoreCase("continent-01");
+    }
+
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        if (!supportsGeneratorId(id)) {
+            getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
+            return null;
+        }
         if (generator == null) {
             Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
             try {
@@ -57,10 +65,6 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             } catch (IOException exception) {
                 throw new IllegalStateException("Cannot initialize THERIAN world generator", exception);
             }
-        }
-        if (id != null && !id.isBlank() && !id.equalsIgnoreCase("continent-01")) {
-            getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
-            return null;
         }
         try {
             Path worldContainer = Bukkit.getWorldContainer().toPath().toAbsolutePath().normalize();
