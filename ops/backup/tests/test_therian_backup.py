@@ -1018,6 +1018,35 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX mode behavior is not available")
+    def test_restore_cleans_staging_after_nested_directory_becomes_unreadable(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "restore-restrictive-directory"
+        original_apply_metadata = therian_backup._apply_metadata
+
+        def apply_restrictive_metadata_then_fail(path, metadata):
+            original_apply_metadata(path, metadata)
+            if path.name == "world" and path.is_dir():
+                os.chmod(path, 0)
+                raise BackupError("simulated failure after restrictive directory mode")
+
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=apply_restrictive_metadata_then_fail,
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "simulated failure after restrictive directory mode"
+            ):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_cleans_staging_when_interrupted(self):
         import therian_backup
 
