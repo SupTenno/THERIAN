@@ -48,6 +48,17 @@ class TherianBackupTests(unittest.TestCase):
             self.assertIn(MANIFEST_NAME, zf.namelist())
             self.assertNotIn("logs/latest.log", zf.namelist())
 
+    def test_streams_large_file_through_backup_verify_and_restore(self):
+        large = self.source / "world" / "region-large.bin"
+        payload = (b"THERIAN-WORLD-DATA-" * 600_000)  # about 11 MiB
+        large.write_bytes(payload)
+        self.make_backup()
+        self.assertEqual(verify_archive(self.archive)["file_count"], 3)
+        target = self.root / "large-restored"
+        restore_backup(self.archive, target)
+        self.assertEqual((target / "world" / "region-large.bin").stat().st_size, len(payload))
+        self.assertEqual((target / "world" / "region-large.bin").read_bytes(), payload)
+
     def test_verify_detects_valid_archive(self):
         self.make_backup()
         self.assertEqual(verify_archive(self.archive)["file_count"], 2)
