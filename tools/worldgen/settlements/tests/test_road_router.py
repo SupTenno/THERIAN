@@ -32,8 +32,9 @@ class RoadRouterTests(unittest.TestCase):
         terrain = grid()
         for x in (3, 4):
             terrain[(x, 2)] = TerrainCell(x, 2, 64, "river", river=True)
+        blocked = {(x, z) for x in range(9) for z in (0, 1, 3, 4)}
         route = find_road_route(
-            (0, 2), (8, 2), terrain,
+            (0, 2), (8, 2), terrain, blocked_cells=blocked,
             rules=RoadRules(max_bridge_span=2),
         )
         self.assertIsNotNone(route)
@@ -81,6 +82,15 @@ class RoadRouterTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertNotIn((4, 2), route.points)
 
+    def test_rejects_negative_or_non_finite_route_costs(self):
+        terrain = grid()
+        with self.assertRaisesRegex(ValueError, "road costs"):
+            find_road_route((0, 2), (8, 2), terrain,
+                            rules=RoadRules(water_cell_cost=-1.0))
+        with self.assertRaisesRegex(ValueError, "road costs"):
+            find_road_route((0, 2), (8, 2), terrain,
+                            rules=RoadRules(slope_cost_per_block=float("inf")))
+
     def test_rejects_steep_height_step(self):
         terrain = grid()
         terrain[(4, 1)] = TerrainCell(4, 1, 80, "plains")
@@ -91,7 +101,7 @@ class RoadRouterTests(unittest.TestCase):
             rules=RoadRules(max_adjacent_height_delta=2),
         )
         self.assertIsNotNone(route)
-        self.assertFalse(any(x == 4 for x, _ in route.points))
+        self.assertFalse(any(point in {(4, 1), (4, 2), (4, 3)} for point in route.points))
 
 
 if __name__ == "__main__":
