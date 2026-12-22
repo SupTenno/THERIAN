@@ -1,0 +1,76 @@
+import unittest
+
+from tools.research.validate_route_hydrology_crossings import analyze
+
+
+def feature(identifier, kind, geometry, status="proposed"):
+    return {"type":"Feature","properties":{"id":identifier,"type":kind,"status":status},"geometry":geometry}
+
+
+def payload(route_segments, atlas_features, tolerance=8):
+    return {
+        "route_segments": route_segments,
+        "atlas": {"type":"FeatureCollection","features":atlas_features},
+        "bridge_candidate_tolerance": tolerance,
+    }
+
+
+class RouteHydrologyCrossingTests(unittest.TestCase):
+    def test_route_river_crossing_is_reported(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}],
+            [feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]})],
+        )
+        result = analyze(data)
+        self.assertEqual(1,result["summary"]["crossing_count"])
+        self.assertEqual([20.0,20.0],result["crossings"][0]["intersection"])
+
+    def test_nearby_bridge_is_candidate_not_approved_aid(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}],
+            [
+                feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]}),
+                feature("BRIDGE-1","bridge",{"type":"Point","coordinates":[21,20]}),
+            ],
+        )
+        result = analyze(data)
+        crossing = result["crossings"][0]
+        self.assertEqual("BRIDGE-1",crossing["nearby_bridge_candidates"][0]["id"])
+        self.assertFalse(crossing["crossing_aid_confirmed"])
+
+    def test_approved_bridge_candidate_is_reported_but_not_travel_proof(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}],
+            [
+                feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]}),
+                feature("BRIDGE-1","bridge",{"type":"Point","coordinates":[20,20]},"approved"),
+            ],
+        )
+        result = analyze(data)
+        self.assertTrue(result["crossings"][0]["crossing_aid_confirmed"])
+
+    def test_collinear_overlap_is_detected(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,10]]}],
+            [feature("RIVER-1","river",{"type":"LineString","coordinates":[[20,10],[40,10]]})],
+        )
+        result = analyze(data)
+        self.assertEqual(1,result["summary"]["crossing_count"])
+
+    def test_invalid_route_coordinate_is_rejected(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[True,30]]}],
+            [feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]})],
+        )
+        result = analyze(data)
+        self.assertTrue(any("invalid LOCAL_XZ_1200 LineString" in error for error in result["errors"]))
+
+    def test_missing_rivers_is_warning_not_success_claim(self):
+        result = analyze(payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}], []))
+        self.assertTrue(result["evaluated"])
+        self.assertTrue(any("no river features" in warning for warning in result["warnings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
