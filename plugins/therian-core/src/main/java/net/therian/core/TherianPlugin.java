@@ -9,6 +9,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.logging.Level;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
@@ -61,17 +62,9 @@ public final class TherianPlugin extends JavaPlugin {
         }
         try {
             profiles.close();
+            getLogger().info("THERIAN Core остановлен.");
         } catch (RuntimeException exception) {
-            getLogger().severe("Ошибка завершения THERIAN Core: " + rootMessage(exception));
+            getLogger().log(Level.SEVERE, "Остановка THERIAN Core завершилась с ошибками.", exception);
         }
-        getLogger().info("THERIAN Core остановлен.");
-    }
-
-    private static String rootMessage(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null) {
-            current = current.getCause();
-        }
-        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
     }
 }
