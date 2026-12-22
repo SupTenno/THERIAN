@@ -758,3 +758,12 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Добавлены поля `edge_disjoint_path_scope=trade_edge_ids_only`, `physical_route_independence_proven=false`, `shared_route_dependency_detected`; предупреждение при общих route refs в minimum cut. Поле physical independence остаётся false даже при отсутствии общих refs: без segment-level physical dependency model это нельзя доказать.
 
 Добавлены 2 тестовых метода; всего в `test_validate_directed_trade_flow.py` 20 методов. Добавлен `44-trade-edge-vs-physical-route-resilience.md`. Тестовый запуск и CI для текущего HEAD не подтверждены.
+
+
+## 63. Диагностика отказов физических RouteSegment (22.12.2026)
+
+Добавлены `tools/research/validate_trade_segment_dependencies.py` и `tools/research/tests/test_validate_trade_segment_dependencies.py`. Инструмент связывает active TradeEdge с `route_segment_refs`, проверяет существование/approved status сегментов, моделирует отказ каждого сегмента и показывает, сохраняется ли directed reachability source→target. Общие сегменты между TradeEdges перечисляются отдельно.
+
+Отсутствующий segment registry даёт warning и `segment_level_evaluated=false`, а не ложный успех. Исправлены два дефекта в ходе ревизии: дубли edge IDs теперь обнаруживаются даже если первая запись не прошла валидацию; неизвестные/non-string edge statuses отклоняются. Повторные refs внутри одного edge также отклоняются.
+
+Добавлен `45-route-segment-failure-diagnostic.md`. Это отдельный draft-инструмент; существующая schema и atlas не менялись. Он не проверяет последовательность/геометрическую смежность сегментов, junction continuity или travel direction. Тесты и CI для этой ветки ещё не подтверждены.
