@@ -409,3 +409,21 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - кодовые значения 0..8 producer/exporter по диапазону согласованы, но registry/Amulet runtime и Paper 1.21.11 не проверялись.
 
 Зафиксированы тесты на mixed land/sea patches, tie-break и mapping. Код exporter не менялся; исправление должно быть в существующем exporter.
+
+
+## 39. Аудит растительности и экспорта деревьев (22.12.2026)
+
+Проверена цепочка `tree_mask/tree_species` от `build_natural_layers.py` до `export_surface_to_java_world.py`. Добавлен `21-vegetation-generation-export-audit.md`.
+
+Подтверждено:
+- modulo chunk alignment producer/exporter совпадает: raster координаты modulo 16 равны chunk-local координатам;
+- producer ограничивает кандидаты modulo 3..12, exporter имеет crown radius до 2, поэтому текущий safe margin достаточен;
+- species codes 1/2/3 соответствуют spruce/oak/birch в exporter.
+
+Пробелы:
+- exporter проверяет только ключи и shape, но не dtype/range/согласованность species с mask;
+- не проверяет tree mask subset land и отсутствие пересечения с river/lake;
+- не проверяет safe margin для произвольного NPZ, хотя canopy placement обрезает координаты по текущему chunk;
+- нет статистики фактически поставленных стволов/листьев и блокированных позиций кроны.
+
+Исходники чужой ветки не менялись; тесты и экспорт не запускались.
