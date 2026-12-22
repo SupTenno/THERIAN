@@ -77,9 +77,14 @@ public final class SkillCombatService implements Listener {
                     try {
                         Player online = Bukkit.getPlayer(playerId);
                         if (online == null || online != player) return;
-                        if (error != null || profile == null || !profile.learnedSkills().contains(skill.id())) {
+                        if (error != null || profile == null) {
+                            online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
+                            logger.warning("Could not read profile before skill cast: "
+                                    + (error == null ? "empty profile" : error.getMessage()));
+                            return;
+                        }
+                        if (!profile.learnedSkills().contains(skill.id())) {
                             online.sendMessage(Component.text("Вы ещё не изучили это умение."));
-                            if (error != null) logger.warning("Could not read profile before skill cast: " + error.getMessage());
                             return;
                         }
                         execute(online, skill, profile);
