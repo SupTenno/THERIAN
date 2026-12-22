@@ -1,24 +1,20 @@
 # Training transaction recovery
 
-**Status:** partial implementation. The state model and standalone file-backed journal now exist and have local Java 21 verification. The mentor/scroll listeners are not yet connected to the journal, so training is still not crash-safe in the live plugin.
+**Status:** integrated prototype. Mentor and scroll training now use one transaction coordinator, the file-backed journal, exact before/after storage-slot snapshots, and a join-time recovery gate. The flow is designed to recover the documented crash windows, but it is not production-certified until the Paper build/runtime and crash-injection acceptance tests pass.
 
 ## 1. Current behavior and failure windows
 
-The current listener flow is still:
+The shared `TrainingTransactionCoordinator` is now wired into both `MentorListener` and `SkillScrollListener`:
 
-1. Read a profile snapshot.
-2. Remove five emeralds or one PDC-tagged scroll from the player's inventory.
-3. Call `ProfileService.learnSkill`, which writes the updated profile on its serialized storage executor.
-4. If the future completes with an error, read the profile directly from the repository (bypassing stale cache and refreshing the cache) before deciding whether a refund is safe. If the persisted profile contains the skill, keep the resource consumed; if it can be read and does not contain the skill, refund; if it cannot be verified, do not refund automatically and log a recovery-required error.
+1. Validate the profile and requirements.
+2. Build an immutable reservation plan with exact before/after snapshots of only the affected storage slots.
+3. Persist `PREPARED` before inventory mutation.
+4. On the server thread, verify the before-snapshot and apply the reservation. Persist `RESERVED` before starting profile learning.
+5. Persist `PROFILE_COMMITTED` and then `SETTLED` after the skill is confirmed in the profile.
+6. If profile learning reports an error, read the persisted profile directly. If the skill exists, commit the transaction; if it does not, persist `REFUND_PENDING`, restore the exact before-snapshot only when the affected slots still match the recorded after-snapshot, verify the restore, and persist `ABORTED`.
+7. If the player is offline, the journal remains unresolved for the next join. If the inventory matches neither snapshot or the profile cannot be verified, move to `RECOVERY_REQUIRED` and block further training.
 
-This handles ordinary in-process save failures when the callback can return to the server thread. It does not cover:
-- process termination after the resource was removed but before the profile write;
-- process termination after the profile write but before the callback;
-- scheduler rejection while the server/plugin is stopping;
-- an ambiguous storage error where the profile may already have been replaced;
-- a refund that cannot be delivered because the player is offline and the original world is unavailable.
-
-The profile file and the player's inventory are separate persistence systems. They cannot be committed atomically by the current implementation. A callback-only refund is therefore insufficient.
+The profile file and player inventory remain separate persistence systems. The journal and snapshot comparisons provide an idempotent recovery protocol, not a single atomic database transaction.
 
 ## 2. Implemented transaction model
 
@@ -80,11 +76,11 @@ Allowed transitions:
 
 A save error alone is not enough to authorize a refund. First determine whether the profile actually contains the skill. If the result is uncertain, preserve the journal and move to `RECOVERY_REQUIRED`.
 
-## 5. Crash reconciliation still required
+## 5. Crash reconciliation
 
 The most dangerous window is after inventory mutation but before the journal reaches `RESERVED`. The record must contain both expected pre-reservation and post-reservation snapshots for the affected slots.
 
-When the player next joins, before allowing another training attempt:
+The coordinator runs this recovery on `PlayerJoinEvent`. The player is blocked from mentor and scroll training until the unresolved records are settled or explicitly marked for administrator review. Before allowing another training attempt:
 
 1. Read the journal off the main thread.
 2. Read the player's current relevant inventory state on the main thread.
@@ -133,7 +129,11 @@ Implemented:
 - immutable Bukkit-free transaction record with source/resource consistency checks;
 - atomic per-transaction file journal with schema validation, immutable reservation evidence and unresolved-record scanning;
 - asynchronous serialized journal service owned and closed by the plugin lifecycle;
-- JUnit tests for transition rules, persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, service lifecycle and snapshot codec validation.
+- shared transaction coordinator connected to mentor and scroll listeners;
+- `PREPARED` before resource mutation, `RESERVED` before profile learning, profile verification after ambiguous save errors, and `PROFILE_COMMITTED -> SETTLED` on success;
+- `REFUND_PENDING` exact-slot restoration with before/after comparison and `ABORTED` only after restore verification;
+- join-time recovery gate that blocks new training while unresolved records remain;
+- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch, source/resource mismatch, service lifecycle and snapshot codec validation.
 
 Locally verified with Java 21:
 - a Java 21 local harness for the state/record/journal contracts, covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
@@ -143,9 +143,9 @@ Locally verified with Java 21:
 
 Not yet implemented or verified:
 - JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; GitHub Actions currently fails before executing steps);
-- journal integration into both listeners;
-- startup/join recovery gate and inventory reconciliation;
-- idempotent profile learning and refund delivery;
-- full Paper 1.21.11 integration and crash-window tests.
+- Paper runtime validation of the shared coordinator and real NBT snapshot adapter;
+- automated crash-window tests covering process termination between every journal, inventory and profile boundary;
+- administrator tooling to inspect and resolve `RECOVERY_REQUIRED` records;
+- full Paper 1.21.11 integration test run and server smoke test.
 
 Do not mark training transactions as production-ready until the remaining integration and acceptance checks pass.
