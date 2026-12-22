@@ -28,6 +28,9 @@ public final class SkillRegistry {
     }
 
     public void register(SkillDefinition definition) {
+        if (definition == null) {
+            throw new IllegalArgumentException("Skill definition cannot be null");
+        }
         registerAll(List.of(definition));
     }
 
