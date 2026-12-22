@@ -184,6 +184,9 @@ Runtime state не должен перезаписывать исходный а
 ## 12. Критерии приёмки
 
 - позиция вне покрытия никогда не получает ID граничного региона;
+- block coordinate `originX`/`originZ` разрешается в локальную ячейку `(0, 0)`, а последняя включённая координата — в `(width - 1, height - 1)`; exclusive upper bound возвращает outside_coverage;
+- отрицательные origin и координаты около Integer.MIN_VALUE/Integer.MAX_VALUE не вызывают переполнения при преобразовании world → local;
+- lookup не вводит половинный block offset и не округляет целочисленные block coordinates;
 - biome code не используется как proxy для kingdom/region;
 - неизвестные и неподтверждённые границы остаются unknown;
 - один и тот же world_id + world_version + coordinate даёт детерминированный результат;
