@@ -22,12 +22,14 @@ final class TerrainBundleIntegrity {
     private TerrainBundleIntegrity() {}
 
     static byte[] readExpectedDigest(Path bundle) throws IOException {
+        TerrainBundlePathSafety.rejectSymbolicLinks(bundle);
         if (Files.isSymbolicLink(bundle)
                 || !Files.isRegularFile(bundle, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Terrain bundle must be a regular non-symlink file");
         }
 
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        TerrainBundlePathSafety.rejectSymbolicLinks(checksum);
         byte[] checksumBytes = readBoundedChecksum(checksum);
         String checksumText = new String(checksumBytes, StandardCharsets.UTF_8);
         Matcher matcher = CHECKSUM_LINE.matcher(checksumText);
