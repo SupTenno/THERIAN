@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse, json, heapq
 from pathlib import Path
 import numpy as np
+from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.special import expit
 
@@ -26,6 +27,41 @@ def polygon_centroid(ring):
     if abs(a)<1e-8:
         return [float(np.mean([p[0] for p in pts])),float(np.mean([p[1] for p in pts]))]
     return [cx/(3*a),cz/(3*a)]
+
+def rasterize_polygon(ring, size=SIZE):
+    """Rasterize a single GeoJSON polygon ring into the local X/Z grid."""
+    image = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(image).polygon(
+        [(int(round(x)), int(round(z))) for x, z in ring],
+        fill=1,
+    )
+    return np.asarray(image, dtype=np.uint8).astype(bool)
+
+
+def kingdom_centre_candidate(geometry, settle_score, radius=100):
+    """Choose a habitable centre candidate strictly inside its source kingdom."""
+    ring = geometry["coordinates"][0]
+    kingdom_mask = rasterize_polygon(ring, size=settle_score.shape[0])
+    candidates = kingdom_mask & (settle_score > 0)
+    if not np.any(candidates):
+        return None
+
+    centre = polygon_centroid(ring)
+    x0, z0 = int(round(centre[0])), int(round(centre[1]))
+    h, w = settle_score.shape
+    if 0 <= x0 < w and 0 <= z0 < h:
+        x1, x2 = max(0, x0 - radius), min(w, x0 + radius + 1)
+        z1, z2 = max(0, z0 - radius), min(h, z0 + radius + 1)
+        local_candidates = candidates[z1:z2, x1:x2]
+        if np.any(local_candidates):
+            local_scores = np.where(local_candidates, settle_score[z1:z2, x1:x2], -1)
+            z, x = np.unravel_index(int(np.argmax(local_scores)), local_scores.shape)
+            return x1 + int(x), z1 + int(z), float(local_scores[z, x])
+
+    scores = np.where(candidates, settle_score, -1)
+    z, x = np.unravel_index(int(np.argmax(scores)), scores.shape)
+    return int(x), int(z), float(scores[z, x])
+
 
 def sample_line(coords, step=8.0):
     out=[]
@@ -133,15 +169,10 @@ def main():
     kingdoms=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="political_region"]
     for kingdom in kingdoms:
         features.append({"type":"Feature","properties":{"id":kingdom["properties"]["id"],"annotation":"future_kingdom_boundary_reference","status":"proposed_source_geometry","buildings":False},"geometry":kingdom["geometry"]})
-        centre=polygon_centroid(kingdom["geometry"]["coordinates"][0])
-        x0,z0=int(round(centre[0])),int(round(centre[1]))
-        if 0<=x0<SIZE and 0<=z0<SIZE:
-            # Snap the conceptual centre to a nearby buildable pixel.
-            z1=max(0,z0-100); z2=min(SIZE,z0+101); x1=max(0,x0-100); x2=min(SIZE,x0+101)
-            local=settle_score[z1:z2,x1:x2].copy()
-            if local.size and local.max()>0:
-                iz,ix=np.unravel_index(int(local.argmax()),local.shape); x=x1+ix; z=z1+iz
-                features.append({"type":"Feature","properties":{"id":kingdom["properties"]["id"]+"-CENTRE-OPTION","annotation":"future_kingdom_centre","score":round(float(settle_score[z,x]),4),"status":"candidate_only","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+        candidate=kingdom_centre_candidate(kingdom["geometry"], settle_score)
+        if candidate is not None:
+            x,z,score=candidate
+            features.append({"type":"Feature","properties":{"id":kingdom["properties"]["id"]+"-CENTRE-OPTION","annotation":"future_kingdom_centre","score":round(score,4),"status":"candidate_only","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
     # Preserve atlas trade routes as planning lines; measure land coverage and steep sections.
     routes=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="trade_route"]
     route_report=[]
