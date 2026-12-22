@@ -135,7 +135,7 @@ PR #96 перенаправлен непосредственно в `integration
 |---|---|---|---|
 | #96 | `integration/settlement-runtime-v2` → `fix/strict-settlement-site-metadata` | Open, Draft, mergeable | Site ID / allowed_biomes validation, проверка полного A* маршрута и запрет транзита через площадь в planner |
 | #101 | #96 → `fix/runtime-reject-plaza-transit` | Open, Draft, mergeable | Независимый Paper-контракт: маршрут не пересекает внутреннюю область площади |
-| #115 | #101 → `fix/runtime-enforce-settlement-radius` | Open, Draft, mergeable | Schema v3: обязательный `site_radius`; Paper независимо проверяет дороги и footprint; planner сверяет все wet cells с bridge markers |
+| #115 | #101 → `fix/runtime-enforce-settlement-radius` | Open, Draft, mergeable | Schema v3: обязательный `site_radius`; Paper независимо проверяет дороги и footprint; planner сверяет wet cells/bridge markers, buildability, сухой grade и bridge span |
 | #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
 | #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Open, Draft, mergeable | Все пять placement QA-флагов false при нулевом количестве построек; перенесено на schema v3 |
 | #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; есть регрессионный тест |
@@ -162,7 +162,7 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #102: `51131516671`, `51131516761`.
 - PR #103: `51131754238`.
 - PR #106: `51135215868`.
-- PR #115: `51137226051`, `51137226059` (schema v3 radius checks plus exact wet-cell/bridge-marker validation).
+- PR #115: `51137527217`, `51137527124` (schema v3 radius and full router-contract validation).
 - PR #116: `51134653096`, `51134653135`.
 
 У всех завершённых jobs, проверенных для этих runs, `steps=null`: выполнение завершалось до первого шага. Для job PR #102 `157903186459` endpoint логов вернул `404 BlobNotFound`. Это не результат проваленных unit tests — Python unittest, Gradle/JUnit и Paper runtime фактически не выполнялись. PR #110 закрыт как superseded и не входит в список проверок активной ветки.
