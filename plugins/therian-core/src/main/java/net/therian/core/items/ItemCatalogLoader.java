@@ -1,6 +1,7 @@
 package net.therian.core.items;
 
 import net.therian.core.profile.CharacterAttribute;
+import net.therian.core.storage.PathSafety;
 import net.therian.core.skills.WeaponFamily;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -39,7 +40,7 @@ public final class ItemCatalogLoader {
         if (!normalizedFile.startsWith(normalizedRoot)) {
             throw new IOException("Item catalogue must stay inside the THERIAN data directory");
         }
-        rejectSymbolicLinks(normalizedFile);
+        PathSafety.rejectSymbolicLinks(normalizedFile);
         if (!Files.isDirectory(normalizedRoot, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Item catalogue root must be a directory: " + normalizedRoot);
         }
@@ -96,19 +97,6 @@ public final class ItemCatalogLoader {
             }
         }
         return registry;
-    }
-
-    private static void rejectSymbolicLinks(Path path) throws IOException {
-        Path cursor = path.getRoot();
-        if (cursor == null) {
-            throw new IOException("Item catalogue path must be absolute: " + path);
-        }
-        for (Path segment : path) {
-            cursor = cursor.resolve(segment);
-            if (Files.isSymbolicLink(cursor)) {
-                throw new IOException("Symbolic links are not allowed in the item catalogue path: " + cursor);
-            }
-        }
     }
 
     private static String optionalWeaponFamily(
