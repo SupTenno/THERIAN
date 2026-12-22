@@ -53,6 +53,24 @@ class TherianWorldGenPluginTest {
     }
 
     @Test
+    void rejectsSymlinkedWorldFolderInsideValidContainer() throws IOException {
+        Path container = Files.createDirectory(directory.resolve("world-container"));
+        Path realWorld = Files.createDirectory(directory.resolve("real-world"));
+        Path linkedWorld = container.resolve("therian");
+        try {
+            Files.createSymbolicLink(linkedWorld, realWorld);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Directory symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TherianWorldGenPlugin.resolveWorldFolder(container, "therian"));
+        assertTrue(Files.isDirectory(realWorld));
+        assertFalse(Files.exists(realWorld.resolve("therian")));
+    }
+
+    @Test
     void rejectsUnknownGeneratorIdsWithoutNeedingBundleInitialization() {
         assertFalse(TherianWorldGenPlugin.supportsGeneratorId("unknown"));
         assertFalse(TherianWorldGenPlugin.supportsGeneratorId("../terrain.bundle"));
