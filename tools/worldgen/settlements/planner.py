@@ -153,7 +153,7 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
     max_mill_water_distance = _require_int(
         site.get("max_mill_water_distance", 24), "max_mill_water_distance"
     )
-    if radius < 1 or min_clearance < 0 or max_water_distance < 0 or max_mill_water_distance < 0:
+    if radius < 1 or radius > 512 or min_clearance < 0 or max_water_distance < 0 or max_mill_water_distance < 0:
         raise ValueError("site radius and water distances must be non-negative")
     halo = max(
         min_clearance,
@@ -203,8 +203,8 @@ def plan_settlement(
     if not isinstance(allowed_biomes, (list, tuple)) or any(
             not isinstance(value, str) for value in allowed_biomes):
         raise ValueError("allowed_biomes must be an array of strings")
-    if requested < 1 or requested > 40 or radius < 12:
-        raise ValueError("building_count must be from 1 to 40 and radius must be at least 12")
+    if requested < 1 or requested > 40 or radius < 12 or radius > 512:
+        raise ValueError("building_count must be from 1 to 40 and radius must be from 12 to 512")
     if min_water_clearance < 0 or max_adjacent_height_delta < 0 or max_mill_water_distance < 0:
         raise ValueError("water clearance and adjacent height delta must be non-negative")
     if max_water_distance is not None and max_water_distance < 0:
