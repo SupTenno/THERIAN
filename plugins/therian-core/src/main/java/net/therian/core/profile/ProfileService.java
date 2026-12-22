@@ -174,11 +174,14 @@ public final class ProfileService implements AutoCloseable {
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
-                    return storage.load(playerId, playerName);
+                    PlayerProfile persisted = storage.load(playerId, playerName);
+                    // A disk-only reconciliation read must not mark a successfully
+                    // inspected, uncached profile as FAILED or publish it to cache.
+                    completeOperation(playerId, ProfileState.NOT_LOADED);
+                    return persisted;
                 } catch (IOException | RuntimeException exception) {
-                    throw failure("Could not read persisted profile " + playerId, exception);
-                } finally {
                     completeOperation(playerId, ProfileState.FAILED);
+                    throw failure("Could not read persisted profile " + playerId, exception);
                 }
             });
         }
