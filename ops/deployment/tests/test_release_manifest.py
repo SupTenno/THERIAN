@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import sys
 import tempfile
 import unittest
@@ -159,6 +160,24 @@ class ReleaseManifestTests(unittest.TestCase):
         path.write_text('{"schema_version": 1, "schema_version": 1}', encoding="utf-8")
         with self.assertRaisesRegex(ManifestError, "duplicate JSON key"):
             load_manifest(path)
+
+    def test_schema_and_validator_require_canonical_utc_z_suffix(self) -> None:
+        schema_path = Path(__file__).resolve().parents[1] / "release-manifest.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            schema["properties"]["created_utc"]["pattern"],
+            "Z$",
+        )
+        for timestamp in (
+            "2026-12-22T12:00:00+00:00",
+            "2026-12-22T12:00:00+03:00",
+        ):
+            broken = copy.deepcopy(self.manifest)
+            broken["created_utc"] = timestamp
+            with self.subTest(timestamp=timestamp), self.assertRaisesRegex(
+                ManifestError, "UTC Z suffix"
+            ):
+                validate_manifest(broken)
 
     def test_rejects_non_utc_timestamp(self) -> None:
         broken = copy.deepcopy(self.manifest)
