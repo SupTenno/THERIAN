@@ -101,8 +101,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Unknown tree species code")
     if not np.isfinite(height).all() or not np.isfinite(filled).all():
         raise ValueError("Terrain contains NaN or infinite elevations")
-    if not centerline.any() or np.any(river & ~centerline & (accumulation == 0)):
-        raise ValueError("River layer is missing valid drainage data")
+    if not centerline.any() or np.any(accumulation[centerline] == 0):
+        raise ValueError("River centreline is missing valid drainage accumulation")
 
     # River surfaces follow the filled drainage profile. Carve a shallow bed
     # beneath that surface; lakes retain their original basin floor.
