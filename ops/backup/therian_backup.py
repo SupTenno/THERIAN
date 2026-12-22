@@ -366,6 +366,36 @@ def _verify_staging_identity(
         )
 
 
+def _verify_staging_path(
+    staging: Path,
+    expected_identity: tuple[int, int],
+    relative: str,
+    *,
+    leaf_type: str | None = None,
+) -> None:
+    """Reject symlink/reparse ancestors below the owned staging root."""
+    _verify_staging_identity(staging, expected_identity)
+    safe_path = _safe_relative_path(relative)
+    current = staging
+    parts = safe_path.parts
+    for index, part in enumerate(parts):
+        current = current / part
+        is_leaf = index == len(parts) - 1
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            return
+        except OSError as exc:
+            raise BackupError(f"Не удалось проверить путь внутри staging: {current}: {exc}") from exc
+        if _is_link_or_reparse_point(info):
+            raise BackupError(f"Путь внутри staging заменён ссылкой или reparse point: {current}")
+        if not is_leaf or leaf_type == "directory":
+            if not stat.S_ISDIR(info.st_mode):
+                raise BackupError(f"Компонент пути staging не является каталогом: {current}")
+        elif leaf_type == "file" and not stat.S_ISREG(info.st_mode):
+            raise BackupError(f"Файл внутри staging имеет неподдерживаемый тип: {current}")
+
+
 def _cleanup_staging(
     path: Path, expected_identity: tuple[int, int] | None = None
 ) -> bool:
@@ -1121,30 +1151,31 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             if _is_link_or_reparse_point(staging_info) or not stat.S_ISDIR(staging_info.st_mode):
                 raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
             staging_identity = (staging_info.st_dev, staging_info.st_ino)
-            # Recheck the staging root before each path-based extraction or metadata operation.
-            # This detects replacement between phases and prevents continuing through a symlink.
+            # Recheck the owned root and every existing parent component before path operations.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
-                _verify_staging_identity(staging, staging_identity)
+                _verify_staging_path(staging, staging_identity, relative)
                 safe_path = _safe_relative_path(relative)
-                staging.joinpath(*safe_path.parts).mkdir(parents=True, exist_ok=True)
+                directory = staging.joinpath(*safe_path.parts)
+                directory.mkdir(parents=True, exist_ok=True)
+                _verify_staging_path(staging, staging_identity, relative, leaf_type="directory")
             for relative, info in expected_files.items():
-                _verify_staging_identity(staging, staging_identity)
+                _verify_staging_path(staging, staging_identity, relative)
                 safe_path = _safe_relative_path(relative)
                 target = staging.joinpath(*safe_path.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                _verify_staging_identity(staging, staging_identity)
+                _verify_staging_path(staging, staging_identity, relative)
                 item = file_items[relative]
                 with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
                     size, digest = _hash_stream(source_stream, target_stream, max_bytes=item["size"])
-                _verify_staging_identity(staging, staging_identity)
+                _verify_staging_path(staging, staging_identity, relative, leaf_type="file")
                 if size != item["size"] or digest != item["sha256"].lower():
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
                 if "mode" in item and "mtime_ns" in item:
-                    _verify_staging_identity(staging, staging_identity)
+                    _verify_staging_path(staging, staging_identity, relative, leaf_type="file")
                     _apply_metadata(target, item)
             # Apply directory metadata last so child creation does not alter directory mtimes.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
-                _verify_staging_identity(staging, staging_identity)
+                _verify_staging_path(staging, staging_identity, relative, leaf_type="directory")
                 item = directory_items.get(relative)
                 if item is not None:
                     _apply_metadata(staging.joinpath(*_safe_relative_path(relative).parts), item)
