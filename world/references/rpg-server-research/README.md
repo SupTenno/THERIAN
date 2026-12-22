@@ -194,3 +194,5 @@
 - `54-region-polygons-land-containment-audit.md` — проверка природных и политических регионов atlas v0.2 относительно draft outline.
 
 - `55-region-polygon-ring-integrity.md` — замыкание, самопересечения и нулевые рёбра восьми региональных полигонов atlas v0.2.
+
+- `55-terrain-manifest-generator-consistency-audit.md` — сверка высотных диапазонов, выходных имён, горных осей и версии контура между terrain manifest и генераторами.
