@@ -113,7 +113,6 @@ final class SettlementPlacementService {
         List<Placement> result = new ArrayList<>();
         Set<String> placementIds = new HashSet<>();
         List<Bounds> occupied = new ArrayList<>();
-        long totalVolume = 0;
         for (int index = 0; index < array.size(); index++) {
             JsonElement element = array.get(index);
             if (!element.isJsonObject()) {
@@ -219,7 +218,10 @@ final class SettlementPlacementService {
         private final Player player;
         private final World world;
         private final List<Placement> placements;
-        private int index;
+        private final List<Clipboard> clipboards = new ArrayList<>();
+        private int preflightIndex;
+        private int placementIndex;
+        private long preflightVolume;
         private long placedBlocks;
 
         private PlacementJob(Player player, World world, List<Placement> placements) {
@@ -234,52 +236,17 @@ final class SettlementPlacementService {
                 cancel();
                 return;
             }
-            if (index >= placements.size()) {
+            if (preflightIndex < placements.size()) {
+                preflightNext();
+                return;
+            }
+            if (placementIndex >= placements.size()) {
                 cancel();
                 player.sendMessage(ChatColor.GREEN + "Размещение завершено: " + placements.size()
                         + " построек, " + placedBlocks + " блоков по объёму схем.");
                 return;
             }
-            Placement placement = placements.get(index);
-            try {
-                Clipboard clipboard = loadClipboard(placement.schematic);
-                long volume = clipboard.getRegion().getVolume();
-                if (volume <= 0 || volume > MAX_SINGLE_VOLUME
-                        || placedBlocks + volume > MAX_PLAN_BLOCKS) {
-                    throw new IllegalArgumentException("превышен лимит объёма схемы/плана");
-                }
-                int actualWidth = clipboard.getRegion().getWidth();
-                int actualLength = clipboard.getRegion().getLength();
-                if (actualWidth != placement.width || actualLength != placement.length) {
-                    throw new IllegalArgumentException("размер схемы не совпадает с footprint: "
-                            + placement.buildingId + " (" + actualWidth + "x" + actualLength
-                            + ", ожидалось " + placement.width + "x" + placement.length + ")");
-                }
-                clipboard.setOrigin(BlockVector3.at(placement.width / 2, 0, placement.length / 2));
-                ClipboardHolder holder = new ClipboardHolder(clipboard);
-                if (placement.rotation != 0) {
-                    holder.setTransform(holder.getTransform().combine(
-                            new AffineTransform().rotateY(-placement.rotation)));
-                }
-                try (EditSession session = WorldEdit.getInstance()
-                        .newEditSession(BukkitAdapter.adapt(world))) {
-                    Operation operation = holder.createPaste(session)
-                            .to(BlockVector3.at(placement.x, placement.y, placement.z))
-                            .ignoreAirBlocks(false)
-                            .build();
-                    Operations.complete(operation);
-                }
-                placedBlocks += volume;
-                index++;
-                player.sendMessage(ChatColor.GRAY + "Размещено " + index + "/" + placements.size()
-                        + ": " + placement.buildingId);
-            } catch (IOException | WorldEditException | RuntimeException exception) {
-                cancel();
-                plugin.getLogger().severe("Settlement placement stopped at " + placement.placementId
-                        + ": " + exception.getMessage());
-                player.sendMessage(ChatColor.RED + "Размещение остановлено на "
-                        + placement.placementId + ". Уже размещённые здания не откатываются; проверьте мир.");
-            }
+            placeNext();
         }
     }
 
