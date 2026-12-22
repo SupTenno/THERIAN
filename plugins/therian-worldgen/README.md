@@ -207,16 +207,22 @@ left-side sample at `Integer.MIN_VALUE` rather than wrapping to the opposite
 end of the coordinate range.
 
 
-Before creating a world folder, the plugin integration must call
-`TerrainBundlePathSafety.createDirectChildDirectory(worldFolder)` instead of
-`Files.createDirectories(worldFolder)`. The helper requires an existing,
-non-symlink world container and creates only the one direct-child directory.
-This helper is covered by tests for symlinked parents, regular-file targets and
-concurrent creation; it does not recursively create or repair the server's
-world container.
+Before pinning a world, `getDefaultWorldGenerator` validates the generator
+ID and the world name, loads and verifies the terrain bundle, then calls
+`TerrainBundlePathSafety.createDirectChildDirectory(worldFolder)`. It does not
+use recursive `Files.createDirectories` on the server world path. The helper
+requires an existing, non-symlink world container and creates only the one
+direct-child directory. Tests cover the plugin integration, symlinked parents,
+regular-file targets and concurrent creation.
 
 
 The Java checksum-sidecar reader accepts only one matching SHA-256 filename
 line and rejects sidecars larger than 256 bytes before parsing. Regression
 tests cover oversized files and appended lines, in addition to missing,
 malformed, mismatched-filename and symbolic-link sidecars.
+
+
+The terrain bundle is a surface-world format. The Paper generator explicitly
+accepts only `World.Environment.NORMAL`; Nether, End and custom-dimension worlds are rejected
+from every generation, height, biome and spawn callback. Use a separate
+world-generation format and plugin contract if those dimensions are ever added.
