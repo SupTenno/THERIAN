@@ -1,4 +1,5 @@
 import json
+import socket
 import sys
 import tempfile
 import unittest
@@ -66,6 +67,33 @@ class DiagnosticsTests(unittest.TestCase):
             self.skipTest("Symlink creation is not permitted in this environment")
         with self.assertRaises(DiagnosticsError):
             collect_report(server)
+    def test_tcp_probe_reports_reachable_local_listener(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
+            report = collect_report(probe_host="127.0.0.1", probe_port=port)
+            self.assertEqual(report["tcp_probe"]["state"], "reachable")
+            self.assertEqual(report["tcp_probe"]["port"], port)
+
+    def test_tcp_probe_reports_closed_local_port(self):
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+        report = collect_report(probe_host="127.0.0.1", probe_port=port)
+        self.assertEqual(report["tcp_probe"]["state"], "unreachable")
+
+    def test_tcp_probe_requires_host_and_port_together(self):
+        with self.assertRaises(DiagnosticsError):
+            collect_report(probe_host="127.0.0.1")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(probe_port=25565)
+
+    def test_tcp_probe_rejects_invalid_port(self):
+        for port in (0, 65536):
+            with self.subTest(port=port), self.assertRaises(DiagnosticsError):
+                collect_report(probe_host="127.0.0.1", probe_port=port)
+
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
         write_report({"safe": True}, output)
