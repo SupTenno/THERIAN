@@ -2034,6 +2034,13 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     "handle-relative I/O ещё не реализована. Архив проверен; "
                     "файловая система назначения не изменена."
                 )
+            if os.name == "posix" and not sys.platform.startswith("linux"):
+                raise BackupError(
+                    "Безопасное восстановление на этой POSIX-платформе временно "
+                    "недоступно: атомарная публикация staging через "
+                    "renameat2(RENAME_NOREPLACE) не реализована. Архив проверен; "
+                    "файловая система назначения не изменена."
+                )
             descriptor_staging_io = _supports_staging_directory_descriptors()
             if os.name == "posix" and not descriptor_staging_io:
                 raise BackupError(
