@@ -36,7 +36,7 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         result = analyze(data)
         crossing = result["crossings"][0]
         self.assertEqual("BRIDGE-1",crossing["nearby_bridge_candidates"][0]["id"])
-        self.assertFalse(crossing["crossing_aid_confirmed"])
+        self.assertFalse(crossing["approved_bridge_candidate_nearby"])
 
     def test_approved_bridge_candidate_is_reported_but_not_travel_proof(self):
         data = payload(
@@ -47,7 +47,7 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
             ],
         )
         result = analyze(data)
-        self.assertTrue(result["crossings"][0]["crossing_aid_confirmed"])
+        self.assertTrue(result["crossings"][0]["approved_bridge_candidate_nearby"])
 
     def test_collinear_overlap_is_detected(self):
         data = payload(
@@ -108,6 +108,23 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         )
         result = analyze(data)
         self.assertTrue(any("duplicate feature id 'RIVER-1'" in error for error in result["errors"]))
+
+
+    def test_geojson_feature_collection_can_be_audited_directly(self):
+        atlas = {
+            "type":"FeatureCollection",
+            "features":[
+                feature("ROUTE-1","trade_route",{"type":"LineString","coordinates":[[10,10],[30,30]]}),
+                feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[30,10]]}),
+                feature("BRIDGE-1","bridge",{"type":"Point","coordinates":[20,20]}),
+            ],
+        }
+        result = analyze(atlas)
+        self.assertTrue(result["evaluated"])
+        self.assertEqual(1,result["summary"]["route_segments"])
+        self.assertEqual(1,result["summary"]["crossing_count"])
+        self.assertFalse(result["crossings"][0]["approved_bridge_candidate_nearby"])
+        self.assertTrue(any("not approved" in warning for warning in result["warnings"]))
 
     def test_missing_rivers_is_warning_not_success_claim(self):
         result = analyze(payload(
