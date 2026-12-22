@@ -79,3 +79,5 @@ gradle --no-daemon clean build
 - `56-adventurers-quarter-validator-malformed-inputs.md` — защита валидатора квартала от некорректных структур и координат; пять synthetic tests.
 
 - `57-world-atlas-validator-malformed-inputs.md` — проверка типов GeoJSON features/properties/geometry, конечности координат и безопасного SVG preview; четыре synthetic tests.
+
+- `58-spatial-annotation-finite-coordinate-validation.md` — проверка конечности X/Z координат и типов массивов маршрутов; три synthetic tests.
