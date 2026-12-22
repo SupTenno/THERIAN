@@ -24,7 +24,11 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ### Разработка и качество
 - [Технический аудит репозитория](docs/CODEX_AUDIT.md)
-- [План согласования веток](docs/BRANCH_RECONCILIATION.md)\n- [Единая архитектура платформы](docs/PLATFORM_ARCHITECTURE.md)\n- [Контракты данных](docs/DATA_CONTRACTS.md)\n- [Матрица интеграции активных веток](docs/BRANCH_INTEGRATION_MATRIX.md)\n- [Порядок реализации](docs/IMPLEMENTATION_ORDER.md)
+- [План согласования веток](docs/BRANCH_RECONCILIATION.md)
+- [Единая архитектура платформы](docs/PLATFORM_ARCHITECTURE.md)
+- [Контракты данных](docs/DATA_CONTRACTS.md)
+- [Матрица интеграции активных веток](docs/BRANCH_INTEGRATION_MATRIX.md)
+- [Порядок реализации](docs/IMPLEMENTATION_ORDER.md)
 - [Автоматическая проверка Markdown-ссылок и JSON](tools/ci/validate_repository.py)
 - [Инструкции для ИИ-агентов](AGENTS.md)
 - [Правила разработки с использованием ИИ](AI_DEVELOPMENT_RULES.md)
