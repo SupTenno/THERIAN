@@ -26,6 +26,13 @@ final class SchematicFiles {
     private SchematicFiles() {}
 
     static List<File> list(File directory) throws IOException {
+        return list(directory, MAX_FILE_BYTES);
+    }
+
+    static List<File> list(File directory, long maximumBytes) throws IOException {
+        if (maximumBytes < 1) {
+            throw new IllegalArgumentException("maximumBytes must be positive");
+        }
         File canonicalDirectory = directory.getCanonicalFile();
         File[] candidates = directory.listFiles((parent, name) -> name.endsWith(".schem"));
         if (candidates == null) {
@@ -37,7 +44,7 @@ final class SchematicFiles {
             try {
                 File file = resolve(canonicalDirectory, candidate);
                 long size = file.length();
-                if (size > 0 && size <= MAX_FILE_BYTES) {
+                if (size > 0 && size <= maximumBytes) {
                     valid.add(file);
                 }
             } catch (IOException | SecurityException ignored) {
