@@ -798,6 +798,42 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "created_utc"):
             verify_archive(archive)
 
+    def test_rejects_nonstandard_zip_compression_methods(self):
+        payload = b"compression-method-rejection"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        methods = []
+        if hasattr(zipfile, "ZIP_BZIP2"):
+            methods.append(zipfile.ZIP_BZIP2)
+        if hasattr(zipfile, "ZIP_LZMA"):
+            methods.append(zipfile.ZIP_LZMA)
+        for method in methods:
+            archive = self.root / f"unsupported-compression-{method}.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("level.dat", payload, compress_type=method)
+                zf.writestr(MANIFEST_NAME, json.dumps(manifest), compress_type=zipfile.ZIP_DEFLATED)
+            with self.subTest(compression=method), self.assertRaisesRegex(BackupError, "метод сжатия ZIP"):
+                verify_archive(archive)
+            target = self.root / f"unsupported-compression-restored-{method}"
+            with self.subTest(restore_compression=method), self.assertRaisesRegex(BackupError, "метод сжатия ZIP"):
+                restore_backup(archive, target)
+            self.assertFalse(target.exists())
+            self.assertFalse(any(p.name.startswith(f".{target.name}.restore-") for p in self.root.iterdir()))
+
 
 if __name__ == "__main__":
     unittest.main()
