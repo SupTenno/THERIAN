@@ -376,3 +376,7 @@ Windows restore останется недоступным до реализац�
 - Добавлен `test_source_directory_preserves_fstat_error_when_child_close_fails`. В предыдущем шаге также добавлен `test_restore_preserves_fdopen_error_when_duplicate_close_fails` для descriptor-relative распаковки.
 - Статическая инвентаризация после перечитывания трёх модулей: 216 методов — 159 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри модулей нет. Проверены точные места изменений и наличие обоих регрессионных тестов; фактическое выполнение не подтверждено.
 - Для code HEAD `d801f6a0ec45ea3075983ab51d860e73c8216319` run `51145170757` поставлен в очередь. Предыдущий run `51144473494` завершился до первого шага на Ubuntu и Windows (`steps: []`).
+
+- Дополнительный регрессионный тест `test_source_file_preserves_fstat_error_when_child_close_fails` проверяет вторую ветку POSIX-обхода исходного дерева — открытие файла через проверенный родительский directory descriptor. Теперь оба source traversal helper покрыты отдельными сценариями первичной ошибки `fstat` и вторичной ошибки закрытия child fd.
+- Повторная статическая инвентаризация: 217 методов — 160 backup/restore, 56 diagnostics, 1 acceptance; дубликатов имён внутри модулей нет. Все три новых теста обработки close errors перечитаны вместе с исправленными блоками.
+- Run `51145170757` для code HEAD `d801f6a0ec45ea3075983ab51d860e73c8216319` завершился failure до первого шага на Ubuntu и Windows (`steps: []`). Это предыдущий HEAD, а не результат проверки нового теста; выполнение unittest не подтверждено.
