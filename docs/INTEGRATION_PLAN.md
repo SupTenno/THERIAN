@@ -113,6 +113,7 @@ PR #11 построен поверх ветки PR #6. PR #13 построен �
 Staging включает:
 - Core skills foundation;
 - WorldGen acceptance branch и последующие pin/path hardening изменения;
+- combined Paper workflow, который собирает Core + WorldGen + Structures и проверяет Core command, structures validation и WorldGen verify;
 - safe world-folder integration и NORMAL-only environment guard;
 - Gradle Wrapper 8.14.3, Java 21.0.13 и Paper 1.21.11 build 133 с SHA-256 pin;
 - optional QA artifact uploads после подтверждённого отказа GitHub из-за исчерпанной artifact storage quota;
