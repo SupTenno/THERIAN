@@ -59,3 +59,5 @@ Progress is saved to `settlement-progress.yml` after each building and road batc
 This is the first real placement runtime, not the final settlement simulation. It does not terraform uneven footprints, rotate schematics, create bridge supports or railings, or roll back a partially pasted building. The current verification checks non-air block counts, not every block state's properties. Generated assets still need visual review of roofs, doors, vertical circulation, interiors, lighting, terrain fit and navigation.
 
 Test in a disposable world and back up production worlds before use. Do not run mass placement while players are active.
+
+See [the settlement runtime acceptance record](../../docs/SETTLEMENT_RUNTIME_ACCEPTANCE.md) for the contract, CI path and remaining in-game checks.
