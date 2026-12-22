@@ -86,11 +86,20 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     filled = _require_array(data, "filled_height", shape, "fiu").astype(np.float32)
     river = _require_array(data, "river_mask", shape, "biu").astype(bool)
     lake = _require_array(data, "lake_mask", shape, "biu").astype(bool)
-    biome = _require_array(data, "biome_code", shape, "iu").astype(np.uint8)
+    biome_raw = _require_array(data, "biome_code", shape, "iu")
+    if np.any((biome_raw < 0) | (biome_raw >= BIOME_COUNT)):
+        raise ValueError("Unknown biome code in natural layer")
+    biome = biome_raw.astype(np.uint8)
     trees = _require_array(data, "tree_mask", shape, "biu").astype(bool)
-    species = _require_array(data, "tree_species", shape, "iu").astype(np.uint8)
+    species_raw = _require_array(data, "tree_species", shape, "iu")
+    if np.any((species_raw < 0) | (species_raw > 3)):
+        raise ValueError("Unknown tree species code")
+    species = species_raw.astype(np.uint8)
     centerline = _require_array(data, "river_centerline", shape, "biu").astype(bool)
-    accumulation = _require_array(data, "flow_accumulation", shape, "iu").astype(np.uint32)
+    accumulation_raw = _require_array(data, "flow_accumulation", shape, "iu")
+    if np.any(accumulation_raw < 0) or np.any(accumulation_raw > np.iinfo(np.uint32).max):
+        raise ValueError("Flow accumulation cannot be represented as uint32")
+    accumulation = accumulation_raw.astype(np.uint32)
 
     if land[0].any() or land[-1].any() or land[:, 0].any() or land[:, -1].any():
         raise ValueError("Continent outline must leave an ocean border on all four raster edges")
@@ -98,10 +107,6 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("River, lake and tree masks must be contained by land")
     if np.any(river & lake) or np.any((river | lake) & trees):
         raise ValueError("Water and tree masks overlap")
-    if np.any(biome > BIOME_COUNT - 1):
-        raise ValueError("Unknown biome code in natural layer")
-    if np.any((species > 3) | (species < 0)):
-        raise ValueError("Unknown tree species code")
     if np.any(trees & (species == 0)):
         raise ValueError("Every tree candidate must have a valid nonzero species code")
     if not np.isfinite(height).all() or not np.isfinite(filled).all():
