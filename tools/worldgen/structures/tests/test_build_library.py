@@ -100,6 +100,15 @@ class SchematicTests(unittest.TestCase):
    self.assertEqual(entry["dimensions"],[build.width,build.height,build.length],build.name)
    self.assertEqual(entry["footprint"],[build.width,build.length],build.name)
 
+ def test_towers_and_keep_have_continuous_ladder_shafts(self):
+  expected={"watchtower":6,"mage_tower":6,"keep":4}
+  for spec in lib.SPECS:
+   if spec[1] in expected:
+    build=lib.make_build(spec)
+    ladders=[pos for pos,block in build.blocks.items() if block.startswith("minecraft:ladder[")]
+    self.assertEqual(len(ladders),expected[spec[1]],spec[0])
+    self.assertEqual(build.blocks[(build.width//2,4,build.length//2)],lib.AIR,spec[0])
+
  def test_manifest_dimensions_match_build_specs(self):
   for spec in lib.SPECS:
    b=lib.make_build(spec)
