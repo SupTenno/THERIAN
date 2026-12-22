@@ -244,6 +244,43 @@ def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
     os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
 
 
+def _make_staging_tree_writable(directory_fd: int) -> None:
+    """Relax directory modes through open directory descriptors without following links."""
+    try:
+        os.fchmod(directory_fd, 0o700)
+    except OSError:
+        pass
+    try:
+        with os.scandir(directory_fd) as entries:
+            child_names = [
+                entry.name
+                for entry in entries
+                if entry.is_dir(follow_symlinks=False)
+            ]
+    except OSError:
+        return
+
+    open_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_DIRECTORY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+    )
+    if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
+        return
+    for name in child_names:
+        try:
+            child_fd = os.open(name, open_flags, dir_fd=directory_fd)
+        except OSError:
+            continue
+        try:
+            if stat.S_ISDIR(os.fstat(child_fd).st_mode):
+                _make_staging_tree_writable(child_fd)
+        except OSError:
+            continue
+        finally:
+            os.close(child_fd)
+
+
 def _cleanup_staging(path: Path) -> bool:
     """Remove only the staging entry itself; never follow a replaced symlink."""
     try:
@@ -263,23 +300,29 @@ def _cleanup_staging(path: Path) -> bool:
         return not os.path.lexists(path)
 
     if os.name == "posix":
-        try:
-            os.chmod(path, 0o700, follow_symlinks=False)
-        except (OSError, NotImplementedError, TypeError):
-            pass
-        for root, dirs, _ in os.walk(path, topdown=True, followlinks=False):
-            for name in dirs:
-                candidate = Path(root) / name
+        open_flags = (
+            os.O_RDONLY
+            | getattr(os, "O_DIRECTORY", 0)
+            | getattr(os, "O_NOFOLLOW", 0)
+        )
+        if getattr(os, "O_DIRECTORY", 0) and getattr(os, "O_NOFOLLOW", 0):
+            try:
+                directory_fd = os.open(path, open_flags)
+            except OSError:
+                directory_fd = -1
+            if directory_fd >= 0:
                 try:
-                    candidate_info = candidate.lstat()
+                    opened_info = os.fstat(directory_fd)
+                    if (
+                        stat.S_ISDIR(opened_info.st_mode)
+                        and (opened_info.st_dev, opened_info.st_ino)
+                        == (initial_info.st_dev, initial_info.st_ino)
+                    ):
+                        _make_staging_tree_writable(directory_fd)
                 except OSError:
-                    continue
-                if not stat.S_ISDIR(candidate_info.st_mode):
-                    continue
-                try:
-                    os.chmod(candidate, 0o700, follow_symlinks=False)
-                except (OSError, NotImplementedError, TypeError):
-                    continue
+                    pass
+                finally:
+                    os.close(directory_fd)
     try:
         shutil.rmtree(path)
     except OSError:
