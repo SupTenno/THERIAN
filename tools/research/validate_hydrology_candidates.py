@@ -46,9 +46,13 @@ def _segment_relation(a, b, c, d):
 
 
 def _segments(parts):
-    return [(part_index, segment_index, a, b)
-            for part_index, part in enumerate(parts)
-            for segment_index, (a, b) in enumerate(zip(part, part[1:]))]
+    result = []
+    for part_index, part in enumerate(parts):
+        for segment_index, (a, b) in enumerate(zip(part, part[1:])):
+            if (isinstance(a, list) and isinstance(b, list) and len(a) >= 2 and len(b) >= 2
+                    and all(type(v) in (int, float) and math.isfinite(v) for v in a[:2] + b[:2])):
+                result.append((part_index, segment_index, a[:2], b[:2]))
+    return result
 
 
 def _valid_line(feature):
@@ -79,10 +83,11 @@ def audit_hydrology_candidates(candidates: Any, atlas: Any) -> dict[str, Any]:
     if not isinstance(atlas, dict) or atlas.get("type") != "FeatureCollection":
         raise ValueError("atlas must be a GeoJSON FeatureCollection")
     candidate_features = [f for f in candidates.get("features", [])
-                          if isinstance(f, dict) and (f.get("properties") or {}).get("id", "").startswith("RIVER-CAND-")]
-    atlas_rivers = [f for f in atlas.get("features", [])
-                    if (f.get("properties") or {}).get("type") == "river"]
-    trade_routes = [f for f in atlas.get("features", [])
+                          if isinstance(f, dict) and isinstance((f.get("properties") or {}).get("id"), str)
+                          and (f.get("properties") or {}).get("id", "").startswith("RIVER-CAND-")]
+    atlas_features = [f for f in atlas.get("features", []) if isinstance(f, dict)]
+    atlas_rivers = [f for f in atlas_features if (f.get("properties") or {}).get("type") == "river"]
+    trade_routes = [f for f in atlas_features
                     if (f.get("properties") or {}).get("type") in {"trade_route", "route"}]
     reports, warnings = [], []
     valid_parts = {}
