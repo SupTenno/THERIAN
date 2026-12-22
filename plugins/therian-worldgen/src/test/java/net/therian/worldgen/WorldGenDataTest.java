@@ -61,6 +61,32 @@ class WorldGenDataTest {
     }
 
     @Test
+    void clampsOutOfRangeGroundCoordinatesWithoutIntegerOverflow() throws IOException {
+        Path file = directory.resolve("offset-edge.bundle");
+        try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
+            out.write("THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.writeInt(16); out.writeInt(16);
+            out.writeInt(63); out.writeInt(-64); out.writeInt(320);
+            out.writeInt(100); out.writeInt(100); out.writeInt(5); out.writeInt(5);
+            for (int i = 0; i < 256; i++) {
+                int x = i % 16;
+                int z = i / 16;
+                boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
+                int ground = x == 0 ? -10 : (x == 15 ? -20 : 20);
+                out.writeShort(ground);
+                out.writeShort(ocean ? 0 : Short.MIN_VALUE);
+                out.writeByte(ocean ? 0 : 1);
+                out.writeByte(ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND);
+                out.writeByte(0); out.writeByte(0);
+            }
+        }
+
+        WorldGenData data = WorldGenData.load(file);
+        assertEquals(-10, data.groundAt(Integer.MIN_VALUE, 108));
+        assertEquals(-20, data.groundAt(Integer.MAX_VALUE, 108));
+    }
+
+    @Test
     void treeFootprintMustStayInsideChunkForTwoBlockCanopy() {
         assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(2, 2));
         assertTrue(TherianChunkGenerator.isTreeFootprintInsideChunk(13, 13));
