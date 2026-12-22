@@ -55,7 +55,8 @@ public final class TrainingTransactionJournal {
             writeAtomically(record, target, false);
         
             
-        }}
+        }
+    }
 
     /**
      * Persists exactly one legal state transition. Immutable transaction data
@@ -90,7 +91,8 @@ public final class TrainingTransactionJournal {
             writeAtomically(updated, target, true);
         
             
-        }}
+        }
+    }
 
     public synchronized Optional<TrainingTransactionRecord> load(UUID playerId, UUID transactionId)
             throws IOException {
@@ -117,7 +119,8 @@ public final class TrainingTransactionJournal {
             return Optional.of(record);
         
             
-        }}
+        }
+    }
 
     /**
      * Returns all unresolved records for a player in creation order.
@@ -153,7 +156,8 @@ public final class TrainingTransactionJournal {
             return List.copyOf(result);
         
             
-        }}
+        }
+    }
 
     private void writeAtomically(TrainingTransactionRecord record, Path target, boolean replace)
             throws IOException {
