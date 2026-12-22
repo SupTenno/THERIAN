@@ -600,6 +600,13 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     return destination
 
 
+def _file_identity(path: Path) -> tuple[int, int, int, int, int]:
+    info = path.stat(follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode):
+        raise BackupError(f"Ожидался обычный файл архива: {path.name}")
+    return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
 def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
     if keep < 1:
         raise BackupError("Параметр --keep должен быть не меньше 1.")
@@ -609,44 +616,44 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     directory = directory.resolve(strict=True)
     if not directory.is_dir():
         raise BackupError("Путь резервных копий должен быть каталогом.")
-    verified: list[tuple[datetime, Path]] = []
+    verified: list[tuple[datetime, Path, tuple[int, int, int, int, int]]] = []
     skipped: list[str] = []
     for candidate in sorted(directory.iterdir(), key=lambda item: item.name):
         if candidate.suffix.lower() != ".zip":
             continue
-        if candidate.is_symlink() or not candidate.is_file():
-            skipped.append(candidate.name)
-            continue
         try:
+            identity_before = _file_identity(candidate)
             manifest = verify_archive(candidate)
+            identity_after = _file_identity(candidate)
+            if identity_before != identity_after:
+                raise BackupError("Архив изменился во время проверки.")
             created = _parse_utc_timestamp(manifest["created_utc"])
-            verified.append((created, candidate))
+            verified.append((created, candidate, identity_after))
         except (BackupError, OSError, KeyError, TypeError, ValueError):
             skipped.append(candidate.name)
     verified.sort(key=lambda item: (item[0], item[1].name), reverse=True)
-    obsolete = [path for _, path in verified[keep:]]
+    obsolete = verified[keep:]
     removed: list[str] = []
     if apply:
-        for candidate in obsolete:
-            if candidate.is_symlink() or not candidate.is_file():
-                skipped.append(candidate.name)
-                continue
+        for _, candidate, expected_identity in obsolete:
             try:
+                if _file_identity(candidate) != expected_identity:
+                    raise BackupError("Архив был заменён после составления плана ротации.")
                 verify_archive(candidate)
+                if _file_identity(candidate) != expected_identity:
+                    raise BackupError("Архив был заменён во время повторной проверки.")
+                candidate.unlink()
+                removed.append(candidate.name)
             except (BackupError, OSError):
                 skipped.append(candidate.name)
-                continue
-            candidate.unlink()
-            removed.append(candidate.name)
     return {
         "verified_count": len(verified),
-        "kept": [path.name for _, path in verified[:keep]],
-        "would_remove": [path.name for path in obsolete],
+        "kept": [path.name for _, path, _ in verified[:keep]],
+        "would_remove": [path.name for _, path, _ in obsolete],
         "removed": removed,
         "skipped": skipped,
         "applied": apply,
     }
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Резервное копирование остановленного сервера THERIAN.")
