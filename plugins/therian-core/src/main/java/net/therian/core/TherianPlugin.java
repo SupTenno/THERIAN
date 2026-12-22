@@ -15,6 +15,8 @@ import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.logging.Level;
@@ -38,6 +40,22 @@ public final class TherianPlugin extends JavaPlugin {
         Path storagePath = dataDirectory.resolve(configuredDirectory).normalize();
         if (!storagePath.startsWith(dataDirectory)) {
             throw new IllegalArgumentException("profiles.directory must stay inside the THERIAN data folder");
+        }
+
+        // Lexical normalization alone does not stop a symlink inside the plugin
+        // folder from redirecting profile files outside the intended data root.
+        try {
+            Files.createDirectories(dataDirectory);
+            Path realDataDirectory = dataDirectory.toRealPath();
+            Files.createDirectories(storagePath);
+            Path realStoragePath = storagePath.toRealPath();
+            if (!realStoragePath.startsWith(realDataDirectory)) {
+                throw new IllegalArgumentException(
+                        "profiles.directory must resolve inside the THERIAN data folder");
+            }
+            storagePath = realStoragePath;
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not validate the THERIAN profile storage directory", exception);
         }
 
         long shutdownTimeout = getConfig().getLong("profiles.shutdown-timeout-seconds", 30L);
