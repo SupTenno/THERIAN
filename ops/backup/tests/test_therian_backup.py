@@ -4,6 +4,7 @@ import json
 import shutil
 import os
 import stat
+import struct
 import sys
 import time
 import tempfile
@@ -1664,6 +1665,36 @@ class TherianBackupTests(unittest.TestCase):
                     BackupError, "не предоставляет устойчивый идентификатор"
                 ):
                     verify_archive(self.archive)
+
+    def test_open_zip_archive_converts_struct_error_from_zipfile_constructor(self):
+        self.make_backup()
+        with patch(
+            "therian_backup.zipfile.ZipFile",
+            side_effect=struct.error("simulated malformed central directory"),
+        ):
+            with self.assertRaisesRegex(BackupError, "Некорректный ZIP-архив"):
+                verify_archive(self.archive)
+
+    def test_verify_archive_converts_struct_error_from_directory_listing(self):
+        self.make_backup()
+
+        class BrokenZipArchive:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            def infolist(self):
+                raise struct.error("simulated malformed central directory record")
+
+            def close(self):
+                pass
+
+        with patch(
+            "therian_backup.zipfile.ZipFile", side_effect=BrokenZipArchive
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "Не удалось проверить содержимое ZIP-архива"
+            ):
+                verify_archive(self.archive)
 
     def test_open_zip_archive_closes_owned_stream(self):
         self.make_backup()
