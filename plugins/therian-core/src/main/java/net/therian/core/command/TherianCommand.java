@@ -193,11 +193,13 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && args[0].equalsIgnoreCase("scroll") && sender.hasPermission("therian.admin")) {
             return List.of("give").stream().filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")
+                && sender.hasPermission("therian.admin")) {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)
                     .filter(value -> value.toLowerCase(Locale.ROOT).startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 4 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")) {
+        if (args.length == 4 && args[0].equalsIgnoreCase("scroll") && args[1].equalsIgnoreCase("give")
+                && sender.hasPermission("therian.admin")) {
             return skills.all().stream().filter(skill -> skill.source() == SkillSource.SCROLL)
                     .map(SkillDefinition::id)
                     .filter(value -> value.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
