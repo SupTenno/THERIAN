@@ -1138,16 +1138,19 @@ class TherianBackupTests(unittest.TestCase):
         original_apply_metadata = therian_backup._apply_metadata
         original_open = os.open
         denied_child_open = False
+        restrictive_mode_applied = False
 
         def apply_restrictive_metadata_then_fail(path, metadata, **kwargs):
+            nonlocal restrictive_mode_applied
             original_apply_metadata(path, metadata, **kwargs)
             if path.name == "world" and path.is_dir():
                 os.chmod(path, 0)
+                restrictive_mode_applied = True
                 raise BackupError("simulated failure after restrictive directory mode")
 
         def deny_first_child_open(path, flags, *args, **kwargs):
             nonlocal denied_child_open
-            if path == "world" and not denied_child_open:
+            if path == "world" and restrictive_mode_applied and not denied_child_open:
                 denied_child_open = True
                 raise PermissionError("simulated mode-000 directory open failure")
             return original_open(path, flags, *args, **kwargs)
