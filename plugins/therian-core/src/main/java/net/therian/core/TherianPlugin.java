@@ -14,6 +14,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -25,6 +26,11 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
     public void onEnable() {
         saveDefaultConfig();
         String storageDirectory = getConfig().getString("profiles.directory", "players");
+        Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
+        Path storagePath = dataDirectory.resolve(storageDirectory).normalize();
+        if (!storagePath.startsWith(dataDirectory)) {
+            throw new IllegalArgumentException("profiles.directory must stay inside the THERIAN data folder");
+        }
         long shutdownTimeout = getConfig().getLong("profiles.shutdown-timeout-seconds", 30L);
         if (shutdownTimeout < 5 || shutdownTimeout > 120) {
             getLogger().warning("profiles.shutdown-timeout-seconds вне диапазона 5..120; используется 30.");
@@ -32,7 +38,7 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
         }
 
         profiles = new ProfileService(
-                new ProfileStorage(getDataFolder().toPath().resolve(storageDirectory)),
+                new ProfileStorage(storagePath),
                 Duration.ofSeconds(shutdownTimeout)
         );
         getServer().getPluginManager().registerEvents(this, this);
