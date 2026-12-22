@@ -103,3 +103,12 @@ def validate_npz_archive(archive: Any, required_arrays: tuple[str, ...]) -> tupl
         if name in files:
             errors.extend(validate_raster_array(archive[name], name))
     return metadata, errors
+
+
+def validate_heightmap_array(array: Any, name: str = "heightmap") -> list[str]:
+    """Validate the source PNG payload before converting it to elevation values."""
+    errors = validate_raster_array(array, name)
+    dtype = getattr(array, "dtype", None)
+    if dtype is None or str(dtype) != "uint16":
+        errors.append(f"{name} dtype must be uint16")
+    return errors
