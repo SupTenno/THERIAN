@@ -6,7 +6,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 - Minecraft Java Edition **1.21.11**.
 - Серверное ядро **Paper 1.21.11**.
-- Java **21**; единый Gradle **8.14.3**.
+- Java **21**; Gradle **8.14.3** запускается через checked-in Wrapper с проверкой SHA-256.
 - Обычный клиент Minecraft Java; обязательные Fabric/Forge/NeoForge-моды не требуются.
 - Игровая логика реализуется Paper-плагинами и серверными инструментами.
 
@@ -35,16 +35,16 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## Единая сборка Paper-плагинов
 
-Требуется Java 21 и Gradle 8.14.3. Из корня репозитория:
+Требуется Java 21. Wrapper сам загружает Gradle 8.14.3 и проверяет контрольную сумму дистрибутива. Из корня репозитория:
 
 ```bash
-gradle --no-daemon clean buildAll
+./gradlew --no-daemon clean buildAll
 ```
 
 Только проверки и тесты:
 
 ```bash
-gradle --no-daemon verifyAll
+./gradlew --no-daemon verifyAll
 ```
 
 Модули входят в корневую multi-project сборку:
