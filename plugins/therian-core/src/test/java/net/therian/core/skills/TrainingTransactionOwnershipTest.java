@@ -44,6 +44,8 @@ class TrainingTransactionOwnershipTest {
         ownership.finishRecovery(player, false);
         assertTrue(ownership.isBlocked(player));
         assertFalse(ownership.claim(player));
+        assertTrue(ownership.beginRecovery(player),
+                "A replacement player session must be able to retry unresolved recovery");
     }
 
     @Test void successfulRecoveryAllowsNewTransaction() {
