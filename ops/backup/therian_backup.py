@@ -925,26 +925,35 @@ def _fsync_parent_directory(
         # or a mount boundary; the mounted directory itself has been synced.
         while True:
             os.fsync(current_fd)
-            parent_fd = os.open("..", flags, dir_fd=current_fd)
-            parent_info = os.fstat(parent_fd)
-            if (
-                _is_link_or_reparse_point(parent_info)
-                or not stat.S_ISDIR(parent_info.st_mode)
-            ):
-                os.close(parent_fd)
-                raise BackupError(
-                    f"Не удалось безопасно проверить родительский каталог публикации: {directory}"
-                )
-            if (
-                (parent_info.st_dev, parent_info.st_ino)
-                == (current_info.st_dev, current_info.st_ino)
-                or parent_info.st_dev != current_info.st_dev
-            ):
-                os.close(parent_fd)
-                break
-            os.close(current_fd)
-            current_fd = parent_fd
-            current_info = parent_info
+            parent_fd = -1
+            try:
+                parent_fd = os.open("..", flags, dir_fd=current_fd)
+                parent_info = os.fstat(parent_fd)
+                if (
+                    _is_link_or_reparse_point(parent_info)
+                    or not stat.S_ISDIR(parent_info.st_mode)
+                ):
+                    raise BackupError(
+                        f"Не удалось безопасно проверить родительский каталог публикации: {directory}"
+                    )
+                if (
+                    (parent_info.st_dev, parent_info.st_ino)
+                    == (current_info.st_dev, current_info.st_ino)
+                    or parent_info.st_dev != current_info.st_dev
+                ):
+                    os.close(parent_fd)
+                    parent_fd = -1
+                    break
+                os.close(current_fd)
+                current_fd = parent_fd
+                parent_fd = -1
+                current_info = parent_info
+            finally:
+                if parent_fd >= 0:
+                    try:
+                        os.close(parent_fd)
+                    except OSError:
+                        pass
     except OSError as exc:
         raise BackupError(
             f"Не удалось синхронизировать каталог публикации и его родительские каталоги: "
