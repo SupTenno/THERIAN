@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ def analyze(data: Any = None, source_id: str | None = None,
         "active_trade_edge_count": 0, "reachable_from_source": [],
         "target_reachable": None, "path": None, "critical_segments": [],
         "segment_failure_reachability": {}, "shared_segment_dependencies": {},
+        "junction_geometry_evaluated": False, "junction_coordinate_mismatches": [],
     }
     if data is None:
         result["warnings"].append("trade network not supplied; segment failures were not evaluated")
@@ -30,6 +32,7 @@ def analyze(data: Any = None, source_id: str | None = None,
         return result
 
     raw_nodes, raw_segments, raw_edges = data.get("nodes"), data.get("route_segments"), data.get("edges")
+    raw_junctions = data.get("route_junctions")
     for name, value in (("nodes", raw_nodes), ("route_segments", raw_segments), ("edges", raw_edges)):
         if not isinstance(value, list):
             result["errors"].append(f"{name}: expected an array")
@@ -53,6 +56,40 @@ def analyze(data: Any = None, source_id: str | None = None,
 
     nodes = index_records("nodes", raw_nodes)
     segments = index_records("route_segments", raw_segments)
+    junctions = index_records("route_junctions", raw_junctions) if isinstance(raw_junctions, list) else {}
+    if raw_junctions is not None and not isinstance(raw_junctions, list):
+        result["errors"].append("route_junctions: expected an array")
+    if not isinstance(raw_junctions, list):
+        result["warnings"].append("junction coordinate validation unavailable without route_junctions registry")
+
+    def local_point(value: Any) -> tuple[float, float] | None:
+        if not isinstance(value, dict):
+            return None
+        x, z = value.get("x"), value.get("z")
+        if (isinstance(x, bool) or not isinstance(x, (int, float)) or
+            isinstance(z, bool) or not isinstance(z, (int, float)) or
+            not math.isfinite(x) or not math.isfinite(z) or
+            not 0 <= x <= 1200 or not 0 <= z <= 1200):
+            return None
+        return float(x), float(z)
+
+    invalid_junctions: set[str] = set()
+    for junction_id, junction in junctions.items():
+        if junction.get("status") != "approved":
+            result["warnings"].append(f"route junction {junction_id}: status is not approved")
+        if local_point(junction.get("local_position")) is None:
+            result["errors"].append(f"route junction {junction_id}: invalid local_position in LOCAL_XZ_1200")
+            invalid_junctions.add(junction_id)
+
+    def distance(a: tuple[float, float], b: tuple[float, float]) -> float:
+        return math.hypot(a[0] - b[0], a[1] - b[1])
+
+    coordinate_tolerance = data.get("junction_coordinate_tolerance", 1.0)
+    if (isinstance(coordinate_tolerance, bool) or
+        not isinstance(coordinate_tolerance, (int, float)) or
+        not math.isfinite(coordinate_tolerance) or coordinate_tolerance < 0):
+        result["errors"].append("junction_coordinate_tolerance: expected a finite non-negative number")
+        coordinate_tolerance = 1.0
     invalid_segments: set[str] = set()
     for segment_id, segment in segments.items():
         start_junction, end_junction = segment.get("from_junction_id"), segment.get("to_junction_id")
@@ -66,6 +103,41 @@ def analyze(data: Any = None, source_id: str | None = None,
         ):
             result["errors"].append(f"route segment {segment_id}: invalid junction endpoints")
             invalid_segments.add(segment_id)
+        if isinstance(raw_junctions, list) and start_junction is not None and end_junction is not None:
+            if start_junction not in junctions or end_junction not in junctions:
+                result["errors"].append(f"route segment {segment_id}: unknown route junction reference")
+                invalid_segments.add(segment_id)
+            elif start_junction in invalid_junctions or end_junction in invalid_junctions:
+                invalid_segments.add(segment_id)
+            else:
+                coordinates = segment.get("coordinates")
+                if (not isinstance(coordinates, list) or len(coordinates) < 2 or
+                    any(local_point({"x": point[0], "z": point[1]}) is None
+                        if isinstance(point, (list, tuple)) and len(point) == 2 else True
+                        for point in coordinates)):
+                    result["errors"].append(
+                        f"route segment {segment_id}: coordinates must contain at least two LOCAL_XZ_1200 [x, z] points"
+                    )
+                    invalid_segments.add(segment_id)
+                else:
+                    first = (float(coordinates[0][0]), float(coordinates[0][1]))
+                    last = (float(coordinates[-1][0]), float(coordinates[-1][1]))
+                    start_pos = local_point(junctions[start_junction].get("local_position"))
+                    end_pos = local_point(junctions[end_junction].get("local_position"))
+                    if start_pos is None or end_pos is None:
+                        invalid_segments.add(segment_id)
+                    elif distance(first, start_pos) > coordinate_tolerance:
+                        result["errors"].append(
+                            f"route segment {segment_id}: geometry start does not match junction {start_junction}"
+                        )
+                        invalid_segments.add(segment_id)
+                    elif distance(last, end_pos) > coordinate_tolerance:
+                        result["errors"].append(
+                            f"route segment {segment_id}: geometry end does not match junction {end_junction}"
+                        )
+                        invalid_segments.add(segment_id)
+    if isinstance(raw_junctions, list):
+        result["junction_geometry_evaluated"] = True
     edges = raw_edges if isinstance(raw_edges, list) else []
     adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     accepted: dict[str, dict[str, Any]] = {}
@@ -123,6 +195,9 @@ def analyze(data: Any = None, source_id: str | None = None,
             result["errors"].append(f"edge {edge_id}: active endpoints must be approved")
             continue
         ordered_segments = [segments[ref] for ref in refs]
+        if any(ref in invalid_segments for ref in refs):
+            result["errors"].append(f"edge {edge_id}: one or more route segments have invalid junction geometry")
+            continue
         node_junctions = (nodes[start].get("junction_id"), nodes[end].get("junction_id"))
         segment_junctions_complete = all(
             isinstance(segment.get("from_junction_id"), str) and segment.get("from_junction_id") and
@@ -151,6 +226,21 @@ def analyze(data: Any = None, source_id: str | None = None,
             result["warnings"].append(
                 f"edge {edge_id}: endpoint-to-node junction match not evaluated; route segment junction refs are incomplete"
             )
+        if isinstance(raw_junctions, list) and segment_junctions_complete:
+            for node_id, junction_id in zip((start, end), node_junctions):
+                if junction_id is None:
+                    continue
+                if junction_id not in junctions:
+                    result["errors"].append(f"edge {edge_id}: node {node_id} references unknown junction {junction_id!r}")
+                    valid = False
+                    continue
+                node_pos = local_point(nodes[node_id].get("local_position"))
+                junction_pos = local_point(junctions[junction_id].get("local_position"))
+                if node_pos is not None and junction_pos is not None and distance(node_pos, junction_pos) > coordinate_tolerance:
+                    result["errors"].append(f"edge {edge_id}: node {node_id} position does not match junction {junction_id}")
+                    valid = False
+                elif node_pos is None:
+                    result["warnings"].append(f"edge {edge_id}: node {node_id} has no valid local_position; settlement-to-junction coordinates not evaluated")
         if all("from_junction_id" in segment and "to_junction_id" in segment
                for segment in ordered_segments):
             for previous, current in zip(ordered_segments, ordered_segments[1:]):
