@@ -23,7 +23,7 @@
 - [x] Подготовлены staging runbook, restore drill, performance baseline и incident report template.
 - [x] Добавлен отдельный workflow Linux/Windows для backup и diagnostics tests.
 - [x] Добавлен сквозной acceptance fixture `test_restore_acceptance.py`: создаёт представительную структуру мира/игрока/плагинов/конфигурации, выполняет backup → verify → restore и сравнивает SHA-256 каждого ожидаемого файла; отдельно проверяет пустые каталоги и исключение корневых логов.
-- [ ] Unit и acceptance tests фактически не подтверждены запуском. Последний известный CI run завершился до предоставления шагов; это не доказывает ни успех, ни провал тестового кода.
+- [ ] Unit и acceptance tests фактически не подтверждены запуском. Последний run `51075574819` завершился failure на Ubuntu и Windows без доступных steps/logs (`steps: null`, `404 BlobNotFound`). Повторные запуски предыдущих runs также не дали проверяемых шагов. Это не доказывает ни успех, ни провал тестового кода.
 - [ ] Не выполнен реальный runtime restore drill на отдельном Paper 1.21.11 / Java 21.
 - [ ] Не выполнены реальные измерения производительности и проверка на целевых Windows/Linux хостах.
 
