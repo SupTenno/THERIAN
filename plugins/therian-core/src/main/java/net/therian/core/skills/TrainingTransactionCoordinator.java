@@ -110,10 +110,7 @@ public final class TrainingTransactionCoordinator implements Listener {
         }
 
         CompletableFuture<Outcome> flow = journal.create(prepared)
-                .thenCompose(ignored -> onServer(playerId, current -> {
-                    // Do not let a delayed PREPARED callback spend resources from a
-                    // new login session after the initiating player disconnected.
-                    if (current != player) throw new PlayerUnavailableException();
+                .thenCompose(ignored -> onServer(playerId, player, current -> {
                     if (!reservation.matchesBefore(current.getInventory().getStorageContents())) {
                         return ReservationResult.NOT_RESERVED;
                     }
@@ -404,7 +401,7 @@ public final class TrainingTransactionCoordinator implements Listener {
         try {
             scheduler.runTask(plugin, () -> {
                 Player current = Bukkit.getPlayer(playerId);
-                if (current == null || (expectedPlayer != null && current != expectedPlayer)) {
+                if (current == null || current != expectedPlayer) {
                     future.completeExceptionally(new PlayerUnavailableException());
                     return;
                 }
