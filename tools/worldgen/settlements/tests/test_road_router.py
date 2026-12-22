@@ -1,0 +1,73 @@
+import unittest
+
+from tools.worldgen.settlements.road_router import RoadRules, find_road_route
+from tools.worldgen.settlements.site_evaluator import TerrainCell
+
+
+def grid(width=9, depth=5):
+    return {
+        (x, z): TerrainCell(x, z, 64, "plains")
+        for x in range(width)
+        for z in range(depth)
+    }
+
+
+class RoadRouterTests(unittest.TestCase):
+    def test_routes_over_flat_land(self):
+        terrain = grid()
+        route = find_road_route((0, 2), (8, 2), terrain)
+        self.assertIsNotNone(route)
+        self.assertEqual(route.points[0], (0, 2))
+        self.assertEqual(route.points[-1], (8, 2))
+        self.assertEqual(route.bridge_cells, ())
+
+    def test_avoids_building_footprint(self):
+        terrain = grid()
+        blocked = {(x, 2) for x in range(3, 6)}
+        route = find_road_route((0, 2), (8, 2), terrain, blocked_cells=blocked)
+        self.assertIsNotNone(route)
+        self.assertTrue(all(point not in blocked for point in route.points))
+
+    def test_marks_short_river_crossing_as_bridge(self):
+        terrain = grid()
+        for x in (3, 4):
+            terrain[(x, 2)] = TerrainCell(x, 2, 64, "river", river=True)
+        route = find_road_route(
+            (0, 2), (8, 2), terrain,
+            rules=RoadRules(max_bridge_span=2),
+        )
+        self.assertIsNotNone(route)
+        self.assertEqual(set(route.bridge_cells), {(3, 2), (4, 2)})
+
+    def test_rejects_crossing_longer_than_bridge_limit(self):
+        terrain = grid()
+        for x in (2, 3, 4, 5):
+            terrain[(x, 2)] = TerrainCell(x, 2, 64, "river", river=True)
+        route = find_road_route(
+            (0, 2), (8, 2), terrain,
+            rules=RoadRules(max_bridge_span=2),
+        )
+        self.assertIsNone(route)
+
+    def test_rejects_unknown_terrain_instead_of_extrapolating(self):
+        terrain = grid()
+        del terrain[(4, 2)]
+        route = find_road_route((0, 2), (8, 2), terrain)
+        self.assertIsNotNone(route)
+        self.assertNotIn((4, 2), route.points)
+
+    def test_rejects_steep_height_step(self):
+        terrain = grid()
+        terrain[(4, 1)] = TerrainCell(4, 1, 80, "plains")
+        terrain[(4, 2)] = TerrainCell(4, 2, 80, "plains")
+        terrain[(4, 3)] = TerrainCell(4, 3, 80, "plains")
+        route = find_road_route(
+            (0, 2), (8, 2), terrain,
+            rules=RoadRules(max_adjacent_height_delta=2),
+        )
+        self.assertIsNotNone(route)
+        self.assertFalse(any(x == 4 for x, _ in route.points))
+
+
+if __name__ == "__main__":
+    unittest.main()
