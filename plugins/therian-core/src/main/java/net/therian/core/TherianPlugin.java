@@ -18,6 +18,8 @@ import java.util.concurrent.CompletionException;
 
 public final class TherianPlugin extends JavaPlugin implements Listener {
     private ProfileService profiles;
+    private ProfileService.BackupBarrier backupBarrier;
+    private volatile boolean backupBarrierPending;
 
     @Override
     public void onEnable() {
@@ -28,6 +30,10 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
 
     @Override
     public void onDisable() {
+        if (backupBarrier != null) {
+            backupBarrier.close();
+            backupBarrier = null;
+        }
         if (profiles != null) {
             profiles.close();
         }
@@ -60,8 +66,12 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
             sender.sendMessage(Component.text(
                     "THERIAN Core " + getPluginMeta().getVersion() + " — Paper 1.21.11"
             ));
-            sender.sendMessage(Component.text("Использование: /therian profile"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|xp|backup>"));
             return true;
+        }
+
+        if (args[0].equalsIgnoreCase("backup")) {
+            return backupCommand(sender, args);
         }
 
         if (args[0].equalsIgnoreCase("profile")) {
@@ -97,8 +107,66 @@ public final class TherianPlugin extends JavaPlugin implements Listener {
             return true;
         }
 
-        sender.sendMessage(Component.text("Использование: /therian profile"));
+        sender.sendMessage(Component.text("Использование: /therian <profile|xp|backup>"));
         return true;
+    }
+
+    private boolean backupCommand(CommandSender sender, String[] args) {
+        if (!sender.hasPermission("therian.backup")) {
+            sender.sendMessage(Component.text("Недостаточно прав."));
+            return true;
+        }
+        if (args.length != 2) {
+            sender.sendMessage(Component.text("Использование: /therian backup <begin|status|end>"));
+            return true;
+        }
+        switch (args[1].toLowerCase(java.util.Locale.ROOT)) {
+            case "begin" -> {
+                if (backupBarrier != null || backupBarrierPending) {
+                    sender.sendMessage(Component.text("BACKUP_BARRIER_ALREADY_ACTIVE"));
+                    return true;
+                }
+                backupBarrierPending = true;
+                sender.sendMessage(Component.text("BACKUP_BARRIER_PENDING"));
+                profiles.beginBackupBarrier().whenComplete((barrier, error) ->
+                        getServer().getScheduler().runTask(this, () -> {
+                            backupBarrierPending = false;
+                            if (error != null) {
+                                getLogger().severe("Could not prepare profile backup barrier: " + rootMessage(error));
+                                sender.sendMessage(Component.text("BACKUP_BARRIER_FAILED"));
+                                return;
+                            }
+                            if (!isEnabled()) {
+                                barrier.close();
+                                return;
+                            }
+                            backupBarrier = barrier;
+                            sender.sendMessage(Component.text("BACKUP_BARRIER_READY"));
+                        })
+                );
+                return true;
+            }
+            case "status" -> {
+                String status = backupBarrier != null ? "BACKUP_BARRIER_READY"
+                        : backupBarrierPending ? "BACKUP_BARRIER_PENDING" : "BACKUP_BARRIER_INACTIVE";
+                sender.sendMessage(Component.text(status));
+                return true;
+            }
+            case "end" -> {
+                if (backupBarrier == null) {
+                    sender.sendMessage(Component.text("BACKUP_BARRIER_INACTIVE"));
+                    return true;
+                }
+                backupBarrier.close();
+                backupBarrier = null;
+                sender.sendMessage(Component.text("BACKUP_BARRIER_RELEASED"));
+                return true;
+            }
+            default -> {
+                sender.sendMessage(Component.text("Использование: /therian backup <begin|status|end>"));
+                return true;
+            }
+        }
     }
 
     private void showProfile(Player player) {
