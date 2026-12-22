@@ -51,6 +51,26 @@ class DiagnosticsTests(unittest.TestCase):
     def test_java_version_reports_missing_runtime(self, _run):
         self.assertEqual(_java_version(), {"available": False, "version_lines": []})
 
+    @patch(
+        "therian_diagnostics.subprocess.run",
+        return_value=subprocess.CompletedProcess(
+            ["java", "-version"], 0, "", "openjdk version 21"
+        ),
+    )
+    def test_java_version_uses_replacement_for_unexpected_output_bytes(self, run):
+        self.assertEqual(
+            _java_version(),
+            {"available": True, "version_lines": ["openjdk version 21"]},
+        )
+        run.assert_called_once_with(
+            ["java", "-version"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+
     @patch("therian_diagnostics.subprocess.run", side_effect=PermissionError("java execution denied"))
     def test_java_version_reports_execution_error_without_aborting(self, _run):
         self.assertEqual(_java_version(), {"available": None, "version_lines": []})
