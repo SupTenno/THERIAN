@@ -163,19 +163,40 @@ public final class MentorListener implements Listener {
             }
 
             Location refundLocation = online.getLocation().clone();
-            profiles.learnSkill(playerId, online.getName(), skillId).whenComplete((updated, saveError) ->
-                    runOnServer(playerId, () -> {
-                        Player current = Bukkit.getPlayer(playerId);
-                        if (saveError != null) {
-                            refundEmeralds(current == player ? current : null, refundLocation);
-                            logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
-                            if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
-                        } else if (current == player) {
-                            current.sendMessage(Component.text("Изучено умение: " + skillId));
-                        }
-                        pending.remove(playerId);
-                        if (current != null) current.closeInventory();
-                    }));
+            profiles.learnSkill(playerId, online.getName(), skillId).whenComplete((updated, saveError) -> {
+                if (saveError != null) {
+                    profiles.readPersisted(playerId, player.getName()).whenComplete((persisted, verifyError) ->
+                            runOnServer(playerId, () -> {
+                                Player current = Bukkit.getPlayer(playerId);
+                                if (verifyError != null) {
+                                    logger.severe("Could not verify mentor training outcome for " + playerId
+                                            + "; emerald reservation requires recovery: " + verifyError.getMessage());
+                                    if (current != null) current.sendMessage(Component.text(
+                                            "Не удалось проверить результат обучения. Не тратьте и не передавайте ресурсы до проверки администрацией."));
+                                } else if (persisted.learnedSkills().contains(skillId)) {
+                                    logger.warning("Mentor training was persisted despite a save error for "
+                                            + playerId + "; emerald refund was skipped.");
+                                    if (current == player) current.sendMessage(Component.text("Изучено умение: " + skillId));
+                                } else {
+                                    refundEmeralds(current == player ? current : null, refundLocation);
+                                    logger.severe("Skill learning was not persisted for " + playerId
+                                            + "; emeralds were refunded: " + saveError.getMessage());
+                                    if (current != null) current.sendMessage(Component.text(
+                                            "Не удалось сохранить обучение. Изумруды возвращены."));
+                                }
+                                pending.remove(playerId);
+                                if (current != null) current.closeInventory();
+                            }));
+                    return;
+                }
+
+                runOnServer(playerId, () -> {
+                    Player current = Bukkit.getPlayer(playerId);
+                    if (current == player) current.sendMessage(Component.text("Изучено умение: " + skillId));
+                    pending.remove(playerId);
+                    if (current != null) current.closeInventory();
+                });
+            });
         }));
     }
 
