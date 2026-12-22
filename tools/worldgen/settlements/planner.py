@@ -54,11 +54,7 @@ def plan_settlement(
     site: Mapping,
     terrain: Mapping[tuple[int, int], TerrainCell],
 ) -> dict:
-    """Plan a settlement against the full supplied terrain window.
-
-    Required site keys: id, type, center{x,z}. Optional: seed, building_count,
-    radius, max_height_delta, max_adjacent_height_delta, min_water_clearance.
-    """
+    """Plan a settlement against the full supplied terrain window."""
     kind = site["type"]
     if kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
@@ -74,7 +70,6 @@ def plan_settlement(
     rng.shuffle(building_ids)
     building_ids = (building_ids * math.ceil(requested / len(building_ids)))[:requested]
 
-    # Stable grid candidates, shuffled with a site-local seed.
     candidates = []
     step = 4
     for x in range(cx - radius, cx + radius + 1, step):
@@ -93,11 +88,16 @@ def plan_settlement(
         chosen = None
         for x, z in candidates:
             cells = _footprint_cells(x, z, width, depth)
+            if any(math.hypot(px - cx, pz - cz) > radius for px, pz in cells):
+                if len(rejected) < 500:
+                    rejected.append({"building_id": building_id, "x": x, "z": z,
+                                     "reasons": ["footprint_outside_site_radius"]})
+                continue
             if _intersects(cells, occupied, margin=3) or cells & reserved_roads:
                 continue
-            # Keep the complete central square clear, not merely its centre.
             if any(abs(px - cx) <= 9 and abs(pz - cz) <= 9 for px, pz in cells):
                 continue
+
             mill = building_id == "watermill_riverside_a"
             rules = SiteRules(
                 max_height_delta=int(site.get("max_height_delta", 2)),
@@ -116,8 +116,6 @@ def plan_settlement(
                                      "reasons": list(assessment.reasons)})
                 continue
 
-            # The prototype library doors face north (-Z). Route from one
-            # block outside the front edge to the nearest edge of the plaza.
             road_start = (x, z - (depth - 1) // 2 - 1)
             road_goal = _plaza_goal((cx, cz), road_start)
             route = find_road_route(
@@ -179,6 +177,11 @@ def plan_settlement(
             "placed": len(placed),
             "all_footprints_inside_terrain": all(
                 all(point in terrain for point in _footprint_cells(p["x"], p["z"], p["width"], p["length"]))
+                for p in placed
+            ),
+            "all_footprints_inside_site_radius": all(
+                all(math.hypot(px - cx, pz - cz) <= radius
+                    for px, pz in _footprint_cells(p["x"], p["z"], p["width"], p["length"]))
                 for p in placed
             ),
             "all_placements_non_overlapping": all(
