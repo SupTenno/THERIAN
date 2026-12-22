@@ -73,6 +73,18 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsSameSizeBundleMutationAfterExpectedDigestWasCaptured() throws Exception {
+        Path bundle = writeBundle(true, true);
+        byte[] expected = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(bundle));
+
+        byte[] changed = Files.readAllBytes(bundle);
+        changed[44 + 7] = 1; // Reserved byte: preserves the file size and cell semantics.
+        Files.write(bundle, changed);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle, expected));
+    }
+
+    @Test
     void rejectsDigestWithWrongLength() throws IOException {
         Path bundle = writeBundle(true, true);
         assertThrows(IOException.class, () -> WorldGenData.load(bundle, new byte[31]));
