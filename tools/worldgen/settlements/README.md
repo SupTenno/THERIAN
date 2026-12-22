@@ -107,14 +107,16 @@ constrained to the configured site radius. The CLI rejects terrain windows that
 do not cover the complete site radius and the relevant water-search halo.
 
 The canonical output is `schema_id=therian:settlement-plan`,
-`schema_version=2`. It includes terrain QA, canonical ground elevation for every
-road cell, bridge-cell markers (currently required to be empty), and SHA-256
+`schema_version=2`. It includes the validated `site_radius`, terrain QA,
+canonical ground elevation for every road cell, bridge-cell markers (currently
+required to be empty), and SHA-256
 provenance for both the source NPZ and exact Paper `terrain.bundle`. The Paper
 runtime checks the same bundle digest before accepting the plan. Coordinates,
 bounds and numeric settings must be actual JSON integers; floats, strings and
-booleans are rejected. `building_count` is limited to 1–40 to match the runtime.
-Building foundations require a flat footprint, and the planner rejects
-non-zero `max_height_delta`.
+booleans are rejected. `building_count` is limited to 1–40 and `site_radius`
+to 12–512 blocks to match the runtime. Building foundations require a flat
+footprint, and the planner rejects non-zero `max_height_delta`. It also rejects
+`allow_bridges=true` until Paper bridge placement is implemented.
 
 The planner does not itself modify a Minecraft world. The separate
 `THERIANStructures` Paper plugin consumes the canonical plan, pastes and
