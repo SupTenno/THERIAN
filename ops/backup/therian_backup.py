@@ -233,8 +233,12 @@ def _read_manifest(
     directories = manifest.get("directories")
     if (
         not isinstance(files, list)
+        or not isinstance(manifest.get("file_count"), int)
+        or isinstance(manifest.get("file_count"), bool)
         or manifest.get("file_count") != len(files)
         or not isinstance(directories, list)
+        or not isinstance(manifest.get("directory_count"), int)
+        or isinstance(manifest.get("directory_count"), bool)
         or manifest.get("directory_count") != len(directories)
     ):
         raise BackupError("Некорректные списки файлов или каталогов в manifest.")
@@ -298,6 +302,8 @@ def _read_manifest(
 
 
 def _validate_metadata(item: dict[str, Any], key: str) -> None:
+    if not isinstance(item, dict):
+        raise BackupError(f"Некорректные метаданные: {key}")
     mode = item.get("mode")
     mtime_ns = item.get("mtime_ns")
     if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode <= 0o7777:
