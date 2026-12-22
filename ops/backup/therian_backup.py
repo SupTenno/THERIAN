@@ -412,6 +412,8 @@ def _supports_staging_directory_descriptors() -> bool:
         and os.mkdir in os.supports_dir_fd
         and os.stat in os.supports_dir_fd
         and os.stat in os.supports_follow_symlinks
+        and os.utime in os.supports_fd
+        and hasattr(os, "fchmod")
     )
 
 
@@ -443,12 +445,21 @@ def _open_staging_directory_fd(
                     child_fd = os.open(part, flags, dir_fd=current_fd)
                 except FileNotFoundError:
                     if not create_missing:
-                        raise
+                        raise BackupError(f"Каталог внутри staging отсутствует: {part}")
                     try:
                         os.mkdir(part, 0o700, dir_fd=current_fd)
                     except FileExistsError:
                         pass
-                    child_fd = os.open(part, flags, dir_fd=current_fd)
+                    try:
+                        child_fd = os.open(part, flags, dir_fd=current_fd)
+                    except OSError as exc:
+                        raise BackupError(
+                            f"Компонент пути staging был заменён или недоступен: {part}: {exc}"
+                        ) from exc
+                except OSError as exc:
+                    raise BackupError(
+                        f"Компонент пути staging был заменён или недоступен: {part}: {exc}"
+                    ) from exc
                 child_info = os.fstat(child_fd)
                 if _is_link_or_reparse_point(child_info) or not stat.S_ISDIR(child_info.st_mode):
                     raise BackupError(f"Компонент staging не является обычным каталогом: {part}")
