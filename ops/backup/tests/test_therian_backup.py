@@ -221,6 +221,31 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "без учёта регистра"):
             verify_archive(archive)
 
+    def test_rejects_case_collision_in_parent_directory_component(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 2,
+            "directories": [
+                {"path": "Plugins", "mode": 0o755, "mtime_ns": 1},
+                {"path": "plugins/data", "mode": 0o755, "mtime_ns": 1},
+            ],
+            "files": [
+                {"path": "plugins/data/config.yml", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest(), "mode": 0o644, "mtime_ns": 1},
+            ],
+        }
+        archive = self.root / "parent-case-collision.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("Plugins/", b"")
+            zf.writestr("plugins/data/", b"")
+            zf.writestr("plugins/data/config.yml", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
+            verify_archive(archive)
+
     def test_rejects_missing_parent_directory_entry(self):
         manifest = {
             "schema_version": 2,
