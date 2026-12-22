@@ -176,7 +176,7 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         ]
         data["route_segments"][0].update({
             "from_junction_id":"J-A","to_junction_id":"J-B",
-            "coordinates":[[11,20],[30,40]],
+            "coordinates":[[12,20],[30,40]],
         })
         result = analyze(data, "A", "B")
         self.assertFalse(result["target_reachable"])
@@ -190,7 +190,7 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         ]
         data["route_segments"][0].update({
             "from_junction_id":"J-A","to_junction_id":"J-B",
-            "coordinates":[[10,20],[31,40]],
+            "coordinates":[[10,20],[32,40]],
         })
         result = analyze(data, "A", "B")
         self.assertFalse(result["target_reachable"])
