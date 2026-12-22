@@ -25,6 +25,7 @@ class SettlementPlannerTests(unittest.TestCase):
             "min_water_clearance": 2,
         }
         result = plan_settlement(site, terrain)
+        self.assertEqual(result["schema_version"], 2)
         self.assertGreater(result["qa"]["placed"], 0)
         self.assertLessEqual(result["qa"]["placed"], result["qa"]["requested"])
         self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
