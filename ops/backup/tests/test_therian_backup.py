@@ -1030,9 +1030,9 @@ class TherianBackupTests(unittest.TestCase):
         original_publish = therian_backup._publish_directory_noreplace
 
         def create_destination_then_publish(staging, destination):
+            # An empty destination directory is the dangerous POSIX case:
+            # plain os.rename may replace it.
             destination.mkdir()
-            sentinel = destination / "keep.txt"
-            sentinel.write_text("external data", encoding="utf-8")
             original_publish(staging, destination)
 
         with patch(
@@ -1042,7 +1042,8 @@ class TherianBackupTests(unittest.TestCase):
             with self.assertRaisesRegex(BackupError, "появился во время восстановления"):
                 restore_backup(self.archive, target)
 
-        self.assertEqual((target / "keep.txt").read_text(encoding="utf-8"), "external data")
+        self.assertTrue(target.is_dir())
+        self.assertEqual(list(target.iterdir()), [])
         self.assertFalse(any(
             path.name.startswith(f".{target.name}.restore-")
             for path in self.root.iterdir()
