@@ -29,3 +29,12 @@ world-generation/build/
 
 # Generated resource pack archive
 resource-pack/build/*.zip
+
+# Local build outputs and generated terrain bundles
+/build/
+/plugins/**/build/
+**/.gradle/
+**/__pycache__/
+*.py[cod]
+*.bundle
+*.npz
