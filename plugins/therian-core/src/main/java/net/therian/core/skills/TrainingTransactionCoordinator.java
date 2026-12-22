@@ -76,25 +76,37 @@ public final class TrainingTransactionCoordinator implements Listener {
         if (player == null || reservation == null || completion == null) {
             throw new IllegalArgumentException("player, reservation and completion are required");
         }
-        if (resourceKind != reservation.resourceKind() || resourceAmount != reservation.resourceAmount()) {
-            throw new IllegalArgumentException("Transaction resource does not match the inventory reservation plan");
-        }
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
-        TrainingTransactionRecord prepared = new TrainingTransactionRecord(
-                UUID.randomUUID(),
-                playerId,
-                skillId,
-                source,
-                resourceKind,
-                resourceAmount,
-                System.currentTimeMillis(),
-                TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
-                TrainingTransactionState.PREPARED,
-                reservation.beforeSnapshot(),
-                reservation.afterSnapshot(),
-                "training intent persisted before inventory reservation"
-        );
+        if (resourceKind != reservation.resourceKind() || resourceAmount != reservation.resourceAmount()) {
+            pending.remove(playerId);
+            logger.severe("Training request metadata did not match its inventory reservation for " + playerId);
+            completion.accept(player, Outcome.NOT_RESERVED);
+            return;
+        }
+
+        TrainingTransactionRecord prepared;
+        try {
+            prepared = new TrainingTransactionRecord(
+                    UUID.randomUUID(),
+                    playerId,
+                    skillId,
+                    source,
+                    resourceKind,
+                    resourceAmount,
+                    System.currentTimeMillis(),
+                    TrainingTransactionRecord.CURRENT_SCHEMA_VERSION,
+                    TrainingTransactionState.PREPARED,
+                    reservation.beforeSnapshot(),
+                    reservation.afterSnapshot(),
+                    "training intent persisted before inventory reservation"
+            );
+        } catch (RuntimeException exception) {
+            pending.remove(playerId);
+            logger.log(Level.SEVERE, "Could not prepare training transaction for " + playerId, exception);
+            completion.accept(player, Outcome.NOT_RESERVED);
+            return;
+        }
 
         CompletableFuture<Outcome> flow = journal.create(prepared)
                 .thenCompose(ignored -> onServer(playerId, current -> {
