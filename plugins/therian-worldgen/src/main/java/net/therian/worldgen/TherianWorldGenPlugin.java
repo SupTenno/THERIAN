@@ -138,8 +138,8 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
 
     private void verifyBedrock(World world) {
         int minY = world.getMinHeight();
-        if ((long) world.getMaxHeight() - minY < 5L) {
-            throw new IllegalStateException("world is too short to verify the five-layer vanilla bedrock region");
+        if ((long) world.getMaxHeight() - minY < 7L) {
+            throw new IllegalStateException("world is too short for the seven-block terrain and bedrock clearance");
         }
         int chunkX = Math.floorDiv(data.originX(), 16);
         int chunkZ = Math.floorDiv(data.originZ(), 16);
