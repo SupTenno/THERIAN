@@ -254,3 +254,24 @@ GitHub compare показал:
 - **Core:** основой оставить unified platform; из #173 не переносить ProfileService/ProfileStorage/scroll listener целиком. Изменения должны быть точечными и проходить через транзакционный coordinator.
 - **WorldGen:** основой оставить unified pin replacement guard; из #164/#173 перенести и согласовать безопасное создание прямого дочернего каталога после проверки runtime lifecycle.
 - **Текущий статус:** это статический аудит кода и тестовых сценариев. Никакие unit tests или Paper runtime acceptance для этих новых сравнений не запускались из-за runner allocation blocker.
+
+### 9.4. Покрытие тестами и недостающие acceptance-сценарии
+
+По файлам тестов в unified platform branch найдены следующие проверки (это подсчёт объявленных `@Test`, не результат их выполнения):
+
+| Набор | Тестов | Что покрыто |
+|---|---:|---|
+| `ProfileServiceTest` | 22 | shutdown, сериализация операций, неудачные и неоднозначные записи, reconciliation persisted state |
+| `TrainingTransactionJournalTest` | 15 | переходы состояний, восстановление журнала, валидация записей и symlink rejection |
+| `TrainingTransactionServiceTest` | 4 | последовательность операций, shutdown и отказ задач |
+| `TerrainBundlePinTest` | 13 | atomic pin, параллельный первый запуск, повреждённые pin, legacy chunk storage и замена world folder |
+| `TherianWorldGenPluginTest` | 6 | generator ID, traversal, symlink container/world folder и spawn clearance |
+
+**Недостающие проверки:**
+
+1. В дереве тестов unified Core нет `TrainingTransactionCoordinatorTest`. Журнал, сервис и ProfileService тестируются по отдельности, но orchestration-переходы между PREPARED → RESERVED → LEARNED/REFUNDED/RECOVERY_REQUIRED не имеют отдельного unit-level набора.
+2. Нет отдельной проверки полного scroll flow на повторном входе после аварийного завершения между резервированием предмета, сохранением навыка и финализацией journal record.
+3. Для WorldGen unit tests проверяют pin на уже существующем каталоге. Нет Paper runtime acceptance, который подтверждает порядок создания world folder относительно `getDefaultWorldGenerator` и первого `generateNoise`.
+4. Нет combined acceptance, который одновременно проверяет Core training transaction, перезапуск Paper, восстановление unresolved journal и WorldGen pin.
+
+**Следующий тестовый пакет после восстановления runner:** добавить тесты coordinator через контролируемые fake ProfileService/Journal и inventory reservation; проверить все исходы записи (до commit, после commit с ошибкой ответа, недоступность persisted read, сбой journal update), затем добавить Paper acceptance с новым миром и повторным запуском. Тесты должны подтверждать отсутствие дублирования навыка/расходника и блокировку повторной операции при RECOVERY_REQUIRED.
