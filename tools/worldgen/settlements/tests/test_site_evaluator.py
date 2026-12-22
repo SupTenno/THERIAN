@@ -1,7 +1,7 @@
 import unittest
 
 from tools.worldgen.settlements.site_evaluator import (
-    SiteRules, TerrainCell, assess_footprint,
+    SiteRules, TerrainCell, assess_footprint, build_water_distance_field,
 )
 
 
@@ -97,6 +97,57 @@ class SiteEvaluatorTests(unittest.TestCase):
             SiteRules(min_water_clearance=4, max_water_distance=96),
         )
         self.assertIn("water_clearance_too_small", result.reasons)
+
+    def test_precomputed_water_distance_matches_exact_footprint_scan(self):
+        terrain = flat_terrain(x0=-12, x1=12, z0=-12, z1=12)
+        terrain[(6, 0)] = TerrainCell(6, 0, 63, "river", water=True)
+        field = build_water_distance_field(terrain)
+
+        direct = assess_footprint(
+            0, 0, 9, 3, terrain,
+            SiteRules(min_water_clearance=0, max_water_distance=96),
+        )
+        indexed = assess_footprint(
+            0, 0, 9, 3, terrain,
+            SiteRules(min_water_clearance=0, max_water_distance=96),
+            water_distance_field=field,
+        )
+
+        self.assertIsNotNone(field)
+        self.assertEqual(indexed.water_distance, direct.water_distance)
+        self.assertEqual(indexed.water_distance, 2.0)
+
+    def test_precomputed_water_distance_is_infinite_for_inland_window(self):
+        terrain = {
+            (x, z): TerrainCell(x, z, 64, "plains")
+            for x in range(-4, 5) for z in range(-4, 5)
+        }
+        field = build_water_distance_field(terrain)
+
+        result = assess_footprint(
+            0, 0, 3, 3, terrain,
+            water_distance_field=field,
+        )
+
+        self.assertIsNotNone(field)
+        self.assertEqual(result.water_distance, float("inf"))
+
+    def test_sparse_terrain_uses_legacy_water_scan_fallback(self):
+        terrain = flat_terrain()
+        del terrain[(8, 8)]
+
+        self.assertIsNone(build_water_distance_field(terrain))
+        direct = assess_footprint(0, 0, 3, 3, terrain)
+        fallback = assess_footprint(
+            0, 0, 3, 3, terrain,
+            water_distance_field=build_water_distance_field(terrain),
+        )
+        self.assertEqual(fallback.water_distance, direct.water_distance)
+
+    def test_distance_field_rejects_mismatched_terrain_coordinates(self):
+        terrain = {(0, 0): TerrainCell(1, 0, 64, "plains")}
+        with self.assertRaisesRegex(ValueError, "coordinates"):
+            build_water_distance_field(terrain)
 
     def test_rejects_disallowed_biome_and_flood_risk(self):
         terrain = flat_terrain()
