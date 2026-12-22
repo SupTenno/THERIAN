@@ -221,3 +221,5 @@
 - `66-bridge-bank-endpoint-validation.md` — проверка береговых концов LineString bridge span по raster land mask.
 
 - `67-bridge-approach-connectivity-contract.md` — контракт двух береговых подходов и проверки их связи с дорогами по walkable mask; повторная проверка выявила и исправила пропущенную инициализацию bridge ID, добавлены проверки дублирующихся ID и некорректных координат.
+
+- `68-raster-grid-contract.md` — общий контракт индексации LOCAL_XZ_1200 для растров и пространственных валидаторов.
