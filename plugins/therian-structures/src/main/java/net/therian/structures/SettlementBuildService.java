@@ -286,6 +286,29 @@ final class SettlementBuildService {
             if (road.surfaceY < world.getMinHeight() || (long) road.surfaceY + 1L >= world.getMaxHeight()) {
                 throw new IllegalArgumentException("Отметка дороги выходит за вертикальные границы мира.");
             }
+            int actualSurfaceY = world.getHighestBlockYAt(road.x, road.z, HeightMap.WORLD_SURFACE);
+            Block support = world.getBlockAt(road.x, road.surfaceY, road.z);
+            Block target = world.getBlockAt(road.x, road.surfaceY + 1, road.z);
+            if (!support.getType().isSolid()) {
+                throw new IllegalArgumentException("Под дорожной клеткой нет твёрдой опоры: "
+                        + road.x + "," + road.z + ".");
+            }
+            if (target.getType() == Material.COARSE_DIRT) {
+                if (actualSurfaceY != road.surfaceY + 1) {
+                    throw new IllegalArgumentException("Существующая дорожная клетка не совпадает с отметкой плана: "
+                            + road.x + "," + road.z + ".");
+                }
+            } else {
+                if (actualSurfaceY != road.surfaceY) {
+                    throw new IllegalArgumentException("Поверхность под дорогой не совпадает с планом в "
+                            + road.x + "," + road.z + ": ожидалась Y=" + road.surfaceY
+                            + ", получена Y=" + actualSurfaceY + ".");
+                }
+                if (!target.getType().isAir() && !target.isPassable()) {
+                    throw new IllegalArgumentException("Дорожная клетка занята блоком: "
+                            + road.x + "," + road.z + ".");
+                }
+            }
         }
     }
 
