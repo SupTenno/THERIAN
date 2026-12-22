@@ -534,13 +534,7 @@ final class SettlementBuildService {
                 || !yaml.isBoolean("complete")) {
             throw new IllegalStateException("Файл settlement-progress.yml не содержит обязательные поля checkpoint. Автоматическое продолжение запрещено.");
         }
-        boolean buildingInProgress = false;
-        if (yaml.contains("building_in_progress")) {
-            if (!yaml.isBoolean("building_in_progress")) {
-                throw new IllegalStateException("Поле building_in_progress в checkpoint должно быть boolean.");
-            }
-            buildingInProgress = yaml.getBoolean("building_in_progress");
-        }
+        boolean buildingInProgress = SettlementProgressRecord.requireBuildingInProgress(yaml);
 
         SettlementProgressRecord stored = SettlementProgressRecord.validate(
                 yaml.getString("plan_sha256"),
