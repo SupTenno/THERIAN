@@ -47,6 +47,13 @@ def _require_array(data, key, shape, dtype_kind=None):
     return value
 
 
+def _require_mask(data, key, shape):
+    value = _require_array(data, key, shape, "biu")
+    if np.any((value != 0) & (value != 1)):
+        raise ValueError(f"{key} must contain only binary 0/1 values")
+    return value.astype(bool)
+
+
 def choose_spawn(height, land, river, lake, trees):
     """Choose a reproducible, low-slope, dry, tree-free spawn candidate."""
     gx, gz = np.gradient(height)
@@ -84,9 +91,14 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("World height settings must fit signed int32 bundle fields")
     if min_y >= sea_level or sea_level >= max_y or max_y - min_y > 1024:
         raise ValueError("Invalid world vertical range for THERIAN1 bundle")
-    land = np.asarray(data["land"], dtype=bool)
-    if land.ndim != 2 or min(land.shape) < 16:
+    if "land" not in data:
+        raise ValueError("Missing natural-layer array: land")
+    land_raw = np.asarray(data["land"])
+    if land_raw.ndim != 2 or min(land_raw.shape) < 16:
         raise ValueError("land mask must be a two-dimensional raster of at least 16x16")
+    if land_raw.dtype.kind not in "biu" or np.any((land_raw != 0) & (land_raw != 1)):
+        raise ValueError("land mask must contain only binary 0/1 values")
+    land = land_raw.astype(bool)
     if land.size > MAX_CELLS:
         raise ValueError(f"Terrain raster exceeds the {MAX_CELLS}-cell THERIAN1 bundle limit")
     shape = land.shape
@@ -101,18 +113,18 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Terrain elevations cannot be represented as int16")
     height = height_raw.astype(np.float32)
     filled = filled_raw.astype(np.float32)
-    river = _require_array(data, "river_mask", shape, "biu").astype(bool)
-    lake = _require_array(data, "lake_mask", shape, "biu").astype(bool)
+    river = _require_mask(data, "river_mask", shape)
+    lake = _require_mask(data, "lake_mask", shape)
     biome_raw = _require_array(data, "biome_code", shape, "iu")
     if np.any((biome_raw < 0) | (biome_raw >= BIOME_COUNT)):
         raise ValueError("Unknown biome code in natural layer")
     biome = biome_raw.astype(np.uint8)
-    trees = _require_array(data, "tree_mask", shape, "biu").astype(bool)
+    trees = _require_mask(data, "tree_mask", shape)
     species_raw = _require_array(data, "tree_species", shape, "iu")
     if np.any((species_raw < 0) | (species_raw > 3)):
         raise ValueError("Unknown tree species code")
     species = species_raw.astype(np.uint8)
-    centerline = _require_array(data, "river_centerline", shape, "biu").astype(bool)
+    centerline = _require_mask(data, "river_centerline", shape)
     accumulation_raw = _require_array(data, "flow_accumulation", shape, "iu")
     if np.any(accumulation_raw < 0) or np.any(accumulation_raw > np.iinfo(np.uint32).max):
         raise ValueError("Flow accumulation cannot be represented as uint32")
