@@ -28,6 +28,7 @@ public final class SkillCombatService implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<String, Long> cooldowns = new HashMap<>();
+    private final Map<UUID, Wolf> activeSummons = new HashMap<>();
 
     public SkillCombatService(Plugin plugin, ProfileService profiles) {
         this.plugin = plugin;
@@ -70,8 +71,25 @@ public final class SkillCombatService implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        String prefix = event.getPlayer().getUniqueId() + ":";
+        UUID playerId = event.getPlayer().getUniqueId();
+        String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+        removeSummon(playerId);
+    }
+
+    /** Removes temporary summons while the plugin is being disabled or reloaded. */
+    public void close() {
+        for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
+            removeSummon(playerId);
+        }
+        cooldowns.clear();
+    }
+
+    private void removeSummon(UUID playerId) {
+        Wolf wolf = activeSummons.remove(playerId);
+        if (wolf != null && wolf.isValid()) {
+            wolf.remove();
+        }
     }
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
@@ -80,14 +98,23 @@ public final class SkillCombatService implements Listener {
         if (cooldowns.getOrDefault(key, 0L) > now) return;
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
-            cooldowns.put(key, now + COOLDOWN_MILLIS);
+            Wolf existing = activeSummons.get(player.getUniqueId());
+            if (existing != null && existing.isValid()) {
+                player.sendMessage(Component.text("Ваш духовный спутник уже рядом."));
+                return;
+            }
+            activeSummons.remove(player.getUniqueId());
+
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
             wolf.setOwner(player);
             wolf.customName(Component.text("Призванный волк"));
             wolf.setCustomNameVisible(true);
+            activeSummons.put(player.getUniqueId(), wolf);
+            cooldowns.put(key, now + COOLDOWN_MILLIS);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (wolf.isValid()) wolf.remove();
+                activeSummons.remove(player.getUniqueId(), wolf);
             }, 20L * 30L);
             return;
         }
