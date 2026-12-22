@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood
+from build_natural_layers import coastal_land_mask, priority_flood, region_map
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -35,6 +35,77 @@ class HydrologyTests(unittest.TestCase):
         self.assertEqual(order.size, int(land.sum()))
         self.assertTrue(np.all(rank.flat[parent.flat[children]] < rank.flat[children]))
         self.assertTrue(np.all(filled[land] >= elevation[land]))
+
+
+class RegionMappingTests(unittest.TestCase):
+    @staticmethod
+    def polygon_feature(region_id: str, ring: list[list[int]]) -> dict:
+        return {
+            "type": "Feature",
+            "properties": {"id": region_id},
+            "geometry": {"type": "Polygon", "coordinates": [ring]},
+        }
+
+    def test_overlapping_regions_choose_deepest_polygon_interior(self) -> None:
+        rings = [
+            [[1, 1], [8, 1], [8, 8], [1, 8], [1, 1]],
+            [[4, 1], [14, 1], [14, 8], [4, 8], [4, 1]],
+            [[20, 1], [30, 1], [30, 10], [20, 10], [20, 1]],
+            [[40, 1], [50, 1], [50, 10], [40, 10], [40, 1]],
+            [[60, 1], [70, 1], [70, 10], [60, 10], [60, 1]],
+        ]
+        atlas = {
+            "features": [
+                self.polygon_feature(region[0], ring)
+                for region, ring in zip(
+                    (
+                        ("REG-NORTH-FORESTS",),
+                        ("REG-EAST-HIGHLANDS",),
+                        ("REG-WEST-VALLEYS",),
+                        ("REG-CENTRAL-PLAINS",),
+                        ("REG-SOUTH-COAST",),
+                    ),
+                    rings,
+                )
+            ]
+        }
+        land = np.ones((1200, 1200), dtype=bool)
+
+        region_ids, _, _ = region_map(atlas, land)
+
+        # This point is in both first and second polygons, but is deeper
+        # inside the second one. A first-polygon tie break assigns it wrongly.
+        self.assertEqual(int(region_ids[4, 7]), 1)
+
+    def test_uncovered_land_still_uses_nearest_region(self) -> None:
+        rings = [
+            [[1, 1], [8, 1], [8, 8], [1, 8], [1, 1]],
+            [[20, 1], [30, 1], [30, 8], [20, 8], [20, 1]],
+            [[40, 1], [50, 1], [50, 8], [40, 8], [40, 1]],
+            [[60, 1], [70, 1], [70, 8], [60, 8], [60, 1]],
+            [[80, 1], [90, 1], [90, 8], [80, 8], [80, 1]],
+        ]
+        atlas = {
+            "features": [
+                self.polygon_feature(region[0], ring)
+                for region, ring in zip(
+                    (
+                        ("REG-NORTH-FORESTS",),
+                        ("REG-EAST-HIGHLANDS",),
+                        ("REG-WEST-VALLEYS",),
+                        ("REG-CENTRAL-PLAINS",),
+                        ("REG-SOUTH-COAST",),
+                    ),
+                    rings,
+                )
+            ]
+        }
+        land = np.ones((1200, 1200), dtype=bool)
+
+        region_ids, _, covered = region_map(atlas, land)
+
+        self.assertFalse(bool(covered[4, 15]))
+        self.assertEqual(int(region_ids[4, 15]), 1)
 
 
 class PathfindingTests(unittest.TestCase):
