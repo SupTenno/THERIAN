@@ -48,6 +48,26 @@ def _is_link_or_reparse_point(info: os.stat_result) -> bool:
     return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
 
 
+def _reject_reparse_path_components(path: Path, description: str) -> None:
+    """Reject existing reparse points anywhere in a path, not only at its leaf."""
+    absolute = Path(os.path.abspath(os.fspath(path.expanduser())))
+    current = Path(absolute.anchor)
+    components = absolute.parts[1:] if absolute.anchor else absolute.parts
+    for component in components:
+        current = current / component
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            # Missing leaf or parent: no later component can exist yet.
+            break
+        except OSError as exc:
+            raise BackupError(f"Не удалось проверить {description}: {exc}") from exc
+        if _is_link_or_reparse_point(info):
+            raise BackupError(
+                f"{description} не должен проходить через ссылку или reparse point: {current}"
+            )
+
+
 def _format_utc_timestamp(value: datetime) -> str:
     """Return a canonical UTC ISO timestamp ending in Z."""
     if value.tzinfo is None or value.utcoffset() is None:
@@ -377,6 +397,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
     source = source.expanduser()
+    _reject_reparse_path_components(source, "Путь исходного сервера")
     try:
         source_info = source.lstat()
     except OSError as exc:
@@ -396,6 +417,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     ):
         raise BackupError("Каталог исходного сервера был заменён во время проверки пути.")
     output = output.expanduser()
+    _reject_reparse_path_components(output, "Путь выходного архива")
     # Reject the final symlink/reparse point before resolve(), which would otherwise follow it.
     try:
         output_info = output.lstat()
@@ -752,6 +774,7 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
 def _open_zip_archive(archive_path: Path) -> Iterator[zipfile.ZipFile]:
     """Open one regular archive and own the stream for its full context."""
     archive_path = archive_path.expanduser()
+    _reject_reparse_path_components(archive_path, "Путь архива")
     try:
         path_info = archive_path.lstat()
     except OSError as exc:
@@ -828,6 +851,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         raise BackupError("Укажите имя нового каталога для восстановления.")
     if raw_destination.exists() or raw_destination.is_symlink():
         raise BackupError(f"Каталог назначения уже существует или является ссылкой: {raw_destination}")
+    _reject_reparse_path_components(raw_destination.parent, "Родительский каталог восстановления")
     parent = raw_destination.parent.resolve()
     destination = parent / raw_destination.name
     if destination.exists() or destination.is_symlink():
@@ -902,6 +926,7 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     if keep < 1:
         raise BackupError("Параметр --keep должен быть не меньше 1.")
     directory = directory.expanduser()
+    _reject_reparse_path_components(directory, "Каталог резервных копий")
     try:
         directory_info = directory.lstat()
     except OSError as exc:
