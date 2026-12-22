@@ -192,7 +192,7 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertIn("terrain_data_missing", assessment.reasons)
         self.assertEqual(assessment.checked_cells, 8)
 
-    def test_planner_places_nothing_when_terrain_is_missing(self):
+    def test_planner_marks_empty_plan_qa_as_not_accepted(self):
         site = {
             "id": "test_village", "type": "village",
             "center": {"x": 0, "z": 0}, "seed": 42,
@@ -201,6 +201,15 @@ class SettlementPlannerTests(unittest.TestCase):
         result = plan_settlement(site, {})
         self.assertEqual(result["qa"]["placed"], 0)
         self.assertEqual(result["roads"]["connections"], 0)
+        for check in (
+            "all_footprints_inside_terrain",
+            "all_footprints_inside_site_radius",
+            "all_placements_non_overlapping",
+            "roads_avoid_building_footprints",
+            "all_roads_inside_site_radius",
+        ):
+            with self.subTest(check=check):
+                self.assertFalse(result["qa"][check])
 
     def test_requires_bounds_to_cover_site_and_water_halo(self):
         site = {
