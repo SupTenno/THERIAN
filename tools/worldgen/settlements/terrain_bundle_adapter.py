@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 
 from tools.worldgen.export_terrain_bundle import (
     FLAG_LAND, FLAG_RIVER, FLAG_WATER, build_cells,
@@ -37,6 +38,26 @@ def load_canonical_terrain_cells(
     with np.load(layers_path, allow_pickle=False) as layers:
         encoded, _ = build_cells(layers, sea_level=sea_level)
         height, width = encoded.shape
+
+        # Bundle v1 has no explicit floodplain layer. Derive a conservative
+        # screening heuristic from Core hydrology: deep filled depressions, or
+        # low ground close to the nearest ocean/river/lake water surface.
+        wet = (encoded["flags"] & FLAG_WATER) != 0
+        distance_to_water, nearest_water = distance_transform_edt(
+            ~wet, return_indices=True
+        )
+        nearest_water_y = sea_level + encoded["water"][
+            nearest_water[0], nearest_water[1]
+        ].astype(np.float32)
+        ground_y = sea_level + encoded["ground"].astype(np.float32)
+        source_height = np.asarray(layers["height"], dtype=np.float32)
+        filled_height = np.asarray(layers["filled_height"], dtype=np.float32)
+        depression_depth = np.maximum(0.0, filled_height - source_height)
+        flood_risk_mask = (
+            (depression_depth >= 2.0)
+            | ((distance_to_water <= 8.0) & (ground_y <= nearest_water_y + 2.0))
+        )
+
         x0, z0 = min_x - origin_x, min_z - origin_z
         x1, z1 = max_x - origin_x, max_z - origin_z
         if x0 < 0 or z0 < 0 or x1 > width or z1 > height:
@@ -58,7 +79,7 @@ def load_canonical_terrain_cells(
                     biome=f"code:{int(encoded['biome'][z, x])}",
                     water=water,
                     river=bool(flags & FLAG_RIVER),
-                    flood_risk=False,  # Bundle v1 has no flood-risk field.
+                    flood_risk=bool(flood_risk_mask[z, x]),
                     buildable=bool(flags & FLAG_LAND) and not water,
                 )
     return result
