@@ -2,6 +2,7 @@ package net.therian.worldgen;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.block.Biome;
 import org.bukkit.World;
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.command.Command;
@@ -11,6 +12,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
 
 public final class TherianWorldGenPlugin extends JavaPlugin {
     private WorldGenData data;
@@ -77,8 +80,14 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             verifyWaterSample(world, data.oceanSample(), "океан");
             verifyWaterSample(world, data.riverSample(), "река");
             verifyWaterSample(world, data.lakeSample(), "озеро");
-            sender.sendMessage("THERIAN WorldGen: проверка поверхности, спавна и водных слоёв пройдена.");
-            getLogger().info("Worldgen verification passed for Paper world 'therian'.");
+            verifyTreeSample(world);
+            GridResult grid = verifyGrid(world, 9);
+            String summary = String.format(java.util.Locale.ROOT,
+                    "Worldgen grid verification passed: points=%d, chunks=%d, elapsed_ms=%.1f, max_chunk_ms=%.1f",
+                    grid.points(), grid.chunks(), grid.elapsedNanos() / 1_000_000.0,
+                    grid.maxChunkNanos() / 1_000_000.0);
+            sender.sendMessage("THERIAN WorldGen: спавн, вода, дерево и сетка чанков проверены. " + summary);
+            getLogger().info("Worldgen verification passed for Paper world 'therian'. " + summary);
         } catch (IllegalStateException exception) {
             sender.sendMessage("THERIAN WorldGen: ошибка проверки — " + exception.getMessage());
             getLogger().severe("Worldgen verification failed: " + exception.getMessage());
@@ -99,7 +108,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     }
 
     private void verifyWaterSample(World world, int sample, String label) {
-        if (sample < 0) return;
+        if (sample < 0) throw new IllegalStateException("terrain bundle does not contain a " + label + " sample");
         int x = data.sampleX(sample);
         int z = data.sampleZ(sample);
         int y = data.seaLevel() + data.waterAt(x, z);
@@ -108,4 +117,82 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             throw new IllegalStateException(label + " water block missing at " + x + "," + y + "," + z);
         }
     }
+
+    private void verifyTreeSample(World world) {
+        int sample = data.treeSample();
+        if (sample < 0) throw new IllegalStateException("terrain bundle has no tree candidate safely inside a chunk");
+        int x = data.sampleX(sample);
+        int z = data.sampleZ(sample);
+        world.getChunkAt(x >> 4, z >> 4);
+        int y = data.seaLevel() + data.groundAt(x, z) + 1;
+        Material expected = switch (data.treeSpeciesAt(x, z)) {
+            case 1 -> Material.SPRUCE_LOG;
+            case 3 -> Material.BIRCH_LOG;
+            default -> Material.OAK_LOG;
+        };
+        Material actual = world.getBlockAt(x, y, z).getType();
+        if (actual != expected) {
+            throw new IllegalStateException("tree trunk missing or incorrect at " + x + "," + y + "," + z
+                    + ": expected " + expected + ", got " + actual);
+        }
+    }
+
+    private GridResult verifyGrid(World world, int divisions) {
+        Set<Long> visitedChunks = new HashSet<>();
+        long[] chunkTimings = new long[2];
+        int points = 0;
+        long started = System.nanoTime();
+        for (int gz = 0; gz < divisions; gz++) {
+            int z = data.originZ() + (int) Math.round((double) (data.height() - 1) * gz / (divisions - 1));
+            for (int gx = 0; gx < divisions; gx++) {
+                int x = data.originX() + (int) Math.round((double) (data.width() - 1) * gx / (divisions - 1));
+                verifyPoint(world, x, z, visitedChunks, chunkTimings);
+                points++;
+
+                int chunkBaseX = Math.floorDiv(x, 16) * 16;
+                int chunkBaseZ = Math.floorDiv(z, 16) * 16;
+                verifyPoint(world, chunkBaseX + 15, z, visitedChunks, chunkTimings);
+                verifyPoint(world, chunkBaseX + 16, z, visitedChunks, chunkTimings);
+                verifyPoint(world, x, chunkBaseZ + 15, visitedChunks, chunkTimings);
+                verifyPoint(world, x, chunkBaseZ + 16, visitedChunks, chunkTimings);
+                points += 4;
+            }
+        }
+        return new GridResult(points, visitedChunks.size(), System.nanoTime() - started, chunkTimings[1]);
+    }
+
+    private void verifyPoint(World world, int x, int z, Set<Long> visitedChunks, long[] chunkTimings) {
+        int chunkX = x >> 4;
+        int chunkZ = z >> 4;
+        long key = ((long) chunkX << 32) ^ (chunkZ & 0xffffffffL);
+        if (visitedChunks.add(key)) {
+            long chunkStarted = System.nanoTime();
+            world.getChunkAt(chunkX, chunkZ);
+            long elapsed = System.nanoTime() - chunkStarted;
+            chunkTimings[0] += elapsed;
+            chunkTimings[1] = Math.max(chunkTimings[1], elapsed);
+        }
+
+        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int flags = data.flagsAt(x, z);
+        boolean wet = (flags & WorldGenData.FLAG_WATER) != 0;
+        Material expectedSurface = TherianChunkGenerator.surfaceMaterial(data.biomeAt(x, z), wet);
+        Material actualSurface = world.getBlockAt(x, groundY, z).getType();
+        if (actualSurface != expectedSurface) {
+            throw new IllegalStateException("surface mismatch at " + x + "," + groundY + "," + z
+                    + ": expected " + expectedSurface + ", got " + actualSurface);
+        }
+        if (wet) {
+            int waterY = data.seaLevel() + data.waterAt(x, z);
+            if (world.getBlockAt(x, waterY, z).getType() != Material.WATER) {
+                throw new IllegalStateException("water column mismatch at " + x + "," + waterY + "," + z);
+            }
+        }
+        Biome expectedBiome = TherianBiomeProvider.biomeForCode(data.biomeAt(x, z));
+        if (world.getBiome(x, groundY, z) != expectedBiome) {
+            throw new IllegalStateException("biome mismatch at " + x + "," + groundY + "," + z);
+        }
+    }
+
+    private record GridResult(int points, int chunks, long elapsedNanos, long maxChunkNanos) {}
 }
