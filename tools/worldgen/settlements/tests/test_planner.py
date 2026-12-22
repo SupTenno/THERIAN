@@ -35,9 +35,12 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(result["qa"]["all_roads_inside_site_radius"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
         for placement in result["placements"]:
+            self.assertEqual(placement["terrain"]["min_height"], placement["y"])
+            self.assertEqual(placement["terrain"]["max_height"], placement["y"])
             self.assertEqual(len(placement["road_connection"]), len(placement["road_elevations"]))
             self.assertTrue(all(len(point) == 3 for point in placement["road_elevations"]))
             self.assertTrue(all(point[2] == 70 for point in placement["road_elevations"]))
+            self.assertEqual(placement["bridge_cells"], [])
 
     def test_rejects_partial_footprint_when_one_cell_is_missing(self):
         terrain = flat_window()
