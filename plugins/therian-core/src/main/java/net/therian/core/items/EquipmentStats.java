@@ -10,6 +10,7 @@ public record EquipmentStats(long strength, long vitality, long agility, long in
     public EquipmentStats(int strength, int vitality, int agility, int intelligence) {
         this((long) strength, vitality, agility, intelligence);
     }
+
     public static EquipmentStats from(Map<EquipmentSlot, ItemDefinition> equipped) {
         if (equipped == null) throw new IllegalArgumentException("Equipped items cannot be null");
         EquipmentStats result = empty();
