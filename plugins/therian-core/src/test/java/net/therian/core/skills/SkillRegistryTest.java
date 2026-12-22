@@ -51,6 +51,11 @@ class SkillRegistryTest {
         assertNull(WeaponFamily.from(Material.STONE_PICKAXE));
     }
 
+    @Test
+    void absentMaterialHasNoWeaponFamily() {
+        assertNull(WeaponFamily.from(null));
+    }
+
     private static SkillDefinition skill(String id, Set<String> prerequisites) {
         return new SkillDefinition(id, TrainingDiscipline.WARRIOR, SkillSource.GUILD,
                 1, 0, 0, 0, prerequisites);
