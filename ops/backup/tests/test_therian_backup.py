@@ -256,6 +256,28 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "Некорректный ZIP-архив"):
             verify_archive(invalid)
 
+    def test_rejects_non_regular_manifest_zip_entries(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 0,
+            "directories": [],
+            "files": [],
+        }
+        for file_type in (stat.S_IFIFO, stat.S_IFCHR, stat.S_IFBLK, stat.S_IFSOCK, stat.S_IFLNK):
+            with self.subTest(file_type=oct(file_type)):
+                archive = self.root / f"manifest-type-{file_type:o}.zip"
+                info = zipfile.ZipInfo(MANIFEST_NAME)
+                info.create_system = 3
+                info.external_attr = (file_type | 0o600) << 16
+                with zipfile.ZipFile(archive, "w") as zf:
+                    zf.writestr(info, json.dumps(manifest))
+                with self.assertRaisesRegex(BackupError, "Manifest должен быть обычным файлом"):
+                    verify_archive(archive)
+
     def test_rejects_deeply_nested_manifest_as_backup_error(self):
         nested = "[" * 1500 + "0" + "]" * 1500
         manifest_text = '{"schema_version":2,"unexpected":' + nested + "}"
