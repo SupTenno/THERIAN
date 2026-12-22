@@ -15,6 +15,7 @@ import com.sk89q.worldedit.session.ClipboardHolder;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -32,7 +33,7 @@ import java.util.stream.Collectors;
 
 final class StructuresCommand implements CommandExecutor {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
-    private static final long MAX_VOLUME = 40_000L;
+    private static final long MAX_VOLUME = 8_000L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
     private final TherianStructuresPlugin plugin;
 
@@ -52,8 +53,12 @@ final class StructuresCommand implements CommandExecutor {
             validate(sender);
             return true;
         }
+        if (args.length == 3 && args[0].equalsIgnoreCase("build")) {
+            buildSettlement(sender, args[1], args[2]);
+            return true;
+        }
         if (args.length != 5 || !args[0].equalsIgnoreCase("paste")) {
-            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | validate | paste <id> <x> <y> <z>");
+            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | validate | paste <id> <x> <y> <z> | build <world> <plan.json>");
             return true;
         }
         if (!(sender instanceof Player player)) {
@@ -97,6 +102,35 @@ final class StructuresCommand implements CommandExecutor {
         }
         paste(player, world, file, x, y, z);
         return true;
+    }
+
+
+    private void buildSettlement(CommandSender sender, String worldName, String planName) {
+        if (!planName.matches("[a-zA-Z0-9_-]{1,64}\\.json")) {
+            sender.sendMessage(ChatColor.RED + "Имя плана должно быть простым именем файла .json.");
+            return;
+        }
+        World world = Bukkit.getWorld(worldName);
+        if (world == null) {
+            sender.sendMessage(ChatColor.RED + "Мир не загружен: " + worldName);
+            return;
+        }
+        try {
+            File directory = plugin.getPlansDirectory().getCanonicalFile();
+            File plan = new File(directory, planName).getCanonicalFile();
+            if (!plan.getParentFile().equals(directory) || !plan.isFile()) {
+                sender.sendMessage(ChatColor.RED + "План не найден в plugins/THERIANStructures/plans: " + planName);
+                return;
+            }
+            if (plan.length() <= 0 || plan.length() > 2L * 1024L * 1024L) {
+                sender.sendMessage(ChatColor.RED + "Размер JSON-плана должен быть от 1 байта до 2 MiB.");
+                return;
+            }
+            plugin.getSettlementBuildService().start(world, plan, sender);
+        } catch (IOException exception) {
+            plugin.getLogger().warning("Could not resolve settlement plan path: " + exception.getMessage());
+            sender.sendMessage(ChatColor.RED + "Не удалось проверить путь к плану.");
+        }
     }
 
     private void list(CommandSender sender) {
@@ -174,17 +208,23 @@ final class StructuresCommand implements CommandExecutor {
                 player.sendMessage(ChatColor.RED + "Размер схемы превышает лимит " + MAX_VOLUME + " блоков.");
                 return;
             }
-            long maxY = (long) y + structureHeight - 1L;
-            if (maxY >= world.getMaxHeight()) {
-                player.sendMessage(ChatColor.RED + "Схема выходит за верхнюю границу мира.");
+            BlockVector3 regionMin = clipboard.getRegion().getMinimumPoint();
+            BlockVector3 regionMax = clipboard.getRegion().getMaximumPoint();
+            BlockVector3 clipboardOrigin = clipboard.getOrigin();
+            long minX = (long) x + regionMin.getX() - clipboardOrigin.getX();
+            long minY = (long) y + regionMin.getY() - clipboardOrigin.getY();
+            long minZ = (long) z + regionMin.getZ() - clipboardOrigin.getZ();
+            long maxX = (long) x + regionMax.getX() - clipboardOrigin.getX();
+            long maxY = (long) y + regionMax.getY() - clipboardOrigin.getY();
+            long maxZ = (long) z + regionMax.getZ() - clipboardOrigin.getZ();
+            if (minY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
+                player.sendMessage(ChatColor.RED + "Схема выходит за вертикальные границы мира.");
                 return;
             }
             Location borderCenter = world.getWorldBorder().getCenter();
             double borderHalf = world.getWorldBorder().getSize() / 2.0;
-            long maxX = (long) x + structureWidth - 1L;
-            long maxZ = (long) z + structureLength - 1L;
-            if (x < borderCenter.getX() - borderHalf || maxX >= borderCenter.getX() + borderHalf
-                    || z < borderCenter.getZ() - borderHalf || maxZ >= borderCenter.getZ() + borderHalf) {
+            if (minX < borderCenter.getX() - borderHalf || maxX + 1 > borderCenter.getX() + borderHalf
+                    || minZ < borderCenter.getZ() - borderHalf || maxZ + 1 > borderCenter.getZ() + borderHalf) {
                 player.sendMessage(ChatColor.RED + "Схема выходит за границы WorldBorder.");
                 return;
             }
