@@ -1,6 +1,6 @@
 import unittest
 
-from tools.worldgen.settlements.planner import plan_settlement
+from tools.worldgen.settlements.planner import plan_settlement, validate_site_bounds
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
@@ -51,6 +51,16 @@ class SettlementPlannerTests(unittest.TestCase):
         result = plan_settlement(site, {})
         self.assertEqual(result["qa"]["placed"], 0)
         self.assertEqual(result["roads"]["connections"], 0)
+
+    def test_requires_bounds_to_cover_site_and_water_halo(self):
+        site = {
+            "id": "test_village", "type": "village",
+            "center": {"x": 600, "z": 600}, "radius": 48,
+            "min_water_clearance": 5, "max_mill_water_distance": 24,
+        }
+        validate_site_bounds(site, (520, 520, 680, 680))
+        with self.assertRaisesRegex(ValueError, "water-search halo"):
+            validate_site_bounds(site, (550, 550, 650, 650))
 
     def test_is_deterministic(self):
         terrain = flat_window()
