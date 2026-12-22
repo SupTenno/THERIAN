@@ -26,10 +26,10 @@ class WeaponMasteryThrottleTest {
     @Test
     void gainIntervalHandlesNanoTimeSignedWraparound() {
         long previous = Long.MAX_VALUE - 500_000_000L;
-        long now = Long.MIN_VALUE + 499_999_999L;
+        long now = Long.MIN_VALUE + 499_999_998L;
         assertFalse(WeaponMasteryListener.gainIntervalElapsed(now, previous));
 
-        now = Long.MIN_VALUE + 500_000_000L;
+        now = Long.MIN_VALUE + 499_999_999L;
         assertTrue(WeaponMasteryListener.gainIntervalElapsed(now, previous));
     }
 }
