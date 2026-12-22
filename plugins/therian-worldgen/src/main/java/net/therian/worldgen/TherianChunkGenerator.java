@@ -31,11 +31,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
                               int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
+        validateVerticalRange(minY, maxY);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
-                int groundY = clamp(data.seaLevel() + data.groundAt(worldX, worldZ), minY + 1, maxY - 1);
+                int groundY = groundY(worldX, worldZ, minY, maxY);
                 if (groundY > minY + 1) {
                     chunkData.setRegion(x, minY + 1, z, x + 1, groundY, z + 1, Material.STONE);
                 }
@@ -53,11 +54,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
+        validateVerticalRange(minY, maxY);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
-                int groundY = clamp(data.seaLevel() + data.groundAt(worldX, worldZ), minY + 1, maxY - 1);
+                int groundY = groundY(worldX, worldZ, minY, maxY);
                 int flags = data.flagsAt(worldX, worldZ);
                 boolean wet = (flags & WorldGenData.FLAG_WATER) != 0;
                 int biome = data.biomeAt(worldX, worldZ);
@@ -80,10 +82,17 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public void generateBedrock(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         int minY = chunkData.getMinHeight();
+        int maxY = chunkData.getMaxHeight();
+        // Replace Paper's prefilled vanilla bedrock profile with solid stone,
+        // then place the THERIAN bedrock layers. Never leave air pockets below terrain.
+        int vanillaBedrockDepth = Math.min(5, maxY - minY);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
+                for (int depth = 0; depth < vanillaBedrockDepth; depth++) {
+                    chunkData.setBlock(x, minY + depth, z, Material.STONE);
+                }
                 int layers = 1 + random.nextInt(4);
-                for (int depth = 0; depth < layers && minY + depth < chunkData.getMaxHeight(); depth++) {
+                for (int depth = 0; depth < layers && minY + depth < maxY; depth++) {
                     chunkData.setBlock(x, minY + depth, z, Material.BEDROCK);
                 }
             }
@@ -93,15 +102,20 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
-        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int minY = Math.max(worldInfo.getMinHeight(), data.minY());
+        int maxY = Math.min(worldInfo.getMaxHeight(), data.maxY());
+        validateVerticalRange(minY, maxY);
+        int groundY = groundY(x, z, minY, maxY);
         int flags = data.flagsAt(x, z);
         boolean hasWater = (flags & WorldGenData.FLAG_WATER) != 0;
         boolean solidFloor = heightMap == org.bukkit.HeightMap.OCEAN_FLOOR
                 || heightMap == org.bukkit.HeightMap.OCEAN_FLOOR_WG;
+        // Match generateNoise's clamped vertical range. Surface and filler blocks
+        // are written later at groundY by generateSurface.
         if (solidFloor || !hasWater) {
-            return groundY;
+            return groundY - 1;
         }
-        return data.seaLevel() + data.waterAt(x, z);
+        return clamp(data.seaLevel() + data.waterAt(x, z), groundY + 1, maxY - 1);
     }
 
     @Override
@@ -112,21 +126,52 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public boolean canSpawn(@NotNull World world, int x, int z) {
         int flags = data.flagsAt(x, z);
-        return (flags & WorldGenData.FLAG_LAND) != 0
-                && (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) == 0;
+        if ((flags & WorldGenData.FLAG_LAND) == 0
+                || (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) != 0) {
+            return false;
+        }
+        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int minY = Math.max(world.getMinHeight(), data.minY());
+        int maxY = Math.min(world.getMaxHeight(), data.maxY());
+        if (!hasUsableVerticalRange(minY, maxY)) return false;
+        // The spawn floor and both player-clearance blocks must fit inside the world.
+        return groundY >= (long) minY + 5L && (long) groundY + 2L < maxY;
     }
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
+        int groundY = data.spawnGroundY();
+        int minY = Math.max(world.getMinHeight(), data.minY());
+        int maxY = Math.min(world.getMaxHeight(), data.maxY());
+        if (!hasUsableVerticalRange(minY, maxY) || groundY < (long) minY + 5L || (long) groundY + 2L >= maxY) {
+            return null;
+        }
         return new Location(world, data.worldSpawnX() + 0.5,
-                data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
+                groundY + 1.0, data.worldSpawnZ() + 0.5);
+    }
+
+    private static boolean hasUsableVerticalRange(int minY, int maxY) {
+        return (long) maxY - minY >= 8L;
+    }
+
+    private static void validateVerticalRange(int minY, int maxY) {
+        if (!hasUsableVerticalRange(minY, maxY)) {
+            throw new IllegalStateException("Terrain bundle and Paper world have fewer than eight overlapping vertical blocks for bedrock and terrain clearance: ["
+                    + minY + "," + maxY + ")");
+        }
+    }
+
+    private int groundY(int x, int z, int minY, int maxY) {
+        // Keep at least one in-world air block above every terrain surface.
+        int highestGroundY = maxY - 2;
+        return clamp(data.seaLevel() + data.groundAt(x, z), minY + 5, highestGroundY);
     }
 
     static boolean treeCanopyFitsChunk(int x, int z) {
         return x >= 2 && x <= 13 && z >= 2 && z <= 13;
     }
 
-    private static Material surfaceMaterial(int biome, boolean wet) {
+    static Material surfaceMaterial(int biome, boolean wet) {
         if (wet) return biome == 7 ? Material.SAND : Material.GRAVEL;
         return switch (biome) {
             case 6 -> Material.STONE;
