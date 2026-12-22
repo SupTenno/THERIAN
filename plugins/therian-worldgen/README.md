@@ -74,9 +74,19 @@ generate cities, roads, bridges, dungeons, NPCs or gameplay content.
 
 ## Verification and limitations
 
-Run `/therianworldgen verify` as console or an operator. It forces and checks
-the spawn column plus representative ocean, river and lake water blocks.
-GitHub Actions performs this check on a temporary Paper 1.21.11 server.
+Run `/therianworldgen verify` from the console or as an operator. It checks
+the spawn column, representative ocean/river/lake samples, a safely placed tree,
+and a 9x9 grid distributed across the complete source raster. Around every grid
+point it also checks both sides of the nearest X/Z chunk boundaries. Surface
+materials, water columns and biome mappings are compared with the source bundle.
+The command reports the number of checked points/chunks, total elapsed time and
+the slowest first-load chunk time.
+
+GitHub Actions runs this acceptance check on a temporary Paper 1.21.11 server
+and publishes the stopped test-world save plus server log as the
+`therian-paper-1.21.11-worldgen-acceptance` artifact. The artifact is a QA
+snapshot, not a production world or a substitute for visual inspection in the
+Minecraft client.
 
 This is the first real chunk-generation stage for one local continent prototype.
 It is not yet the final seven-continent world and has not received human visual
