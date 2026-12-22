@@ -7,9 +7,9 @@ import numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 try:
-    from tools.worldgen.raster_contract import canonical_metadata, validate_npz_archive
+    from tools.worldgen.raster_contract import canonical_metadata, validate_heightmap_array, validate_npz_archive
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
-    from raster_contract import canonical_metadata, validate_npz_archive
+    from raster_contract import canonical_metadata, validate_heightmap_array, validate_npz_archive
 from scipy.special import expit
 
 SIZE=1200
@@ -152,6 +152,9 @@ def main():
     args=ap.parse_args()
     from PIL import Image
     encoded=np.asarray(Image.open(args.heightmap))
+    heightmap_errors=validate_heightmap_array(encoded)
+    if heightmap_errors:
+        raise ValueError("Invalid source heightmap: "+"; ".join(heightmap_errors))
     height=-100.0+encoded.astype(np.float32)/65535.0*250.0
     with np.load(args.layers, allow_pickle=False) as data:
         _, archive_errors=validate_npz_archive(data,("land","river_mask","lake_mask"))
