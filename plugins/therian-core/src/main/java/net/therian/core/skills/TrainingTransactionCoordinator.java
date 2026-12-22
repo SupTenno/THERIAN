@@ -134,7 +134,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                     TrainingTransactionRecord reserved = prepared.transitionTo(
                             TrainingTransactionState.RESERVED, "inventory reservation confirmed");
                     return journal.update(reserved)
-                            .thenCompose(ignored -> learnOrRecover(reserved, playerName, player));
+                            .thenCompose(ignored -> learnOrRecover(reserved, playerName));
                 });
 
         flow.whenComplete((outcome, error) -> {
@@ -155,8 +155,7 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Outcome> learnOrRecover(
             TrainingTransactionRecord reserved,
-            String playerName,
-            Player player
+            String playerName
     ) {
         return profiles.learnSkill(reserved.playerId(), playerName, reserved.skillId())
                 .handle((profile, error) -> error == null
@@ -179,7 +178,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                             TrainingTransactionState.REFUND_PENDING,
                             "persisted profile confirms skill was not learned");
                     return journal.update(refundPending)
-                            .thenCompose(ignored -> restoreReservation(refundPending, player));
+                            .thenCompose(ignored -> restoreReservation(refundPending));
                 });
     }
 
@@ -196,8 +195,7 @@ public final class TrainingTransactionCoordinator implements Listener {
     }
 
     private CompletableFuture<Outcome> restoreReservation(
-            TrainingTransactionRecord refundPending,
-            Player expectedPlayer
+            TrainingTransactionRecord refundPending
     ) {
         UUID playerId = refundPending.playerId();
         return onServer(playerId, current -> {
@@ -301,10 +299,10 @@ public final class TrainingTransactionCoordinator implements Listener {
                 }
                 TrainingTransactionRecord reserved = record.transitionTo(
                         TrainingTransactionState.RESERVED, "recovery confirmed resource reservation");
-                return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, playerName, player));
+                return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, playerName));
             });
-            case RESERVED -> resolveReserved(record, playerName, player);
-            case REFUND_PENDING -> resolveRefundPending(record, playerName, player);
+            case RESERVED -> resolveReserved(record, playerName);
+            case REFUND_PENDING -> resolveRefundPending(record, playerName);
             case PROFILE_COMMITTED -> transition(record, TrainingTransactionState.SETTLED,
                     "recovery completed previously committed profile transaction").thenApply(ignored -> true);
             case RECOVERY_REQUIRED -> CompletableFuture.completedFuture(false);
@@ -314,8 +312,7 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Boolean> resolveReserved(
             TrainingTransactionRecord record,
-            String playerName,
-            Player player
+            String playerName
     ) {
         return profiles.readPersisted(record.playerId(), playerName)
                 .thenCompose(profile -> {
@@ -326,7 +323,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                             TrainingTransactionState.REFUND_PENDING,
                             "recovery verified profile does not contain learned skill");
                     return journal.update(refundPending)
-                            .thenCompose(ignored -> restoreReservation(refundPending, player))
+                            .thenCompose(ignored -> restoreReservation(refundPending))
                             .thenApply(outcome -> outcome != Outcome.RECOVERY_REQUIRED);
                 })
                 .exceptionallyCompose(error -> {
@@ -343,8 +340,7 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Boolean> resolveRefundPending(
             TrainingTransactionRecord record,
-            String playerName,
-            Player player
+            String playerName
     ) {
         return profiles.readPersisted(record.playerId(), playerName)
                 .thenCompose(profile -> {
@@ -353,7 +349,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                                 "profile contains skill while transaction is awaiting refund")
                                 .thenApply(ignored -> false);
                     }
-                    return restoreReservation(record, player)
+                    return restoreReservation(record)
                             .thenApply(outcome -> outcome != Outcome.RECOVERY_REQUIRED);
                 })
                 .exceptionallyCompose(error -> {
