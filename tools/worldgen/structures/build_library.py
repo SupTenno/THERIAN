@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create original, vanilla-block THERIAN building schematics (Sponge v2)."""
 from __future__ import annotations
-import argparse, gzip, json, struct
+import argparse, gzip, hashlib, json, struct
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -242,7 +242,7 @@ def main():
         target=args.output/f"{b.name}.schem"; target.write_bytes(payload)
         manifest.append({"id":b.name,"file":target.name,"format":"sponge_schematic_v2",
           "dimensions":[b.width,b.height,b.length],"footprint":[b.width,b.length],
-          "height":b.height,"block_count_non_air":sum(1 for block in b.blocks.values() if block != AIR),"compressed_bytes":len(payload),
+          "height":b.height,"block_count_non_air":sum(1 for block in b.blocks.values() if block != AIR),"compressed_bytes":len(payload),\n          "sha256":hashlib.sha256(payload).hexdigest(),
           "origin":"original","license":{"kind":"original","author":"THERIAN"},
           "status":"generated_prototype","validation":{"nbt":True,"palette_varints":True,
           "minecraft_1_21_11_import":"pending","visual_review":"pending","navigation":"pending"}})
