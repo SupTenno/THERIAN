@@ -130,6 +130,17 @@ class TerrainBundleIntegrityTest {
         assertThrows(IOException.class, () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
     }
 
+    @Test
+    void rejectsChecksumWithAdditionalLinesOrTrailingText() throws Exception {
+        Path bundle = writeValidPair();
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        String validLine = sha256(bundle) + "  " + bundle.getFileName() + "\n";
+        Files.writeString(checksum, validLine + "unexpected\n", StandardCharsets.US_ASCII);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
+    }
+
     private Path writeValidPair() throws Exception {
         Path bundle = directory.resolve("terrain.bundle");
         Files.writeString(bundle, "valid terrain bundle bytes", StandardCharsets.UTF_8);
