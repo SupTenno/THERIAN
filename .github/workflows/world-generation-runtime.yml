@@ -7,6 +7,8 @@ on:
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
+      - "plugins/therian-core/**"
+      - "plugins/therian-core/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
       - "COMPATIBILITY.md"
@@ -108,10 +110,11 @@ jobs:
                             "spawn": bundle["spawn"], "river_cells": bundle["river_cells"],
                             "lake_cells": bundle["lake_cells"]}, ensure_ascii=False, indent=2))
           PY
-      - name: Build and test Paper 1.21.11 generator plugin
-        run: gradle --no-daemon -p plugins/therian-worldgen clean test build
-      - name: Build THERIAN structure placement plugin against WorldEdit 7.4.6
-        run: gradle --no-daemon -p plugins/therian-structures clean test build
+      - name: Build and test all THERIAN plugins for Paper 1.21.11
+        run: |
+          gradle --no-daemon -p plugins/therian-core clean test build
+          gradle --no-daemon -p plugins/therian-worldgen clean test build
+          gradle --no-daemon -p plugins/therian-structures clean test build
       - name: Prepare isolated Paper 1.21.11 server
         working-directory: ${{ runner.temp }}
         run: |
@@ -162,7 +165,9 @@ jobs:
           print(f"Prepared Paper {version} build {stable.get('id')} ({actual})")
           PY
           mkdir -p plugins/THERIANWorldGen
+          cp "${{ github.workspace }}/plugins/therian-core/build/libs/therian-core-0.1.0-SNAPSHOT.jar" plugins/therian-core.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
+          cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
       - name: Start Paper and verify generated spawn, ocean, rivers and lakes
         working-directory: ${{ runner.temp }}
@@ -193,4 +198,7 @@ jobs:
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
+          grep -F "THERIAN Core" paper-worldgen.log | grep -F "загружен"
+          grep -F "THERIAN WorldGen загружен" paper-worldgen.log
+          grep -F "Loaded THERIAN structure service" paper-worldgen.log
           grep -F "Worldgen verification passed" paper-worldgen.log
