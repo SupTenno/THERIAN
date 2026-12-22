@@ -3,7 +3,12 @@ package net.therian.structures;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.ReadableByteChannel;
+import java.nio.channels.WritableByteChannel;
+import java.util.Arrays;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -11,6 +16,38 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SettlementPlacementLedgerTest {
+    @Test
+    void boundedLedgerReaderRejectsAChannelThatMakesNoProgress() {
+        ReadableByteChannel stalled = new StubReadableChannel(new byte[] {1}, 1, true);
+        assertThrows(IOException.class, () -> SettlementPlacementLedger.readBounded(stalled, 4));
+    }
+
+    @Test
+    void boundedLedgerReaderAcceptsExactLimitAndRejectsFirstExtraByte() throws Exception {
+        byte[] exact = "1234".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertArrayEquals(exact, SettlementPlacementLedger.readBounded(
+                new StubReadableChannel(exact, 2, false), 4));
+
+        byte[] oversized = "12345".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertThrows(IOException.class, () -> SettlementPlacementLedger.readBounded(
+                new StubReadableChannel(oversized, 2, false), 4));
+    }
+
+    @Test
+    void ledgerWriterRejectsAChannelThatMakesNoProgress() {
+        WritableByteChannel stalled = new StubWritableChannel(1, true);
+        assertThrows(IOException.class, () -> SettlementPlacementLedger.writeFully(
+                stalled, ByteBuffer.wrap(new byte[] {1})));
+    }
+
+    @Test
+    void ledgerWriterCompletesShortWritesWithoutLosingBytes() throws Exception {
+        byte[] expected = new byte[] {1, 2, 3, 4, 5};
+        StubWritableChannel channel = new StubWritableChannel(2, false);
+        SettlementPlacementLedger.writeFully(channel, ByteBuffer.wrap(expected.clone()));
+        assertArrayEquals(expected, channel.bytes());
+    }
+
     private static final String PLAN_HASH = "a".repeat(64);
 
     @TempDir
@@ -127,4 +164,75 @@ class SettlementPlacementLedgerTest {
         assertThrows(IllegalArgumentException.class,
                 () -> ledger.begin(worldId, "village_001", "not-a-sha256"));
     }
+    
+    private static final class StubReadableChannel implements ReadableByteChannel {
+        private final byte[] bytes;
+        private final int maxChunk;
+        private final boolean noProgress;
+        private int offset;
+
+        private StubReadableChannel(byte[] bytes, int maxChunk, boolean noProgress) {
+            this.bytes = Arrays.copyOf(bytes, bytes.length);
+            this.maxChunk = maxChunk;
+            this.noProgress = noProgress;
+        }
+
+        @Override
+        public int read(ByteBuffer destination) {
+            if (noProgress) {
+                return 0;
+            }
+            if (offset == bytes.length) {
+                return -1;
+            }
+            int count = Math.min(Math.min(maxChunk, destination.remaining()), bytes.length - offset);
+            destination.put(bytes, offset, count);
+            offset += count;
+            return count;
+        }
+
+        @Override
+        public boolean isOpen() {
+            return true;
+        }
+
+        @Override
+        public void close() {}
+    }
+
+    private static final class StubWritableChannel implements WritableByteChannel {
+        private final int maxChunk;
+        private final boolean noProgress;
+        private final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        private StubWritableChannel(int maxChunk, boolean noProgress) {
+            this.maxChunk = maxChunk;
+            this.noProgress = noProgress;
+        }
+
+        @Override
+        public int write(ByteBuffer source) {
+            if (noProgress) {
+                return 0;
+            }
+            int count = Math.min(maxChunk, source.remaining());
+            for (int index = 0; index < count; index++) {
+                output.write(source.get());
+            }
+            return count;
+        }
+
+        private byte[] bytes() {
+            return output.toByteArray();
+        }
+
+        @Override
+        public boolean isOpen() {
+            return true;
+        }
+
+        @Override
+        public void close() {}
+    }
+
 }
