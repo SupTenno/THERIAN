@@ -161,3 +161,5 @@
 - `44-trade-edge-vs-physical-route-resilience.md` — уточнение: edge-disjoint paths считаются по TradeEdge IDs и не доказывают независимость физических дорог/сегментов.
 
 - `45-route-segment-failure-diagnostic.md` — draft validator for single RouteSegment failures, shared dependencies and directed reachability.
+
+- `46-route-segment-junction-continuity.md` — проверка упорядоченной цепочки RouteSegment по from_junction_id/to_junction_id и отказ от активного ребра при разрыве.
