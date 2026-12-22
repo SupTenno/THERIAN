@@ -817,12 +817,42 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(len(parent_descriptors), 1)
         self.assertEqual(close_attempts, {next(iter(parent_descriptors)): 1})
 
+    @unittest.skipUnless(os.name == "posix", "Descriptor-relative publication requires POSIX")
+    def test_report_publication_stays_in_open_parent_when_path_is_replaced(self):
+        import therian_diagnostics
+
+        output = self.root / "reports" / "report.json"
+        original_link = os.link
+        displaced_parent = self.root / "displaced-report-parent"
+        replacement_parent = output.parent
+
+        def replace_parent_before_link(source, destination, **kwargs):
+            self.assertIn("src_dir_fd", kwargs)
+            self.assertIn("dst_dir_fd", kwargs)
+            replacement_parent.rename(displaced_parent)
+            replacement_parent.mkdir()
+            return original_link(source, destination, **kwargs)
+
+        with patch("therian_diagnostics.os.link", side_effect=replace_parent_before_link):
+            with patch("therian_diagnostics._fsync_report_parent_directory"):
+                write_report({"safe": True}, output)
+
+        published_in_original = displaced_parent / output.name
+        self.assertEqual(
+            json.loads(published_in_original.read_text(encoding="utf-8")),
+            {"safe": True},
+        )
+        self.assertFalse(output.exists())
+        self.assertEqual(list(displaced_parent.glob(f".{output.name}.*.tmp")), [])
+        shutil.rmtree(displaced_parent)
+        shutil.rmtree(replacement_parent)
+
     def test_report_writer_reports_published_file_if_interrupted_after_link(self):
         output = self.root / "published-before-interrupt.json"
         original_link = os.link
 
-        def link_then_interrupt(source, destination):
-            original_link(source, destination)
+        def link_then_interrupt(source, destination, **kwargs):
+            original_link(source, destination, **kwargs)
             raise KeyboardInterrupt("simulated interruption after report publication")
 
         with patch("therian_diagnostics.os.link", side_effect=link_then_interrupt):
@@ -858,9 +888,9 @@ class DiagnosticsTests(unittest.TestCase):
         output = self.root / "report-race.json"
         original_link = os.link
 
-        def create_destination_then_link(source, destination):
-            Path(destination).write_text('{"external": true}', encoding="utf-8")
-            original_link(source, destination)
+        def create_destination_then_link(source, destination, **kwargs):
+            output.write_text('{"external": true}', encoding="utf-8")
+            original_link(source, destination, **kwargs)
 
         with patch("therian_diagnostics.os.link", side_effect=create_destination_then_link):
             with self.assertRaisesRegex(DiagnosticsError, "уже существует"):
@@ -874,11 +904,11 @@ class DiagnosticsTests(unittest.TestCase):
         original_link = os.link
         displaced = self.root / "verified-report-temp-displaced.json"
 
-        def replace_temp_then_link(source, destination):
-            source_path = Path(source)
+        def replace_temp_then_link(source, destination, **kwargs):
+            source_path = output.parent / source
             source_path.rename(displaced)
             source_path.write_text('{"foreign": true}', encoding="utf-8")
-            original_link(source_path, destination)
+            original_link(source, destination, **kwargs)
 
         with patch("therian_diagnostics.os.link", side_effect=replace_temp_then_link):
             with self.assertRaisesRegex(
