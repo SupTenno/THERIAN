@@ -151,12 +151,28 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
     output.parent.mkdir(parents=True, exist_ok=True)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     fd = os.open(output, flags, stat.S_IRUSR | stat.S_IWUSR)
+    created_identity = os.fstat(fd)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
             json.dump(report, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
     except Exception:
-        output.unlink(missing_ok=True)
+        try:
+            current_identity = output.lstat()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            pass
+        else:
+            if (
+                stat.S_ISREG(current_identity.st_mode)
+                and current_identity.st_dev == created_identity.st_dev
+                and current_identity.st_ino == created_identity.st_ino
+            ):
+                try:
+                    output.unlink()
+                except OSError:
+                    pass
         raise
     return output
 
