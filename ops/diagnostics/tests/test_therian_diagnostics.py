@@ -342,6 +342,45 @@ class DiagnosticsTests(unittest.TestCase):
             '{"replacement": true}',
         )
 
+    def test_rejects_reparse_point_in_server_parent_path(self):
+        import therian_diagnostics
+
+        parent = self.root / "junction-like-server-parent"
+        parent.mkdir()
+        server = parent / "server"
+        server.mkdir()
+        info = parent.lstat()
+        original_check = therian_diagnostics._is_link_or_reparse_point
+
+        def mark_parent_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_diagnostics._is_link_or_reparse_point", side_effect=mark_parent_as_reparse):
+            with self.assertRaisesRegex(DiagnosticsError, "Путь каталога сервера"):
+                collect_report(server)
+
+    def test_report_writer_rejects_reparse_point_in_parent_path(self):
+        import therian_diagnostics
+
+        parent = self.root / "junction-like-report-parent"
+        parent.mkdir()
+        output = parent / "report.json"
+        info = parent.lstat()
+        original_check = therian_diagnostics._is_link_or_reparse_point
+
+        def mark_parent_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_diagnostics._is_link_or_reparse_point", side_effect=mark_parent_as_reparse):
+            with self.assertRaisesRegex(DiagnosticsError, "Путь диагностического отчёта"):
+                write_report({"not": "written"}, output)
+
+        self.assertFalse(output.exists())
+
     def test_rejects_server_directory_reparse_point(self):
         import therian_diagnostics
 
