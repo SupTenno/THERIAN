@@ -43,6 +43,15 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("disk_free_bytes", report["server_storage"])
         self.assertNotIn(str(server), json.dumps(report))
 
+    @patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []})
+    @patch("therian_diagnostics.shutil.disk_usage", side_effect=PermissionError("disk usage denied"))
+    def test_disk_usage_failure_is_reported_as_diagnostics_error(self, _disk_usage, _java):
+        server = self.root / "server"
+        server.mkdir()
+        with self.assertRaisesRegex(DiagnosticsError, "дискового пространства"):
+            collect_report(server)
+
+
     def test_plugin_inventory_lists_only_jar_names_and_sizes(self):
         server = self.root / "server"
         plugins = server / "plugins"
