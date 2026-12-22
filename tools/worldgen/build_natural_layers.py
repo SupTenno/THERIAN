@@ -459,6 +459,57 @@ def validate_river_channel_connectivity(stream: np.ndarray,
     }
 
 
+def validate_river_surface_flow(
+    stream: np.ndarray,
+    parent: np.ndarray,
+    filled_height: np.ndarray,
+) -> dict:
+    """Check that exported block-level river surfaces never rise downstream."""
+    arrays = (stream, parent, filled_height)
+    if any(array.ndim != 2 for array in arrays) or any(
+        array.shape != stream.shape for array in arrays
+    ) or not stream.size:
+        raise ValueError("River surface inputs must be matching non-empty 2D arrays")
+    if stream.dtype.kind != "b":
+        raise ValueError("River centreline mask must use a boolean dtype")
+    if parent.dtype.kind not in "iu":
+        raise ValueError("River parent map must use an integer dtype")
+    if filled_height.dtype.kind not in "fiu" or not np.isfinite(filled_height).all():
+        raise ValueError("Filled drainage elevations must be finite numeric values")
+
+    h, w = stream.shape
+    links_valid = True
+    checked_links = 0
+    uphill_violations = 0
+    maximum_drop = 0
+    block_levels = np.rint(filled_height).astype(np.int64)
+    for z, x in zip(*np.nonzero(stream)):
+        parent_index = int(parent[z, x])
+        if parent_index == -1:
+            continue
+        if parent_index < 0 or parent_index >= h * w:
+            links_valid = False
+            continue
+        pz, px = divmod(parent_index, w)
+        if not stream[pz, px] or max(abs(px - x), abs(pz - z)) != 1:
+            links_valid = False
+            continue
+        checked_links += 1
+        drop = int(block_levels[z, x] - block_levels[pz, px])
+        if drop < 0:
+            uphill_violations += 1
+        else:
+            maximum_drop = max(maximum_drop, drop)
+
+    return {
+        "river_surface_parent_links_valid": links_valid,
+        "river_surface_flow_links_checked": checked_links,
+        "river_surface_flow_uphill_violations": uphill_violations,
+        "river_surface_flow_max_block_drop": maximum_drop,
+        "river_surface_flow_nonincreasing": links_valid and uphill_violations == 0,
+    }
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
@@ -501,6 +552,7 @@ def main():
     river_channel_qa=validate_river_channel_connectivity(
         stream,parent,river_mask,lakes,land
     )
+    river_surface_qa=validate_river_surface_flow(stream,parent,filled)
     region_ids,weights,covered=region_map(atlas,land)
     # Elevation/shore modifiers preserve regional identity while introducing
     # natural alpine and coastal sub-biomes rather than abrupt polygon bands.
@@ -607,6 +659,7 @@ def main():
         **accumulation_qa,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         **river_channel_qa,
+        **river_surface_qa,
         "diagonal_river_connectors":int(river_connectors.sum()),
         "river_segments":len(river_features),
         "river_outlet_segments":len(outlet_features),
