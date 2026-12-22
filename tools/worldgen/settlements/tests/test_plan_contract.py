@@ -65,6 +65,16 @@ class SettlementPlanContractTests(unittest.TestCase):
         errors = validate_plan(valid_plan(), expected_source_sha256="b" * 64)
         self.assertIn("source_terrain sha256 does not match the expected source file", errors)
 
+    def test_rejects_wrong_target_world_key(self):
+        errors = validate_plan(valid_plan(), expected_target_world_key="continent_02")
+        self.assertIn("target_world_key does not match the expected target", errors)
+
+    def test_rejects_public_square_origin_mismatch(self):
+        plan = valid_plan()
+        plan["public_square_world"]["z"] += 1
+        self.assertIn("public_square_world does not match public_square plus source origin",
+                      validate_plan(plan))
+
     def test_rejects_coordinate_origin_mismatch(self):
         plan = valid_plan()
         plan["placements"][0]["world_x"] += 1
