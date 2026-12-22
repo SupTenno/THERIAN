@@ -4,7 +4,7 @@ from unittest.mock import patch
 from tools.worldgen.settlements.planner import (
     _plaza_goals, _route_to_public_square, plan_settlement, validate_site_bounds,
 )
-from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
+from tools.worldgen.settlements.road_router import RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
