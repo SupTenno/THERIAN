@@ -45,6 +45,8 @@ class SchematicFilesTest {
         assertThrows(IOException.class,
                 () -> SchematicFiles.resolve(directory.toFile(), link.toFile()));
         assertThrows(IOException.class,
+                () -> SchematicFiles.findFormat(link.toFile()));
+        assertThrows(IOException.class,
                 () -> SchematicFiles.open(link.toFile()));
     }
 }
