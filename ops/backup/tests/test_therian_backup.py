@@ -854,6 +854,38 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(sum(path.exists() for path in archives), 1)
         self.assertTrue((backup_dir / "broken.zip").exists())
 
+    def test_prune_aborts_if_backup_directory_is_replaced_during_listing(self):
+        backup_dir = self.root / "retention-directory-race"
+        backup_dir.mkdir()
+        archive = backup_dir / "old.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+        external = self.root / "external-backups"
+        external.mkdir()
+        external_archive = external / "external.zip"
+        external_archive.write_bytes(b"external data")
+        moved_directory = self.root / "retention-original"
+        original_iterdir = Path.iterdir
+        replaced = False
+
+        def replace_before_listing(path):
+            nonlocal replaced
+            if path == backup_dir and not replaced:
+                replaced = True
+                backup_dir.rename(moved_directory)
+                try:
+                    backup_dir.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            return original_iterdir(path)
+
+        with patch.object(Path, "iterdir", autospec=True, side_effect=replace_before_listing):
+            with self.assertRaisesRegex(BackupError, "Каталог резервных копий был заменён"):
+                prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(replaced)
+        self.assertTrue((moved_directory / "old.zip").is_file())
+        self.assertEqual(external_archive.read_bytes(), b"external data")
+
     def test_prune_skips_archive_replaced_during_verification(self):
         backup_dir = self.root / "retention-race"
         backup_dir.mkdir()
