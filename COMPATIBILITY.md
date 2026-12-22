@@ -19,8 +19,16 @@
 
 | Зависимость | Версия | Назначение | Paper 1.21.11 | Runtime-тест | Решение |
 |---|---|---|---|---|---|
-| Paper API | 1.21.11-R0.1-SNAPSHOT | Compile-only API THERIAN Core | Используется в сборке | Требуется отдельный smoke test | Базовая зависимость |
-| Другие плагины | — | — | Не проверено | Не проверено | Не утверждены |
+| Paper API | 1.21.11-R0.1-SNAPSHOT | Compile-only API THERIAN | Используется в сборке | Отдельный runtime smoke test WorldGen пройден | Базовая зависимость |
+| WorldEdit Bukkit | 7.4.6 | Загрузка и контролируемая вставка Sponge .schem через публичный API | В релизе заявлена поддержка 1.21.11 | Сборка THERIANStructures включена в CI; runtime paste test ещё не выполнен | Опциональный серверный плагин; GPL-3.0; не нужен обычному клиенту |
 
 ## Запрещённые предположения
 Не использовать API другой версии без проверки; не считать NMS стабильным публичным API; не предполагать, что resource pack добавляет исполняемую логику; не считать Bukkit-совместимость гарантией Paper 1.21.11; не включать зависимость без подтверждённой лицензии и источника.
+
+## Источники совместимости WorldEdit
+
+- Версия WorldEdit Bukkit 7.4.6 и перечень поддерживаемых версий Minecraft: https://modrinth.com/plugin/worldedit/version/7.4.6
+- Публичный API и Maven repository EngineHub: https://worldedit.enginehub.org/en/latest/api/
+- Публичный пример загрузки Sponge schematic и вставки через ClipboardHolder / EditSession: https://worldedit.enginehub.org/en/latest/api/examples/clipboard/
+
+Перед production-развёртыванием требуется runtime-проверка на чистом Paper 1.21.11, включая импорт всех 15 схем и проверку block states.
