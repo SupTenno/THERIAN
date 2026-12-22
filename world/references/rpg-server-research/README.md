@@ -165,3 +165,5 @@
 - `46-route-segment-junction-continuity.md` — проверка упорядоченной цепочки RouteSegment по from_junction_id/to_junction_id и отказ от активного ребра при разрыве.
 
 - `46-route-segment-junction-continuity.md` — ordered RouteSegment chain и сопоставление её крайних junction с `TradeNode.junction_id`.
+
+- `45-route-segment-failure-diagnostic.md` — отказоустойчивость RouteSegment, junction chain и координатная сверка геометрии сегментов с junction registry.
