@@ -257,6 +257,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                     entry = zipfile.ZipInfo(relative)
                     entry.create_system = 3
                     entry.compress_type = zipfile.ZIP_DEFLATED
+                    entry.file_size = opened_info.st_size
                     entry.external_attr = (stat.S_IFREG | metadata["mode"]) << 16
                     with archive.open(entry, "w") as archive_stream:
                         size, digest = _hash_stream(source_stream, archive_stream)
