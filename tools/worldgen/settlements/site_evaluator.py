@@ -7,8 +7,17 @@ adapter. It defines no serialized terrain format and does not generate terrain.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import Enum
 from math import hypot
 from typing import Mapping
+
+
+class FloodStatus(str, Enum):
+    """Evidence state for flood exposure; UNKNOWN is not equivalent to SAFE."""
+
+    UNKNOWN = "unknown"
+    SCREENED = "screened"
+    AT_RISK = "at_risk"
 
 
 @dataclass(frozen=True)
@@ -19,7 +28,7 @@ class TerrainCell:
     biome: str
     water: bool = False
     river: bool = False
-    flood_risk: bool = False
+    flood_status: FloodStatus = FloodStatus.UNKNOWN
     buildable: bool = True
 
 
@@ -30,6 +39,7 @@ class SiteRules:
     min_water_clearance: int = 4
     max_water_distance: int | None = None
     allow_flood_risk: bool = False
+    allow_unknown_flood_status: bool = False
     allowed_biomes: tuple[str, ...] = ()
 
 
@@ -44,6 +54,7 @@ class SiteAssessment:
     water_distance: float | None
     biome_counts: Mapping[str, int]
     checked_cells: int
+    flood_status: FloodStatus
 
 
 def _distance_to_water(x: int, z: int, water_cells: list[TerrainCell]) -> float:
@@ -60,11 +71,11 @@ def assess_footprint(
     terrain: Mapping[tuple[int, int], TerrainCell],
     rules: SiteRules = SiteRules(),
 ) -> SiteAssessment:
-    """Evaluate every cell in a rectangular building footprint.
+    """Evaluate every terrain cell under a rectangular building footprint.
 
     Width/depth are block counts. The footprint is centered on center_x/center_z;
     odd and even dimensions are handled without silently shrinking the area.
-    Missing terrain is a hard rejection, never extrapolated from a nearest sample.
+    Missing terrain and unknown flood status are hard rejections by default.
     """
     if width < 1 or depth < 1:
         raise ValueError("footprint width and depth must be positive")
@@ -77,14 +88,17 @@ def assess_footprint(
     if any(cell is None for cell in cells):
         reasons.append("terrain_data_missing")
         valid = [cell for cell in cells if cell is not None]
-        return SiteAssessment(False, tuple(reasons), None, None, None, None, None, {}, len(valid))
+        return SiteAssessment(
+            False, tuple(reasons), None, None, None, None, None, {}, len(valid),
+            FloodStatus.UNKNOWN,
+        )
 
     actual = [cell for cell in cells if cell is not None]
     heights = [cell.height for cell in actual]
     min_h, max_h = min(heights), max(heights)
-    delta = max_h - min_h
-    if delta > rules.max_height_delta:
+    if max_h - min_h > rules.max_height_delta:
         reasons.append("height_variation_exceeded")
+
     max_slope = 0.0
     for cell in actual:
         for neighbor_pos in ((cell.x + 1, cell.z), (cell.x, cell.z + 1)):
@@ -97,14 +111,24 @@ def assess_footprint(
         reasons.append("not_buildable")
     if any(cell.river or cell.water for cell in actual):
         reasons.append("water_or_river_intersection")
-    if not rules.allow_flood_risk and any(cell.flood_risk for cell in actual):
-        reasons.append("flood_risk")
+
+    statuses = {cell.flood_status for cell in actual}
+    if FloodStatus.AT_RISK in statuses:
+        flood_status = FloodStatus.AT_RISK
+        if not rules.allow_flood_risk:
+            reasons.append("flood_risk")
+    elif FloodStatus.UNKNOWN in statuses:
+        flood_status = FloodStatus.UNKNOWN
+        if not rules.allow_unknown_flood_status:
+            reasons.append("flood_risk_unknown")
+    else:
+        flood_status = FloodStatus.SCREENED
+
     if rules.allowed_biomes and any(cell.biome not in rules.allowed_biomes for cell in actual):
         reasons.append("biome_not_allowed")
 
     water_cells = [cell for cell in terrain.values() if cell.water or cell.river]
-    # Clearance is measured from the nearest footprint cell, not its centre:
-    # large buildings must not overlap the shoreline while passing this check.
+    # Clearance is measured from the nearest footprint cell, not its centre.
     if water_cells:
         water_distance = min(
             hypot(water.x - x, water.z - z)
@@ -131,6 +155,5 @@ def assess_footprint(
         water_distance=water_distance,
         biome_counts=counts,
         checked_cells=len(actual),
+        flood_status=flood_status,
     )
-
-
