@@ -48,6 +48,20 @@ class TrainingTransactionOwnershipTest {
                 "A replacement player session must be able to retry unresolved recovery");
     }
 
+    @Test void shutdownRejectsNewClaimsAndRecoveryButAllowsExistingOwnershipToFinish() {
+        TrainingTransactionOwnership ownership = new TrainingTransactionOwnership();
+        UUID active = UUID.randomUUID();
+        UUID other = UUID.randomUUID();
+        assertTrue(ownership.claim(active));
+        ownership.stopAccepting();
+        assertFalse(ownership.isAccepting());
+        assertFalse(ownership.claim(other));
+        assertFalse(ownership.beginRecovery(other));
+        assertTrue(ownership.isPending(active));
+        ownership.finishTransaction(active, true);
+        assertTrue(ownership.isBlocked(active));
+    }
+
     @Test void successfulRecoveryAllowsNewTransaction() {
         TrainingTransactionOwnership ownership = new TrainingTransactionOwnership();
         UUID player = UUID.randomUUID();
