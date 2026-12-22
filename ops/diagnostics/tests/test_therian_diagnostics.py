@@ -359,6 +359,27 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertFalse(output.exists())
         self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
 
+    def test_report_writer_reports_published_file_if_interrupted_after_link(self):
+        output = self.root / "published-before-interrupt.json"
+        original_link = os.link
+
+        def link_then_interrupt(source, destination):
+            original_link(source, destination)
+            raise KeyboardInterrupt("simulated interruption after report publication")
+
+        with patch("therian_diagnostics.os.link", side_effect=link_then_interrupt):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "Диагностический отчёт опубликован"
+            ) as raised:
+                write_report({"complete": True}, output)
+
+        self.assertIn("simulated interruption after report publication", str(raised.exception))
+        self.assertEqual(
+            json.loads(output.read_text(encoding="utf-8")),
+            {"complete": True},
+        )
+        self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
+
     def test_report_is_not_visible_until_complete_json_is_written(self):
         output = self.root / "atomic-report.json"
         original_dump = json.dump
