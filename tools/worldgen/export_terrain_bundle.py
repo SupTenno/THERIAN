@@ -267,10 +267,17 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     shape = land.shape
     height_raw = _require_array(data, "height", shape, "fiu")
     filled_raw = _require_array(data, "filled_height", shape, "fiu")
+    depression_raw = _require_array(data, "depression_depth", shape, "fiu")
     int16_min = np.iinfo(np.int16).min + 1  # Reserve NO_WATER for the water sentinel.
     int16_max = np.iinfo(np.int16).max
-    if not np.isfinite(height_raw).all() or not np.isfinite(filled_raw).all():
-        raise ValueError("Terrain contains NaN or infinite elevations")
+    if (not np.isfinite(height_raw).all() or not np.isfinite(filled_raw).all()
+            or not np.isfinite(depression_raw).all()):
+        raise ValueError("Terrain elevations and depression depths must be finite")
+    if np.any(depression_raw < 0):
+        raise ValueError("Depression depth cannot be negative")
+    expected_depression = np.maximum(filled_raw.astype(np.float64) - height_raw, 0.0)
+    if not np.allclose(depression_raw, expected_depression, rtol=0.0, atol=1e-4):
+        raise ValueError("Depression depth does not match filled_height minus height")
     if (np.any(height_raw < int16_min) or np.any(height_raw > int16_max)
             or np.any(filled_raw < int16_min) or np.any(filled_raw > int16_max)):
         raise ValueError("Terrain elevations cannot be represented as int16")
