@@ -1,8 +1,8 @@
 package net.therian.core.command;
 
 import net.kyori.adventure.text.Component;
-import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
+import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -20,12 +20,14 @@ import java.util.logging.Logger;
 public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final JavaPlugin plugin;
     private final ProfileService profiles;
+    private final ProfileMenuService profileMenus;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
-    public TherianCommand(JavaPlugin plugin, ProfileService profiles) {
+    public TherianCommand(JavaPlugin plugin, ProfileService profiles, ProfileMenuService profileMenus) {
         this.plugin = plugin;
         this.profiles = profiles;
+        this.profileMenus = profileMenus;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -35,7 +37,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|xp>"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp>"));
             return true;
         }
 
@@ -44,7 +46,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Эта команда доступна только игроку."));
                 return true;
             }
-            showProfile(player);
+            profileMenus.open(player);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("menu")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Эта команда доступна только игроку."));
+                return true;
+            }
+            profileMenus.open(player);
             return true;
         }
 
@@ -79,26 +90,12 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("profile", "xp").stream()
+            return List.of("profile", "menu", "xp").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .filter(value -> !value.equals("xp") || sender.hasPermission("therian.admin"))
                     .toList();
         }
         return List.of();
-    }
-
-    private void showProfile(Player player) {
-        UUID playerId = player.getUniqueId();
-        profiles.load(playerId, player.getName()).whenComplete((profile, error) ->
-                runForOnlinePlayer(playerId, online -> {
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
-                        logger.severe("Ошибка профиля " + playerId + ": " + rootMessage(error));
-                        return;
-                    }
-                    sendProfile(online, profile);
-                })
-        );
     }
 
     private void grantExperience(UUID playerId, String playerName, long amount) {
@@ -110,7 +107,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                         return;
                     }
                     online.sendMessage(Component.text("Начислено " + amount + " опыта."));
-                    sendProfile(online, profile);
+                    profileMenus.open(online);
                 })
         );
     }
@@ -127,17 +124,6 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             logger.warning("Не удалось отправить ответ игроку " + playerId
                     + ": " + rootMessage(exception));
         }
-    }
-
-    private void sendProfile(Player player, PlayerProfile profile) {
-        player.sendMessage(Component.text("=== Профиль THERIAN ==="));
-        player.sendMessage(Component.text(profile.playerName() + " | Уровень " + profile.level()));
-        player.sendMessage(Component.text("Опыт: " + profile.experience() + " / "
-                + profile.experienceRequiredForNextLevel()));
-        player.sendMessage(Component.text("Сила: " + profile.strength()
-                + " | Живучесть: " + profile.vitality()));
-        player.sendMessage(Component.text("Ловкость: " + profile.agility()
-                + " | Интеллект: " + profile.intelligence()));
     }
 
     private static String rootMessage(Throwable throwable) {
