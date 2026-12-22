@@ -1,6 +1,7 @@
 package net.therian.core.skills;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.BukkitThreadGuard;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
@@ -125,6 +126,7 @@ public final class SkillScrollListener implements Listener {
      * unknown, and refunding could duplicate a scroll for an already learned skill.
      */
     public void close() {
+        BukkitThreadGuard.requirePrimaryThread("SkillScrollListener.close");
         for (var entry : java.util.Map.copyOf(reservations).entrySet()) {
             UUID playerId = entry.getKey();
             ScrollReservation reservation = entry.getValue();

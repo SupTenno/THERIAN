@@ -242,6 +242,7 @@ public final class MentorListener implements Listener {
      * An unknown outcome is not refunded because the skill may already be saved.
      */
     public void close() {
+        BukkitThreadGuard.requirePrimaryThread("MentorListener.close");
         for (var entry : java.util.Map.copyOf(reservations).entrySet()) {
             UUID playerId = entry.getKey();
             EmeraldReservation reservation = entry.getValue();
