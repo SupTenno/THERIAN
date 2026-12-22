@@ -69,6 +69,9 @@ public record PlayerProfile(
     }
 
     public PlayerProfile addWeaponMastery(String weaponId, int amount) {
+        if (weaponId == null || !isNamespacedId(weaponId) || amount < 0) {
+            throw new IllegalArgumentException("Invalid weapon mastery update");
+        }
         return addWeaponMastery(Map.of(weaponId, amount));
     }
 
