@@ -138,6 +138,7 @@ PR #96 перенаправлен непосредственно в `integration
 | #115 | #101 → `fix/runtime-enforce-settlement-radius` | Open, Draft, mergeable | Schema v3: обязательный `site_radius`; Paper независимо проверяет дороги и footprint; planner сверяет wet cells/bridge markers, buildability, сухой grade и bridge span |
 | #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
 | #129 | #115 → `fix/empty-settlement-plan-qa-v3-rebased` | Open, Draft, mergeable | Повторно перенесён empty-plan QA на актуальный head #115; сохранены все router-contract проверки |
+| #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Closed, superseded | Устаревшая база после изменений planner в #115; перенесено в #129 |
 | #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; есть регрессионный тест |
 | #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Перенесено через #116 в #129; старую ветку не интегрировать |
 | #106 | `integration/settlement-runtime-v2` → `docs/settlement-runtime-followup-map` | Open, Draft, mergeable | Эта карта зависимостей и статуса проверок |
