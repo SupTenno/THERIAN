@@ -121,9 +121,7 @@ public final class ProfileService implements AutoCloseable {
                         current = current.withName(playerName);
                     }
                     PlayerProfile updated = current.addExperience(amount);
-                    storage.save(updated);
-                    cache.put(playerId, updated);
-                    return updated;
+                    return saveAndReconcile(updated);
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not update profile " + playerId, exception);
                 } finally {
@@ -196,9 +194,7 @@ public final class ProfileService implements AutoCloseable {
             return supplyAsync(() -> {
                 try {
                     PlayerProfile updated = currentProfile(playerId, playerName).learnSkill(skillId);
-                    storage.save(updated);
-                    cache.put(playerId, updated);
-                    return updated;
+                    return saveAndReconcile(updated);
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not learn skill for profile " + playerId, exception);
                 } finally {
@@ -220,24 +216,7 @@ public final class ProfileService implements AutoCloseable {
             return supplyAsync(() -> {
                 try {
                     PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
-                    try {
-                        storage.save(updated);
-                    } catch (IOException | RuntimeException saveError) {
-                        // A repository may finish replacing the profile and still report
-                        // an error afterwards. Re-read before deciding whether the update
-                        // failed, and never leave a stale cache for the next mastery award.
-                        try {
-                            PlayerProfile persisted = storage.load(playerId, playerName);
-                            cache.put(playerId, persisted);
-                            if (persisted.equals(updated)) return persisted;
-                        } catch (IOException | RuntimeException verifyError) {
-                            cache.remove(playerId);
-                            saveError.addSuppressed(verifyError);
-                        }
-                        throw saveError;
-                    }
-                    cache.put(playerId, updated);
-                    return updated;
+                    return saveAndReconcile(updated);
                 } catch (IOException | RuntimeException exception) {
                     throw failure("Could not update weapon mastery for profile " + playerId, exception);
                 } finally {
@@ -245,6 +224,29 @@ public final class ProfileService implements AutoCloseable {
                 }
             });
         }
+    }
+
+    /**
+     * Reconciles ambiguous repository failures before another queued mutation can
+     * use the cache. A save may replace the primary file and still report failure.
+     */
+    private PlayerProfile saveAndReconcile(PlayerProfile updated) throws IOException {
+        try {
+            storage.save(updated);
+        } catch (IOException | RuntimeException saveError) {
+            try {
+                PlayerProfile persisted = storage.load(updated.playerId(), updated.playerName());
+                cache.put(updated.playerId(), persisted);
+                if (persisted.equals(updated)) return persisted;
+            } catch (IOException | RuntimeException verifyError) {
+                cache.remove(updated.playerId());
+                saveError.addSuppressed(verifyError);
+            }
+            if (saveError instanceof IOException ioException) throw ioException;
+            throw (RuntimeException) saveError;
+        }
+        cache.put(updated.playerId(), updated);
+        return updated;
     }
 
     private PlayerProfile currentProfile(UUID playerId, String playerName) throws IOException {
