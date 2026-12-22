@@ -1,0 +1,1069 @@
+import hashlib
+import json
+import shutil
+import os
+import stat
+import sys
+import time
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from therian_backup import (
+    BackupError,
+    MANIFEST_NAME,
+    create_backup,
+    prune_backups,
+    restore_backup,
+    verify_archive,
+    _safe_relative_path,
+    _validate_metadata,
+    _open_source_file,
+    _cleanup_staging,
+)
+
+
+class TherianBackupTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "server"
+        self.source.mkdir()
+        (self.source / "world").mkdir()
+        (self.source / "world" / "level.dat").write_bytes(b"world-state")
+        (self.source / "plugins").mkdir()
+        (self.source / "plugins" / "config.yml").write_text("enabled: true\n", encoding="utf-8")
+        (self.source / "plugins" / "empty-data").mkdir()
+        self.expected_empty_mtime = 1_700_000_000_123_456_700
+        os.utime(self.source / "plugins" / "empty-data", ns=(self.expected_empty_mtime, self.expected_empty_mtime))
+        self.expected_file_mtime = 1_700_000_100_123_456_700
+        os.utime(self.source / "plugins" / "config.yml", ns=(self.expected_file_mtime, self.expected_file_mtime))
+        if os.name == "posix":
+            os.chmod(self.source / "plugins" / "config.yml", 0o640)
+        (self.source / "logs").mkdir()
+        (self.source / "logs" / "latest.log").write_text("transient", encoding="utf-8")
+        self.expected_root_mtime = 1_700_000_200_123_456_700
+        os.utime(self.source, ns=(self.expected_root_mtime, self.expected_root_mtime))
+        if os.name == "posix":
+            os.chmod(self.source, 0o750)
+        self.archive = self.root / "backups" / "server.zip"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def make_backup(self):
+        return create_backup(self.source, self.archive, [], server_stopped=True)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_cleanup_staging_does_not_mask_errors_when_chmod_fails(self):
+        staging = self.root / "staging-cleanup"
+        (staging / "nested").mkdir(parents=True)
+        with patch("therian_backup.os.chmod", side_effect=[None, PermissionError("permission reset failed")]):
+            _cleanup_staging(staging)
+        self.assertFalse(staging.exists())
+
+    def test_requires_explicit_stopped_confirmation(self):
+        with self.assertRaises(BackupError):
+            create_backup(self.source, self.archive, [], server_stopped=False)
+
+    def test_open_source_file_rejects_symlink(self):
+        target = self.source / "world" / "level.dat"
+        link = self.source / "world" / "level-link.dat"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(BackupError):
+            _open_source_file(link)
+
+    def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
+        original_unlink = Path.unlink
+
+        def fail_temp_cleanup(path, *args, **kwargs):
+            if path.parent == self.archive.parent and path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp":
+                raise PermissionError("simulated temporary link cleanup failure")
+            return original_unlink(path, *args, **kwargs)
+
+        with patch.object(Path, "unlink", autospec=True, side_effect=fail_temp_cleanup):
+            with self.assertRaisesRegex(BackupError, "Резервная копия создана и проверена"):
+                self.make_backup()
+
+        self.assertTrue(self.archive.is_file())
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        original_unlink(leftovers[0])
+
+    def test_backup_detects_nested_directory_replacement_during_tree_walk(self):
+        import therian_backup
+
+        world = self.source / "world"
+        external = self.root / "external-world"
+        external.mkdir()
+        (external / "outside.dat").write_bytes(b"outside")
+        moved_world = self.source / "world-original"
+        original_walk = therian_backup.os.walk
+
+        def replace_world_after_root_yield(top, *args, **kwargs):
+            iterator = original_walk(top, *args, **kwargs)
+            first = next(iterator)
+            yield first
+            if Path(first[0]) == self.source:
+                world.rename(moved_world)
+                try:
+                    world.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            yield from iterator
+
+        with patch("therian_backup.os.walk", side_effect=replace_world_after_root_yield):
+            with self.assertRaisesRegex(BackupError, "Каталог был заменён во время обхода"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+        self.assertTrue(moved_world.is_dir())
+        self.assertTrue(world.is_symlink())
+        self.assertFalse(
+            any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp"))
+            if self.archive.parent.exists()
+            else False
+        )
+
+    def test_backup_aborts_if_source_directory_is_replaced_before_publication(self):
+        import therian_backup
+
+        original_verify = therian_backup.verify_archive
+        moved_source = self.root / "server-original"
+
+        def verify_then_replace_source(archive_path):
+            result = original_verify(archive_path)
+            self.source.rename(moved_source)
+            self.source.mkdir()
+            return result
+
+        with patch("therian_backup.verify_archive", side_effect=verify_then_replace_source):
+            with self.assertRaisesRegex(BackupError, "Каталог исходного сервера изменился"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+        self.assertTrue(moved_source.is_dir())
+        self.assertTrue(self.source.is_dir())
+        self.assertFalse(
+            any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp"))
+            if self.archive.parent.exists()
+            else False
+        )
+
+    def test_backup_aborts_if_source_file_changes_during_read(self):
+        target = self.source / "world" / "level.dat"
+        target.write_bytes(b"before-change")
+        import therian_backup
+        original_hash_stream = therian_backup._hash_stream
+
+        def mutate_after_read(stream, output=None, max_bytes=None):
+            result = original_hash_stream(stream, output, max_bytes)
+            target.write_bytes(b"after-change")
+            return result
+
+        with patch("therian_backup._hash_stream", side_effect=mutate_after_read):
+            with self.assertRaisesRegex(BackupError, "изменился во время резервного копирования"):
+                self.make_backup()
+        self.assertFalse(self.archive.exists())
+        self.assertFalse(any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp")) if self.archive.parent.exists() else False)
+
+    def test_backup_uses_zip64_for_large_declared_source_files(self):
+        target = self.source / "world" / "large-sparse.bin"
+        target.write_bytes(b"x" * 32)
+        with patch("zipfile.ZIP64_LIMIT", 16):
+            self.make_backup()
+        with zipfile.ZipFile(self.archive) as archive:
+            info = archive.getinfo("world/large-sparse.bin")
+            self.assertGreaterEqual(info.extract_version, 45)
+            self.assertEqual(archive.read(info), b"x" * 32)
+
+    def test_backup_hashes_and_archives_the_same_open_file_stream(self):
+        target = self.source / "world" / "level.dat"
+        target.write_bytes(b"original-payload")
+        self.make_backup()
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertEqual(archive.read("world/level.dat"), b"original-payload")
+            manifest = json.loads(archive.read(MANIFEST_NAME))
+        entry = next(item for item in manifest["files"] if item["path"] == "world/level.dat")
+        self.assertEqual(entry["sha256"], hashlib.sha256(b"original-payload").hexdigest())
+        self.assertEqual(entry["size"], len(b"original-payload"))
+
+    def test_backup_rejects_symlink_file_and_directory(self):
+        file_link = self.source / "plugins" / "linked-config.yml"
+        try:
+            file_link.symlink_to(self.source / "plugins" / "config.yml")
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaisesRegex(BackupError, "Символическая ссылка запрещена|Поддерживаются только обычные файлы"):
+            create_backup(self.source, self.archive, [], server_stopped=True)
+
+        file_link.unlink()
+        directory_link = self.source / "linked-world"
+        directory_link.symlink_to(self.source / "world", target_is_directory=True)
+        with self.assertRaisesRegex(BackupError, "Символическая ссылка запрещена"):
+            create_backup(self.source, self.archive, [], server_stopped=True)
+
+    @unittest.skipUnless(os.name == "posix", "FIFO is a POSIX filesystem object")
+    def test_backup_rejects_fifo_special_file(self):
+        import stat as stat_module
+        special = self.source / "plugins" / "special-pipe"
+        os.mkfifo(special)
+        with self.assertRaisesRegex(BackupError, "Поддерживаются только обычные файлы"):
+            create_backup(self.source, self.archive, [], server_stopped=True)
+
+    def test_nested_plugin_cache_is_preserved(self):
+        nested_cache = self.source / "plugins" / "cache"
+        nested_cache.mkdir()
+        durable_data = nested_cache / "index.dat"
+        durable_data.write_bytes(b"persistent-plugin-state")
+
+        self.make_backup()
+
+        with zipfile.ZipFile(self.archive) as archive:
+            self.assertIn("plugins/cache/index.dat", archive.namelist())
+        target = self.root / "nested-cache-restored"
+        restore_backup(self.archive, target)
+        self.assertEqual(
+            (target / "plugins" / "cache" / "index.dat").read_bytes(),
+            b"persistent-plugin-state",
+        )
+
+    def test_metadata_accepts_signed_64_bit_timestamps(self):
+        _validate_metadata({"mode": 0o644, "mtime_ns": -1}, "world/old-file.dat")
+        _validate_metadata({"mode": 0o644, "mtime_ns": -(2**63)}, "world/old-file.dat")
+        _validate_metadata({"mode": 0o644, "mtime_ns": 2**63 - 1}, "world/old-file.dat")
+        for value in (-(2**63) - 1, 2**63, True, 1.5, "1"):
+            with self.subTest(mtime_ns=value), self.assertRaises(BackupError):
+                _validate_metadata({"mode": 0o644, "mtime_ns": value}, "world/old-file.dat")
+
+    @unittest.skipUnless(os.name == "posix", "Pre-epoch timestamp behavior is tested on POSIX")
+    def test_backup_and_restore_preserve_pre_epoch_file_timestamp(self):
+        target = self.source / "world" / "pre-epoch.dat"
+        target.write_bytes(b"historical data")
+        timestamp_ns = -1_000_000_000
+        try:
+            os.utime(target, ns=(timestamp_ns, timestamp_ns))
+        except (OSError, OverflowError) as exc:
+            self.skipTest(f"Filesystem does not support pre-epoch timestamps: {exc}")
+        self.make_backup()
+        restored = self.root / "pre-epoch-restored"
+        restore_backup(self.archive, restored)
+        self.assertEqual((restored / "world" / "pre-epoch.dat").stat().st_mtime_ns, timestamp_ns)
+
+    def test_metadata_rejects_setuid_and_setgid_bits(self):
+        for mode in (0o4755, 0o2755, 0o1755, 0o7777):
+            with self.subTest(mode=oct(mode)), self.assertRaises(BackupError):
+                _validate_metadata({"mode": mode, "mtime_ns": 1}, "plugins/example.bin")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits are not available")
+    def test_backup_strips_special_permission_bits(self):
+        target = self.source / "plugins" / "special-mode.bin"
+        target.write_bytes(b"plugin data")
+        try:
+            os.chmod(target, 0o4755)
+        except OSError as exc:
+            self.skipTest(f"Cannot set test setuid bit: {exc}")
+        if stat.S_IMODE(target.stat().st_mode) & 0o7000 == 0:
+            self.skipTest("Filesystem does not preserve special permission bits")
+
+        self.make_backup()
+        with zipfile.ZipFile(self.archive) as archive:
+            manifest = json.loads(archive.read(MANIFEST_NAME))
+        item = next(entry for entry in manifest["files"] if entry["path"] == "plugins/special-mode.bin")
+        self.assertEqual(item["mode"], 0o755)
+        restored = self.root / "special-mode-restored"
+        restore_backup(self.archive, restored)
+        restored_mode = stat.S_IMODE((restored / "plugins" / "special-mode.bin").stat().st_mode)
+        self.assertEqual(restored_mode & 0o7000, 0)
+
+    def test_creates_manifest_and_excludes_transient_logs(self):
+        manifest = self.make_backup()
+        self.assertEqual(manifest["file_count"], 2)
+        self.assertEqual(manifest["directory_count"], 3)
+        self.assertTrue(self.archive.exists())
+        with zipfile.ZipFile(self.archive) as zf:
+            self.assertIn(MANIFEST_NAME, zf.namelist())
+            self.assertNotIn("logs/latest.log", zf.namelist())
+
+    def test_streams_large_file_through_backup_verify_and_restore(self):
+        large = self.source / "world" / "region-large.bin"
+        payload = (b"THERIAN-WORLD-DATA-" * 600_000)  # about 11 MiB
+        large.write_bytes(payload)
+        self.make_backup()
+        self.assertEqual(verify_archive(self.archive)["file_count"], 3)
+        target = self.root / "large-restored"
+        restore_backup(self.archive, target)
+        self.assertEqual((target / "world" / "region-large.bin").stat().st_size, len(payload))
+        self.assertEqual((target / "world" / "region-large.bin").read_bytes(), payload)
+
+    def test_verify_detects_valid_archive(self):
+        self.make_backup()
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+
+    def test_refuses_overwrite_backup(self):
+        self.make_backup()
+        with self.assertRaises(BackupError):
+            self.make_backup()
+
+    def test_restores_legacy_schema_v1_archive(self):
+        payload = b"legacy-world-state"
+        manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{
+                "path": "world/region/level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }],
+        }
+        archive = self.root / "legacy-v1.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("world/region/level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+
+        verified = verify_archive(archive)
+        self.assertEqual(verified["schema_version"], 1)
+        target = self.root / "legacy-restored"
+        restore_backup(archive, target)
+        self.assertEqual((target / "world" / "region" / "level.dat").read_bytes(), payload)
+
+    def test_verify_reports_non_zip_input_as_backup_error(self):
+        invalid = self.root / "not-a-zip.zip"
+        invalid.write_bytes(b"not a ZIP archive")
+        with self.assertRaisesRegex(BackupError, "Некорректный ZIP-архив"):
+            verify_archive(invalid)
+
+    def test_rejects_non_regular_manifest_zip_entries(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 0,
+            "directories": [],
+            "files": [],
+        }
+        for file_type in (stat.S_IFIFO, stat.S_IFCHR, stat.S_IFBLK, stat.S_IFSOCK, stat.S_IFLNK):
+            with self.subTest(file_type=oct(file_type)):
+                archive = self.root / f"manifest-type-{file_type:o}.zip"
+                info = zipfile.ZipInfo(MANIFEST_NAME)
+                info.create_system = 3
+                info.external_attr = (file_type | 0o600) << 16
+                with zipfile.ZipFile(archive, "w") as zf:
+                    zf.writestr(info, json.dumps(manifest))
+                with self.assertRaisesRegex(BackupError, "Manifest должен быть обычным файлом"):
+                    verify_archive(archive)
+
+    def test_rejects_deeply_nested_manifest_as_backup_error(self):
+        nested = "[" * 1500 + "0" + "]" * 1500
+        manifest_text = '{"schema_version":2,"unexpected":' + nested + "}"
+        archive = self.root / "deep-manifest.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(MANIFEST_NAME, manifest_text)
+        with self.assertRaisesRegex(BackupError, "Manifest повреждён"):
+            verify_archive(archive)
+
+    def test_rejects_manifest_above_configured_size_limit(self):
+        archive = self.root / "oversized-manifest.zip"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{"path": "level.dat", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest(), "mode": 0o644, "mtime_ns": 1}],
+        }
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with patch("therian_backup.MAX_MANIFEST_BYTES", 1):
+            with self.assertRaisesRegex(BackupError, "превышает допустимый размер"):
+                verify_archive(archive)
+
+    def test_rejects_duplicate_manifest_keys(self):
+        archive = self.root / "duplicate-manifest-key.zip"
+        manifest = (
+            '{"schema_version":2,"schema_version":2,'
+            '"created_utc":"2026-12-22T00:00:00+00:00",'
+            '"source_directory_name":"server",'
+            '"root_metadata":{"mode":493,"mtime_ns":1},'
+            '"file_count":1,"directory_count":0,"directories":[],'
+            '"files":[{"path":"level.dat","size":1,"sha256":"'
+            + hashlib.sha256(b"x").hexdigest()
+            + '","mode":420,"mtime_ns":1}]}'
+        )
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, manifest)
+        with self.assertRaisesRegex(BackupError, "повторяющийся ключ"):
+            verify_archive(archive)
+
+    def test_rejects_boolean_manifest_schema_version(self):
+        manifest = {
+            "schema_version": True,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{"path": "level.dat", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest()}],
+        }
+        archive = self.root / "boolean-schema.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "версия manifest"):
+            verify_archive(archive)
+
+    def test_restore_recreates_files(self):
+        self.make_backup()
+        target = self.root / "restored"
+        restore_backup(self.archive, target)
+        self.assertEqual((target / "world" / "level.dat").read_bytes(), b"world-state")
+        restored_file = target / "plugins" / "config.yml"
+        self.assertEqual(restored_file.read_text(encoding="utf-8"), "enabled: true\n")
+        self.assertTrue((target / "plugins" / "empty-data").is_dir())
+        self.assertEqual((target / "plugins" / "empty-data").stat().st_mtime_ns, self.expected_empty_mtime)
+        self.assertEqual(restored_file.stat().st_mtime_ns, self.expected_file_mtime)
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(restored_file.stat().st_mode), 0o640)
+        self.assertFalse((target / "logs").exists())
+        self.assertEqual(target.stat().st_mtime_ns, self.expected_root_mtime)
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o750)
+
+    @unittest.skipUnless(os.name == "posix", "Replacing an open archive is platform-dependent")
+    def test_restore_uses_the_same_archive_after_validation(self):
+        self.make_backup()
+        replacement_source = self.root / "replacement-server"
+        shutil.copytree(self.source, replacement_source)
+        (replacement_source / "world" / "level.dat").write_bytes(b"replacement-world-state")
+        replacement_archive = self.root / "replacement.zip"
+        create_backup(replacement_source, replacement_archive, [], server_stopped=True)
+
+        import therian_backup
+        original_verify = therian_backup._verify_open_archive
+
+        def verify_then_replace_open_path(archive):
+            manifest = original_verify(archive)
+            os.replace(replacement_archive, self.archive)
+            return manifest
+
+        target = self.root / "same-open-file-restored"
+        with patch("therian_backup._verify_open_archive", side_effect=verify_then_replace_open_path):
+            restore_backup(self.archive, target)
+
+        self.assertEqual(
+            (target / "world" / "level.dat").read_bytes(),
+            b"world-state",
+        )
+
+    def test_restore_checks_free_space_before_creating_staging(self):
+        self.make_backup()
+        target = self.root / "insufficient-space"
+        usage = type("Usage", (), {"free": 0})()
+        with patch("therian_backup.shutil.disk_usage", return_value=usage):
+            with self.assertRaisesRegex(BackupError, "Недостаточно свободного места"):
+                restore_backup(self.archive, target)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(path.name.startswith(".insufficient-space.restore-") for path in self.root.iterdir()))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_restore_removes_staging_when_metadata_application_fails(self):
+        self.make_backup()
+        target = self.root / "metadata-failure-restore"
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=BackupError("simulated metadata failure"),
+        ):
+            with patch("therian_backup.os.chmod", side_effect=PermissionError("cleanup chmod failed")):
+                with self.assertRaisesRegex(BackupError, "simulated metadata failure"):
+                    restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(
+            any(path.name.startswith(f".{target.name}.restore-") for path in self.root.iterdir())
+        )
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_restore_reports_staging_directory_when_cleanup_fails(self):
+        self.make_backup()
+        target = self.root / "cleanup-failure-restore"
+        with patch(
+            "therian_backup._apply_metadata",
+            side_effect=BackupError("simulated metadata failure"),
+        ):
+            with patch(
+                "therian_backup.shutil.rmtree",
+                side_effect=PermissionError("simulated staging cleanup failure"),
+            ):
+                with self.assertRaisesRegex(
+                    BackupError, "временный каталог не удалось удалить"
+                ) as raised:
+                    restore_backup(self.archive, target)
+
+        self.assertIn("simulated metadata failure", str(raised.exception))
+        leftovers = list(self.root.glob(f".{target.name}.restore-*"))
+        self.assertEqual(len(leftovers), 1)
+        shutil.rmtree(leftovers[0])
+
+    def test_restore_refuses_existing_destination(self):
+        self.make_backup()
+        target = self.root / "existing"
+        target.mkdir()
+        with self.assertRaises(BackupError):
+            restore_backup(self.archive, target)
+
+    def test_restore_refuses_archive_symlink(self):
+        self.make_backup()
+        link = self.root / "restore-archive-link.zip"
+        try:
+            link.symlink_to(self.archive)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        target = self.root / "must-not-exist"
+        with self.assertRaises(BackupError):
+            restore_backup(link, target)
+        self.assertFalse(target.exists())
+
+    def test_restore_refuses_broken_destination_symlink(self):
+        self.make_backup()
+        target = self.root / "restore-link"
+        try:
+            target.symlink_to(self.root / "missing-target", target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(BackupError):
+            restore_backup(self.archive, target)
+
+    def test_verify_refuses_archive_symlink(self):
+        self.make_backup()
+        link = self.root / "backup-link.zip"
+        try:
+            link.symlink_to(self.archive)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(BackupError):
+            verify_archive(link)
+
+    def test_rejects_zip_member_larger_than_manifest_before_restore(self):
+        payload = b"x" * (2 * 1024 * 1024)
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "level.dat",
+                "size": 1,
+                "sha256": hashlib.sha256(b"x").hexdigest(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        archive = self.root / "oversized-member.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+
+        with self.assertRaisesRegex(BackupError, "Размер в ZIP и manifest"):
+            verify_archive(archive)
+
+        target = self.root / "must-not-be-created"
+        with self.assertRaisesRegex(BackupError, "Размер в ZIP и manifest"):
+            restore_backup(archive, target)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(p.name.startswith(".must-not-be-created.restore-") for p in self.root.iterdir()))
+
+    def test_rejects_nonempty_directory_zip_member(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 1,
+            "directories": [{"path": "world", "mode": 0o755, "mtime_ns": 1}],
+            "files": [],
+        }
+        archive = self.root / "nonempty-directory.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("world/", b"unexpected")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "тип каталога"):
+            verify_archive(archive)
+
+    def test_verify_detects_sha256_mismatch(self):
+        self.make_backup()
+        tampered = self.root / "tampered.zip"
+        with zipfile.ZipFile(self.archive, "r") as source, zipfile.ZipFile(tampered, "w") as target:
+            for info in source.infolist():
+                data = source.read(info)
+                if info.filename == "world/level.dat":
+                    data = b"tampered-world-state"
+                target.writestr(info, data)
+        with self.assertRaisesRegex(BackupError, "SHA-256"):
+            verify_archive(tampered)
+
+    def test_verify_and_restore_accept_uppercase_sha256_digest(self):
+        payload = b"case-insensitive-digest"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest().upper(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        archive = self.root / "uppercase-digest.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+
+        self.assertEqual(verify_archive(archive)["file_count"], 1)
+        restored = self.root / "uppercase-digest-restored"
+        restore_backup(archive, restored)
+        self.assertEqual((restored / "level.dat").read_bytes(), payload)
+
+    def test_rejects_path_traversal(self):
+        self.make_backup()
+        bad_manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{"path": "../escape.txt", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1}],
+        }
+        bad_archive = self.root / "bad.zip"
+        with zipfile.ZipFile(bad_archive, "w") as zf:
+            zf.writestr("../escape.txt", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
+        with self.assertRaises(BackupError):
+            verify_archive(bad_archive)
+
+        bad_dot_archive = self.root / "bad-dot.zip"
+        bad_manifest["files"][0]["path"] = "world/./level.dat"
+        with zipfile.ZipFile(bad_dot_archive, "w") as zf:
+            zf.writestr("world/level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
+        with self.assertRaises(BackupError):
+            verify_archive(bad_dot_archive)
+
+    def test_rejects_windows_reserved_device_path(self):
+        bad_manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{"path": "plugins/NUL.txt", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1}],
+        }
+        bad_archive = self.root / "windows-device.zip"
+        with zipfile.ZipFile(bad_archive, "w") as zf:
+            zf.writestr("plugins/NUL.txt", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(bad_manifest))
+        with self.assertRaises(BackupError):
+            verify_archive(bad_archive)
+
+
+    def test_rejects_windows_invalid_characters_and_extended_device_names(self):
+        invalid_paths = (
+            "plugins/bad?name.yml",
+            "plugins/bad*name.yml",
+            "plugins/bad<name>.yml",
+            "plugins/bad|name.yml",
+            'plugins/bad"name.yml',
+            "plugins/control\x1fname.yml",
+            "plugins/COM¹.log",
+            "plugins/LPT³",
+            "plugins/CONIN$.txt",
+        )
+        for path in invalid_paths:
+            with self.subTest(path=path), self.assertRaises(BackupError):
+                _safe_relative_path(path)
+
+    def test_refuses_symlink_output_path(self):
+        target = self.root / "actual-target.zip"
+        target.write_bytes(b"do-not-overwrite")
+        link = self.root / "backup-link.zip"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaisesRegex(BackupError, "символической ссылкой"):
+            create_backup(self.source, link, [], server_stopped=True)
+        self.assertEqual(target.read_bytes(), b"do-not-overwrite")
+
+    def test_rejects_case_insensitive_path_collision(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 2,
+            "directory_count": 0,
+            "directories": [],
+            "files": [
+                {"path": "World.dat", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1},
+                {"path": "world.dat", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1},
+            ],
+        }
+        archive = self.root / "case-collision.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("World.dat", b"a")
+            zf.writestr("world.dat", b"b")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
+            verify_archive(archive)
+
+    def test_rejects_case_collision_in_parent_directory_component(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 2,
+            "directories": [
+                {"path": "Plugins", "mode": 0o755, "mtime_ns": 1},
+                {"path": "plugins/data", "mode": 0o755, "mtime_ns": 1},
+            ],
+            "files": [
+                {"path": "plugins/data/config.yml", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest(), "mode": 0o644, "mtime_ns": 1},
+            ],
+        }
+        archive = self.root / "parent-case-collision.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("Plugins/", b"")
+            zf.writestr("plugins/data/", b"")
+            zf.writestr("plugins/data/config.yml", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
+            verify_archive(archive)
+
+    def test_rejects_unicode_normalization_collision_in_path_component(self):
+        composed = "caf\u00e9"
+        decomposed = "cafe\u0301"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 2,
+            "directories": [
+                {"path": composed, "mode": 0o755, "mtime_ns": 1},
+                {"path": decomposed, "mode": 0o755, "mtime_ns": 1},
+            ],
+            "files": [],
+        }
+        archive = self.root / "unicode-normalization-collision.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(composed + "/", b"")
+            zf.writestr(decomposed + "/", b"")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
+            verify_archive(archive)
+
+    def test_rejects_missing_parent_directory_entry(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [
+                {"path": "world/level.dat", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1},
+            ],
+        }
+        archive = self.root / "missing-parent.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("world/level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "родительский каталог"):
+            verify_archive(archive)
+    def test_restores_legacy_schema_v1_archive_with_inferred_parent_directories(self):
+        legacy = self.root / "legacy-v1.zip"
+        payload = b"legacy-world"
+        manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{
+                "path": "world/level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }],
+        }
+        with zipfile.ZipFile(legacy, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("world/level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        target = self.root / "legacy-restored"
+        restore_backup(legacy, target)
+        self.assertEqual((target / "world" / "level.dat").read_bytes(), payload)
+        self.assertTrue((target / "world").is_dir())
+    def test_rejects_legacy_file_used_as_parent_directory(self):
+        payload = b"file"
+        nested_payload = b"nested"
+        manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 2,
+            "files": [
+                {"path": "world", "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()},
+                {"path": "world/level.dat", "size": len(nested_payload), "sha256": hashlib.sha256(nested_payload).hexdigest()},
+            ],
+        }
+        archive = self.root / "legacy-file-directory-conflict.zip"
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("world", payload)
+            zf.writestr("world/level.dat", nested_payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "одновременно используется как каталог"):
+            verify_archive(archive)
+
+    def test_prune_is_dry_run_by_default_and_deletes_only_verified_old_archives(self):
+        backup_dir = self.root / "retention"
+        backup_dir.mkdir()
+        archives = [backup_dir / f"backup-{index}.zip" for index in range(3)]
+        for archive in archives:
+            create_backup(self.source, archive, [], server_stopped=True)
+            time.sleep(0.02)
+        (backup_dir / "broken.zip").write_bytes(b"not-a-zip")
+
+        preview = prune_backups(backup_dir, keep=1, apply=False)
+        self.assertEqual(preview["verified_count"], 3)
+        self.assertEqual(len(preview["would_remove"]), 2)
+        self.assertEqual(preview["removed"], [])
+        self.assertTrue(all(path.exists() for path in archives))
+
+        result = prune_backups(backup_dir, keep=1, apply=True)
+        self.assertEqual(len(result["removed"]), 2)
+        self.assertEqual(len(result["kept"]), 1)
+        self.assertTrue(any(name == "broken.zip" for name in result["skipped"]))
+        self.assertEqual(sum(path.exists() for path in archives), 1)
+        self.assertTrue((backup_dir / "broken.zip").exists())
+
+    def test_prune_aborts_if_backup_directory_is_replaced_during_listing(self):
+        backup_dir = self.root / "retention-directory-race"
+        backup_dir.mkdir()
+        archive = backup_dir / "old.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+        external = self.root / "external-backups"
+        external.mkdir()
+        external_archive = external / "external.zip"
+        external_archive.write_bytes(b"external data")
+        moved_directory = self.root / "retention-original"
+        original_iterdir = Path.iterdir
+        replaced = False
+
+        def replace_before_listing(path):
+            nonlocal replaced
+            if path == backup_dir and not replaced:
+                replaced = True
+                backup_dir.rename(moved_directory)
+                try:
+                    backup_dir.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            return original_iterdir(path)
+
+        with patch.object(Path, "iterdir", autospec=True, side_effect=replace_before_listing):
+            with self.assertRaisesRegex(BackupError, "Каталог резервных копий был заменён"):
+                prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(replaced)
+        self.assertTrue((moved_directory / "old.zip").is_file())
+        self.assertEqual(external_archive.read_bytes(), b"external data")
+
+    def test_prune_skips_archive_replaced_during_verification(self):
+        backup_dir = self.root / "retention-race"
+        backup_dir.mkdir()
+        archives = [backup_dir / f"backup-{index}.zip" for index in range(2)]
+        for archive in archives:
+            create_backup(self.source, archive, [], server_stopped=True)
+            time.sleep(0.02)
+
+        replacement = backup_dir / "replacement.zip"
+        replacement.write_bytes(b"do not delete replacement")
+        original_verify = verify_archive
+        replaced = False
+
+        def verify_then_replace(candidate):
+            nonlocal replaced
+            manifest = original_verify(candidate)
+            if candidate == archives[0] and not replaced:
+                os.replace(replacement, candidate)
+                replaced = True
+            return manifest
+
+        with patch("therian_backup.verify_archive", side_effect=verify_then_replace):
+            result = prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(replaced)
+        self.assertEqual(result["removed"], [])
+        self.assertIn(archives[0].name, result["skipped"])
+        self.assertEqual(archives[0].read_bytes(), b"do not delete replacement")
+
+    def test_prune_requires_at_least_one_backup_to_keep(self):
+        backup_dir = self.root / "retention"
+        backup_dir.mkdir()
+        with self.assertRaises(BackupError):
+            prune_backups(backup_dir, keep=0, apply=True)
+    def test_rejects_unlisted_archive_entry(self):
+        self.make_backup()
+        bad_archive = self.root / "extra.zip"
+        with zipfile.ZipFile(self.archive) as src, zipfile.ZipFile(bad_archive, "w") as dst:
+            for name in src.namelist():
+                dst.writestr(name, src.read(name))
+            dst.writestr("unexpected.txt", b"extra")
+        with self.assertRaises(BackupError):
+            verify_archive(bad_archive)
+
+    def test_rejects_missing_invalid_or_noncanonical_created_utc(self):
+        invalid_values = (
+            "not-a-timestamp",
+            "2026-12-22T00:00:00",
+            "2026-12-22 00:00:00Z",
+            "2026-12-22T00:00Z",
+            "2026-12-22T00:00:00z",
+            "2026-12-22T03:00:00+03:00",
+            123,
+            None,
+        )
+        for index, value in enumerate(invalid_values):
+            manifest = {
+                "schema_version": 2,
+                "created_utc": value,
+                "source_directory_name": "server",
+                "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+                "file_count": 0,
+                "directory_count": 0,
+                "directories": [],
+                "files": [],
+            }
+            archive = self.root / f"invalid-created-utc-{index}.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+            with self.subTest(created_utc=value), self.assertRaisesRegex(BackupError, "created_utc"):
+                verify_archive(archive)
+
+        missing_manifest = {
+            "schema_version": 2,
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 0,
+            "directories": [],
+            "files": [],
+        }
+        archive = self.root / "missing-created-utc.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(MANIFEST_NAME, json.dumps(missing_manifest))
+        with self.assertRaisesRegex(BackupError, "created_utc"):
+            verify_archive(archive)
+
+    def test_accepts_canonical_and_legacy_utc_created_utc(self):
+        for index, value in enumerate((
+            "2026-12-22T00:00:00Z",
+            "2026-12-22T00:00:00.123456Z",
+            "2026-12-22T00:00:00+00:00",
+        )):
+            manifest = {
+                "schema_version": 2,
+                "created_utc": value,
+                "source_directory_name": "server",
+                "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+                "file_count": 0,
+                "directory_count": 0,
+                "directories": [],
+                "files": [],
+            }
+            archive = self.root / f"canonical-created-utc-{index}.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+            self.assertEqual(verify_archive(archive)["created_utc"], value)
+
+    def test_backup_emits_canonical_utc_timestamp(self):
+        self.make_backup()
+        with zipfile.ZipFile(self.archive) as zf:
+            manifest = json.loads(zf.read(MANIFEST_NAME))
+        timestamp = manifest["created_utc"]
+        self.assertTrue(timestamp.endswith("Z"))
+        self.assertNotIn("+", timestamp)
+        self.assertEqual(
+            datetime.fromisoformat(timestamp[:-1] + "+00:00").utcoffset().total_seconds(),
+            0,
+        )
+
+    def test_rejects_nonstandard_zip_compression_methods(self):
+        payload = b"compression-method-rejection"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        methods = []
+        if hasattr(zipfile, "ZIP_BZIP2"):
+            methods.append(zipfile.ZIP_BZIP2)
+        if hasattr(zipfile, "ZIP_LZMA"):
+            methods.append(zipfile.ZIP_LZMA)
+        for method in methods:
+            archive = self.root / f"unsupported-compression-{method}.zip"
+            with zipfile.ZipFile(archive, "w") as zf:
+                zf.writestr("level.dat", payload, compress_type=method)
+                zf.writestr(MANIFEST_NAME, json.dumps(manifest), compress_type=zipfile.ZIP_DEFLATED)
+            with self.subTest(compression=method), self.assertRaisesRegex(BackupError, "метод сжатия ZIP"):
+                verify_archive(archive)
+            target = self.root / f"unsupported-compression-restored-{method}"
+            with self.subTest(restore_compression=method), self.assertRaisesRegex(BackupError, "метод сжатия ZIP"):
+                restore_backup(archive, target)
+            self.assertFalse(target.exists())
+            self.assertFalse(any(p.name.startswith(f".{target.name}.restore-") for p in self.root.iterdir()))
+
+
+if __name__ == "__main__":
+    unittest.main()
