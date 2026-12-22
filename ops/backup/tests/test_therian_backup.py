@@ -21,6 +21,7 @@ from therian_backup import (
     restore_backup,
     verify_archive,
     _safe_relative_path,
+    _validate_metadata,
 )
 
 
@@ -98,6 +99,32 @@ class TherianBackupTests(unittest.TestCase):
             (target / "plugins" / "cache" / "index.dat").read_bytes(),
             b"persistent-plugin-state",
         )
+
+    def test_metadata_rejects_setuid_and_setgid_bits(self):
+        for mode in (0o4755, 0o2755, 0o1755, 0o7777):
+            with self.subTest(mode=oct(mode)), self.assertRaises(BackupError):
+                _validate_metadata({"mode": mode, "mtime_ns": 1}, "plugins/example.bin")
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission bits are not available")
+    def test_backup_strips_special_permission_bits(self):
+        target = self.source / "plugins" / "special-mode.bin"
+        target.write_bytes(b"plugin data")
+        try:
+            os.chmod(target, 0o4755)
+        except OSError as exc:
+            self.skipTest(f"Cannot set test setuid bit: {exc}")
+        if stat.S_IMODE(target.stat().st_mode) & 0o7000 == 0:
+            self.skipTest("Filesystem does not preserve special permission bits")
+
+        self.make_backup()
+        with zipfile.ZipFile(self.archive) as archive:
+            manifest = json.loads(archive.read(MANIFEST_NAME))
+        item = next(entry for entry in manifest["files"] if entry["path"] == "plugins/special-mode.bin")
+        self.assertEqual(item["mode"], 0o755)
+        restored = self.root / "special-mode-restored"
+        restore_backup(self.archive, restored)
+        restored_mode = stat.S_IMODE((restored / "plugins" / "special-mode.bin").stat().st_mode)
+        self.assertEqual(restored_mode & 0o7000, 0)
 
     def test_creates_manifest_and_excludes_transient_logs(self):
         manifest = self.make_backup()
