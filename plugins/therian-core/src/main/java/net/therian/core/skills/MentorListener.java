@@ -44,6 +44,10 @@ public final class MentorListener implements Listener {
     }
 
     public void markMentor(Entity entity, TrainingDiscipline discipline) {
+        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        if (entity == null || discipline == null) {
+            throw new IllegalArgumentException("Mentor entity and discipline are required");
+        }
         entity.getPersistentDataContainer().set(mentorKey, PersistentDataType.STRING, discipline.name());
         entity.customName(Component.text("Наставник: " + discipline.name()));
         entity.setCustomNameVisible(true);
@@ -158,6 +162,7 @@ public final class MentorListener implements Listener {
      * An unknown outcome is not refunded because the skill may already be saved.
      */
     public void close() {
+        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
         for (var entry : java.util.Map.copyOf(reservations).entrySet()) {
             UUID playerId = entry.getKey();
             EmeraldReservation reservation = entry.getValue();

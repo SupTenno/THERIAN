@@ -52,6 +52,8 @@ public final class SkillCombatService implements Listener {
     }
 
     public void cast(Player player, SkillDefinition skill) {
+        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        if (player == null) throw new IllegalArgumentException("Player cannot be null");
         if (skill == null) {
             player.sendMessage(Component.text("Такого умения нет."));
             return;
@@ -134,6 +136,7 @@ public final class SkillCombatService implements Listener {
 
     /** Removes temporary summons while the plugin is being disabled or reloaded. */
     public void close() {
+        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
         for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
             removeSummon(playerId);
         }
