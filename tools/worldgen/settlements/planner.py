@@ -14,7 +14,7 @@ from typing import Mapping
 
 from tools.worldgen.settlements.road_router import RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
-    SiteRules, TerrainCell, assess_footprint,
+    FloodStatus, SiteRules, TerrainCell, assess_footprint,
 )
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
 
@@ -108,6 +108,8 @@ def plan_settlement(
                     else (int(site["max_water_distance"]) if "max_water_distance" in site else None)
                 ),
                 allowed_biomes=tuple(site.get("allowed_biomes", ())),
+                allow_flood_risk=bool(site.get("allow_flood_risk", False)),
+                allow_unknown_flood_status=bool(site.get("allow_unknown_flood_status", False)),
             )
             assessment = assess_footprint(x, z, width, depth, terrain, rules)
             if not assessment.accepted:
@@ -147,6 +149,7 @@ def plan_settlement(
                     "max_height": assessment.max_height,
                     "max_adjacent_height_delta": assessment.max_local_slope,
                     "water_distance": assessment.water_distance,
+                    "flood_status": assessment.flood_status.value,
                 },
                 "road_connection": [list(p) for p in route.points],
                 "bridge_cells": [list(p) for p in route.bridge_cells],
@@ -159,7 +162,7 @@ def plan_settlement(
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
         "site_id": str(site["id"]),
         "type": kind,
@@ -171,6 +174,18 @@ def plan_settlement(
             "method": "terrain_aware_a_star_to_public_square",
             "connections": len(placed),
             "bridge_cells": sum(len(p["bridge_cells"]) for p in placed),
+        },
+        "flood_risk_assessment": {
+            "status": (
+                FloodStatus.AT_RISK.value if any(c.flood_status is FloodStatus.AT_RISK for c in terrain.values())
+                else FloodStatus.UNKNOWN.value if any(c.flood_status is FloodStatus.UNKNOWN for c in terrain.values())
+                else FloodStatus.SCREENED.value
+            ),
+            "unknown_cells": sum(c.flood_status is FloodStatus.UNKNOWN for c in terrain.values()),
+            "at_risk_cells": sum(c.flood_status is FloodStatus.AT_RISK for c in terrain.values()),
+            "screened_cells": sum(c.flood_status is FloodStatus.SCREENED for c in terrain.values()),
+            "unknown_policy_allows_placement": bool(site.get("allow_unknown_flood_status", False)),
+            "risk_policy_allows_placement": bool(site.get("allow_flood_risk", False)),
         },
         "qa": {
             "requested": requested,
@@ -197,6 +212,12 @@ def plan_settlement(
                     & _footprint_cells(other["x"], other["z"], other["width"], other["length"])
                 )
                 for building in placed for other in placed
+            ),
+            "all_placements_flood_screened": all(
+                p["terrain"]["flood_status"] == FloodStatus.SCREENED.value for p in placed
+            ),
+            "requires_flood_review": any(
+                c.flood_status is FloodStatus.UNKNOWN for c in terrain.values()
             ),
             "needs_world_runtime_validation": True,
         },
