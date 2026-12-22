@@ -428,3 +428,40 @@ https://github.com/SupTenno/THERIAN/pull/155
 ### Оставшийся риск
 
 Резервирования emerald/scroll остаются in-memory. Новый код безопасно оставляет завершённый reservation для shutdown reconciliation при отказе scheduler, но не переживает аварийное завершение процесса до shutdown hook. Durable transaction journal из отдельной Core/UI ветки не подключён к реальным listener. Это остаётся отдельным обязательным этапом до production использования обучения.
+
+
+## Follow-up: transaction journal integration compatibility review — 22.12.2026, 19:35 UTC
+
+Проверен фактический код transaction engine в PR #21 (`ui/connected-rpg-screens`), а не только описание PR. Проверены `TrainingTransactionJournal`, `TrainingTransactionService`, `TrainingTransactionCoordinator`, `TrainingInventoryReservation`, `TrainingTransactionOwnership`, `TrainingTransactionRecord`, оба listener, `TherianPlugin` и тесты journal/service/ownership.
+
+### Подтверждённая интеграция внутри PR #21
+
+- Оба listener действительно вызывают `transactions.claim()` и `transactions.begin()`; в отличие от старого callback-flow, предметы/изумруды резервируются только после durable PREPARED journal record.
+- Coordinator подтверждает RESERVED, сохраняет результат изучения, проверяет persisted profile, затем пишет PROFILE_COMMITTED/SETTLED либо REFUND_PENDING и восстанавливает только точные before/after inventory snapshots.
+- Join recovery блокирует новые транзакции до разрешения unresolved records; RECOVERY_REQUIRED остаётся блокирующим.
+- Plugin wiring создаёт journal/service/coordinator, регистрирует recovery listener, запускает recovery для уже подключённых игроков и закрывает ProfileService до TrainingTransactionService.
+- Имеются unit tests для journal, service, ownership, inventory snapshots и state transitions. Отдельного теста самого Coordinator/сквозных crash points в списке PR #21 нет.
+
+### Критическая несовместимость с выбранной Core-линией
+
+PR #21 не является безопасным источником для прямого cherry-pick поверх PR #19/#36:
+- compare PR #19 base (`server/character-progression-foundation`) → PR #21 head (`ui/connected-rpg-screens`) имеет статус `diverged`, 332 commits ahead и 133 behind;
+- compare показывает одновременные изменения `TherianPlugin`, `ProfileService`, `ProfileStorage`, `MentorListener`, `SkillScrollListener`, `TherianCommand` и другие общие файлы;
+- transaction coordinator требует `ProfileService.readPersisted(UUID, String)`, присутствующий в PR #21, но отсутствующий в актуальном PR #19 ProfileService;
+- ProfileService PR #19 использует `ProfileRepository` как storage abstraction и имеет другой cumulative lifecycle/serialization контекст; в PR #21 эта реализация изменена.
+
+Следовательно, копирование только coordinator без адаптации не скомпилируется; перенос всего PR #21 поверх #19/#36 рискует затереть progression, schema migration и профильные изменения. Транзакционный слой нужно переносить как отдельный vertical slice с адаптацией к актуальному ProfileService, а не как merge/cherry-pick всего UI PR.
+
+### Выявленные проверки до production
+
+1. Добавить Coordinator-level tests: PREPARED write failure; crash/stop после PREPARED, после inventory reserve, после RESERVED, после profile persistence, после REFUND_PENDING и после inventory restore; scheduler rejection; disconnect/reconnect replacement Player; повторный recovery; повреждённый журнал.
+2. Проверить startup/reload ordering: recovery должен блокировать training до чтения unresolved journal и profile readiness; проверить, что listener не может начать обучение до готовности профиля.
+3. Проверить `notifyOnServer` callback rejection и completion callback exceptions: durable transaction outcome остаётся корректным, ownership не освобождается ошибочно.
+4. Убедиться, что административное разрешение RECOVERY_REQUIRED имеет явный, журналируемый и аудируемый путь; в текущем коде record остаётся блокирующим, но автоматической admin resolution операции не видно.
+5. Провести тесты на Paper 1.21.11 с реальным inventory API: snapshot serialization, storage slot semantics, PDC scroll identity, inventory mutation между capture и reserve, overflow и reconnect.
+
+### Решение по текущему этапу
+
+Не создавать кодовый PR-перенос поверх #36 до подготовки compatibility adapter и согласованного API ProfileService. Это предотвращает потерю уже внесённых изменений #19/#36. PR #155 остаётся независимым scheduler-hardening изменением на линии #118; он не считается реализацией durable journal.
+
+Проверки были статическими по GitHub source и compare metadata. Gradle/JUnit/Paper runtime не запускались; Actions runner остаётся неподтверждённым.
