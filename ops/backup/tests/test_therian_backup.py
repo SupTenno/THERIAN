@@ -394,6 +394,91 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(entry["sha256"], hashlib.sha256(b"original-payload").hexdigest())
         self.assertEqual(entry["size"], len(b"original-payload"))
 
+    def test_backup_rejects_reparse_point_in_source_parent_path(self):
+        import therian_backup
+
+        parent = self.root / "junction-like-parent"
+        parent.mkdir()
+        nested_source = parent / "server"
+        self.source.rename(nested_source)
+        self.source = nested_source
+        info = parent.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_parent_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_parent_as_reparse):
+            with self.assertRaisesRegex(BackupError, "Путь исходного сервера"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+
+    def test_backup_rejects_reparse_point_in_output_parent_path(self):
+        import therian_backup
+
+        parent = self.root / "junction-like-backup-parent"
+        parent.mkdir()
+        output = parent / "server.zip"
+        info = parent.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_parent_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_parent_as_reparse):
+            with self.assertRaisesRegex(BackupError, "Путь выходного архива"):
+                create_backup(self.source, output, [], server_stopped=True)
+
+        self.assertFalse(output.exists())
+
+    def test_restore_rejects_reparse_point_in_destination_parent_path(self):
+        import therian_backup
+
+        self.make_backup()
+        parent = self.root / "junction-like-restore-parent"
+        parent.mkdir()
+        target = parent / "restored"
+        info = parent.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_parent_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_parent_as_reparse):
+            with self.assertRaisesRegex(BackupError, "Родительский каталог восстановления"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+
+    def test_prune_rejects_reparse_point_in_parent_path(self):
+        import therian_backup
+
+        parent = self.root / "junction-like-retention-parent"
+        backup_dir = parent / "archives"
+        backup_dir.mkdir(parents=True)
+        archive = backup_dir / "old.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+        info = parent.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_parent_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_parent_as_reparse):
+            with self.assertRaisesRegex(BackupError, "Каталог резервных копий"):
+                prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(archive.is_file())
+
     def test_backup_rejects_reparse_point_directory(self):
         import therian_backup
 
