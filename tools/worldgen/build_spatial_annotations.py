@@ -78,6 +78,66 @@ def astar_land(start, goal, land, slope):
     path.reverse()
     return path
 
+
+def assess_site_access(candidate_sites, settlements, walkable, slope):
+    """Connect each candidate site to the nearest reachable existing settlement; no endpoint snapping."""
+    if walkable.ndim != 2 or slope.shape != walkable.shape:
+        raise ValueError("Walkable and slope rasters must share a 2D shape")
+    h, w = walkable.shape
+    results = []
+    for candidate in candidate_sites:
+        cx, cz = candidate["coordinates"]
+        if not (isinstance(cx, (int, float)) and isinstance(cz, (int, float))
+                and np.isfinite(cx) and np.isfinite(cz)):
+            raise ValueError("Candidate coordinates must be finite numbers")
+        sx, sz = int(round(cx)), int(round(cz))
+        if not (0 <= sx < w and 0 <= sz < h) or not walkable[sz, sx]:
+            results.append({
+                "candidate_id": candidate["id"],
+                "status": "candidate_endpoint_not_walkable",
+                "reachable_settlement_id": None,
+                "path_length_cells": None,
+            })
+            continue
+        ordered = sorted(
+            settlements,
+            key=lambda item: float(np.hypot(item["coordinates"][0] - sx,
+                                            item["coordinates"][1] - sz))
+        )
+        connected = None
+        for settlement in ordered:
+            tx, tz = settlement["coordinates"]
+            if not (isinstance(tx, (int, float)) and isinstance(tz, (int, float))
+                    and np.isfinite(tx) and np.isfinite(tz)):
+                raise ValueError("Settlement coordinates must be finite numbers")
+            gx, gz = int(round(tx)), int(round(tz))
+            if not (0 <= gx < w and 0 <= gz < h) or not walkable[gz, gx]:
+                continue
+            path = astar_land((sx, sz), (gx, gz), walkable, slope)
+            if path:
+                length = sum(
+                    float(np.hypot(b[0] - a[0], b[1] - a[1]))
+                    for a, b in zip(path, path[1:])
+                )
+                connected = {
+                    "candidate_id": candidate["id"],
+                    "status": "connected_to_existing_settlement",
+                    "reachable_settlement_id": settlement["id"],
+                    "path_length_cells": round(length, 2),
+                    "path": path,
+                }
+                break
+        if connected is None:
+            connected = {
+                "candidate_id": candidate["id"],
+                "status": "no_land_only_path_to_existing_settlement",
+                "reachable_settlement_id": None,
+                "path_length_cells": None,
+            }
+        results.append(connected)
+    return results
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
