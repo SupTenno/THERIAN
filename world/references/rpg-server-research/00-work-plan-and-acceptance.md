@@ -395,3 +395,17 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - текущие пять polygons имеют по одному кольцу и без holes; скрипт молча предполагает такую геометрию и не поддерживает MultiPolygon/holes.
 
 Код чужой ветки не менялся, генератор не запускался. Требования к synthetic tests и invariants перечислены в аудите.
+
+
+## 38. Аудит контракта биомов между natural layers и exporter (22.12.2026)
+
+Сопоставлены producer `build_natural_layers.py` и consumer `export_surface_to_java_world.py`. Добавлен `20-biome-layer-export-contract-audit.md`.
+
+Подтверждено:
+- `region_weights` вычисляются и сохраняются в NPZ, но exporter их не загружает;
+- exporter использует только `biome_code` и выбирает один код majority vote на 4×4 patch;
+- majority считается по всем 16 raster cells, включая ocean code 0; если в patch есть хотя бы одна land cell, выбранный код применяется к biome quart column;
+- на смешанных береговых patch это может привести к ocean biome на суше или наземному biome на океанской части;
+- кодовые значения 0..8 producer/exporter по диапазону согласованы, но registry/Amulet runtime и Paper 1.21.11 не проверялись.
+
+Зафиксированы тесты на mixed land/sea patches, tie-break и mapping. Код exporter не менялся; исправление должно быть в существующем exporter.
