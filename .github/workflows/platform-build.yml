@@ -3,11 +3,13 @@ name: THERIAN unified plugin build
 on:
   push:
     branches:
-      - integration/platform-architecture-baseline
+      - integration/platform-unified-baseline
     paths:
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
+      - "tools/ci/validate_platform_build.py"
+      - "tools/ci/test_validate_platform_build.py"
       - "plugins/therian-core/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
