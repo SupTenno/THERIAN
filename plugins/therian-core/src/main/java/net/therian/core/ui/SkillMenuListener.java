@@ -55,7 +55,7 @@ public final class SkillMenuListener implements Listener {
             case GUILD -> "Его можно изучить у наставника направления "
                     + SkillMenuService.disciplineName(skill.discipline()) + ".";
             case SCROLL -> "Для изучения нужен соответствующий свиток.";
-            case QUEST -> "Это умение выдаётся системой заданий.";
+            case QUEST -> "Получение этого умения через задания пока не подключено.";
         };
         player.sendMessage(Component.text(SkillMenuService.skillName(skill.id()) + ": " + acquisition));
     }
