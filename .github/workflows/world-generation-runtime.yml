@@ -7,6 +7,7 @@ on:
       - world/worldgen-acceptance-and-runtime
     paths:
       - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
@@ -20,6 +21,7 @@ on:
   pull_request:
     paths:
       - "tools/worldgen/**"
+      - "tools/ci/**"
       - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
@@ -92,6 +94,7 @@ jobs:
           python tools/worldgen/validate_surface_first_heightmap.py build/surface-first/therian-surface-first-heightmap-16bit.png
           python tools/worldgen/build_natural_layers.py
           python tools/worldgen/build_spatial_annotations.py
+          python tools/ci/validate_spatial_annotations.py
           python tools/ci/validate_spatial_annotations.py
       - name: Export and validate Paper terrain bundle
         run: |
