@@ -17,8 +17,11 @@ python tools/ci/validate_spatial_annotations.py
 python tools/worldgen/export_terrain_bundle.py
 ```
 
-The result is `build/worldgen/terrain.bundle` plus a JSON manifest containing
-its SHA-256, dimensions, origin, spawn candidate and feature counts.
+The result is `build/worldgen/terrain.bundle`, a mandatory
+`terrain.bundle.sha256` sidecar, and a JSON manifest containing the bundle
+SHA-256, dimensions, origin, spawn candidate and feature counts. The sidecar
+format is one line: `<64 lowercase hex chars><two spaces>terrain.bundle`,
+newline-terminated, with a hard 256-byte limit.
 
 ## Build the plugin
 
@@ -35,10 +38,22 @@ plugins/
   therian-worldgen-0.1.0-SNAPSHOT.jar
   THERIANWorldGen/
     terrain.bundle
+    terrain.bundle.sha256
 ```
 
-The bundle must be named exactly `terrain.bundle` inside the plugin data folder.
-Do not generate or replace it while the server is running.
+The bundle and sidecar must be named exactly `terrain.bundle` and
+`terrain.bundle.sha256` inside the plugin data folder. The plugin rejects
+missing, malformed, oversized or symlink sidecars and verifies the digest while
+reading the bundle through the same opened file descriptor. Do not generate or
+replace either file while the server is running.
+
+When a world first selects this generator, WorldGen writes
+`therian-worldgen.bundle.sha256` in that world's folder. The pin is published
+from a flushed temporary file with exclusive hard-link creation. Every later
+startup must use the same bundle digest; a changed bundle is rejected to prevent
+mixed-generation chunks after restart. The filesystem must support hard links.
+Keep the world pin with the world backup; do not edit or delete it for an
+existing world.
 
 ## Configure a dedicated world
 
@@ -74,9 +89,13 @@ generate cities, roads, bridges, dungeons, NPCs or gameplay content.
 
 ## Verification and limitations
 
-Run `/therianworldgen verify` as console or an operator. It forces and checks
-the spawn column plus representative ocean, river and lake water blocks.
-GitHub Actions performs this check on a temporary Paper 1.21.11 server.
+Run `/therianworldgen verify` as console or an operator. It checks the world's
+vertical range, safe two-block spawn clearance, bedrock foundation, surface and
+subsurface samples, representative ocean/river/lake water columns, a tree and
+canopy sample, and a grid of chunk-boundary points. It reports chunk-access
+timings. GitHub Actions runs this check on a temporary Paper 1.21.11 server and
+compares the plan's bundle digest with both the loaded bundle log and the
+world's persistent bundle pin.
 
 This is the first real chunk-generation stage for one local continent prototype.
 It is not yet the final seven-continent world and has not received human visual
