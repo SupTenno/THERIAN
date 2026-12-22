@@ -1,5 +1,6 @@
 package net.therian.worldgen;
 
+import org.bukkit.HeightMap;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -95,8 +96,22 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
-                             int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
-        return data.seaLevel() + data.groundAt(x, z) + 1;
+                             int x, int z, @NotNull HeightMap heightMap) {
+        int flags = data.flagsAt(x, z);
+        return baseHeight(data.seaLevel(), data.groundAt(x, z), data.waterAt(x, z), flags, heightMap);
+    }
+
+    static int baseHeight(int seaLevel, int groundOffset, int waterOffset,
+                          int flags, HeightMap heightMap) {
+        int groundTop = seaLevel + groundOffset - 1;
+        if ((flags & WorldGenData.FLAG_WATER) == 0) {
+            return groundTop;
+        }
+        return switch (heightMap) {
+            case OCEAN_FLOOR, OCEAN_FLOOR_WG -> groundTop;
+            case WORLD_SURFACE, WORLD_SURFACE_WG,
+                 MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES -> seaLevel + waterOffset;
+        };
     }
 
     @Override
