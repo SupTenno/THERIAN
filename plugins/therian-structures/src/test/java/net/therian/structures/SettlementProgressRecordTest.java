@@ -1,13 +1,14 @@
 package net.therian.structures;
 
-import org.junit.jupiter.api.Test;
-
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettlementProgressRecordTest {
 
@@ -24,11 +25,11 @@ class SettlementProgressRecordTest {
 
         YamlConfiguration inProgress = new YamlConfiguration();
         inProgress.set("building_in_progress", true);
-        assertEquals(true, SettlementProgressRecord.requireBuildingInProgress(inProgress));
+        assertTrue(SettlementProgressRecord.requireBuildingInProgress(inProgress));
 
         YamlConfiguration idle = new YamlConfiguration();
         idle.set("building_in_progress", false);
-        assertEquals(false, SettlementProgressRecord.requireBuildingInProgress(idle));
+        assertFalse(SettlementProgressRecord.requireBuildingInProgress(idle));
     }
 
     @Test
