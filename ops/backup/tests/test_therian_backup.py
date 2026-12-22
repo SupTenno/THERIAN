@@ -61,10 +61,13 @@ class TherianBackupTests(unittest.TestCase):
         return create_backup(self.source, self.archive, [], server_stopped=True)
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
-    def test_cleanup_staging_does_not_mask_errors_when_chmod_fails(self):
+    def test_cleanup_staging_does_not_mask_errors_when_fchmod_fails(self):
         staging = self.root / "staging-cleanup"
         (staging / "nested").mkdir(parents=True)
-        with patch("therian_backup.os.chmod", side_effect=[None, PermissionError("permission reset failed")]):
+        with patch(
+            "therian_backup.os.fchmod",
+            side_effect=[None, PermissionError("permission reset failed")],
+        ):
             _cleanup_staging(staging)
         self.assertFalse(staging.exists())
 
