@@ -146,15 +146,23 @@ final class WorldGenData {
                 if ((mask & ~31) != 0) {
                     throw new IOException("Unknown cell flags at cell " + i);
                 }
+                boolean hasLand = (mask & FLAG_LAND) != 0;
                 boolean hasWater = (mask & FLAG_WATER) != 0;
+                if (!hasLand && !hasWater) {
+                    throw new IOException("Cell has neither land nor water classification at cell " + i);
+                }
                 if (hasWater != (water[i] != NO_WATER)) {
                     throw new IOException("Water flag/surface mismatch at cell " + i);
                 }
-                if ((mask & FLAG_TREE) != 0 && (hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
-                    throw new IOException("Tree candidate overlaps water or has no species at cell " + i);
+                if ((mask & FLAG_TREE) != 0
+                        && (!hasLand || hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
+                    throw new IOException("Tree candidate must be dry land with a species at cell " + i);
                 }
-                if ((mask & (FLAG_RIVER | FLAG_LAKE)) != 0 && (mask & FLAG_LAND) == 0) {
-                    throw new IOException("Freshwater feature is outside land at cell " + i);
+                if ((mask & (FLAG_RIVER | FLAG_LAKE)) == (FLAG_RIVER | FLAG_LAKE)) {
+                    throw new IOException("Cell cannot be both river and lake at cell " + i);
+                }
+                if ((mask & (FLAG_RIVER | FLAG_LAKE)) != 0 && (!hasLand || !hasWater)) {
+                    throw new IOException("Freshwater feature must be water on land at cell " + i);
                 }
                 if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
                     throw new IOException("Unknown biome or tree code at cell " + i);
@@ -171,14 +179,12 @@ final class WorldGenData {
                 }
             }
             for (int x = 0; x < width; x++) {
-                if ((Byte.toUnsignedInt(flags[x]) & FLAG_LAND) != 0
-                        || (Byte.toUnsignedInt(flags[(height - 1) * width + x]) & FLAG_LAND) != 0) {
+                if (!isOceanBorderCell(flags[x]) || !isOceanBorderCell(flags[(height - 1) * width + x])) {
                     throw new IOException("Terrain raster must have an ocean border on every edge");
                 }
             }
             for (int z = 0; z < height; z++) {
-                if ((Byte.toUnsignedInt(flags[z * width]) & FLAG_LAND) != 0
-                        || (Byte.toUnsignedInt(flags[z * width + width - 1]) & FLAG_LAND) != 0) {
+                if (!isOceanBorderCell(flags[z * width]) || !isOceanBorderCell(flags[z * width + width - 1])) {
                     throw new IOException("Terrain raster must have an ocean border on every edge");
                 }
             }
@@ -199,6 +205,11 @@ final class WorldGenData {
             return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
                     spawnX, spawnZ, ground, water, biome, flags, species);
         }
+    }
+
+    private static boolean isOceanBorderCell(byte rawFlags) {
+        int mask = Byte.toUnsignedInt(rawFlags);
+        return (mask & FLAG_WATER) != 0 && (mask & (FLAG_LAND | FLAG_RIVER | FLAG_LAKE | FLAG_TREE)) == 0;
     }
 
     private int findSample(byte required, byte forbidden) {
