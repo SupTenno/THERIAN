@@ -258,6 +258,37 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    def test_backup_writes_through_mkstemp_descriptor_when_temp_path_is_replaced(self):
+        import therian_backup
+
+        original_zipfile = therian_backup.zipfile.ZipFile
+        displaced = self.root / "displaced-original-temporary.zip"
+        replacement_path = None
+        replacement_payload = b"foreign replacement must remain untouched"
+
+        def replace_temp_before_zip_write(target, *args, **kwargs):
+            nonlocal replacement_path
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if mode == "w":
+                self.assertTrue(hasattr(target, "fileno"))
+                temporary_paths = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+                self.assertEqual(len(temporary_paths), 1)
+                replacement_path = temporary_paths[0]
+                replacement_path.rename(displaced)
+                replacement_path.write_bytes(replacement_payload)
+            return original_zipfile(target, *args, **kwargs)
+
+        with patch("therian_backup.zipfile.ZipFile", side_effect=replace_temp_before_zip_write):
+            with self.assertRaisesRegex(BackupError, "временный архив не удалось удалить"):
+                self.make_backup()
+
+        self.assertIsNotNone(replacement_path)
+        self.assertEqual(replacement_path.read_bytes(), replacement_payload)
+        self.assertEqual(verify_archive(displaced)["file_count"], 2)
+        self.assertFalse(self.archive.exists())
+        replacement_path.unlink()
+        displaced.unlink()
+
     def test_backup_refuses_temporary_archive_replaced_during_verification(self):
         import therian_backup
 
