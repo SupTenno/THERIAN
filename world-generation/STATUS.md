@@ -28,6 +28,27 @@ beach и freshwater river. `BIOME_COUNT=9` соответствует Java-ма�
 и assertions для невалидного типа. Focused harness повторно прошёл: интеграция,
 отрицательные случаи и boolean dtype validation — **PASS**.
 
+## Аудит Paper ChunkGenerator API 1.21.11
+
+Повторно сверены `TherianChunkGenerator`, `TherianBiomeProvider` и
+`WorldGenData` с официальной документацией Paper 1.21.11. Проверены порядок
+стадий `generateNoise → generateSurface → generateBedrock → generateCaves`,
+назначение флагов `shouldGenerate*`, семантика `getBaseHeight` и требование
+потокобезопасности методов генератора.
+
+В текущей реализации генератор не обращается к Bukkit World/Chunk из методов
+генерации, использует переданный локальный Random, а общие данные bundle после
+загрузки только читаются. Vanilla noise/surface/caves/decorations/mobs/structures
+отключены; собственные методы записывают блоки в переданный ChunkData.
+Порядок заполнения камня/воды, поверхности, деревьев и нижнего bedrock
+соответствует контракту API. Существующие тесты проверяют все HeightMap,
+коды биомов, границы кроны и координаты чанков.
+
+По этому статическому аудиту подтверждённого API-нарушения не найдено, поэтому
+код генератора не менялся. Это не заменяет запуск Paper 1.21.11: runtime
+acceptance по-прежнему заблокирован GitHub Actions runner, который завершает
+job до первого шага.
+
 ## Гидрологические регрессионные проверки
 
 Добавлен seeded integration/property test для трассировки рек: 20 разных
