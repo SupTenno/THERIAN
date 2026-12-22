@@ -5,7 +5,8 @@
     "edition": "Java",
     "version": "1.21.11",
     "server": "Paper",
-    "client_mods_required": false
+    "client_mods_required": false,
+    "data_version": 4671
   },
   "entries": [
     {
@@ -862,6 +863,7 @@
     "format": "sponge_schematic_v2",
     "output": "world-generation/structures/schematics/",
     "ci_output": "build/structures/",
-    "note": "Original vanilla-block prototypes. Sponge NBT/VarInt validated by tests; in-game import and visual QA remain pending."
+    "note": "Original vanilla-block prototypes. Sponge NBT/VarInt validated by tests; in-game import and visual QA remain pending.",
+    "data_version": 4671
   }
 }
