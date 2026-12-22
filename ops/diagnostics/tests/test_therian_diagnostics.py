@@ -31,6 +31,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn("environment", report)
         self.assertNotIn("hostname", report)
         self.assertNotIn("server_storage", report)
+        self.assertNotIn("tcp_probe", report)
 
     @patch("therian_diagnostics._java_version", return_value={"available": True, "version_lines": ["openjdk version 21"]})
     def test_server_storage_report_does_not_include_path(self, _java):
@@ -76,6 +77,7 @@ class DiagnosticsTests(unittest.TestCase):
             report = collect_report(probe_host="127.0.0.1", probe_port=port)
             self.assertEqual(report["tcp_probe"]["state"], "reachable")
             self.assertEqual(report["tcp_probe"]["port"], port)
+            self.assertEqual(report["tcp_probe"]["host"], "127.0.0.1")
 
     def test_tcp_probe_reports_closed_local_port(self):
         with socket.socket() as reservation:
