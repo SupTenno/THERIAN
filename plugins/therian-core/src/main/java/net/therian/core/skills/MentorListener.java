@@ -163,9 +163,10 @@ public final class MentorListener implements Listener {
             }
 
             Location refundLocation = online.getLocation().clone();
-            profiles.learnSkill(playerId, online.getName(), skillId).whenComplete((updated, saveError) -> {
+            String playerName = online.getName();
+            profiles.learnSkill(playerId, playerName, skillId).whenComplete((updated, saveError) -> {
                 if (saveError != null) {
-                    profiles.readPersisted(playerId, player.getName()).whenComplete((persisted, verifyError) ->
+                    profiles.readPersisted(playerId, playerName).whenComplete((persisted, verifyError) ->
                             runOnServer(playerId, () -> {
                                 Player current = Bukkit.getPlayer(playerId);
                                 if (verifyError != null) {
