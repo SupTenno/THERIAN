@@ -35,7 +35,7 @@ The CAND-05/CAND-06 endpoint junction at (981,589) lies just beyond the outline 
 
 Two of four existing river features also extend beyond the draft outline. This is a consistency issue to resolve before shoreline/hydrology approval, not a reason to edit the lines automatically.
 
-Всего добавлено 8 тестовых методов: 6 синтетических и 2 интеграционных (гидрологические кандидаты и реки атласа).
+Всего добавлено 10 тестовых методов: 8 синтетических и 2 интеграционных (гидрологические кандидаты и реки атласа).
 
 ## Interpretation and limits
 
@@ -49,4 +49,4 @@ Two of four existing river features also extend beyond the draft outline. This i
 
 ## Tooling
 
-`tools/research/validate_hydrology_land_boundary.py` compares LineStrings with a Polygon exterior ring and reports endpoint positions, crossings and outside segments. It warns when the outline is not approved. It never snaps or rewrites geometry.
+`tools/research/validate_hydrology_land_boundary.py` compares LineStrings with a Polygon exterior ring and reports endpoint positions, crossings and outside segments. It validates ring closure, zero-length edges and self-intersections; warns when the outline is not approved. It never snaps or rewrites geometry.
