@@ -55,10 +55,12 @@ class SpatialAnnotationInputTests(unittest.TestCase):
             load_spatial_inputs(self.heightmap, self.layers)
 
     def test_rejects_missing_required_layer(self) -> None:
-        self.write_layers(region_id=None)
-        with np.load(self.layers) as archive:
-            arrays = {name: archive[name] for name in archive.files if name != "region_id"}
-        np.savez_compressed(self.layers, **arrays)
+        np.savez_compressed(
+            self.layers,
+            land=self.land,
+            river_mask=self.river,
+            lake_mask=self.lake,
+        )
 
         with self.assertRaisesRegex(ValueError, "missing arrays: region_id"):
             load_spatial_inputs(self.heightmap, self.layers)
