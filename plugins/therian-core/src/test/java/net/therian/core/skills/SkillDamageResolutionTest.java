@@ -33,4 +33,18 @@ class SkillDamageResolutionTest {
         resolution.observe(false, -1.0);
         assertFalse(resolution.accepted());
     }
+    @Test
+    void rejectsNonFiniteFinalDamage() {
+        SkillDamageResolution resolution = new SkillDamageResolution();
+
+        resolution.observe(false, Double.NaN);
+        assertFalse(resolution.accepted());
+
+        resolution.observe(false, Double.POSITIVE_INFINITY);
+        assertFalse(resolution.accepted());
+
+        resolution.observe(false, Double.NEGATIVE_INFINITY);
+        assertFalse(resolution.accepted());
+    }
+
 }
