@@ -14,6 +14,7 @@ import net.therian.core.skills.TrainingTransactionService;
 import net.therian.core.skills.TrainingTransactionCoordinator;
 import net.therian.core.ui.MainMenuListener;
 import net.therian.core.ui.MainMenuService;
+import net.therian.core.ui.MenuNavigationTracker;
 import net.therian.core.ui.ProfileMenuListener;
 import net.therian.core.ui.ProfileMenuService;
 import net.therian.core.ui.SkillMenuListener;
@@ -76,11 +77,13 @@ public final class TherianPlugin extends JavaPlugin {
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
         ProfileListener profileListener = new ProfileListener(this, profiles);
 
-        ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
-        SkillMenuService skillMenus = new SkillMenuService(this, profiles, skills);
-        MainMenuService mainMenus = new MainMenuService(profileMenus, skillMenus);
+        MenuNavigationTracker menuNavigation = new MenuNavigationTracker();
+        ProfileMenuService profileMenus = new ProfileMenuService(this, profiles, menuNavigation);
+        SkillMenuService skillMenus = new SkillMenuService(this, profiles, skills, menuNavigation);
+        MainMenuService mainMenus = new MainMenuService(profileMenus, skillMenus, menuNavigation);
 
         getServer().getPluginManager().registerEvents(profileListener, this);
+        getServer().getPluginManager().registerEvents(menuNavigation, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(mainMenus), this);
         getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
