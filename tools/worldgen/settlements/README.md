@@ -14,6 +14,18 @@ uses the exporter's LOCAL_XZ/world-origin convention. This is a Python integrati
 point, not a separately versioned interchange contract; changes to the Core helper
 must be coordinated with its owner.
 
+## Deterministic site candidate ranking
+
+`site_selector.py` adds a first-pass candidate ranking layer over the same canonical `TerrainCell` mapping. It scans a bounded area with a fixed step, rejects incomplete windows, excessive slope/height variation, too little buildable land and excessive flood-screening ratio, then ranks candidates by buildable area, local grade, flood-screening ratio and configurable water proximity. Equal scores are resolved by X/Z order; minimum spacing prevents returning clusters of nearly identical centers.
+
+This is a terrain suitability heuristic, not a final settlement-placement decision. It does not yet understand climate semantics, resource inventories, kingdom borders, transport network costs or cultural architecture. Biome restrictions are exact caller-supplied IDs; current `code:N` values must not be interpreted as named climates.
+
+Tests:
+
+```bash
+python -m unittest tools.worldgen.settlements.tests.test_site_selector -v
+```
+
 ## First implemented component
 
 `site_evaluator.py` evaluates every terrain cell under a rectangular building
