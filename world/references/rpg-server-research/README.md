@@ -131,3 +131,5 @@
 - `29-political-boundaries-and-settlement-membership-audit.md` — проверка пересечений королевств, выхода границ за контур суши, непокрытых территорий и принадлежности пяти поселений.
 
 - `30-trade-route-political-jurisdiction-audit.md` — трассировка трёх проектных маршрутов по политическим полигонам и подсчёт переходов между территориями.
+
+- `31-natural-region-overlap-and-biome-assignment-audit.md` — аудит пробелов/перекрытий природных полигонов, hard/soft region assignment, settlement membership и biome quart majority.
