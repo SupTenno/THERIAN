@@ -28,6 +28,7 @@ public final class SkillCombatService implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<String, Long> cooldowns = new HashMap<>();
+    private final Map<UUID, Wolf> summonedWolves = new HashMap<>();
 
     public SkillCombatService(Plugin plugin, ProfileService profiles) {
         this.plugin = plugin;
@@ -70,8 +71,11 @@ public final class SkillCombatService implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        String prefix = event.getPlayer().getUniqueId() + ":";
+        UUID playerId = event.getPlayer().getUniqueId();
+        String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
+        Wolf wolf = summonedWolves.remove(playerId);
+        if (wolf != null && wolf.isValid()) wolf.remove();
     }
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
@@ -80,13 +84,20 @@ public final class SkillCombatService implements Listener {
         if (cooldowns.getOrDefault(key, 0L) > now) return;
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
+            UUID playerId = player.getUniqueId();
+            Wolf previous = summonedWolves.remove(playerId);
+            if (previous != null && previous.isValid()) previous.remove();
+
             cooldowns.put(key, now + COOLDOWN_MILLIS);
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
             wolf.setOwner(player);
             wolf.customName(Component.text("Призванный волк"));
             wolf.setCustomNameVisible(true);
+            summonedWolves.put(playerId, wolf);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (summonedWolves.get(playerId) != wolf) return;
+                summonedWolves.remove(playerId);
                 if (wolf.isValid()) wolf.remove();
             }, 20L * 30L);
             return;
