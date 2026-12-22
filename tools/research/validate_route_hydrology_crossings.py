@@ -80,9 +80,18 @@ def analyze(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict):
         result["errors"].append("root: expected an object")
         return result
-    segments = data.get("route_segments")
-    atlas = data.get("atlas")
+    atlas = data if data.get("type") == "FeatureCollection" else data.get("atlas")
     tolerance = data.get("bridge_candidate_tolerance", 8.0)
+    if data.get("type") == "FeatureCollection":
+        segments = [
+            {"id": feature.get("properties", {}).get("id"),
+             "coordinates": feature.get("geometry", {}).get("coordinates")}
+            for feature in data.get("features", [])
+            if isinstance(feature, dict) and isinstance(feature.get("properties"), dict)
+            and feature["properties"].get("type") == "trade_route"
+        ]
+    else:
+        segments = data.get("route_segments")
     if not isinstance(segments, list):
         result["errors"].append("route_segments: expected an array")
         return result
@@ -181,7 +190,7 @@ def analyze(data: Any) -> dict[str, Any]:
                             "river_part_indices": [river_part],
                             "intersection": [round(hit[0], 6), round(hit[1], 6)],
                             "nearby_bridge_candidates": candidates,
-                            "crossing_aid_confirmed": any(
+                            "approved_bridge_candidate_nearby": any(
                                 candidate["status"] == "approved" for candidate in candidates
                             ),
                         })
@@ -195,13 +204,15 @@ def analyze(data: Any) -> dict[str, Any]:
         result["warnings"].append("atlas contains no bridge/ford point features; crossing aids were not evaluated")
     if any(status != "approved" for _, status, _ in rivers):
         result["warnings"].append("one or more river features are not approved; crossings are draft diagnostics")
+    if any(status != "approved" for _, _, status, _ in bridges):
+        result["warnings"].append("one or more bridge/ford features are not approved; nearby features are candidates only")
     result["evaluated"] = True
     return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input_json", help="JSON with route_segments and atlas FeatureCollection")
+    parser.add_argument("input_json", help="GeoJSON FeatureCollection or JSON with route_segments and atlas FeatureCollection")
     args = parser.parse_args()
     try:
         data = json.loads(Path(args.input_json).read_text(encoding="utf-8"))
