@@ -63,6 +63,30 @@ def distance(a, b):
     return math.hypot(a[0]-b[0], a[1]-b[1])
 
 
+
+def point_segment_distance(point, start, end):
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    length_sq = dx * dx + dy * dy
+    if length_sq <= 1e-12:
+        return distance(point, start)
+    t = max(0.0, min(1.0, ((point[0] - start[0]) * dx +
+                           (point[1] - start[1]) * dy) / length_sq))
+    projection = [start[0] + t * dx, start[1] + t * dy]
+    return distance(point, projection)
+
+
+def bridge_geometry_distance(point, geometry):
+    """Distance to legacy point marker or physical LineString span candidate."""
+    kind = geometry.get("type")
+    coords = geometry.get("coordinates", [])
+    if kind == "Point" and isinstance(coords, list) and len(coords) >= 2:
+        return distance(point, coords[:2])
+    if kind == "LineString" and isinstance(coords, list) and len(coords) >= 2:
+        return min(point_segment_distance(point, a, b)
+                   for a, b in zip(coords, coords[1:]))
+    return None
+
+
 def crossings(route_geometry, river_geometry):
     found = []
     for rpart in line_parts(route_geometry):
@@ -93,8 +117,8 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
             routes.append(item)
         elif props.get("type") in RIVER_TYPES:
             rivers.append(item)
-        elif props.get("type") in BRIDGE_TYPES and geom.get("type") == "Point":
-            bridges.append({**item, "point": geom.get("coordinates",[])})
+        elif props.get("type") in BRIDGE_TYPES and geom.get("type") in {"Point", "LineString"}:
+            bridges.append({**item, "geometry": geom})
         elif props.get("type") in SETTLEMENT_TYPES and geom.get("type") == "Point":
             settlements.append({**item, "point": geom.get("coordinates",[])})
     report = {"crossings": [], "warnings": [], "bridge_dependencies": [], "shared_bridge_dependencies": [], "route_endpoint_dependencies": [], "summary": {"routes":len(routes),"rivers":len(rivers),"bridges":len(bridges),"settlements":len(settlements),"crossings":0,"unbridged":0,"shared_bridge_count":0,"unmatched_route_endpoints":0}}
@@ -104,7 +128,8 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
                 eligible = []
                 mismatched_refs = []
                 for bridge in bridges:
-                    if not isinstance(bridge.get("point"), list) or len(bridge["point"]) < 2:
+                    bridge_distance = bridge_geometry_distance(point, bridge.get("geometry", {}))
+                    if bridge_distance is None:
                         continue
                     declared_route = bridge.get("route_id")
                     declared_river = bridge.get("river_id")
@@ -114,7 +139,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
                     if declared_river is not None and declared_river != river["id"]:
                         mismatched_refs.append(bridge["id"])
                         continue
-                    eligible.append((distance(point, bridge["point"][:2]), bridge))
+                    eligible.append((bridge_distance, bridge))
                 nearest = min(eligible, key=lambda pair: (pair[0], str(pair[1]["id"]))) if eligible else (None, None)
                 matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
                 entry = {"route_id":route["id"],"river_id":river["id"],"intersection":[round(point[0],3),round(point[1],3)],"bridge_id":matched["id"] if matched else None,"route_status":route["status"],"river_status":river["status"]}
