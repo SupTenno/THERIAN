@@ -86,7 +86,7 @@ def _footprint_metrics(
     if h.size != spec.width * spec.depth:
         return None
     land_ratio = float(np.mean(l))
-    if land_ratio < 0.995 or np.any(wet):
+    if not np.all(l) or np.any(wet):
         return None
 
     p05, median, p95 = (float(v) for v in np.percentile(h, [5, 50, 95]))
