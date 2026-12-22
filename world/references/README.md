@@ -24,7 +24,7 @@
 
 ## Карта документов
 
-- [Grimgar — том 1, рабочий анализ](grimgar/volume-01-analysis.md)
+- [Grimgar — том 1, рабочий анализ](grimgar/volume-01-analysis.md)\n- [Grimgar — том 1, реестр доказательств](grimgar/volume-01-evidence-ledger.md)
 
 - [Grimgar — исследовательское досье](GRIMGAR-study.md)
 - [Mushoku Tensei — исследовательское досье](MUSHOKU-TENSEI-study.md)
