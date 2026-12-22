@@ -38,7 +38,7 @@
 ## Static verification snapshot — 2026-12-22
 
 - All 15 structure IDs and footprint dimensions match across the structure catalog, `build_library.py`, and `FOOTPRINTS`; no mismatch was found.
-- Checked the planner's flat-footprint and land-only-road rules, tree-canopy clearance adapter, runtime's terrain/WorldBorder/clipboard checks, progress-resume fields, fail-closed checkpoint parsing, 2 MiB plan cap, 25,000-road-cell cap, and 8,000-position schematic cap.
+- Checked the planner's flat-footprint and land-only-road rules, tree-canopy clearance adapter, runtime's terrain/WorldBorder/clipboard checks, progress-resume fields, fail-closed checkpoint parsing, live-world preflight for every road cell, matching one-block road-grade limits in planner and runtime, 2 MiB plan cap, 25,000-road-cell cap, and 8,000-position schematic cap.
 - Checked relative Markdown links in the settlement and Structures documentation; no missing targets were found.
 - These are source-level checks only. They do not replace Python tests, Gradle compilation, or a Paper runtime.
 
@@ -53,7 +53,7 @@ The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. The latest code-bearing runs for head `5867c5b91ca5956fb099be5de7a620cf5935fe58` (PR runs `51068600249` and `51068600248`, push run `51068586493`) terminate before runner allocation: all three jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. The latest code-bearing runs for head `da819cc5712107f3c8578680c9e977debe929c0f` (PR runs `51069966195` and `51069966247`) terminate before runner allocation: both jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
 
 ## Remaining manual acceptance
 
