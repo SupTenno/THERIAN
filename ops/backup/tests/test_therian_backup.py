@@ -540,6 +540,43 @@ class TherianBackupTests(unittest.TestCase):
         self.archive.unlink()
         temporary.unlink()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptor behavior is required")
+    def test_backup_closes_parent_directory_fd_when_fstat_fails(self):
+        original_open = os.open
+        original_fstat = os.fstat
+        parent_descriptors = set()
+
+        def capture_parent_descriptor(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if path == ".." and kwargs.get("dir_fd") is not None:
+                parent_descriptors.add(descriptor)
+            return descriptor
+
+        def fail_parent_fstat(descriptor):
+            if descriptor in parent_descriptors:
+                raise OSError("simulated parent directory fstat failure")
+            return original_fstat(descriptor)
+
+        with patch("therian_backup.os.open", side_effect=capture_parent_descriptor):
+            with patch("therian_backup.os.fstat", side_effect=fail_parent_fstat):
+                with self.assertRaisesRegex(
+                    BackupError, "Не удалось синхронизировать каталог публикации"
+                ):
+                    self.make_backup()
+
+        self.assertEqual(len(parent_descriptors), 1)
+        for descriptor in parent_descriptors:
+            with self.assertRaises(OSError):
+                original_fstat(descriptor)
+
+        # Publication happened before directory fsync failed; preserve and
+        # explicitly remove both hard links after asserting descriptor closure.
+        self.assertTrue(self.archive.is_file())
+        temporary = next(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(temporary.stat().st_ino, self.archive.stat().st_ino)
+        self.archive.unlink()
+        temporary.unlink()
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
