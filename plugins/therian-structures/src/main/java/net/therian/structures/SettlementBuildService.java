@@ -1,0 +1,390 @@
+package net.therian.structures;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.sk89q.worldedit.EditSession;
+import com.sk89q.worldedit.WorldEdit;
+import com.sk89q.worldedit.WorldEditException;
+import com.sk89q.worldedit.bukkit.BukkitAdapter;
+import com.sk89q.worldedit.extent.clipboard.Clipboard;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
+import com.sk89q.worldedit.function.operation.Operation;
+import com.sk89q.worldedit.function.operation.Operations;
+import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.session.ClipboardHolder;
+import org.bukkit.ChatColor;
+import org.bukkit.HeightMap;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.WorldBorder;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.scheduler.BukkitRunnable;
+import org.bukkit.scheduler.BukkitTask;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+final class SettlementBuildService {
+    private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
+    private static final long MAX_VOLUME = 40_000L;
+    private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
+    private static final int ROADS_PER_TICK = 128;
+
+    private final TherianStructuresPlugin plugin;
+    private BukkitTask activeTask;
+
+    SettlementBuildService(TherianStructuresPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    boolean start(World world, File planFile, org.bukkit.command.CommandSender sender) {
+        if (activeTask != null) {
+            sender.sendMessage(ChatColor.RED + "Уже выполняется размещение поселения.");
+            return false;
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(planFile.toPath());
+            String hash = sha256(bytes);
+            SettlementPlan plan = parsePlan(new String(bytes, StandardCharsets.UTF_8));
+            List<PreparedBuilding> buildings = prepareBuildings(world, plan);
+            validateRoads(world, plan);
+
+            Progress progress = loadProgress(hash, world.getUID());
+            if (progress.complete) {
+                sender.sendMessage(ChatColor.YELLOW + "Этот план уже размещён в данном мире.");
+                return false;
+            }
+            if (progress.nextBuilding > buildings.size() || progress.nextRoad > plan.roads.size()) {
+                throw new IllegalArgumentException("Файл прогресса не соответствует плану; удалите settlement-progress.yml после ручной проверки мира.");
+            }
+
+            saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false);
+            sender.sendMessage(ChatColor.GREEN + "План проверен: " + buildings.size()
+                    + " зданий, " + plan.roads.size() + " дорожных блоков. Начинаю размещение.");
+            plugin.getLogger().info("Starting settlement " + plan.siteId + " in world " + world.getName()
+                    + " from " + planFile.getName() + " (resume building " + progress.nextBuilding
+                    + ", road " + progress.nextRoad + ").");
+
+            activeTask = new BukkitRunnable() {
+                private int buildingIndex = progress.nextBuilding;
+                private int roadIndex = progress.nextRoad;
+
+                @Override
+                public void run() {
+                    try {
+                        if (buildingIndex < buildings.size()) {
+                            PreparedBuilding building = buildings.get(buildingIndex);
+                            pasteAndVerify(world, building);
+                            buildingIndex++;
+                            saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false);
+                            sender.sendMessage(ChatColor.GRAY + "Постройки: " + buildingIndex + "/" + buildings.size());
+                            return;
+                        }
+
+                        int end = Math.min(roadIndex + ROADS_PER_TICK, plan.roads.size());
+                        for (; roadIndex < end; roadIndex++) {
+                            placeRoadBlock(world, plan.roads.get(roadIndex));
+                        }
+                        saveProgress(hash, world.getUID(), buildingIndex, roadIndex, false);
+                        if (roadIndex < plan.roads.size()) return;
+
+                        saveProgress(hash, world.getUID(), buildingIndex, roadIndex, true);
+                        sender.sendMessage(ChatColor.GREEN + "Поселение размещено: " + buildings.size()
+                                + " зданий, " + plan.roads.size() + " дорожных блоков.");
+                        plugin.getLogger().info("Settlement build complete: site=" + plan.siteId
+                                + ", world=" + world.getName() + ", buildings=" + buildings.size()
+                                + ", verified_non_air_blocks=" + buildings.stream().mapToLong(b -> b.expectedNonAir).sum()
+                                + ", road_blocks=" + plan.roads.size() + ".");
+                        cancelActive();
+                    } catch (Exception exception) {
+                        plugin.getLogger().severe("Settlement build stopped; progress was preserved: " + exception.getMessage());
+                        sender.sendMessage(ChatColor.RED + "Размещение остановлено. Прогресс сохранён; причина записана в журнал сервера.");
+                        cancelActive();
+                    }
+                }
+            }.runTaskTimer(plugin, 1L, 1L);
+            return true;
+        } catch (Exception exception) {
+            plugin.getLogger().warning("Settlement plan rejected: " + exception.getMessage());
+            sender.sendMessage(ChatColor.RED + "План не прошёл проверку: " + exception.getMessage());
+            return false;
+        }
+    }
+
+    private void cancelActive() {
+        if (activeTask != null) {
+            activeTask.cancel();
+            activeTask = null;
+        }
+    }
+
+    private List<PreparedBuilding> prepareBuildings(World world, SettlementPlan plan) throws IOException, WorldEditException {
+        List<PreparedBuilding> prepared = new ArrayList<>();
+        for (Building building : plan.buildings) {
+            if (!SAFE_ID.matcher(building.schematicId).matches()) {
+                throw new IllegalArgumentException("Недопустимый ID постройки: " + building.schematicId);
+            }
+            File file = new File(plugin.getSchematicsDirectory(), building.schematicId + ".schem").getCanonicalFile();
+            if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getCanonicalFile()) || !file.isFile()) {
+                throw new IllegalArgumentException("Не найдена схема " + building.schematicId + ".schem");
+            }
+            if (file.length() <= 0 || file.length() > MAX_FILE_BYTES) {
+                throw new IllegalArgumentException("Недопустимый размер схемы " + file.getName());
+            }
+            ClipboardFormat format = ClipboardFormats.findByFile(file);
+            if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
+
+            Clipboard clipboard;
+            try (FileInputStream input = new FileInputStream(file);
+                 ClipboardReader reader = format.getReader(input)) {
+                clipboard = reader.read();
+            }
+            var region = clipboard.getRegion();
+            long volume = region.getVolume();
+            if (volume <= 0 || volume > MAX_VOLUME) {
+                throw new IllegalArgumentException("Схема " + file.getName() + " превышает лимит объёма.");
+            }
+            if (region.getWidth() != building.width || region.getLength() != building.length) {
+                throw new IllegalArgumentException("Размеры " + file.getName() + " не совпадают с footprint плана.");
+            }
+
+            BlockVector3 min = region.getMinimumPoint();
+            BlockVector3 max = region.getMaximumPoint();
+            BlockVector3 clipboardOrigin = clipboard.getOrigin();
+            int targetMinX = building.x - (building.width - 1) / 2;
+            int targetMinY = building.y;
+            int targetMinZ = building.z - (building.length - 1) / 2;
+            BlockVector3 targetOrigin = BlockVector3.at(
+                    targetMinX - (min.getX() - clipboardOrigin.getX()),
+                    targetMinY - (min.getY() - clipboardOrigin.getY()),
+                    targetMinZ - (min.getZ() - clipboardOrigin.getZ())
+            );
+            BlockVector3 targetMin = min.subtract(clipboardOrigin).add(targetOrigin);
+            BlockVector3 targetMax = max.subtract(clipboardOrigin).add(targetOrigin);
+            validateBounds(world, targetMin, targetMax, file.getName());
+
+            long nonAir = 0;
+            for (BlockVector3 point : region) {
+                if (!"minecraft:air".equals(clipboard.getBlock(point).getBlockType().getId())) nonAir++;
+            }
+            prepared.add(new PreparedBuilding(building, file.getName(), clipboard, targetOrigin,
+                    targetMin, targetMax, nonAir));
+        }
+        return prepared;
+    }
+
+    private void validateBounds(World world, BlockVector3 min, BlockVector3 max, String label) {
+        if (min.getY() < world.getMinHeight() || max.getY() >= world.getMaxHeight()) {
+            throw new IllegalArgumentException(label + " выходит за вертикальные границы мира.");
+        }
+        WorldBorder border = world.getWorldBorder();
+        double half = border.getSize() / 2.0;
+        double centerX = border.getCenter().getX();
+        double centerZ = border.getCenter().getZ();
+        if (min.getX() < centerX - half || max.getX() + 1 > centerX + half
+                || min.getZ() < centerZ - half || max.getZ() + 1 > centerZ + half) {
+            throw new IllegalArgumentException(label + " выходит за WorldBorder.");
+        }
+    }
+
+    private void validateRoads(World world, SettlementPlan plan) {
+        Set<String> footprint = new LinkedHashSet<>();
+        for (Building building : plan.buildings) {
+            int minX = building.x - (building.width - 1) / 2;
+            int minZ = building.z - (building.length - 1) / 2;
+            for (int x = minX; x < minX + building.width; x++) {
+                for (int z = minZ; z < minZ + building.length; z++) footprint.add(key(x, z));
+            }
+        }
+        WorldBorder border = world.getWorldBorder();
+        double half = border.getSize() / 2.0;
+        double centerX = border.getCenter().getX();
+        double centerZ = border.getCenter().getZ();
+        for (RoadPoint road : plan.roads) {
+            if (footprint.contains(key(road.x, road.z))) {
+                throw new IllegalArgumentException("Дорожный маршрут пересекает footprint постройки: " + road.x + "," + road.z);
+            }
+            if (road.x < centerX - half || road.x + 1 > centerX + half
+                    || road.z < centerZ - half || road.z + 1 > centerZ + half) {
+                throw new IllegalArgumentException("Дорога выходит за WorldBorder.");
+            }
+        }
+    }
+
+    private void pasteAndVerify(World world, PreparedBuilding building) throws WorldEditException {
+        try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
+            Operation operation = new ClipboardHolder(building.clipboard).createPaste(session)
+                    .to(building.targetOrigin).ignoreAirBlocks(false).build();
+            Operations.complete(operation);
+        }
+
+        long actualNonAir = 0;
+        for (int x = building.targetMin.getX(); x <= building.targetMax.getX(); x++) {
+            for (int y = building.targetMin.getY(); y <= building.targetMax.getY(); y++) {
+                for (int z = building.targetMin.getZ(); z <= building.targetMax.getZ(); z++) {
+                    if (!world.getBlockAt(x, y, z).getType().isAir()) actualNonAir++;
+                }
+            }
+        }
+        if (actualNonAir != building.expectedNonAir) {
+            throw new IllegalStateException("Проверка схемы " + building.fileName + " не пройдена: ожидалось "
+                    + building.expectedNonAir + " непустых блоков, получено " + actualNonAir + ".");
+        }
+        plugin.getLogger().info("Placed and verified " + building.fileName + ": "
+                + actualNonAir + " non-air blocks at " + building.targetMin + ".");
+    }
+
+    private void placeRoadBlock(World world, RoadPoint point) {
+        int surfaceY = world.getHighestBlockYAt(point.x, point.z, HeightMap.WORLD_SURFACE);
+        if (surfaceY + 1 >= world.getMaxHeight()) {
+            throw new IllegalStateException("Невозможно разместить дорогу выше поверхности на " + point.x + "," + point.z);
+        }
+        Block surface = world.getBlockAt(point.x, surfaceY, point.z);
+        Material road = point.bridge ? Material.OAK_PLANKS : Material.COARSE_DIRT;
+        Block target = world.getBlockAt(point.x, surfaceY + 1, point.z);
+        if (!target.getType().isAir() && !target.isPassable()) {
+            throw new IllegalStateException("Дорога заблокирована на " + point.x + "," + point.z);
+        }
+        target.setType(road, false);
+    }
+
+    private SettlementPlan parsePlan(String json) {
+        JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+        int schema = integer(root, "schema_version");
+        if (schema != 1) throw new IllegalArgumentException("Поддерживается только schema_version=1.");
+        String siteId = string(root, "site_id");
+        if (!SAFE_ID.matcher(siteId).matches()) throw new IllegalArgumentException("Недопустимый site_id.");
+        String type = string(root, "type");
+        JsonArray placements = array(root, "placements");
+        if (placements.isEmpty() || placements.size() > 40) {
+            throw new IllegalArgumentException("План должен содержать от 1 до 40 построек.");
+        }
+        JsonObject qa = object(root, "qa");
+        if (integer(qa, "placed") != placements.size()) {
+            throw new IllegalArgumentException("qa.placed не совпадает с количеством placements.");
+        }
+
+        List<Building> buildings = new ArrayList<>();
+        LinkedHashMap<String, RoadPoint> roads = new LinkedHashMap<>();
+        for (JsonElement element : placements) {
+            JsonObject item = element.getAsJsonObject();
+            Building building = new Building(
+                    string(item, "building_id"), integer(item, "x"), integer(item, "y"),
+                    integer(item, "z"), integer(item, "width"), integer(item, "length")
+            );
+            if (building.width < 1 || building.length < 1) throw new IllegalArgumentException("Некорректный footprint.");
+            buildings.add(building);
+            JsonArray route = array(item, "road_connection");
+            for (JsonElement pointElement : route) {
+                JsonArray coords = pointElement.getAsJsonArray();
+                if (coords.size() != 2) throw new IllegalArgumentException("Координата дороги должна быть [x,z].");
+                int x = coords.get(0).getAsInt();
+                int z = coords.get(1).getAsInt();
+                roads.putIfAbsent(key(x, z), new RoadPoint(x, z, false));
+            }
+            JsonArray bridgeCells = array(item, "bridge_cells");
+            for (JsonElement pointElement : bridgeCells) {
+                JsonArray coords = pointElement.getAsJsonArray();
+                if (coords.size() != 2) throw new IllegalArgumentException("Координата моста должна быть [x,z].");
+                int x = coords.get(0).getAsInt();
+                int z = coords.get(1).getAsInt();
+                roads.put(key(x, z), new RoadPoint(x, z, true));
+            }
+        }
+        return new SettlementPlan(siteId, type, List.copyOf(buildings), List.copyOf(roads.values()));
+    }
+
+    private Progress loadProgress(String hash, UUID worldId) {
+        File file = progressFile();
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        String storedHash = yaml.getString("plan_sha256", "");
+        String storedWorld = yaml.getString("world_uuid", "");
+        boolean complete = yaml.getBoolean("complete", false);
+        if (!storedHash.isEmpty() && !complete
+                && (!storedHash.equals(hash) || !storedWorld.equals(worldId.toString()))) {
+            throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml.");
+        }
+        if (storedHash.equals(hash) && storedWorld.equals(worldId.toString())) {
+            return new Progress(yaml.getInt("next_building", 0), yaml.getInt("next_road", 0), complete);
+        }
+        return new Progress(0, 0, false);
+    }
+
+    private void saveProgress(String hash, UUID worldId, int nextBuilding, int nextRoad, boolean complete) throws IOException {
+        YamlConfiguration yaml = new YamlConfiguration();
+        yaml.set("plan_sha256", hash);
+        yaml.set("world_uuid", worldId.toString());
+        yaml.set("next_building", nextBuilding);
+        yaml.set("next_road", nextRoad);
+        yaml.set("complete", complete);
+        yaml.save(progressFile());
+    }
+
+    private File progressFile() {
+        return new File(plugin.getDataFolder(), "settlement-progress.yml");
+    }
+
+    private static String sha256(byte[] bytes) throws NoSuchAlgorithmException {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);
+        StringBuilder out = new StringBuilder();
+        for (byte value : digest) out.append(String.format(Locale.ROOT, "%02x", value));
+        return out.toString();
+    }
+
+    private static String key(int x, int z) { return x + ":" + z; }
+    private static JsonArray array(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        if (value == null || !value.isJsonArray()) throw new IllegalArgumentException("Поле " + key + " должно быть массивом.");
+        return value.getAsJsonArray();
+    }
+    private static JsonObject object(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        if (value == null || !value.isJsonObject()) throw new IllegalArgumentException("Поле " + key + " должно быть объектом.");
+        return value.getAsJsonObject();
+    }
+    private static String string(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) {
+            throw new IllegalArgumentException("Поле " + key + " должно быть строкой.");
+        }
+        return value.getAsString();
+    }
+    private static int integer(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
+            throw new IllegalArgumentException("Поле " + key + " должно быть целым числом.");
+        }
+        double number = value.getAsDouble();
+        if (!Double.isFinite(number) || number != Math.rint(number)
+                || number < Integer.MIN_VALUE || number > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Поле " + key + " должно быть целым числом в диапазоне int.");
+        }
+        return (int) number;
+    }
+
+    private record Building(String schematicId, int x, int y, int z, int width, int length) {}
+    private record RoadPoint(int x, int z, boolean bridge) {}
+    private record SettlementPlan(String siteId, String type, List<Building> buildings, List<RoadPoint> roads) {}
+    private record PreparedBuilding(Building source, String fileName, Clipboard clipboard,
+                                    BlockVector3 targetOrigin, BlockVector3 targetMin,
+                                    BlockVector3 targetMax, long expectedNonAir) {}
+    private record Progress(int nextBuilding, int nextRoad, boolean complete) {}
+}
