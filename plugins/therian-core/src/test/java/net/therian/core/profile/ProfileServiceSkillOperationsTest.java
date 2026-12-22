@@ -164,6 +164,36 @@ class ProfileServiceSkillOperationsTest {
     }
 
     @Test
+    void cappedMasteryStillPublishesAnUncachedProfile() {
+        UUID id = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID playerId, String name) {
+                return PlayerProfile.create(playerId, name)
+                        .addWeaponMastery("therian:sword", 100);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                saves.incrementAndGet();
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            PlayerProfile result = service.addWeaponMastery(
+                    id, "Adventurer", "therian:sword", 1).join();
+
+            assertEquals(100, result.weaponMastery().get("therian:sword"));
+            assertEquals(ProfileState.READY, service.state(id));
+            assertEquals(1, saves.get(),
+                    "The first uncached profile operation must publish and persist the loaded profile");
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void cannotAllocateMoreAttributePointsThanOwned() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
