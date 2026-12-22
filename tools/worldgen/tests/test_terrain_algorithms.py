@@ -1,17 +1,49 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood, region_map
+from build_natural_layers import coastal_land_mask, priority_flood, read_heightmap, region_map
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
+
+
+class HeightmapLoadingTests(unittest.TestCase):
+    def test_reads_16_bit_heightmap_and_decodes_range(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "heightmap.png"
+            encoded = np.zeros((1200, 1200), dtype=np.uint16)
+            encoded[0, 0] = 65535
+            Image.fromarray(encoded).save(path)
+
+            height = read_heightmap(path)
+
+        self.assertEqual(height.shape, (1200, 1200))
+        self.assertAlmostEqual(float(height[0, 0]), 150.0)
+        self.assertAlmostEqual(float(height[1, 1]), -100.0)
+
+    def test_rejects_heightmap_with_wrong_dimensions(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "heightmap.png"
+            Image.fromarray(np.zeros((16, 16), dtype=np.uint16)).save(path)
+
+            with self.assertRaisesRegex(ValueError, "1200x1200 uint16 PNG"):
+                read_heightmap(path)
+
+    def test_reports_unreadable_heightmap(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "missing.png"
+
+            with self.assertRaisesRegex(ValueError, "Cannot read heightmap image"):
+                read_heightmap(path)
 
 
 class HydrologyTests(unittest.TestCase):
