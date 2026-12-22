@@ -504,3 +504,29 @@ PR #160 основан на `integration/core-progression-ui-current` (точн�
 ### Следующий технический шаг
 
 Перед переносом coordinator требуется проверить/перенести `PaperInventorySnapshotAdapter` отдельно с Paper 1.21.11 API, добавить adapter tests, затем добавить coordinator с тестируемой абстракцией server-thread bridge. Listener wiring делать только после тестов coordinator и проверки profile readiness/recovery gate. Не переносить `TherianPlugin` из PR #21 целиком.
+
+
+## Follow-up: Paper transaction coordinator and mentor/scroll wiring — 22.12.2026, 19:34 UTC
+
+Продолжен PR #160 на отдельной ветке `fix/profile-persisted-read-api`, по-прежнему основанной на точном PR #36 HEAD `fe6ead2d93997b4270d90e534885ee81077a6dde`.
+
+Добавлены Paper-зависимые части и wiring:
+- `PaperInventorySnapshotAdapter` использует `ItemStack.serializeItemsAsBytes` / `deserializeItemsFromBytes` и применяет выбранные storage slots через `PlayerInventory`;
+- `TrainingInventoryReservation` строит before/after snapshots для изумрудов и свитков, идентифицируемых через PDC;
+- `TrainingTransactionCoordinator` связывает journal, `ProfileService.learnSkill`, `readPersisted`, server-thread inventory operations и join recovery;
+- `MentorListener` и `SkillScrollListener` используют общий coordinator вместо прямого списания/ручного возврата;
+- `TherianPlugin` создаёт transaction service, регистрирует coordinator, инициирует recovery для уже онлайн игроков и закрывает ProfileService перед transaction journal service.
+
+Проверка Paper API: официальные Javadocs Paper 1.21.11 подтверждают обе используемые сериализационные функции `ItemStack`. Это проверка наличия API, не runtime-проверка CraftItemStack/NBT.
+
+После изменений повторно прочитаны ключевые файлы. Статически проверены баланс фигурных скобок (0 delta), отсутствие повторяющихся imports, отсутствие старых прямых emerald/scroll remove/refund helper paths в listeners, и наличие всех constructor call sites в `TherianPlugin`. Compare PR #36 → PR #160: 26 commits ahead, 0 behind, 19 files, 2,495 additions, 124 deletions; GitHub сообщает `mergeable=true`; PR остаётся Draft.
+
+Не выполнены: Gradle/JUnit, Paper runtime, MockBukkit/integration harness, crash-injection и reconnect acceptance tests. Для предыдущего HEAD CI завершился до первого шага без доступных логов; для текущего HEAD workflow run пока не найден. Поэтому compile/runtime correctness не заявляется.
+
+Оставшиеся риски/работы перед production:
+1. Проверить фактическую компиляцию и тесты на Java 21.
+2. Проверить Paper inventory serialization/apply на работающем Paper 1.21.11, включая PDC, пустые слоты, предметы с нестандартными компонентами и сохранение слотов вне snapshot.
+3. Добавить сквозные coordinator tests для crash windows, scheduler rejection, disconnect/reconnect и повторного recovery.
+4. Проверить порядок shutdown при параллельных незавершённых транзакциях и два последовательных timeout ожидания (ProfileService и journal service).
+5. Добавить read-only команду просмотра unresolved records и отдельный аудируемый admin resolution workflow для `RECOVERY_REQUIRED`.
+6. Повторно проверить полный diff PR #160 перед review; PR нельзя объединять в `main` до выполнения перечисленных тестов.
