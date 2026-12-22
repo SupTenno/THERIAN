@@ -255,7 +255,8 @@ def _read_manifest(
             raise BackupError(f"Каталог отсутствует или повторяется в архиве: {key}")
         info = entries[archive_name]
         mode = (info.external_attr >> 16) & 0xFFFF
-        if not info.is_dir() or stat.S_ISLNK(mode):
+        file_type = stat.S_IFMT(mode)
+        if not info.is_dir() or stat.S_ISLNK(mode) or file_type not in (0, stat.S_IFDIR):
             raise BackupError(f"Неподдерживаемый тип каталога в архиве: {key}")
         _validate_metadata(item, key)
         expected_directories[key] = info
@@ -272,7 +273,8 @@ def _read_manifest(
             raise BackupError(f"Файл отсутствует или повторяется в архиве: {key}")
         info = entries[key]
         mode = (info.external_attr >> 16) & 0xFFFF
-        if stat.S_ISLNK(mode) or info.is_dir():
+        file_type = stat.S_IFMT(mode)
+        if stat.S_ISLNK(mode) or info.is_dir() or file_type not in (0, stat.S_IFREG):
             raise BackupError(f"Неподдерживаемый тип записи в архиве: {key}")
         if not isinstance(item.get("size"), int) or isinstance(item.get("size"), bool) or item["size"] < 0:
             raise BackupError(f"Некорректный размер файла: {key}")
