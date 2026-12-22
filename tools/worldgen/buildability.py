@@ -107,7 +107,7 @@ def _footprint_metrics(
 
     cut = np.maximum(h - median, 0.0)
     fill = np.maximum(median - h, 0.0)
-    cell_area = 1.0  # Source raster contract: one cell represents one horizontal block.
+    cell_area = 1.0  # One raster cell is one horizontal block; volume is in block^3.
     return {
         "land_ratio": land_ratio,
         "slope_p95": slope_p95,
@@ -119,9 +119,9 @@ def _footprint_metrics(
         "roughness_stddev": roughness,
         "freshwater_distance_blocks": freshwater,
         "coast_distance_blocks": coast,
-        "estimated_cut_m3": float(np.sum(cut) * cell_area),
-        "estimated_fill_m3": float(np.sum(fill) * cell_area),
-        "estimated_total_earthworks_m3": float((np.sum(cut) + np.sum(fill)) * cell_area),
+        "estimated_cut_blocks3": float(np.sum(cut) * cell_area),
+        "estimated_fill_blocks3": float(np.sum(fill) * cell_area),
+        "estimated_total_earthworks_blocks3": float((np.sum(cut) + np.sum(fill)) * cell_area),
         "grading_reference_elevation": median,
     }
 
