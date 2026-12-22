@@ -32,6 +32,7 @@ final class TerrainBundlePin {
             throw new IOException("Terrain bundle digest must contain exactly 32 bytes");
         }
         BasicFileAttributes directoryAttributes = verifyWorldFolder(worldFolder);
+        validateRegionDirectory(worldFolder);
 
         Path pin = worldFolder.resolve(FILE_NAME);
         String expected = HexFormat.of().formatHex(digest) + "\n";
@@ -94,6 +95,15 @@ final class TerrainBundlePin {
                     throw cleanupFailure;
                 }
             }
+        }
+    }
+
+    private static void validateRegionDirectory(Path worldFolder) throws IOException {
+        Path regionDirectory = worldFolder.resolve("region");
+        if (Files.exists(regionDirectory, LinkOption.NOFOLLOW_LINKS)
+                && (Files.isSymbolicLink(regionDirectory)
+                || !Files.isDirectory(regionDirectory, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("World has an unsafe region storage path");
         }
     }
 
