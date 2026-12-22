@@ -61,7 +61,7 @@
 
 ## Проверки CI и ограничения
 
-- Последний CI run `51124409053` для HEAD `d46408f019d2baa1a5572d9294acb9658908dcfd`: attempt 1 завершился failure до первого шага на Ubuntu и Windows; raw Jobs API обоих jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Выполнен rerun (attempt 2), оба jobs пока queued без назначенного runner (`runner_id` не задан, `steps: []`). POSIX-регрессии инвентаризации JAR и полный набор ещё не стартовали; результата тестов нет.
+- Последний CI run `51124409053` для HEAD `d46408f019d2baa1a5572d9294acb9658908dcfd`: attempt 1 и rerun attempt 2 завершились failure до первого шага на Ubuntu и Windows. Raw Jobs API обеих попыток показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. POSIX-регрессии инвентаризации JAR и полный набор не стартовали; результата тестов нет. Причина отсутствия runner не установлена.
 - Локальный запуск тестов не подтверждён: рабочая среда не смогла получить исходники с GitHub из-за недоступности DNS `github.com`.
 - Реальный restore drill на отдельном Paper 1.21.11 / Java 21 не проводился.
 - Performance baseline на целевом хосте не измерялась.
