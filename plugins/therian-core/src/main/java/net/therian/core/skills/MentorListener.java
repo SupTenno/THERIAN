@@ -10,6 +10,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -97,7 +98,8 @@ public final class MentorListener implements Listener {
         if (!(event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder holder)) return;
         event.setCancelled(true);
         if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() == null
-                || event.getClickedInventory() != event.getView().getTopInventory()) return;
+                || event.getClickedInventory() != event.getView().getTopInventory()
+                || !isExplicitMentorClick(event.getClick())) return;
 
         String skillId = holder.skillAt(event.getSlot());
         UUID playerId = player.getUniqueId();
@@ -155,6 +157,10 @@ public final class MentorListener implements Listener {
                         });
                     });
         }));
+    }
+
+    static boolean isExplicitMentorClick(ClickType clickType) {
+        return clickType == ClickType.LEFT || clickType == ClickType.RIGHT;
     }
 
     /**
