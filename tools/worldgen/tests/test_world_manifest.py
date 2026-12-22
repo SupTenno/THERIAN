@@ -11,6 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from build_world_manifest import ARTIFACTS, build_manifest, validate_manifest
 from validate_world_manifest import validate_file
 
+SCHEMA_PATH = Path(__file__).resolve().parents[3] / "world-generation/schema/world-manifest-1.0.0.schema.json"
+
 
 class WorldManifestTests(unittest.TestCase):
     def create_artifacts(self, root: Path) -> None:
@@ -86,8 +88,19 @@ class WorldManifestTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
             target = root / ARTIFACTS["terrain_bundle"]
             target.write_bytes(b"modified")
-            errors = validate_file(root, manifest_path)
+            errors = validate_file(root, manifest_path, SCHEMA_PATH)
             self.assertTrue(any("SHA-256 mismatch: terrain_bundle" in error for error in errors))
+
+    def test_validator_applies_the_published_json_schema(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            self.create_artifacts(root)
+            manifest = build_manifest(root, "therian", "continent-01", 0, 0)
+            manifest["status"] = "approved"
+            manifest_path = root / "world-manifest.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            errors = validate_file(root, manifest_path, SCHEMA_PATH)
+            self.assertTrue(any("JSON Schema violation" in error and "status" in error for error in errors))
 
 
 if __name__ == "__main__":
