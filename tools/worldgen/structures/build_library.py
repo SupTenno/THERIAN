@@ -94,6 +94,11 @@ def make_build(spec):
             b.set(cx,y,cz,AIR)
             b.set(cx,y+1,cz,"minecraft:ladder[facing=north,waterlogged=false]")
             b.set(cx,y+2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+        elif kind in {"townhouse","townhall"}:
+            # Three-step internal stair connects the ground floor to the upper floor.
+            for step in range(3):
+                b.set(2,y-2+step,2+step,
+                      stair("oak","south"))
         else:
             b.fill(2,y+1,l//2,2,y+2,l-3,"minecraft:oak_planks")
     # Room function blocks.
