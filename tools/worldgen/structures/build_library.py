@@ -5,6 +5,8 @@ import argparse, gzip, hashlib, json, struct
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools.worldgen.structures.building_catalog import DIMENSIONS
+
 AIR = "minecraft:air"
 
 def varint(value: int) -> bytes:
@@ -49,12 +51,15 @@ def stair(material, facing, half="bottom"):
     return f"minecraft:{material}_stairs[facing={facing},half={half},shape=straight,waterlogged=false]"
 
 def make_build(spec):
-    name,kind,w,l,wall,roof,accent=spec
+    name,kind,wall,roof,accent=spec
+    w,expected_height,l=DIMENSIONS[name]
     tower=kind in {"watchtower","mage_tower"}
     keep=kind=="keep"
     floors=3 if tower else (2 if keep or kind in {"townhouse","townhall"} else 1)
     wall_top=2+floors*3
     h=wall_top+(w+1)//2+1
+    if h != expected_height:
+        raise ValueError(f"Generated height {h} for {name} does not match catalog height {expected_height}")
     b=Build(name,w,l,h,{})
     cx,cz=w//2,l//2
     # Stone foundation, raised timber/stone floor.
@@ -189,21 +194,21 @@ def make_build(spec):
     return b
 
 SPECS=[
-("house_rural_small_a","house",9,11,"minecraft:oak_planks","minecraft:spruce_planks","minecraft:dark_oak_log[axis=y]"),
-("house_rural_small_b","house",9,13,"minecraft:birch_planks","minecraft:oak_planks","minecraft:birch_log[axis=y]"),
-("house_rural_small_c","house",11,11,"minecraft:spruce_planks","minecraft:dark_oak_planks","minecraft:spruce_log[axis=y]"),
-("house_town_medium_a","townhouse",11,13,"minecraft:bricks","minecraft:deepslate_tiles","minecraft:dark_oak_log[axis=y]"),
-("tavern_village_a","tavern",13,15,"minecraft:oak_planks","minecraft:dark_oak_planks","minecraft:dark_oak_log[axis=y]"),
-("tavern_village_b","tavern",15,15,"minecraft:spruce_planks","minecraft:spruce_planks","minecraft:spruce_log[axis=y]"),
-("blacksmith_town_a","blacksmith",11,13,"minecraft:stone_bricks","minecraft:deepslate_tiles","minecraft:dark_oak_log[axis=y]"),
-("watermill_riverside_a","mill",13,15,"minecraft:oak_planks","minecraft:spruce_planks","minecraft:dark_oak_log[axis=y]"),
-("granary_village_a","granary",9,11,"minecraft:stripped_oak_log[axis=y]","minecraft:oak_planks","minecraft:oak_log[axis=y]"),
-("farmstead_outbuilding_a","farmstead",9,13,"minecraft:oak_planks","minecraft:hay_block","minecraft:oak_log[axis=y]"),
-("chapel_village_a","chapel",11,15,"minecraft:stone_bricks","minecraft:deepslate_tiles","minecraft:stone_bricks"),
-("townhall_regional_a","townhall",15,17,"minecraft:bricks","minecraft:deepslate_bricks","minecraft:dark_oak_log[axis=y]"),
-("watchtower_border_a","watchtower",7,7,"minecraft:stone_bricks","minecraft:stone_bricks","minecraft:stone_bricks"),
-("mage_tower_academy_a","mage_tower",9,9,"minecraft:polished_deepslate","minecraft:deepslate_tiles","minecraft:polished_deepslate"),
-("castle_regional_keep_a","keep",17,19,"minecraft:stone_bricks","minecraft:deepslate_bricks","minecraft:stone_bricks"),
+("house_rural_small_a","house","minecraft:oak_planks","minecraft:spruce_planks","minecraft:dark_oak_log[axis=y]"),
+("house_rural_small_b","house","minecraft:birch_planks","minecraft:oak_planks","minecraft:birch_log[axis=y]"),
+("house_rural_small_c","house","minecraft:spruce_planks","minecraft:dark_oak_planks","minecraft:spruce_log[axis=y]"),
+("house_town_medium_a","townhouse","minecraft:bricks","minecraft:deepslate_tiles","minecraft:dark_oak_log[axis=y]"),
+("tavern_village_a","tavern","minecraft:oak_planks","minecraft:dark_oak_planks","minecraft:dark_oak_log[axis=y]"),
+("tavern_village_b","tavern","minecraft:spruce_planks","minecraft:spruce_planks","minecraft:spruce_log[axis=y]"),
+("blacksmith_town_a","blacksmith","minecraft:stone_bricks","minecraft:deepslate_tiles","minecraft:dark_oak_log[axis=y]"),
+("watermill_riverside_a","mill","minecraft:oak_planks","minecraft:spruce_planks","minecraft:dark_oak_log[axis=y]"),
+("granary_village_a","granary","minecraft:stripped_oak_log[axis=y]","minecraft:oak_planks","minecraft:oak_log[axis=y]"),
+("farmstead_outbuilding_a","farmstead","minecraft:oak_planks","minecraft:hay_block","minecraft:oak_log[axis=y]"),
+("chapel_village_a","chapel","minecraft:stone_bricks","minecraft:deepslate_tiles","minecraft:stone_bricks"),
+("townhall_regional_a","townhall","minecraft:bricks","minecraft:deepslate_bricks","minecraft:dark_oak_log[axis=y]"),
+("watchtower_border_a","watchtower","minecraft:stone_bricks","minecraft:stone_bricks","minecraft:stone_bricks"),
+("mage_tower_academy_a","mage_tower","minecraft:polished_deepslate","minecraft:deepslate_tiles","minecraft:polished_deepslate"),
+("castle_regional_keep_a","keep","minecraft:stone_bricks","minecraft:deepslate_bricks","minecraft:stone_bricks"),
 ]
 
 def encode(build):
