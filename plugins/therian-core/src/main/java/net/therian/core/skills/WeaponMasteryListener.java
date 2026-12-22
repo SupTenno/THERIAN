@@ -43,7 +43,13 @@ public final class WeaponMasteryListener implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
+        load(event.getPlayer());
+    }
+
+    /**
+     * Initializes mastery state for a player who was already online when the plugin enabled.
+     */
+    public void load(Player player) {
         UUID id = player.getUniqueId();
         long session = sessionSequence.incrementAndGet();
         sessions.put(id, session);
