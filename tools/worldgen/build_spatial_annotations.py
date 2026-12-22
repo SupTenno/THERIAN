@@ -114,6 +114,8 @@ def load_spatial_inputs(heightmap_path: Path, layers_path: Path):
     river = layers["river_mask"]
     lake = layers["lake_mask"]
     region_id = layers["region_id"]
+    if not np.any(land):
+        raise ValueError("Natural layer land mask contains no land")
     if np.any((river | lake) & ~land):
         raise ValueError("River and lake masks must be contained within land")
     if np.any(river & lake):
