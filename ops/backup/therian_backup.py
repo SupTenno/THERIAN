@@ -1078,7 +1078,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         or not stat.S_ISDIR(output_parent_info.st_mode)
     ):
         raise BackupError("Каталог публикации архива должен быть обычным каталогом.")
-    output_parent_identity = (output_parent_info.st_dev, output_parent_info.st_ino)
+    output_parent_identity = _require_path_identity(output_parent_info, "каталог публикации архива")
 
     files, directories, directory_identities, file_identities = _iter_source_tree(source, exclude)
 
