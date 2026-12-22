@@ -14,6 +14,7 @@ on:
   pull_request:
     paths:
       - "tools/worldgen/**"
+      - "world-generation/structures/**"
       - "plugins/therian-worldgen/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
@@ -56,6 +57,13 @@ jobs:
           python -m unittest discover -s tools/worldgen/structures/tests -v
           python tools/worldgen/structures/build_library.py --output build/structures
           test "$(find build/structures -name '*.schem' | wc -l)" -eq 5
+      - name: Publish generated THERIAN structure schematics
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: therian-original-structure-schematics
+          path: build/structures/
+          if-no-files-found: error
+          retention-days: 14
       - name: Generate terrain, drainage, biomes and spatial annotations
         run: |
           python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
