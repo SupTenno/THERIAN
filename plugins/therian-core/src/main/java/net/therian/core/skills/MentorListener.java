@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
@@ -102,6 +103,13 @@ public final class MentorListener implements Listener {
             inventory.setItem(NEXT_SLOT, navigationItem(Material.SPECTRAL_ARROW, "Следующая страница"));
         }
         player.openInventory(inventory);
+    }
+
+    @EventHandler
+    public void onMenuDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder) {
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler
