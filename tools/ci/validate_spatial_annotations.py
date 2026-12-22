@@ -166,6 +166,7 @@ def main() -> int:
         print(structure_error)
         return 1
     metadata = document["metadata"]
+    features = document["features"]
 
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
         print("Unexpected spatial annotation coordinate system")
