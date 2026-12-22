@@ -225,3 +225,5 @@
 - `68-raster-grid-contract.md` — общий контракт индексации LOCAL_XZ_1200 для растров и пространственных валидаторов.
 
 - `69-natural-layer-raster-contract-integration.md` — подключение raster metadata и shape validation к writer/readers природных слоёв.
+
+- `70-natural-layer-reader-audit.md` — аудит NPZ readers, исправление CI consumer и проверка source heightmap.
