@@ -22,6 +22,16 @@ class SettlementPlannerTests(unittest.TestCase):
    self.assertEqual(placement["paste_origin"]["x"],placement["x"]-placement["width"]//2)
    self.assertEqual(placement["paste_origin"]["z"],placement["z"]-placement["length"]//2)
    self.assertEqual(placement["paste_origin"]["y"],placement["y"])
+ def test_rejects_invalid_site_schema(self):
+  invalid=[]
+  s=self.site(); s["terrain_samples"]=[]; invalid.append(s)
+  s=self.site(); s["type"]="unknown"; invalid.append(s)
+  s=self.site(); s["building_count"]=0; invalid.append(s)
+  s=self.site(); s["center"]["x"]=float("nan"); invalid.append(s)
+  for site in invalid:
+   with self.subTest(site=site):
+    with self.assertRaises(ValueError): planner.plan(site)
+
  def test_rejects_steep_terrain(self):
   s=self.site()
   for p in s["terrain_samples"]: p["slope"]=0.9
