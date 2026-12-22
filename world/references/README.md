@@ -24,6 +24,8 @@
 
 ## Карта документов
 
+- [Grimgar — том 1, рабочий анализ](grimgar/volume-01-analysis.md)
+
 - [Grimgar — исследовательское досье](GRIMGAR-study.md)
 - [Mushoku Tensei — исследовательское досье](MUSHOKU-TENSEI-study.md)
 - [Sword Art Online — исследовательское досье](SAO-study.md)
