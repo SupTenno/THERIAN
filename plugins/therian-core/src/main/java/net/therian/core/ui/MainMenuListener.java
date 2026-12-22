@@ -35,7 +35,10 @@ public final class MainMenuListener implements Listener {
                 && event.getWhoClicked() instanceof org.bukkit.entity.Player player) {
             menus.openProfile(player);
         } else if (event.getWhoClicked() instanceof org.bukkit.entity.Player player) {
-            player.sendMessage(Component.text("Этот раздел пока находится в разработке."));
+            int slot = event.getRawSlot();
+            if (slot == 22 || slot == 24 || slot == 30 || slot == 32 || slot == 34) {
+                player.sendMessage(Component.text("Этот раздел пока находится в разработке."));
+            }
         }
     }
 
