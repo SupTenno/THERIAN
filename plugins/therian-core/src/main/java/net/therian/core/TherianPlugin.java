@@ -83,11 +83,6 @@ public final class TherianPlugin extends JavaPlugin {
             shutdownTimeout = 30;
         }
 
-        profiles = new ProfileService(
-                new ProfileStorage(storagePath),
-                Duration.ofSeconds(shutdownTimeout)
-        );
-
         saveResource("items.yml", false);
         try {
             itemRegistry = ItemCatalogLoader.load(
@@ -106,6 +101,13 @@ public final class TherianPlugin extends JavaPlugin {
             throw new IllegalStateException("Could not load THERIAN NPC catalogue", exception);
         }
         NpcService npcs = new NpcService(this, npcRegistry);
+
+        // Validate all startup catalogues before starting the profile storage executor.
+        // A malformed items.yml or npcs.yml must not leave a worker running after enable fails.
+        profiles = new ProfileService(
+                new ProfileStorage(storagePath),
+                Duration.ofSeconds(shutdownTimeout)
+        );
 
         EquipmentService equipment = new EquipmentService(itemIdentity);
         SkillRegistry skills = new SkillRegistry();
