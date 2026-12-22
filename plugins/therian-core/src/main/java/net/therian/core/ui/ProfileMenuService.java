@@ -2,6 +2,7 @@ package net.therian.core.ui;
 
 import net.kyori.adventure.text.Component;
 import net.therian.core.profile.CharacterAttribute;
+import net.therian.core.profile.InsufficientAttributePointsException;
 import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
@@ -72,7 +73,7 @@ public final class ProfileMenuService {
                     runOnMainThread(playerId, online -> {
                         if (error != null) {
                             Throwable cause = rootCause(error);
-                            if (cause instanceof IllegalStateException) {
+                            if (cause instanceof InsufficientAttributePointsException) {
                                 online.sendMessage(Component.text("Нет свободных очков характеристик."));
                             } else {
                                 online.sendMessage(Component.text(
