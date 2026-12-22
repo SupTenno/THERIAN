@@ -129,6 +129,8 @@ public final class ProfileMenuService {
         inventory.setItem(32, item(Material.IRON_CHESTPLATE, "Мастерство оружия",
                 List.of("Освоено семейств: " + profile.weaponMastery().size())));
 
+        inventory.setItem(36, item(Material.ARROW, "Назад",
+                List.of("Вернуться в главное меню.")));
         inventory.setItem(40, item(Material.BARRIER, "Закрыть",
                 List.of("Нажмите, чтобы закрыть меню.")));
         return inventory;
