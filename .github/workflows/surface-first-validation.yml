@@ -17,6 +17,7 @@ on:
   pull_request:
     branches:
       - world/surface-first-rebuild
+      - integration/core-skills-foundation
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
