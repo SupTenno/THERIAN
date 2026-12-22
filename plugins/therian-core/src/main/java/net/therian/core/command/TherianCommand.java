@@ -23,6 +23,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class TherianCommand implements CommandExecutor, TabCompleter {
@@ -248,16 +249,20 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     }
 
     private void grantExperience(UUID id, String name, long amount) {
-        profiles.addExperience(id, name, amount).whenComplete((profile, error) ->
-                runForOnlinePlayer(id, online -> {
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось начислить опыт."));
-                        logger.severe("Ошибка начисления опыта " + id + ": " + rootMessage(error));
-                        return;
-                    }
-                    online.sendMessage(Component.text("Начислено " + amount + " опыта."));
-                    profileMenus.open(online);
-                }));
+        profiles.addExperience(id, name, amount).whenComplete((profile, error) -> {
+            if (error != null) {
+                // Persistence failures must be logged even if the player disconnects
+                // before the server-thread notification can be delivered.
+                logger.log(Level.SEVERE, "Ошибка начисления опыта " + id, error);
+                runForOnlinePlayer(id, online ->
+                        online.sendMessage(Component.text("Не удалось начислить опыт.")));
+                return;
+            }
+            runForOnlinePlayer(id, online -> {
+                online.sendMessage(Component.text("Начислено " + amount + " опыта."));
+                profileMenus.open(online);
+            });
+        });
     }
 
     private void runForSender(CommandSender sender, Runnable action) {
