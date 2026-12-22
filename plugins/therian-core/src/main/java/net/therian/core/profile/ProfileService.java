@@ -28,6 +28,7 @@ public final class ProfileService implements AutoCloseable {
     private final Map<UUID, Integer> pendingOperations = new HashMap<>();
     private final Object lifecycleLock = new Object();
     private boolean closing;
+    private Future<?> shutdownTask;
 
     public ProfileService(ProfileRepository storage) {
         this(storage, Duration.ofSeconds(30));
@@ -367,7 +368,7 @@ public final class ProfileService implements AutoCloseable {
     private Future<?> beginShutdown() {
         synchronized (lifecycleLock) {
             if (closing) {
-                return null;
+                return shutdownTask;
             }
             closing = true;
             var finalSave = executor.submit(() -> {
@@ -389,6 +390,7 @@ public final class ProfileService implements AutoCloseable {
                     throw saveFailure;
                 }
             });
+            shutdownTask = finalSave;
             executor.shutdown();
             return finalSave;
         }
