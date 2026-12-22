@@ -133,3 +133,5 @@
 - `30-trade-route-political-jurisdiction-audit.md` — трассировка трёх проектных маршрутов по политическим полигонам и подсчёт переходов между территориями.
 
 - `31-natural-region-overlap-and-biome-assignment-audit.md` — аудит пробелов/перекрытий природных полигонов, hard/soft region assignment, settlement membership и biome quart majority.
+
+- `32-natural-region-index-contract-audit.md` — аудит скрытой зависимости annotations от порядка natural_region features в atlas и region_id mapping producer.
