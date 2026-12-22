@@ -125,7 +125,13 @@ def region_map(atlas: dict, land: np.ndarray):
     weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
     weights[:,~land]=0
     weights_sum=weights.sum(axis=0)
-    weights[:,land] /= np.maximum(weights_sum[land],1e-6)
+    has_blended_weights=land & (weights_sum>1e-6)
+    weights[:,has_blended_weights] /= weights_sum[has_blended_weights]
+    # Distant uncovered land can be outside every Gaussian filter's support.
+    # Give those cells a one-hot weight for their already selected nearest region.
+    fallback_z,fallback_x=np.nonzero(land & ~has_blended_weights)
+    weights[:,fallback_z,fallback_x]=0
+    weights[ids[fallback_z,fallback_x],fallback_z,fallback_x]=1.0
     return ids, weights, covered
 
 
