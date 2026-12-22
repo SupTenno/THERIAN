@@ -195,7 +195,7 @@ public final class ProfileStorage implements ProfileRepository {
         if (temporary == null) return;
         try {
             Files.deleteIfExists(temporary);
-        } catch (IOException exception) {
+        } catch (IOException | SecurityException exception) {
             LOGGER.log(System.Logger.Level.WARNING,
                     "Could not remove temporary profile file " + temporary, exception);
         }
