@@ -10,6 +10,8 @@ from tools.worldgen.raster_contract import (
     validate_npz_archive,
     validate_raster_array,
     validate_heightmap_array,
+    sha256_file,
+    validate_source_fingerprint,
 )
 
 import numpy as np
@@ -136,6 +138,39 @@ class RasterContractTests(unittest.TestCase):
         self.assertEqual([], validate_heightmap_array(valid))
         self.assertTrue(validate_heightmap_array(np.zeros((1200, 1200), dtype=np.uint8)))
         self.assertTrue(validate_heightmap_array(np.zeros((1199, 1200), dtype=np.uint16)))
+
+
+    def test_sha256_file_matches_known_digest(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "source.png"
+            path.write_bytes(b"therian-heightmap-fixture")
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), sha256_file(path))
+
+    def test_source_fingerprint_matches_metadata(self):
+        digest = "a" * 64
+        metadata = canonical_metadata()
+        metadata["source_heightmap_sha256"] = digest
+        self.assertEqual([], validate_source_fingerprint(metadata, digest))
+
+    def test_source_fingerprint_rejects_different_input(self):
+        metadata = canonical_metadata()
+        metadata["source_heightmap_sha256"] = "a" * 64
+        self.assertIn(
+            "source heightmap fingerprint does not match natural-layer archive",
+            validate_source_fingerprint(metadata, "b" * 64),
+        )
+
+    def test_source_fingerprint_rejects_missing_or_malformed_hash(self):
+        self.assertTrue(validate_source_fingerprint(canonical_metadata(), "a" * 64))
+        metadata = canonical_metadata()
+        metadata["source_heightmap_sha256"] = "not-a-hash"
+        self.assertTrue(validate_source_fingerprint(metadata, "a" * 64))
+
+    def test_metadata_json_can_embed_source_fingerprint(self):
+        import json
+        digest = "c" * 64
+        self.assertEqual(digest, json.loads(metadata_json(digest))["source_heightmap_sha256"])
 
 
 if __name__ == "__main__":
