@@ -41,6 +41,8 @@ final class TerrainBundlePin {
             return;
         }
 
+        rejectUnpinnedExistingChunks(worldFolder);
+
         publishPin(worldFolder, pin, expected, directoryAttributes);
         verifyExistingPin(pin, expected);
         verifyWorldFolderUnchanged(worldFolder, directoryAttributes);
@@ -91,6 +93,23 @@ final class TerrainBundlePin {
                 if (!published && !Files.exists(pin, LinkOption.NOFOLLOW_LINKS)) {
                     throw cleanupFailure;
                 }
+            }
+        }
+    }
+
+    private static void rejectUnpinnedExistingChunks(Path worldFolder) throws IOException {
+        Path regionDirectory = worldFolder.resolve("region");
+        if (!Files.exists(regionDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        if (Files.isSymbolicLink(regionDirectory)
+                || !Files.isDirectory(regionDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Unpinned world has an unsafe region storage path");
+        }
+        try (var entries = Files.newDirectoryStream(regionDirectory)) {
+            if (entries.iterator().hasNext()) {
+                throw new IOException("World already contains region data but has no THERIAN bundle pin; "
+                        + "refusing to mix chunks generated from different terrain bundles");
             }
         }
     }
