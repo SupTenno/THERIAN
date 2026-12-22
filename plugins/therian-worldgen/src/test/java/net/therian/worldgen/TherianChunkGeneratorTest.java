@@ -310,8 +310,8 @@ class TherianChunkGeneratorTest {
         WorldInfo shortWorld = testWorldInfo(-64, 100);
         WorldInfo shallowWorld = testWorldInfo(-64, 60);
 
-        // The bundle's high terrain at Y=318 is clamped to Y=99 by this world.
-        assertEquals(98, generator.getBaseHeight(
+        // The bundle's high terrain at Y=318 is clamped to Y=98, leaving Y=99 clear.
+        assertEquals(97, generator.getBaseHeight(
                 shortWorld, new Random(1), 8, 8, HeightMap.WORLD_SURFACE));
         // The ocean water surface at Y=63 is clipped to the last valid block Y=59.
         assertEquals(59, generator.getBaseHeight(
