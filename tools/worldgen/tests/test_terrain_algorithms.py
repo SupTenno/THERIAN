@@ -156,6 +156,36 @@ class RegionMappingTests(unittest.TestCase):
         self.assertEqual(int(region_ids[4, 15]), 1)
 
 
+    def test_region_weights_cover_distant_unmapped_land(self) -> None:
+        rings = [
+            [[1, 1], [8, 1], [8, 8], [1, 8], [1, 1]],
+            [[20, 1], [30, 1], [30, 8], [20, 8], [20, 1]],
+            [[40, 1], [50, 1], [50, 8], [40, 8], [40, 1]],
+            [[60, 1], [70, 1], [70, 8], [60, 8], [60, 1]],
+            [[80, 1], [90, 1], [90, 8], [80, 8], [80, 1]],
+        ]
+        region_ids = (
+            "REG-NORTH-FORESTS",
+            "REG-EAST-HIGHLANDS",
+            "REG-WEST-VALLEYS",
+            "REG-CENTRAL-PLAINS",
+            "REG-SOUTH-COAST",
+        )
+        atlas = {
+            "features": [
+                self.polygon_feature(region_id, ring)
+                for region_id, ring in zip(region_ids, rings)
+            ]
+        }
+        land = np.ones((1200, 1200), dtype=bool)
+
+        selected, weights, covered = region_map(atlas, land)
+
+        self.assertFalse(bool(covered[500, 500]))
+        self.assertAlmostEqual(float(weights[:, 500, 500].sum()), 1.0)
+        self.assertEqual(int(np.argmax(weights[:, 500, 500])), int(selected[500, 500]))
+        np.testing.assert_allclose(weights[:, land].sum(axis=0), 1.0, atol=1e-6)
+
 class PathfindingTests(unittest.TestCase):
     def test_line_sampling_never_exceeds_requested_step(self) -> None:
         points = sample_line([[0, 0], [15, 0]], step=8.0)
