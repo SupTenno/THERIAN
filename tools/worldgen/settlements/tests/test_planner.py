@@ -2,14 +2,14 @@ import unittest
 
 from tools.worldgen.settlements.planner import plan_settlement
 from tools.worldgen.settlements.site_evaluator import (
-    TerrainCell, assess_footprint,
+    FloodStatus, TerrainCell, assess_footprint,
 )
 
 
 def flat_window(size=141):
     half = size // 2
     return {
-        (x, z): TerrainCell(x, z, 70, "code:1")
+        (x, z): TerrainCell(x, z, 70, "code:1", flood_status=FloodStatus.SCREENED)
         for x in range(-half, half + 1)
         for z in range(-half, half + 1)
     }
@@ -32,6 +32,35 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(result["qa"]["all_placements_non_overlapping"])
         self.assertTrue(result["qa"]["roads_avoid_building_footprints"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
+        self.assertEqual(result["schema_version"], 2)
+        self.assertTrue(result["qa"]["all_placements_flood_screened"])
+        self.assertFalse(result["qa"]["requires_flood_review"])
+
+    def test_bundle_v1_unknown_flood_status_prevents_placement(self):
+        terrain = flat_window()
+        terrain[(0, 0)] = TerrainCell(0, 0, 70, "code:1")
+        site = {
+            "id": "test_village", "type": "hamlet",
+            "center": {"x": 0, "z": 0}, "seed": 17,
+            "building_count": 3, "radius": 24,
+        }
+        result = plan_settlement(site, terrain)
+        self.assertEqual(result["qa"]["placed"], 0)
+        self.assertTrue(result["qa"]["requires_flood_review"])
+        self.assertGreater(result["flood_risk_assessment"]["unknown_cells"], 0)
+
+    def test_explicit_unknown_flood_override_is_recorded(self):
+        terrain = flat_window()
+        terrain[(0, 0)] = TerrainCell(0, 0, 70, "code:1")
+        site = {
+            "id": "test_village", "type": "hamlet",
+            "center": {"x": 0, "z": 0}, "seed": 17,
+            "building_count": 3, "radius": 24,
+            "allow_unknown_flood_status": True,
+        }
+        result = plan_settlement(site, terrain)
+        self.assertTrue(result["flood_risk_assessment"]["unknown_policy_allows_placement"])
+        self.assertTrue(result["qa"]["requires_flood_review"])
 
     def test_rejects_partial_footprint_when_one_cell_is_missing(self):
         terrain = flat_window()
