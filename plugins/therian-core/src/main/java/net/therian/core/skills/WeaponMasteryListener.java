@@ -103,12 +103,14 @@ public final class WeaponMasteryListener implements Listener {
         int current = values.getOrDefault(family.id(), 0);
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
 
+        if (!WeaponMasteryRules.canGain(current)) return;
+
         String throttleKey = id + ":" + family.id();
         long now = System.currentTimeMillis();
         if (now - lastGain.getOrDefault(throttleKey, 0L) < GAIN_INTERVAL_MILLIS) return;
         lastGain.put(throttleKey, now);
 
-        values.put(family.id(), (int) Math.min(100L, (long) current + 1));
+        values.put(family.id(), WeaponMasteryRules.masteryFromHit(current, 1));
         pendingGains.computeIfAbsent(id, ignored -> new HashMap<>())
                 .merge(family.id(), 1, Math::addExact);
     }
@@ -163,12 +165,18 @@ public final class WeaponMasteryListener implements Listener {
                     Map<String, Integer> current = mastery.computeIfAbsent(id, ignored -> new HashMap<>());
                     updated.weaponMastery().forEach((weapon, value) ->
                             current.merge(weapon, value, Math::max));
-                } else if (!pendingGains.containsKey(id) && !inFlightBatches.containsKey(id)) {
+                } else if (shouldForgetPlayerName(sessions.containsKey(id),
+                        pendingGains.containsKey(id), inFlightBatches.containsKey(id))) {
                     playerNames.remove(id);
                 }
             });
         });
         return true;
+    }
+
+
+    static boolean shouldForgetPlayerName(boolean hasSession, boolean hasPending, boolean hasInFlight) {
+        return !hasSession && !hasPending && !hasInFlight;
     }
 
     private void finishFlush(UUID id) {
