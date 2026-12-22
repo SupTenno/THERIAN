@@ -34,6 +34,38 @@ from therian_backup import (
 
 
 class TherianBackupTests(unittest.TestCase):
+    def test_backup_preserves_temp_when_file_identity_is_unavailable(self):
+        output = self.root / "backup.zip"
+        original_mkstemp = tempfile.mkstemp
+        original_fstat = os.fstat
+        created = {}
+
+        def capture_temp_file(*args, **kwargs):
+            fd, name = original_mkstemp(*args, **kwargs)
+            created["fd"] = fd
+            created["path"] = Path(name)
+            return fd, name
+
+        def hide_temp_file_index(fd):
+            info = original_fstat(fd)
+            if fd == created.get("fd"):
+                return SimpleNamespace(st_dev=info.st_dev, st_ino=0)
+            return info
+
+        with patch(
+            "therian_backup.tempfile.mkstemp", side_effect=capture_temp_file
+        ):
+            with patch("therian_backup.os.fstat", side_effect=hide_temp_file_index):
+                with self.assertRaisesRegex(
+                    BackupError, "Не удалось определить владельца временного архива"
+                ):
+                    create_backup(self.source, output, [], server_stopped=True)
+
+        self.assertFalse(output.exists())
+        self.assertTrue(created["path"].is_file())
+        with self.assertRaises(OSError):
+            original_fstat(created["fd"])
+
     def test_path_identity_rejects_unavailable_file_index(self):
         with self.assertRaisesRegex(
             BackupError, "не предоставляет устойчивый идентификатор"
