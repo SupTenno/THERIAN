@@ -160,9 +160,9 @@ public final class ProfileService implements AutoCloseable {
     }
 
     /**
-     * Reads the persisted profile directly from the repository, bypassing the
-     * in-memory cache. This is used to resolve an ambiguous save result before
-     * a caller compensates an external resource reservation.
+     * Reads the persisted profile directly from the repository, bypassing and then
+     * refreshing the in-memory cache. This resolves an ambiguous save result
+     * before a caller compensates an external resource reservation.
      */
     public CompletableFuture<PlayerProfile> readPersisted(UUID playerId, String playerName) {
         if (playerId == null || playerName == null || playerName.isBlank()) {
