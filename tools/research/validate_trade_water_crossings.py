@@ -75,11 +75,13 @@ def crossings(route_geometry, river_geometry):
     return found
 
 
-def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> dict[str, Any]:
+def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settlement_tolerance: float = 1.0) -> dict[str, Any]:
     if not isinstance(atlas, dict) or atlas.get("type") != "FeatureCollection":
         raise ValueError("atlas must be a GeoJSON FeatureCollection")
     if type(bridge_tolerance) not in (int,float) or bridge_tolerance < 0:
         raise ValueError("bridge_tolerance must be a non-negative number")
+    if type(settlement_tolerance) not in (int,float) or settlement_tolerance < 0:
+        raise ValueError("settlement_tolerance must be a non-negative number")
     routes, rivers, bridges, settlements = [], [], [], []
     for feature in atlas.get("features", []):
         if not isinstance(feature, dict):
@@ -123,7 +125,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
                     key=lambda pair: (pair[0], str(pair[1]["id"]))
                 )
                 nearest = candidates[0] if candidates else (None, None)
-                matched = nearest[1] if nearest[0] is not None and nearest[0] <= bridge_tolerance else None
+                matched = nearest[1] if nearest[0] is not None and nearest[0] <= settlement_tolerance else None
                 ambiguous = bool(matched and len(candidates) > 1 and abs(candidates[1][0] - nearest[0]) <= 1e-6)
                 entry = {"route_id": route["id"], "part_index": part_index, "endpoint": endpoint_name,
                          "settlement_id": matched["id"] if matched else None,
@@ -132,7 +134,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
                 report["route_endpoint_dependencies"].append(entry)
                 if not matched:
                     report["summary"]["unmatched_route_endpoints"] += 1
-                    report["warnings"].append("{} part {} {}: no settlement point within tolerance {}".format(route["id"], part_index, endpoint_name, bridge_tolerance))
+                    report["warnings"].append("{} part {} {}: no settlement point within tolerance {}".format(route["id"], part_index, endpoint_name, settlement_tolerance))
                 elif ambiguous:
                     report["warnings"].append("{} part {} {}: settlement match is ambiguous".format(route["id"], part_index, endpoint_name))
     bridge_index = {bridge["id"]: bridge for bridge in bridges}
@@ -168,10 +170,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("atlas")
     parser.add_argument("--bridge-tolerance", type=float, default=8.0)
+    parser.add_argument("--settlement-tolerance", type=float, default=1.0)
     args = parser.parse_args()
     try:
         atlas = json.loads(Path(args.atlas).read_text(encoding="utf-8"))
-        report = audit_trade_water_crossings(atlas, args.bridge_tolerance)
+        report = audit_trade_water_crossings(atlas, args.bridge_tolerance, args.settlement_tolerance)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"Cannot audit trade/water crossings: {exc}")
         return 2
