@@ -79,6 +79,38 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "water distances"):
             validate_site_bounds(site, (-40, -40, 41, 41))
 
+    def test_bounds_validation_rejects_fractional_coordinates(self):
+        site = {
+            "id": "fractional_bounds", "type": "village",
+            "center": {"x": 600, "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "bounds\\[0\\] must be an integer"):
+            validate_site_bounds(site, (520.5, 520, 680, 680))
+
+    def test_bounds_validation_rejects_boolean_coordinates(self):
+        site = {
+            "id": "boolean_bounds", "type": "village",
+            "center": {"x": 600, "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "bounds\\[0\\] must be an integer"):
+            validate_site_bounds(site, (True, 520, 680, 680))
+
+    def test_planner_rejects_fractional_center_coordinates(self):
+        site = {
+            "id": "fractional_center", "type": "village",
+            "center": {"x": 600.75, "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "center.x must be an integer"):
+            plan_settlement(site, flat_window())
+
+    def test_bounds_validation_rejects_string_center_coordinates(self):
+        site = {
+            "id": "string_center", "type": "village",
+            "center": {"x": "600", "z": 600}, "radius": 48,
+        }
+        with self.assertRaisesRegex(ValueError, "center.x must be an integer"):
+            validate_site_bounds(site, (520, 520, 680, 680))
+
     def test_bounds_validation_rejects_unknown_settlement_type(self):
         site = {
             "id": "invalid_site", "type": "unknown_type",
