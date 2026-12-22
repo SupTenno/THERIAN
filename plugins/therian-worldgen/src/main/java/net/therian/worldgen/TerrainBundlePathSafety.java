@@ -12,7 +12,13 @@ final class TerrainBundlePathSafety {
         if (path == null) {
             throw new IllegalArgumentException("Path cannot be null");
         }
-        Path absolute = path.toAbsolutePath().normalize();
+        Path absolute = path.toAbsolutePath();
+        for (Path segment : absolute) {
+            if ("..".equals(segment.toString())) {
+                throw new IOException("Parent traversal is not allowed in WorldGen paths: " + path);
+            }
+        }
+        absolute = absolute.normalize();
         Path cursor = absolute.getRoot();
         if (cursor == null) {
             throw new IOException("WorldGen path must have a filesystem root: " + absolute);

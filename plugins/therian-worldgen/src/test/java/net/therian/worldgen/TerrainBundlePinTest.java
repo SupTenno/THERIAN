@@ -209,6 +209,25 @@ class TerrainBundlePinTest {
                 () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
     }
 
+    @Test
+    void rejectsSymlinkTraversalThroughParentSegments() throws Exception {
+        Path realParent = Files.createDirectory(directory.resolve("real-parent"));
+        Path nested = Files.createDirectory(realParent.resolve("nested"));
+        Path linkedParent = directory.resolve("linked-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, nested);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Directory symbolic links are unavailable in this environment: " + exception.getMessage());
+        }
+
+        Path actualWorld = Files.createDirectory(realParent.resolve("world"));
+        Path deceptivePath = linkedParent.resolve("..").resolve("world");
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(deceptivePath, digest("bundle-v1")));
+        assertTrue(Files.notExists(actualWorld.resolve("therian-worldgen.bundle.sha256")));
+    }
+
     private static final class StubDirectoryAttributes implements BasicFileAttributes {
         private final Object key;
         private final FileTime creationTime;
