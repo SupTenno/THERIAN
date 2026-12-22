@@ -3162,6 +3162,38 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(list(backup_dir.glob(".therian-prune-*.tmp")))
 
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative prune is required")
+    def test_prune_preserves_archive_modified_in_place_before_quarantine(self):
+        backup_dir = self.root / "retention-quarantine-modified"
+        backup_dir.mkdir()
+        older = backup_dir / "backup-old.zip"
+        newer = backup_dir / "backup-new.zip"
+        create_backup(self.source, older, [], server_stopped=True)
+        time.sleep(0.03)
+        create_backup(self.source, newer, [], server_stopped=True)
+        original_rename = _rename_entry_noreplace_at
+        modified = False
+
+        def modify_before_quarantine(source_name, destination_name, directory_fd):
+            nonlocal modified
+            if source_name == older.name and not modified:
+                modified = True
+                with older.open("ab") as stream:
+                    stream.write(b"external mutation")
+            return original_rename(source_name, destination_name, directory_fd)
+
+        with patch(
+            "therian_backup._rename_entry_noreplace_at",
+            side_effect=modify_before_quarantine,
+        ):
+            result = prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(modified)
+        self.assertNotIn(older.name, result["removed"])
+        self.assertIn(older.name, result["skipped"])
+        self.assertTrue(older.read_bytes().endswith(b"external mutation"))
+        self.assertFalse(list(backup_dir.glob(".therian-prune-*.tmp")))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative prune is required")
     def test_prune_restores_verified_archive_if_quarantine_unlink_fails(self):
         backup_dir = self.root / "retention-quarantine-unlink-error"
         backup_dir.mkdir()
