@@ -101,9 +101,21 @@ def _route_to_public_square(
     """Try several plaza access points so one blocked edge does not reject a valid building."""
     route_found = False
     outside_radius = False
-    for goal in _plaza_goals(center, start):
+    cx, cz = center
+    plaza_radius = 9
+    for goal in _plaza_goals(center, start, radius=plaza_radius):
+        # Roads must approach the public square from outside. Without this
+        # reservation A* can cross the plaza interior and leave through a
+        # different edge before reaching its selected perimeter goal.
+        route_blocked = set(blocked_cells)
+        route_blocked.update(
+            (px, pz)
+            for px in range(cx - plaza_radius, cx + plaza_radius + 1)
+            for pz in range(cz - plaza_radius, cz + plaza_radius + 1)
+            if (px, pz) != goal
+        )
         route = find_road_route(
-            start, goal, terrain, blocked_cells=blocked_cells, rules=rules,
+            start, goal, terrain, blocked_cells=route_blocked, rules=rules,
         )
         if route is None:
             continue
