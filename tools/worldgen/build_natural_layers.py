@@ -295,7 +295,10 @@ def main():
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
-        "region_coverage_share":float(covered[land].mean()),\n        "region_overlap_land_cells":region_topology["overlap_land_cells"],\n        "region_uncovered_land_cells":region_topology["uncovered_land_cells"],\n        "region_polygon_cells_outside_continent":region_topology["polygon_cells_outside_land"],
+        "region_coverage_share":float(covered[land].mean()),
+        "region_overlap_land_cells":region_topology["overlap_land_cells"],
+        "region_uncovered_land_cells":region_topology["uncovered_land_cells"],
+        "region_polygon_cells_outside_continent":region_topology["polygon_cells_outside_land"],
         "river_mouths_reach_coast":river_mouths_reach_coast,
         "all_land_cells_have_drainage":all_land_have_drainage,
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
@@ -303,7 +306,8 @@ def main():
         "lake_candidates_detail":lake_features,
         "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
                  "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
-                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",\n                 "Region overlap and out-of-continent raster cells are reported separately; current atlas requires manual boundary review."]}
+                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",
+                 "Region overlap and out-of-continent raster cells are reported separately; current atlas requires manual boundary review."]}
     atomic_write_text(args.output/"natural-layers-qa.json", json.dumps(report,ensure_ascii=False,indent=2)+"\n")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
