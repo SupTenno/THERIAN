@@ -111,10 +111,7 @@ class TherianChunkGeneratorTest {
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getMinHeight" -> -64;
                     case "getMaxHeight" -> 320;
-                    default -> method.getReturnType().isPrimitive()
-                            ? (method.getReturnType() == boolean.class ? false
-                            : method.getReturnType() == char.class ? '\\0' : 0)
-                            : null;
+                    default -> null;
                 });
     }
 
