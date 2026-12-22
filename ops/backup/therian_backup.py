@@ -292,12 +292,16 @@ def _cleanup_staging(path: Path) -> bool:
 
     # A staging path can be replaced between extraction and cleanup. Unlink a
     # symlink itself (including a dangling one) rather than chmod/rmtree its target.
-    if stat.S_ISLNK(initial_info.st_mode) or not stat.S_ISDIR(initial_info.st_mode):
+    if stat.S_ISLNK(initial_info.st_mode):
         try:
             path.unlink()
         except OSError:
             return False
         return not os.path.lexists(path)
+    if not stat.S_ISDIR(initial_info.st_mode):
+        # The staging entry must be a directory. A regular file or special
+        # object here is a replacement, not something cleanup owns.
+        return False
 
     if os.name == "posix":
         open_flags = (
