@@ -1064,6 +1064,11 @@ def _unlink_owned_temporary_archive(
 
 
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
+    if sys.platform == "win32":
+        raise BackupError(
+            "Создание резервной копии на Windows временно отключено: "
+            "публикация ZIP требует handle-relative операций с каталогом назначения."
+        )
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
     source = source.expanduser()
