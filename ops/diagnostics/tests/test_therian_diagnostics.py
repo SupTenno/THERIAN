@@ -92,6 +92,48 @@ class DiagnosticsTests(unittest.TestCase):
             collect_report(server)
 
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative inventory is required")
+    def test_plugin_inventory_closes_server_fd_when_plugins_fd_close_fails(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"plugin")
+        original_open = os.open
+        original_close = os.close
+        original_fstat = os.fstat
+        descriptors = {}
+        close_attempts = []
+
+        def capture_descriptors(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if Path(path) == server:
+                descriptors["server"] = descriptor
+            elif path == "plugins" and kwargs.get("dir_fd") is not None:
+                descriptors["plugins"] = descriptor
+            return descriptor
+
+        def fail_after_plugins_close(descriptor):
+            close_attempts.append(descriptor)
+            original_close(descriptor)
+            if descriptor == descriptors.get("plugins"):
+                raise OSError("simulated ambiguous plugins descriptor close")
+
+        with patch("therian_diagnostics.os.open", side_effect=capture_descriptors):
+            with patch("therian_diagnostics.os.close", side_effect=fail_after_plugins_close):
+                with self.assertRaisesRegex(
+                    DiagnosticsError, "Не удалось закрыть дескриптор каталога"
+                ):
+                    collect_report(server)
+
+        self.assertEqual(set(descriptors), {"server", "plugins"})
+        self.assertEqual(
+            close_attempts,
+            [descriptors["plugins"], descriptors["server"]],
+        )
+        for descriptor in descriptors.values():
+            with self.assertRaises(OSError):
+                original_fstat(descriptor)
+
     def test_plugin_inventory_lists_only_jar_names_and_sizes(self):
         server = self.root / "server"
         plugins = server / "plugins"
