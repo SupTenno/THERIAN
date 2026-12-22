@@ -1031,3 +1031,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Добавлен SHA-256 fingerprint точных байтов исходной heightmap. Writer записывает `source_heightmap_sha256` в NPZ raster_metadata, derived-rivers GeoJSON и natural-layers QA JSON. Spatial annotations reader вычисляет hash перед обработкой и сверяет с NPZ. CI reader проверяет наличие source PNG, сверяет hash NPZ и output GeoJSON. В raster_contract.py добавлены потоковый sha256_file, validate_source_fingerprint и metadata_json(source_heightmap_sha256). Добавлено 5 тестов; всего 24 уникальных метода в test_raster_contract.py.
 
 Хеш фиксирует конкретный PNG artifact, но пока не включает outline, atlas и generation parameters. Старые NPZ без fingerprint необходимо пересобрать. Полный unittest, worldgen build и Actions не подтверждены. Отчёт 71.
+
+
+## 96. Natural-layer generation manifest (22.12.2026)
+
+Добавлен детерминированный `generation_manifest`: SHA-256 heightmap, outline, atlas; параметры river_threshold, major_threshold, priority_flood_D8 и rasterization; canonical grid; self-hash manifest. Writer сохраняет manifest в NPZ, derived-rivers GeoJSON и natural-layers QA JSON. Spatial annotation reader принимает --outline и сверяет все три текущих source hashes, self-hash и grid. CI выполняет те же source checks и требует совпадения manifest в output GeoJSON с NPZ.
+
+В raster_contract.py добавлены build_generation_manifest, validate_generation_manifest, generation_manifest_from_archive. Добавлено 6 тестов; test_raster_contract.py содержит 30 уникальных методов. Исправлены direct-script import fallback в writer и reader. Старые NPZ без manifest требуют пересборки. Полный unittest/worldgen build/Actions не подтверждён. Отчёт 72.
