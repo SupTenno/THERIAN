@@ -340,6 +340,12 @@ def _read_manifest(
                 inferred_directories.add(parent.as_posix())
                 parent = parent.parent
         expected_directories = {key: None for key in inferred_directories}
+        # A legacy file path cannot also be a parent directory of another file.
+        # Reject this during verification rather than letting restore fail halfway.
+        conflicting_paths = set(expected_directories).intersection(expected_files)
+        if conflicting_paths:
+            conflict = sorted(conflicting_paths)[0]
+            raise BackupError(f"Файл одновременно используется как каталог: {conflict}")
         expected_entries = set(expected_files) | {MANIFEST_NAME}
     else:
         all_directories = set(expected_directories)
