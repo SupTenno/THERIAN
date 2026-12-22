@@ -394,6 +394,26 @@ class HydrologyTests(unittest.TestCase):
         self.assertEqual(result[0]["status"], "no_land_only_path_to_existing_settlement")
 
 
+    def test_astar_cannot_cross_river_cells_when_water_is_blocked(self) -> None:
+        land = np.ones((12, 12), dtype=bool)
+        land[:, 5] = False  # route_walkable = land & ~freshwater
+        slope = np.zeros((12, 12), dtype=np.float32)
+
+        path = astar_land((2, 5), (9, 5), land, slope)
+
+        self.assertEqual(path, [])
+
+    def test_astar_does_not_cut_diagonal_between_blocked_cells(self) -> None:
+        land = np.ones((4, 4), dtype=bool)
+        land[1, 2] = False
+        land[2, 1] = False
+        slope = np.zeros((4, 4), dtype=np.float32)
+
+        path = astar_land((1, 1), (2, 2), land, slope)
+
+        self.assertEqual(path, [])
+
+
 class PathfindingTests(unittest.TestCase):
     def test_line_sampling_never_exceeds_requested_step(self) -> None:
         points = sample_line([[0, 0], [15, 0]], step=8.0)
