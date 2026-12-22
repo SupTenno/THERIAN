@@ -2049,7 +2049,6 @@ class TherianBackupTests(unittest.TestCase):
         archive = backup_dir / "old.zip"
         create_backup(self.source, archive, [], server_stopped=True)
         moved_directory = self.root / "retention-original-before-failed-verification"
-        replacement_marker = self.root / "replacement-directory-marker"
 
         def replace_directory_then_fail(_candidate):
             backup_dir.rename(moved_directory)
