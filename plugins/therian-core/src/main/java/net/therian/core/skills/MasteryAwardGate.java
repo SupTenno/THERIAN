@@ -31,8 +31,8 @@ final class MasteryAwardGate {
      * Completes only the reservation owned by this exact player session.
      * Failed writes release the reservation without starting a cooldown.
      */
-    boolean complete(String key, long session, long nowNanos, long cooldownNanos, boolean persisted) {
-        if (key == null || cooldownNanos < 0L) {
+    boolean complete(String key, long session, long nowNanos, boolean persisted) {
+        if (key == null) {
             throw new IllegalArgumentException("Invalid mastery award completion");
         }
         Long owner = pending.get(key);
