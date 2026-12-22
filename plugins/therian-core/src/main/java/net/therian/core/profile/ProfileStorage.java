@@ -74,7 +74,8 @@ public final class ProfileStorage implements ProfileRepository {
             return PlayerProfile.create(playerId, playerName);
         
             
-        }}
+        }
+    }
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
         validateRegularFileIfPresent(file);
@@ -210,7 +211,8 @@ public final class ProfileStorage implements ProfileRepository {
             }
         
             
-        }}
+        }
+    }
 
     private void restoreBackup(Path backup, Path target) throws IOException {
         validateRegularFileIfPresent(backup);
