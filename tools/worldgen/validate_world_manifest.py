@@ -7,10 +7,31 @@ import argparse
 import json
 from pathlib import Path
 
+from jsonschema import Draft202012Validator, SchemaError
+
 from build_world_manifest import ARTIFACTS, sha256_file, validate_manifest
 
 
-def validate_file(root: Path, manifest_path: Path) -> list[str]:
+def validate_schema(manifest: dict, schema_path: Path) -> list[str]:
+    try:
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(schema)
+    except (OSError, json.JSONDecodeError, SchemaError) as exc:
+        return [f"Cannot load a valid world manifest schema: {exc}"]
+
+    validator = Draft202012Validator(schema)
+    errors = []
+    for error in sorted(validator.iter_errors(manifest), key=lambda item: list(item.absolute_path)):
+        location = ".".join(str(part) for part in error.absolute_path) or "$"
+        errors.append(f"JSON Schema violation at {location}: {error.message}")
+    return errors
+
+
+def validate_file(
+    root: Path,
+    manifest_path: Path,
+    schema_path: Path | None = None,
+) -> list[str]:
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -18,7 +39,9 @@ def validate_file(root: Path, manifest_path: Path) -> list[str]:
     if not isinstance(manifest, dict):
         return ["Manifest root must be a JSON object"]
 
+    schema_path = schema_path or root / "world-generation/schema/world-manifest-1.0.0.schema.json"
     errors = validate_manifest(manifest)
+    errors.extend(validate_schema(manifest, schema_path))
     artifacts = manifest.get("artifacts", {})
     if isinstance(artifacts, dict):
         for name in ARTIFACTS:
@@ -45,11 +68,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("."))
     parser.add_argument("--manifest", type=Path, default=Path("build/worldgen/world-manifest.json"))
+    parser.add_argument(
+        "--schema", type=Path,
+        default=Path("world-generation/schema/world-manifest-1.0.0.schema.json"),
+    )
     args = parser.parse_args()
 
     root = args.root.resolve()
     manifest_path = args.manifest if args.manifest.is_absolute() else root / args.manifest
-    errors = validate_file(root, manifest_path)
+    schema_path = args.schema if args.schema.is_absolute() else root / args.schema
+    errors = validate_file(root, manifest_path, schema_path)
     if errors:
         print(json.dumps({"valid": False, "errors": errors}, ensure_ascii=False, indent=2))
         return 1
