@@ -122,8 +122,7 @@ public final class MentorListener implements Listener {
                 return;
             }
 
-            EmeraldReservation reservation = new EmeraldReservation(
-                    player, online.getLocation().clone());
+            EmeraldReservation reservation = new EmeraldReservation(online.getLocation().clone());
             reservations.put(playerId, reservation);
             profiles.learnSkill(playerId, online.getName(), skillId, currentProfile ->
                     SkillLearningRules.canLearnFromMentor(
@@ -179,12 +178,10 @@ public final class MentorListener implements Listener {
     }
 
     private static final class EmeraldReservation {
-        private final Player owner;
         private final Location location;
         private final SkillResourceReservation state = new SkillResourceReservation();
 
-        private EmeraldReservation(Player owner, Location location) {
-            this.owner = owner;
+        private EmeraldReservation(Location location) {
             this.location = location;
         }
     }
