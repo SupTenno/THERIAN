@@ -204,3 +204,12 @@ coordinate limits. If the nearest upper boundary cannot fit in an integer,
 the verifier selects the lower boundary; it also omits an unrepresentable
 left-side sample at `Integer.MIN_VALUE` rather than wrapping to the opposite
 end of the coordinate range.
+
+
+Before creating a world folder, the plugin integration must call
+`TerrainBundlePathSafety.createDirectChildDirectory(worldFolder)` instead of
+`Files.createDirectories(worldFolder)`. The helper requires an existing,
+non-symlink world container and creates only the one direct-child directory.
+This helper is covered by tests for symlinked parents, regular-file targets and
+concurrent creation; it does not recursively create or repair the server's
+world container.
