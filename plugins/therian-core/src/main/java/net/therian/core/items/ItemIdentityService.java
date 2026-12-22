@@ -42,6 +42,7 @@ public final class ItemIdentityService {
             equippable.setSlot(toBukkitSlot(definition.equipmentSlot()));
             equippable.setEquipOnInteract(true);
             equippable.setSwappable(true);
+            equippable.setDamageOnHurt(true);
             meta.setEquippable(equippable);
         }
         meta.getPersistentDataContainer().set(itemIdKey, PersistentDataType.STRING, definition.id());
