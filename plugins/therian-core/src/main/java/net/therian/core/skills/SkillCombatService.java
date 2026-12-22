@@ -24,6 +24,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.metadata.FixedMetadataValue;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +35,7 @@ import java.util.logging.Logger;
 
 /** Executes the first server-side skill effects and owns per-player cooldowns. */
 public final class SkillCombatService implements Listener {
+    static final String SKILL_DAMAGE_METADATA = "therian_skill_damage";
     private static final long COOLDOWN_NANOS = TimeUnit.SECONDS.toNanos(5);
     private final Plugin plugin;
     private final ProfileService profiles;
@@ -207,8 +209,13 @@ public final class SkillCombatService implements Listener {
         DamageAttempt attempt = new DamageAttempt(player, target);
         activeDamageAttempt = attempt;
         try {
+            // The damage event reports the player as its damager. Mark this
+            // synchronous call so weapon mastery does not treat a skill as a
+            // normal weapon strike or award weapon progression for it.
+            player.setMetadata(SKILL_DAMAGE_METADATA, new FixedMetadataValue(plugin, true));
             target.damage(damage, player);
         } finally {
+            player.removeMetadata(SKILL_DAMAGE_METADATA, plugin);
             activeDamageAttempt = previousAttempt;
         }
         if (!attempt.resolution.accepted()) {
