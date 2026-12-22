@@ -1,6 +1,8 @@
 package net.therian.core.command;
 
 import net.kyori.adventure.text.Component;
+import net.therian.core.npc.NpcDefinition;
+import net.therian.core.npc.NpcService;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.skills.MentorListener;
 import net.therian.core.skills.SkillCombatService;
@@ -15,6 +17,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -33,12 +36,13 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final MentorListener mentors;
     private final SkillScrollFactory scrolls;
     private final ProfileMenuService profileMenus;
+    private final NpcService npcs;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
     public TherianCommand(JavaPlugin plugin, ProfileService profiles, SkillRegistry skills,
                           SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls,
-                          ProfileMenuService profileMenus) {
+                          ProfileMenuService profileMenus, NpcService npcs) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.skills = skills;
@@ -46,6 +50,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         this.mentors = mentors;
         this.scrolls = scrolls;
         this.profileMenus = profileMenus;
+        this.npcs = npcs;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -55,7 +60,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp|points|cast|mentor|scroll>"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp|points|cast|mentor|scroll|npc>"));
             return true;
         }
 
@@ -113,6 +118,50 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             grantAttributePoints(sender, target, amount);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("npc")) {
+            if (!sender.hasPermission("therian.admin")) {
+                sender.sendMessage(Component.text("Недостаточно прав."));
+                return true;
+            }
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Эта команда доступна только игроку."));
+                return true;
+            }
+            if (args.length == 3 && args[1].equalsIgnoreCase("bind")) {
+                if (!(player.getTargetEntity(6) instanceof Mob mob)) {
+                    player.sendMessage(Component.text("Посмотрите на живого моба в пределах 6 блоков."));
+                    return true;
+                }
+                try {
+                    var definition = npcs.bind(mob, args[2].toLowerCase(Locale.ROOT));
+                    player.sendMessage(Component.text("Сущность привязана к NPC: " + definition.displayName()));
+                } catch (IllegalArgumentException | IllegalStateException exception) {
+                    player.sendMessage(Component.text("Не удалось привязать NPC: " + exception.getMessage()));
+                }
+                return true;
+            }
+            if (args.length == 2 && args[1].equalsIgnoreCase("unbind")) {
+                if (!(player.getTargetEntity(6) instanceof Mob mob)) {
+                    player.sendMessage(Component.text("Посмотрите на моба в пределах 6 блоков."));
+                    return true;
+                }
+                try {
+                    if (npcs.unbind(mob)) {
+                        player.sendMessage(Component.text("Привязка NPC снята."));
+                    } else {
+                        player.sendMessage(Component.text("У этой сущности нет привязки NPC."));
+                    }
+                } catch (IllegalStateException exception) {
+                    logger.warning("Не удалось снять NPC-привязку: " + rootMessage(exception));
+                    player.sendMessage(Component.text(
+                            "Не удалось снять привязку NPC: " + exception.getMessage()));
+                }
+                return true;
+            }
+            sender.sendMessage(Component.text("Использование: /therian npc <bind <npc-id>|unbind>"));
             return true;
         }
 
@@ -176,9 +225,9 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("profile", "menu", "xp", "points", "cast", "mentor", "scroll").stream()
+            return List.of("profile", "menu", "xp", "points", "cast", "mentor", "scroll", "npc").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
-                    .filter(value -> !List.of("xp", "points", "mentor", "scroll").contains(value)
+                    .filter(value -> !List.of("xp", "points", "mentor", "scroll", "npc").contains(value)
                             || sender.hasPermission("therian.admin"))
                     .toList();
         }
@@ -192,6 +241,16 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return Bukkit.getOnlinePlayers().stream().map(Player::getName)
                     .filter(value -> value.toLowerCase(Locale.ROOT)
                             .startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("npc")
+                && sender.hasPermission("therian.admin")) {
+            return List.of("bind", "unbind").stream()
+                    .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("npc")
+                && args[1].equalsIgnoreCase("bind") && sender.hasPermission("therian.admin")) {
+            return npcs.definitions().stream().map(NpcDefinition::id)
+                    .filter(value -> value.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cast")) {
             return skills.all().stream().map(SkillDefinition::id)

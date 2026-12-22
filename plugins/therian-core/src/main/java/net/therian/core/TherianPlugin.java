@@ -5,6 +5,10 @@ import net.therian.core.items.EquipmentService;
 import net.therian.core.items.ItemCatalogLoader;
 import net.therian.core.items.ItemIdentityService;
 import net.therian.core.items.ItemRegistry;
+import net.therian.core.npc.NpcCatalogLoader;
+import net.therian.core.npc.NpcInteractionListener;
+import net.therian.core.npc.NpcRegistry;
+import net.therian.core.npc.NpcService;
 import net.therian.core.profile.ProfileListener;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.profile.ProfileStorage;
@@ -79,11 +83,6 @@ public final class TherianPlugin extends JavaPlugin {
             shutdownTimeout = 30;
         }
 
-        profiles = new ProfileService(
-                new ProfileStorage(storagePath),
-                Duration.ofSeconds(shutdownTimeout)
-        );
-
         saveResource("items.yml", false);
         try {
             itemRegistry = ItemCatalogLoader.load(
@@ -92,6 +91,30 @@ public final class TherianPlugin extends JavaPlugin {
             throw new IllegalStateException("Could not load THERIAN item catalogue", exception);
         }
         itemIdentity = new ItemIdentityService(this, itemRegistry);
+
+        saveResource("npcs.yml", false);
+        NpcRegistry npcRegistry;
+        try {
+            npcRegistry = NpcCatalogLoader.load(
+                    getDataFolder().toPath().resolve("npcs.yml"), getDataFolder().toPath());
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not load THERIAN NPC catalogue", exception);
+        }
+        NpcService npcs = new NpcService(this, npcRegistry);
+
+        // Resolve required plugin metadata before starting the profile storage executor.
+        // A missing command must not leave a worker running after enable fails.
+        PluginCommand command = getCommand("therian");
+        if (command == null) {
+            throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
+        }
+
+        // Validate all startup catalogues before starting the profile storage executor.
+        // A malformed items.yml or npcs.yml must not leave a worker running after enable fails.
+        profiles = new ProfileService(
+                new ProfileStorage(storagePath),
+                Duration.ofSeconds(shutdownTimeout)
+        );
 
         EquipmentService equipment = new EquipmentService(itemIdentity);
         SkillRegistry skills = new SkillRegistry();
@@ -108,12 +131,10 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(scrollListener, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(profileMenus), this);
+        getServer().getPluginManager().registerEvents(new NpcInteractionListener(npcs), this);
 
-        PluginCommand command = getCommand("therian");
-        if (command == null) {
-            throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
-        }
-        TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls, profileMenus);
+        TherianCommand handler = new TherianCommand(
+                this, profiles, skills, combat, mentors, scrolls, profileMenus, npcs);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
 
