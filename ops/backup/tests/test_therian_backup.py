@@ -1069,8 +1069,6 @@ class TherianBackupTests(unittest.TestCase):
                 _read_manifest(archive)
 
     def test_verify_archive_converts_central_directory_read_oserror(self):
-        import therian_backup
-
         self.make_backup()
         with patch(
             "therian_backup.zipfile.ZipFile",
@@ -1080,8 +1078,6 @@ class TherianBackupTests(unittest.TestCase):
                 verify_archive(self.archive)
 
     def test_verify_archive_converts_member_read_oserror_to_backup_error(self):
-        import therian_backup
-
         self.make_backup()
         with patch(
             "therian_backup._hash_stream",
