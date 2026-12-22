@@ -87,7 +87,8 @@ public final class ProfileMenuService {
         inventory.setItem(24, item(Material.BOOK, "Интеллект",
                 List.of("Текущее значение: " + profile.intelligence())));
         inventory.setItem(29, item(Material.ENCHANTED_BOOK, "Изученные навыки",
-                List.of("Количество: " + profile.learnedSkills().size())));
+                List.of("Количество: " + profile.learnedSkills().size(),
+                        "Нажмите, чтобы открыть каталог навыков.")));
         inventory.setItem(31, item(Material.IRON_SWORD, "Мастерство оружия",
                 profile.weaponMastery().isEmpty()
                         ? List.of("Пока нет накопленного мастерства.")
