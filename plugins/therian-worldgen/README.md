@@ -189,3 +189,9 @@ a different digest; leftover temporary files are cleaned up on normal failure.
 The pin is part of the world backup contract. A restore is accepted only when
 the copied pin matches the exact terrain bundle digest; a different bundle is
 refused even if the region files and pin were copied together.
+
+Chunk-boundary QA uses overflow-safe integer arithmetic at the supported
+coordinate limits. If the nearest upper boundary cannot fit in an integer,
+the verifier selects the lower boundary; it also omits an unrepresentable
+left-side sample at `Integer.MIN_VALUE` rather than wrapping to the opposite
+end of the coordinate range.
