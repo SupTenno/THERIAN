@@ -1,0 +1,17 @@
+[Unit]
+Description=THERIAN live Paper backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=therian
+Group=therian
+EnvironmentFile=/etc/therian/backup.env
+Environment=RCLONE_CONFIG=/etc/therian/rclone.conf
+ExecStart=/usr/bin/python3 /opt/therian/ops/backup/therian_live_backup.py --config /etc/therian/live-backup.json
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/therian-snapshots /srv/therian-backups /srv/therian
