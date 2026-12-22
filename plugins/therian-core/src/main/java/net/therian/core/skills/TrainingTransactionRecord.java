@@ -5,8 +5,9 @@ import java.util.UUID;
 /**
  * Immutable, Bukkit-free data for one skill-training reservation.
  *
- * Inventory snapshots are opaque, versioned-by-caller strings. They must be
- * captured on the server thread and must not contain live Bukkit objects.
+ * Inventory snapshots are encoded, versioned values. Their slot lists and
+ * before/after consistency are validated here; capture must happen on the
+ * server thread and the record never retains live Bukkit objects.
  */
 public record TrainingTransactionRecord(
         UUID transactionId,
