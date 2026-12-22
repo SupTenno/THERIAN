@@ -11,7 +11,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, drainage_accumulation, priority_flood, read_heightmap, region_map, trace_rivers, validate_river_thresholds
+from build_natural_layers import coastal_land_mask, drainage_accumulation, lake_mask_invariants, priority_flood, read_heightmap, region_map, trace_rivers, validate_river_thresholds
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -97,6 +97,48 @@ class HydrologyTests(unittest.TestCase):
         self.assertEqual(order.size, int(land.sum()))
         self.assertTrue(np.all(rank.flat[parent.flat[children]] < rank.flat[children]))
         self.assertTrue(np.all(filled[land] >= elevation[land]))
+
+
+class LakeMaskInvariantTests(unittest.TestCase):
+    def test_accepts_separate_lake_components_on_land(self) -> None:
+        land = np.ones((12, 12), dtype=bool)
+        river = np.zeros(land.shape, dtype=bool)
+        lakes = np.zeros(land.shape, dtype=bool)
+        lakes[1:6, 1:6] = True
+        lakes[7:11, 7:11] = True
+
+        self.assertTrue(lake_mask_invariants(land, river, lakes))
+
+    def test_rejects_lake_cells_outside_land(self) -> None:
+        land = np.ones((8, 8), dtype=bool)
+        land[3, 3] = False
+        lakes = np.zeros(land.shape, dtype=bool)
+        lakes[2:5, 2:5] = True
+
+        self.assertFalse(lake_mask_invariants(land, np.zeros_like(land), lakes))
+
+    def test_rejects_lake_overlap_with_river(self) -> None:
+        land = np.ones((8, 8), dtype=bool)
+        river = np.zeros(land.shape, dtype=bool)
+        lakes = np.zeros(land.shape, dtype=bool)
+        river[3, 3] = True
+        lakes[1:6, 1:6] = True
+
+        self.assertFalse(lake_mask_invariants(land, river, lakes))
+
+    def test_rejects_small_lake_component(self) -> None:
+        land = np.ones((8, 8), dtype=bool)
+        lakes = np.zeros(land.shape, dtype=bool)
+        lakes[2:5, 2:5] = True
+        lakes[6, 6] = True
+
+        self.assertFalse(lake_mask_invariants(land, np.zeros_like(land), lakes))
+
+    def test_rejects_mismatched_mask_dimensions(self) -> None:
+        land = np.ones((8, 8), dtype=bool)
+        self.assertFalse(
+            lake_mask_invariants(land, np.zeros((7, 8), dtype=bool), land)
+        )
 
 
 class RiverTracingTests(unittest.TestCase):
