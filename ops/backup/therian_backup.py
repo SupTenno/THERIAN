@@ -228,9 +228,15 @@ def _read_manifest(
         manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError, OSError) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
-    if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
+    if not isinstance(manifest, dict) or manifest.get("schema_version") not in (1, SCHEMA_VERSION):
         raise BackupError("Неподдерживаемая версия manifest.")
-    _validate_metadata(manifest.get("root_metadata", {}), "<root>")
+    schema_version = manifest["schema_version"]
+    if schema_version == 2:
+        _validate_metadata(manifest.get("root_metadata", {}), "<root>")
+    else:
+        # Schema v1 archives predate explicit directory and metadata records.
+        manifest.setdefault("directories", [])
+        manifest.setdefault("directory_count", 0)
 
     files = manifest.get("files")
     directories = manifest.get("directories")
@@ -247,7 +253,7 @@ def _read_manifest(
         raise BackupError("Некорректные списки файлов или каталогов в manifest.")
 
     expected_files: dict[str, zipfile.ZipInfo] = {}
-    expected_directories: dict[str, zipfile.ZipInfo] = {}
+    expected_directories: dict[str, zipfile.ZipInfo | None] = {}
     portable_names: set[str] = set()
     portable_components: dict[str, str] = {}
     for item in directories:
@@ -263,7 +269,8 @@ def _read_manifest(
         file_type = stat.S_IFMT(mode)
         if not info.is_dir() or stat.S_ISLNK(mode) or file_type not in (0, stat.S_IFDIR):
             raise BackupError(f"Неподдерживаемый тип каталога в архиве: {key}")
-        _validate_metadata(item, key)
+        if schema_version == 2:
+            _validate_metadata(item, key)
         expected_directories[key] = info
 
     for item in files:
@@ -283,18 +290,31 @@ def _read_manifest(
         digest = item.get("sha256")
         if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
             raise BackupError(f"Некорректная SHA-256 запись: {key}")
-        _validate_metadata(item, key)
+        if schema_version == 2:
+            _validate_metadata(item, key)
         expected_files[key] = info
 
-    all_directories = set(expected_directories)
-    for key in [*expected_directories, *expected_files]:
-        parent = PurePosixPath(key).parent
-        while parent != PurePosixPath("."):
-            if parent.as_posix() not in all_directories:
-                raise BackupError(f"В manifest отсутствует родительский каталог: {parent.as_posix()}")
-            parent = parent.parent
+    if schema_version == 1:
+        # Legacy ZIPs stored files only; infer their parent directories.
+        inferred_directories: set[str] = set()
+        for key in expected_files:
+            parent = PurePosixPath(key).parent
+            while parent != PurePosixPath("."):
+                inferred_directories.add(parent.as_posix())
+                parent = parent.parent
+        expected_directories = {key: None for key in inferred_directories}
+        expected_entries = set(expected_files) | {MANIFEST_NAME}
+    else:
+        all_directories = set(expected_directories)
+        for key in [*expected_directories, *expected_files]:
+            parent = PurePosixPath(key).parent
+            while parent != PurePosixPath("."):
+                if parent.as_posix() not in all_directories:
+                    raise BackupError(f"В manifest отсутствует родительский каталог: {parent.as_posix()}")
+                parent = parent.parent
+        expected_entries = set(expected_files) | {key + "/" for key in expected_directories} | {MANIFEST_NAME}
 
-    if set(entries) != set(expected_files) | {key + "/" for key in expected_directories} | {MANIFEST_NAME}:
+    if set(entries) != expected_entries:
         raise BackupError("Архив содержит файлы или каталоги, не описанные в manifest.")
     return manifest, expected_files, expected_directories
 
@@ -392,14 +412,18 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     size, digest = _hash_stream(source_stream, target_stream)
                 if size != item["size"] or digest != item["sha256"]:
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
-                _apply_metadata(target, item)
+                if "mode" in item and "mtime_ns" in item:
+                    _apply_metadata(target, item)
 
             # Apply directory metadata last, deepest first, so child creation
             # does not overwrite the restored directory modification times.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
-                target = staging.joinpath(*_safe_relative_path(relative).parts)
-                _apply_metadata(target, directory_items[relative])
-            _apply_metadata(staging, manifest["root_metadata"])
+                item = directory_items.get(relative)
+                if item is not None:
+                    target = staging.joinpath(*_safe_relative_path(relative).parts)
+                    _apply_metadata(target, item)
+            if "root_metadata" in manifest:
+                _apply_metadata(staging, manifest["root_metadata"])
         # Recheck immediately before publishing the restored directory.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
