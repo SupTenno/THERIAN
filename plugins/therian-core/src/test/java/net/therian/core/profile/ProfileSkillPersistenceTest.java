@@ -71,17 +71,22 @@ class ProfileSkillPersistenceTest {
                 .addWeaponMastery("therian:staff", 10);
         storage.save(profile);
         Path primary = directory.resolve(id + ".properties");
-        String valid = Files.readString(primary);
-        String malformedSkills = valid.replace("skills=therian:mage/arcane_bolt",
-                "skills=therian:mage/arcane_bolt,");
-        Files.writeString(primary, malformedSkills);
+
+        java.util.Properties properties = new java.util.Properties();
+        try (var input = Files.newInputStream(primary)) {
+            properties.load(input);
+        }
+        properties.setProperty("skills", "therian:mage/arcane_bolt,");
+        try (var output = Files.newOutputStream(primary)) {
+            properties.store(output, "malformed test profile");
+        }
         assertThrows(IOException.class, () -> storage.load(id, "Adventurer"));
 
-        String malformedMastery = valid.replace("weapon\\_mastery=therian:staff\\=10",
-                "weapon\\_mastery=therian:staff\\=10,");
-        // Properties.store escapes separators differently across JDKs; use the property key parser directly.
-        malformedMastery = valid.replaceAll("(?m)^weapon_mastery=.*$", "weapon_mastery=therian:staff=10,");
-        Files.writeString(primary, malformedMastery);
+        properties.setProperty("skills", "therian:mage/arcane_bolt");
+        properties.setProperty("weapon_mastery", "therian:staff=10,");
+        try (var output = Files.newOutputStream(primary)) {
+            properties.store(output, "malformed test profile");
+        }
         assertThrows(IOException.class, () -> storage.load(id, "Adventurer"));
     }
 
