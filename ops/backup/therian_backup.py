@@ -1797,7 +1797,15 @@ def _open_zip_archive(
             raise BackupError(f"Не удалось проверить архив в открытом каталоге: {exc}") from exc
     if _is_link_or_reparse_point(path_info):
         raise BackupError("Архив не должен быть ссылкой или reparse point.")
-    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    if not stat.S_ISREG(path_info.st_mode):
+        raise BackupError("Путь архива должен указывать на обычный файл.")
+    path_identity = _require_path_identity(path_info, "файл архива")
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
     try:
         if directory_fd is None:
             descriptor = os.open(path_name, flags)
@@ -1811,9 +1819,10 @@ def _open_zip_archive(
         opened_info = os.fstat(descriptor)
         if not stat.S_ISREG(opened_info.st_mode):
             raise BackupError("Путь архива должен указывать на обычный файл.")
-        # O_NOFOLLOW is not available everywhere; compare the pre-open path identity
-        # with the opened descriptor to detect a final-component replacement.
-        if path_info.st_dev != opened_info.st_dev or path_info.st_ino != opened_info.st_ino:
+        opened_identity = _require_path_identity(opened_info, "открытый ZIP-архив")
+        # O_NOFOLLOW is not available everywhere; compare usable pre-open path
+        # identity with the opened descriptor to detect final-component swaps.
+        if path_identity != opened_identity:
             raise BackupError("Файл архива изменился во время открытия.")
         stream = os.fdopen(descriptor, "rb")
         descriptor = -1
