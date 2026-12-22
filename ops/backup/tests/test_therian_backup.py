@@ -173,6 +173,7 @@ class TherianBackupTests(unittest.TestCase):
             "schema_version": 2,
             "created_utc": "2026-12-22T00:00:00+00:00",
             "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
             "file_count": 1,
             "directory_count": 0,
             "directories": [],
@@ -197,33 +198,6 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "символической ссылкой"):
             create_backup(self.source, link, [], server_stopped=True)
         self.assertEqual(target.read_bytes(), b"do-not-overwrite")
-
-    def test_rejects_paths_that_collide_without_case_sensitivity(self):
-        entries = {
-            "Plugins/config.yml": b"one",
-            "plugins/CONFIG.yml": b"two",
-        }
-        manifest = {
-            "schema_version": 1,
-            "created_utc": "2026-12-22T00:00:00+00:00",
-            "source_directory_name": "server",
-            "file_count": len(entries),
-            "files": [
-                {
-                    "path": name,
-                    "size": len(data),
-                    "sha256": hashlib.sha256(data).hexdigest(),
-                }
-                for name, data in entries.items()
-            ],
-        }
-        archive_path = self.root / "case-collision.zip"
-        with zipfile.ZipFile(archive_path, "w") as zf:
-            for name, data in entries.items():
-                zf.writestr(name, data)
-            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
-        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
-            verify_archive(archive_path)
 
     def test_rejects_case_insensitive_path_collision(self):
         manifest = {
