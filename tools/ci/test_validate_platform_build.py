@@ -93,8 +93,11 @@ class PlatformBuildValidationTest(unittest.TestCase):
             root = Path(temp)
             self.make_repository(root)
             path = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+            expected_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
             path.write_bytes(b"modified")
-            self.assertTrue(any("Wrapper JAR SHA-256" in error for error in self.validate_fixture(root)))
+            with patch.object(validate_platform_build, "EXPECTED_WRAPPER_SHA256", expected_sha256):
+                errors = validate(root)
+            self.assertTrue(any("Wrapper JAR SHA-256" in error for error in errors))
 
     def test_rejects_a_second_worldedit_dependency_in_core(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
