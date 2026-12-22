@@ -85,7 +85,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Количество опыта должно быть от 1 до 1000000."));
                 return true;
             }
-            grantExperience(player.getUniqueId(), player.getName(), amount);
+            grantExperience(player, amount);
             return true;
         }
 
@@ -234,22 +234,24 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 logger.severe("Ошибка начисления очков характеристик " + id + ": " + rootMessage(error));
                 runForSender(sender, () ->
                         sender.sendMessage(Component.text("Не удалось начислить очки характеристик.")));
-                runForOnlinePlayer(id, online ->
+                runForOnlinePlayer(id, target, online ->
                         online.sendMessage(Component.text("Не удалось обновить профиль.")));
                 return;
             }
             runForSender(sender, () -> sender.sendMessage(Component.text(
                     "Игроку " + name + " начислено " + amount + " очков характеристик.")));
-            runForOnlinePlayer(id, online -> {
+            runForOnlinePlayer(id, target, online -> {
                 online.sendMessage(Component.text("Получено очков характеристик: " + amount + "."));
                 profileMenus.open(online);
             });
         });
     }
 
-    private void grantExperience(UUID id, String name, long amount) {
+    private void grantExperience(Player player, long amount) {
+        UUID id = player.getUniqueId();
+        String name = player.getName();
         profiles.addExperience(id, name, amount).whenComplete((profile, error) ->
-                runForOnlinePlayer(id, online -> {
+                runForOnlinePlayer(id, player, online -> {
                     if (error != null) {
                         online.sendMessage(Component.text("Не удалось начислить опыт."));
                         logger.severe("Ошибка начисления опыта " + id + ": " + rootMessage(error));
@@ -262,17 +264,28 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
 
     private void runForSender(CommandSender sender, Runnable action) {
         try {
-            scheduler.runTask(plugin, action);
+            scheduler.runTask(plugin, () -> {
+                if (!plugin.isEnabled()) return;
+                if (sender instanceof Player player
+                        && Bukkit.getPlayer(player.getUniqueId()) != player) {
+                    return;
+                }
+                action.run();
+            });
         } catch (RuntimeException exception) {
             logger.warning("Не удалось отправить ответ отправителю команды: " + rootMessage(exception));
         }
     }
 
-    private void runForOnlinePlayer(UUID id, java.util.function.Consumer<Player> action) {
+    private void runForOnlinePlayer(
+            UUID id, Player expectedPlayer, java.util.function.Consumer<Player> action) {
         try {
             scheduler.runTask(plugin, () -> {
+                if (!plugin.isEnabled()) return;
                 Player online = Bukkit.getPlayer(id);
-                if (online != null) action.accept(online);
+                if (online == expectedPlayer) {
+                    action.accept(online);
+                }
             });
         } catch (RuntimeException exception) {
             logger.warning("Не удалось отправить ответ игроку " + id + ": " + rootMessage(exception));
