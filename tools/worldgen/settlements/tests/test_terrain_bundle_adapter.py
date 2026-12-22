@@ -29,7 +29,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
             heights[8, 8] = 10.0
             filled[8, 8] = 10.0
         if depression:
-            filled[6, 8] = base_height + 3.0
+            filled[8, 6] = base_height + 3.0
         np.savez_compressed(
             path,
             height=heights,
