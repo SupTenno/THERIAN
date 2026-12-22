@@ -18,6 +18,16 @@ public final class SkillTargetPolicy {
         UNKNOWN
     }
 
+    public static TargetKind classify(boolean player, boolean npc, boolean protectedEntity,
+                                      boolean tamed, boolean hostileMob) {
+        if (player) return TargetKind.PLAYER;
+        if (npc) return TargetKind.NPC;
+        if (protectedEntity) return TargetKind.PROTECTED;
+        if (tamed) return TargetKind.PET_OR_SUMMON;
+        if (hostileMob) return TargetKind.HOSTILE_MOB;
+        return TargetKind.NEUTRAL_MOB;
+    }
+
     public static boolean canTarget(TargetKind kind) {
         return kind == TargetKind.HOSTILE_MOB;
     }
