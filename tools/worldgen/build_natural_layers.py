@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, find_objects, gaussian_filter, label
+from scipy.special import ndtr
 
 SIZE = 1200
 REGIONS = (
@@ -102,6 +103,62 @@ def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarra
     return acc
 
 
+def normalize_region_weights(weights: np.ndarray, nearest_ids: np.ndarray,
+                           land: np.ndarray) -> np.ndarray:
+    """Normalize regional weights and fill distant land with its nearest region."""
+    if weights.ndim != 3 or weights.shape[1:] != land.shape:
+        raise ValueError("Region weights must have shape (regions, height, width)")
+    if nearest_ids.shape != land.shape:
+        raise ValueError("Nearest-region map and land mask shapes must match")
+    if weights.shape[0] < 1:
+        raise ValueError("At least one region weight layer is required")
+    if not np.isfinite(weights).all() or np.any(weights < 0):
+        raise ValueError("Region weights must be finite and nonnegative")
+    if np.any((nearest_ids < 0) | (nearest_ids >= weights.shape[0])):
+        raise ValueError("Nearest-region IDs are outside the available region range")
+
+    result = weights.astype(np.float32, copy=True)
+    result[:, ~land] = 0.0
+    totals = result.sum(axis=0)
+    valid = land & (totals > 1e-6)
+    result[:, valid] /= totals[valid]
+    fallback = land & ~valid
+    if np.any(fallback):
+        zz, xx = np.nonzero(fallback)
+        result[:, zz, xx] = 0.0
+        result[nearest_ids[zz, xx], zz, xx] = 1.0
+    return result
+
+
+def blend_region_ids(weights: np.ndarray, land: np.ndarray,
+                     seed: int = 20261212, noise_sigma: float = 12.0) -> np.ndarray:
+    """Dither weighted region borders with a deterministic, spatially smooth field."""
+    if weights.ndim != 3 or weights.shape[1:] != land.shape:
+        raise ValueError("Region weights must have shape (regions, height, width)")
+    if not np.isfinite(weights).all() or np.any(weights < 0):
+        raise ValueError("Region weights must be finite and nonnegative")
+    if noise_sigma <= 0:
+        raise ValueError("Region transition noise sigma must be positive")
+    totals = weights.sum(axis=0)
+    if np.any(land & (totals <= 0)):
+        raise ValueError("Every land cell must have at least one region weight")
+    normalized = np.zeros_like(weights, dtype=np.float32)
+    normalized[:, land] = weights[:, land] / totals[land]
+
+    rng = np.random.default_rng(seed)
+    noise = gaussian_filter(rng.standard_normal(land.shape).astype(np.float32),
+                            sigma=noise_sigma)
+    deviation = float(noise.std())
+    if deviation > 0:
+        noise = (noise - float(noise.mean())) / deviation
+    sample = ndtr(noise)
+    cumulative = np.cumsum(normalized, axis=0)
+    ids = np.sum(sample[None, :, :] >= cumulative, axis=0).astype(np.uint8)
+    ids = np.minimum(ids, weights.shape[0] - 1)
+    ids[~land] = 0
+    return ids
+
+
 def region_map(atlas: dict, land: np.ndarray):
     masks=[]
     for rid, name, biome in REGIONS:
@@ -116,8 +173,10 @@ def region_map(atlas: dict, land: np.ndarray):
     # Feather region borders over 28 blocks to avoid hard biome seams.
     weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
     weights[:,~land]=0
-    weights_sum=weights.sum(axis=0)
-    weights[:,land] /= np.maximum(weights_sum[land],1e-6)
+    weights = normalize_region_weights(weights, ids, land)
+    # A smooth, deterministic dither turns the weighted border band into
+    # coherent biome patches instead of a hard categorical polygon seam.
+    ids = blend_region_ids(weights, land)
     return ids, weights, covered
 
 
