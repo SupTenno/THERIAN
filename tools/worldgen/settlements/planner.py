@@ -71,6 +71,13 @@ def plan_settlement(
         resolution = source_metadata.get("resolution")
         if not isinstance(resolution, list) or len(resolution) != 2 or any(int(v) <= 0 for v in resolution):
             raise ValueError("terrain source must provide positive raster dimensions")
+        if source_metadata.get("origin_status") not in ("local_generation_origin_only", "approved_world_origin"):
+            raise ValueError("terrain source must declare its origin approval status")
+        if "origin_x" not in source_metadata or "origin_z" not in source_metadata:
+            raise ValueError("terrain source must provide both origin coordinates")
+        requested_bounds = source_metadata.get("requested_world_bounds")
+        if not isinstance(requested_bounds, list) or len(requested_bounds) != 4:
+            raise ValueError("terrain source must provide requested world bounds")
     origin_x = int(source_metadata.get("origin_x", 0)) if source_metadata else 0
     origin_z = int(source_metadata.get("origin_z", 0)) if source_metadata else 0
     if kind not in ARCHETYPES:
@@ -83,6 +90,11 @@ def plan_settlement(
         width, height = (int(value) for value in source_metadata["resolution"])
         if not (0 <= cx - origin_x < width and 0 <= cz - origin_z < height):
             raise ValueError("settlement center is outside the source terrain raster")
+        min_x, min_z, max_x, max_z = (int(value) for value in requested_bounds)
+        if not (min_x <= cx < max_x and min_z <= cz < max_z):
+            raise ValueError("settlement center is outside the requested terrain window")
+        if (cx, cz) not in terrain:
+            raise ValueError("settlement center is missing from the loaded terrain window")
     if requested < 1 or radius < 12:
         raise ValueError("building_count must be positive and radius must be at least 12")
 
@@ -280,7 +292,9 @@ def main():
     parser.add_argument("--sea-level", type=int, default=63)
     args = parser.parse_args()
 
-    from tools.worldgen.settlements.terrain_bundle_adapter import load_canonical_terrain_cells
+    from tools.worldgen.settlements.terrain_bundle_adapter import (
+        describe_terrain_source, load_canonical_terrain_cells,
+    )
 
     config = json.loads(args.input.read_text(encoding="utf-8"))
     if config.get("coordinate_contract_version") != 1:
@@ -289,7 +303,6 @@ def main():
         raise ValueError("input coordinate_system must be MINECRAFT_BLOCK_XZ")
     site = config["site"]
     bounds = tuple(config["bounds"])
-    from tools.worldgen.settlements.terrain_bundle_adapter import describe_terrain_source
     source_metadata = describe_terrain_source(
         args.layers, bounds=bounds, origin_x=args.origin_x, origin_z=args.origin_z,
     )
@@ -297,6 +310,11 @@ def main():
         args.layers, bounds=bounds, origin_x=args.origin_x,
         origin_z=args.origin_z, sea_level=args.sea_level,
     )
+    verified_source = describe_terrain_source(
+        args.layers, bounds=bounds, origin_x=args.origin_x, origin_z=args.origin_z,
+    )
+    if verified_source["sha256"] != source_metadata["sha256"]:
+        raise RuntimeError("natural-layer NPZ changed while settlement terrain was being loaded")
     result = plan_settlement(site, terrain, source_metadata=source_metadata)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
