@@ -30,6 +30,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -239,19 +241,25 @@ final class SettlementBuildService {
         }
 
         long actualNonAir = 0;
-        for (int x = building.targetMin.getX(); x <= building.targetMax.getX(); x++) {
-            for (int y = building.targetMin.getY(); y <= building.targetMax.getY(); y++) {
-                for (int z = building.targetMin.getZ(); z <= building.targetMax.getZ(); z++) {
-                    if (!world.getBlockAt(x, y, z).getType().isAir()) actualNonAir++;
-                }
+        long checkedBlocks = 0;
+        for (BlockVector3 source : building.clipboard.getRegion()) {
+            BlockVector3 target = source.subtract(building.clipboard.getOrigin()).add(building.targetOrigin);
+            String expectedId = building.clipboard.getBlock(source).getBlockType().getId();
+            String actualId = world.getBlockAt(target.getX(), target.getY(), target.getZ())
+                    .getType().getKey().toString();
+            if (!expectedId.equals(actualId)) {
+                throw new IllegalStateException("Блок не совпадает с clipboard " + building.fileName
+                        + " в " + target + ": ожидался " + expectedId + ", получен " + actualId + ".");
             }
+            checkedBlocks++;
+            if (!"minecraft:air".equals(expectedId)) actualNonAir++;
         }
-        if (actualNonAir != building.expectedNonAir) {
+        if (actualNonAir != building.expectedNonAir || checkedBlocks != building.clipboard.getRegion().getVolume()) {
             throw new IllegalStateException("Проверка схемы " + building.fileName + " не пройдена: ожидалось "
                     + building.expectedNonAir + " непустых блоков, получено " + actualNonAir + ".");
         }
         plugin.getLogger().info("Placed and verified " + building.fileName + ": "
-                + actualNonAir + " non-air blocks at " + building.targetMin + ".");
+                + checkedBlocks + " block positions, " + actualNonAir + " non-air blocks at " + building.targetMin + ".");
     }
 
     private void placeRoadBlock(World world, RoadPoint point) {
@@ -369,7 +377,15 @@ final class SettlementBuildService {
         yaml.set("next_building", nextBuilding);
         yaml.set("next_road", nextRoad);
         yaml.set("complete", complete);
-        yaml.save(progressFile());
+        File target = progressFile();
+        File temporary = new File(plugin.getDataFolder(), "settlement-progress.yml.tmp");
+        yaml.save(temporary);
+        try {
+            Files.move(temporary.toPath(), target.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException exception) {
+            Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private File progressFile() {
