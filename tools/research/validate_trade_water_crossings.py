@@ -127,6 +127,126 @@ def validate_bridge_span_endpoints(geometry, land_mask):
     }
 
 
+
+def _line_endpoints(geometry):
+    if geometry.get("type") != "LineString":
+        raise ValueError("approach and bridge span geometries must be LineString")
+    coords = geometry.get("coordinates")
+    if not isinstance(coords, list) or len(coords) < 2:
+        raise ValueError("LineString must contain at least two coordinates")
+    return coords[0], coords[-1]
+
+
+def _distance_to_lines(point, geometries):
+    distances = []
+    for geometry in geometries:
+        for part in line_parts(geometry):
+            for start, end in zip(part, part[1:]):
+                distances.append(point_segment_distance(point, start, end))
+    return min(distances) if distances else None
+
+
+def _sample_walkable_path(coords, walkable):
+    if not isinstance(walkable, list) or not walkable or not isinstance(walkable[0], list):
+        raise ValueError("walkable must be a non-empty rectangular 2D list")
+    width = len(walkable[0])
+    if width == 0 or any(not isinstance(row, list) or len(row) != width for row in walkable):
+        raise ValueError("walkable must be a non-empty rectangular 2D list")
+    height = len(walkable)
+    sampled = []
+    for start, end in zip(coords, coords[1:]):
+        if (len(start) < 2 or len(end) < 2 or
+                not all(isinstance(v, (int, float)) and math.isfinite(v)
+                        for v in (start[0], start[1], end[0], end[1]))):
+            raise ValueError("approach coordinates must be finite numeric pairs")
+        steps = max(1, int(math.ceil(distance(start, end) * 2)))
+        for index in range(steps + 1):
+            t = index / steps
+            x = start[0] + (end[0] - start[0]) * t
+            z = start[1] + (end[1] - start[1]) * t
+            cell = [int(round(x)), int(round(z))]
+            inside = 0 <= cell[0] < width and 0 <= cell[1] < height
+            on_walkable = bool(walkable[cell[1]][cell[0]]) if inside else False
+            sampled.append({"coordinate": [x, z], "cell": cell,
+                            "in_bounds": inside, "walkable": on_walkable})
+    unique = []
+    seen = set()
+    for item in sampled:
+        key = tuple(item["cell"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(item)
+    return unique
+
+
+def validate_bridge_approaches(bridge, approaches, routes, walkable,
+                               bridge_snap_tolerance=1.0,
+                               route_snap_tolerance=1.0):
+    """Validate two land approaches from a bridge span to referenced road geometry."""
+    for name, value in (("bridge_snap_tolerance", bridge_snap_tolerance),
+                        ("route_snap_tolerance", route_snap_tolerance)):
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+            raise ValueError(name + " must be a finite non-negative number")
+    bridge_id = bridge.get("id")
+    route_index = {item.get("id"): item for item in routes}
+    start, end = _line_endpoints(bridge.get("geometry", {}))
+    span_ends = {"start": start, "end": end}
+    result = {"bridge_id": bridge_id, "approaches": [], "errors": [],
+              "valid": False}
+    seen_banks = set()
+    for approach in approaches:
+        props = approach.get("properties") or {}
+        geometry = approach.get("geometry") or {}
+        approach_id = props.get("id", "<missing>")
+        if props.get("bridge_id") != bridge_id:
+            continue
+        bank = props.get("bank")
+        route_id = props.get("route_id")
+        entry = {"approach_id": approach_id, "bank": bank, "route_id": route_id,
+                 "errors": []}
+        if bank not in span_ends:
+            entry["errors"].append("bank must be start or end")
+        elif bank in seen_banks:
+            entry["errors"].append("duplicate approach for bridge bank")
+        else:
+            seen_banks.add(bank)
+        if route_id not in route_index:
+            entry["errors"].append("referenced route does not exist")
+            route_geometry = None
+        else:
+            route_geometry = route_index[route_id].get("geometry")
+        try:
+            approach_start, approach_end = _line_endpoints(geometry)
+        except ValueError as exc:
+            entry["errors"].append(str(exc))
+            approach_start = approach_end = None
+        if approach_start is not None and bank in span_ends:
+            if distance(approach_start, span_ends[bank]) > bridge_snap_tolerance:
+                entry["errors"].append("approach start is disconnected from bridge bank")
+        if approach_end is not None and route_geometry is not None:
+            route_distance = _distance_to_lines(approach_end, [route_geometry])
+            if route_distance is None or route_distance > route_snap_tolerance:
+                entry["errors"].append("approach end is disconnected from referenced route")
+        if approach_start is not None and approach_end is not None:
+            try:
+                samples = _sample_walkable_path(geometry.get("coordinates", []), walkable)
+                blocked = [item for item in samples if not item["in_bounds"] or not item["walkable"]]
+                entry["sampled_cells"] = len(samples)
+                entry["blocked_cells"] = len(blocked)
+                if blocked:
+                    entry["errors"].append("approach crosses non-walkable or out-of-bounds cells")
+            except ValueError as exc:
+                entry["errors"].append(str(exc))
+        result["approaches"].append(entry)
+        result["errors"].extend(f"{approach_id}: {error}" for error in entry["errors"])
+    banks = {item.get("bank") for item in result["approaches"] if not item["errors"]}
+    if seen_banks != {"start", "end"}:
+        result["errors"].append("both bridge banks require an approach")
+    result["valid"] = (not result["errors"] and banks == {"start", "end"}
+                       and len(result["approaches"]) == 2)
+    return result
+
+
 def crossings(route_geometry, river_geometry):
     found = []
     for rpart in line_parts(route_geometry):
