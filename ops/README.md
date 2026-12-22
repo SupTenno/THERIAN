@@ -113,3 +113,14 @@ python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian --output
 8. Если проверка не пройдена, остановить staging и восстановить backup в новый каталог. Не переносить обновление в production до отдельного решения.
 
 Staging считается готовым только после реального запуска на Java 21/Paper 1.21.11 и проверки, что он не использует production-миры и внешние сервисы.
+
+### Проверка TCP-порта
+
+Можно выполнить одну попытку подключения к адресу и порту, указанным оператором:
+
+```bash
+python ops/diagnostics/therian_diagnostics.py --probe-host 127.0.0.1 --probe-port 25565
+python ops/diagnostics/therian_diagnostics.py --probe-host 127.0.0.1 --probe-port 25565 --output therian-diagnostics.json
+```
+
+Результат: `reachable`, `timeout` или `unreachable`. Проверка не сканирует диапазоны, не отправляет Minecraft-пакеты и не использует RCON. Она подтверждает только установление TCP-соединения. Это не проверка Minecraft status, входа игрока, готовности мира, TPS/MSPT или здоровья Paper. Указывайте только адрес, который вы контролируете или имеете право проверять. Указанные host и port попадут в JSON-отчёт.
