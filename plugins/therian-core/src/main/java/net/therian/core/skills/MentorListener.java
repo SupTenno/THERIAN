@@ -141,7 +141,7 @@ public final class MentorListener implements Listener {
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
                             if (saveError != null) {
-                                refundEmeralds(current == player ? current : null, reservation.location);
+                                refundEmeralds(current, reservation.location);
                                 if (isSkillLearningRejected(saveError)) {
                                     if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
                                 } else {
@@ -169,7 +169,7 @@ public final class MentorListener implements Listener {
             if (!reservations.remove(playerId, reservation)) continue;
             if (reservation.state.shouldRefund()) {
                 Player online = Bukkit.getPlayer(playerId);
-                refundEmeralds(online == reservation.owner ? online : null, reservation.location);
+                refundEmeralds(online, reservation.location);
             } else if (reservation.state.isPending()) {
                 logger.severe("Mentor payment outcome is unknown during shutdown for " + playerId
                         + "; emeralds were not refunded to avoid duplicating a learned skill.");
