@@ -77,15 +77,15 @@ def _metric_values(label: str, text: str) -> list[float]:
 def _parse_mspt_1m(text: str) -> float:
     # Paper 1.21.11 reports avg/min/max triples for 5s, 10s and 1m.
     paper_match = re.search(
-        r"Server tick times\\s*\\(avg/min/max\\)\\s*from last 5s, 10s, 1m:\\s*(.+)",
+        r"Server tick times\s*\(avg/min/max\)\s*from last 5s, 10s, 1m:\s*(.+)",
         text,
         re.IGNORECASE,
     )
     if paper_match:
         windows = re.findall(
-            r"([0-9]+(?:\\.[0-9]+)?)\\s*/\\s*"
-            r"([0-9]+(?:\\.[0-9]+)?)\\s*/\\s*"
-            r"([0-9]+(?:\\.[0-9]+)?)",
+            r"([0-9]+(?:\.[0-9]+)?)\s*/\s*"
+            r"([0-9]+(?:\.[0-9]+)?)\s*/\s*"
+            r"([0-9]+(?:\.[0-9]+)?)",
             paper_match.group(1),
         )
         if len(windows) == 3:
@@ -96,9 +96,9 @@ def _parse_mspt_1m(text: str) -> float:
         return _metric_values("MSPT", text)[0]
     except MonitorError:
         average_match = re.search(
-            r"Average tick:\\s*([0-9]+(?:\\.[0-9]+)?)ms,\\s*"
-            r"([0-9]+(?:\\.[0-9]+)?)ms,\\s*"
-            r"([0-9]+(?:\\.[0-9]+)?)ms",
+            r"Average tick:\s*([0-9]+(?:\.[0-9]+)?)ms,\s*"
+            r"([0-9]+(?:\.[0-9]+)?)ms,\s*"
+            r"([0-9]+(?:\.[0-9]+)?)ms",
             text,
             re.IGNORECASE,
         )
