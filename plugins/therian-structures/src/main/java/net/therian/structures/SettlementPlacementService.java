@@ -245,11 +245,7 @@ final class SettlementPlacementService {
 
     private File resolveSchematic(String id) throws IOException {
         File directory = plugin.getSchematicsDirectory().getCanonicalFile();
-        File file = new File(directory, id + ".schem").getCanonicalFile();
-        if (!file.getParentFile().equals(directory) || !file.isFile()) {
-            throw new IllegalArgumentException("не найдена схема " + id);
-        }
-        return file;
+        return PlacementPlanFiles.resolveRegularChild(directory.toPath(), id + ".schem").toFile();
     }
 
     private static boolean insideWorldBorder(World world, PlacementGeometry.Bounds bounds) {
