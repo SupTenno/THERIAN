@@ -124,6 +124,24 @@ class SchematicTests(unittest.TestCase):
       "minecraft:ladder[facing=north,waterlogged=false]",spec[0])
      self.assertEqual(build.blocks.get((center_x,y,ladder_z+1)),spec[4],spec[0])
 
+ def test_workshop_blocks_face_clear_interaction_space(self):
+  blacksmith=next(spec for spec in lib.SPECS if spec[1]=="blacksmith")
+  build=lib.make_build(blacksmith)
+  furnace=(2,2,build.length-3)
+  self.assertEqual(build.blocks.get(furnace),
+   "minecraft:blast_furnace[facing=north,lit=false]")
+  self.assertEqual(build.blocks.get((furnace[0],furnace[1],furnace[2]-1),lib.AIR),
+   lib.AIR,"blacksmith blast furnace front is obstructed")
+
+  for spec in lib.SPECS:
+   if spec[1]=="tavern":
+    build=lib.make_build(spec)
+    smoker=(build.width-3,2,2)
+    self.assertEqual(build.blocks.get(smoker),
+     "minecraft:smoker[facing=west,lit=false]",spec[0])
+    self.assertEqual(build.blocks.get((smoker[0]-1,smoker[1],smoker[2]),lib.AIR),
+     lib.AIR,f"{spec[0]} smoker front is obstructed")
+
  def test_every_structure_retains_a_supported_storage_barrel(self):
   for spec in lib.SPECS:
    build=lib.make_build(spec)
