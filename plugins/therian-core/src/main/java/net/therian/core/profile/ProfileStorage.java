@@ -98,7 +98,7 @@ public final class ProfileStorage implements ProfileRepository {
         Path target = profilePath(profile.playerId());
         Path temporary = directory.resolve(profile.playerId() + ".properties.tmp");
         Path backup = backupPath(profile.playerId());
-        Path backupTemporary = directory.resolve(profile.playerId() + ".properties.bak.tmp");
+        Path backupTemporary = null;
 
         Properties data = new Properties();
         data.setProperty("schema", Integer.toString(SCHEMA_VERSION));
@@ -140,6 +140,9 @@ public final class ProfileStorage implements ProfileRepository {
                 }
 
                 if (primaryIsValid) {
+                    // Use a unique temp file so stale paths cannot redirect the backup copy.
+                    backupTemporary = Files.createTempFile(directory,
+                            profile.playerId() + ".", ".properties.bak.tmp");
                     // If the current valid file cannot be backed up, do not replace it.
                     Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
                     moveReplace(backupTemporary, backup);
@@ -151,7 +154,9 @@ public final class ProfileStorage implements ProfileRepository {
             moveReplace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
-            Files.deleteIfExists(backupTemporary);
+            if (backupTemporary != null) {
+                Files.deleteIfExists(backupTemporary);
+            }
         }
     }
 
