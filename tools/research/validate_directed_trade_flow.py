@@ -85,6 +85,7 @@ def analyze(data: Any = None, source_id: str | None = None,
         "shared_route_refs_in_minimum_cut": [],
         "edge_disjoint_path_scope": "trade_edge_ids_only",
         "physical_route_independence_proven": False,
+        "shared_route_dependency_detected": False,
     }
     if data is None:
         result["warnings"].append("trade network not supplied; directed flow was not evaluated")
