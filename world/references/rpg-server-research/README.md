@@ -155,3 +155,5 @@
 - `41-settlement-road-network-topology-audit.md` — шесть endpoint-to-settlement совпадений, внутренние junctions и связность пяти proposed-поселений через три маршрута.
 
 - `42-bridge-reference-integrity-fix.md` — исправление сопоставления переправ: ближайший мост теперь обязан соответствовать route_id и river_id пересечения.
+
+- `43-route-segmentation-and-junction-contract.md` — стабильные RouteDefinition/RouteJunction/RouteSegment IDs, разрезание линий в подтверждённых поселениях и граница с TradeNetwork.
