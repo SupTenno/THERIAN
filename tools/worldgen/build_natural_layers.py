@@ -304,7 +304,8 @@ def main():
         "tree_seed": args.tree_seed,
     }
     generation_manifest = build_generation_manifest(
-        {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas},
+        {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas,
+         "generator": Path(__file__), "raster_contract": Path(__file__).with_name("raster_contract.py")},
         generation_parameters,
     )
     source_heightmap_sha256=generation_manifest["sources"]["heightmap"]
