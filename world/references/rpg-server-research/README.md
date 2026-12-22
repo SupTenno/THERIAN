@@ -178,7 +178,6 @@
 
 - `48-route-hydrology-crossing-audit.md` — запуск непосредственно на GeoJSON atlas, пересечения маршрутов с реками и кандидаты переправ.
 
-- `50-hydrology-candidate-geometry-audit.md` — самопересечения, соединения и близость концов семи алгоритмических рек к atlas rivers.
 
 - `50-hydrology-candidate-geometry-audit.md` — геометрия и граф связности семи hydrology candidates; см. `validate_hydrology_connectivity.py`.
 
