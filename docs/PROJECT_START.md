@@ -66,6 +66,7 @@ CI дополнительно проверяет запуск собранног
 - [Технический аудит репозитория](TECHNICAL_AUDIT_2026-12-22.md) — карта веток, PR, модулей, CI и рисков.
 - [Технические контракты интеграции](INTEGRATION_CONTRACTS.md) — границы Core, WorldGen, Settlements и Structures, формат terrain bundle и правила потоков.
 - [Дополнительный code review Core + Skills](CORE_SKILLS_CODE_REVIEW_2026-12-22.md) — транзакционность обучения, async cast, покрытие listeners и shutdown.
+- [Дополнительный code review WorldGen + Settlements + Structures](WORLDGEN_SETTLEMENTS_CODE_REVIEW_2026-12-22.md) — проверка terrain bundle, схем поселений, flood-risk и безопасности paste.
 - [План согласования веток](BRANCH_RECONCILIATION.md) — историческая карта ранних PR. Сведения в нём нужно читать с учётом более позднего аудита.
 
 Основные правила:
