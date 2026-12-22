@@ -1251,7 +1251,13 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         with _open_zip_archive(archive_path) as archive:
             manifest = _verify_open_archive(archive)
             _, expected_files, expected_directories = _read_manifest(archive)
-            # Delay filesystem changes until the archive and manifest have passed validation.
+            descriptor_staging_io = _supports_staging_directory_descriptors()
+            if os.name == "posix" and not descriptor_staging_io:
+                raise BackupError(
+                    "Эта POSIX-система не поддерживает безопасное восстановление через "
+                    "относительные файловые дескрипторы; распаковка отменена."
+                )
+            # Delay filesystem changes until the archive, manifest and required I/O capabilities pass validation.
             parent.mkdir(parents=True, exist_ok=True)
             directory_items = {item["path"]: item for item in manifest["directories"]}
             file_items = {item["path"]: item for item in manifest["files"]}
@@ -1262,12 +1268,6 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 raise BackupError(
                     f"Недостаточно свободного места для восстановления: "
                     f"нужно около {required_bytes + safety_margin} байт, доступно {free_bytes}."
-                )
-            descriptor_staging_io = _supports_staging_directory_descriptors()
-            if os.name == "posix" and not descriptor_staging_io:
-                raise BackupError(
-                    "Эта POSIX-система не поддерживает безопасное восстановление через "
-                    "относительные файловые дескрипторы; распаковка отменена."
                 )
             staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
             staging_info = staging.lstat()
