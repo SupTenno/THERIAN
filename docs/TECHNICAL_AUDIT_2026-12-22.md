@@ -564,3 +564,19 @@ PR #160 основан на `integration/core-progression-ui-current` (точн�
 4. Проверить Paper 1.21.11 runtime semantics inventory snapshots, PDC, empty slots, сложные ItemStack и restore.
 5. Исправить/эскалировать CI runner provisioning только после получения диагностического события уровня workflow/job initialization; текущие job logs не содержат шагов.
 6. PR #160 остаётся Draft и не объединяется в main. Compile, JUnit и Paper runtime по-прежнему не подтверждены.
+
+
+## Follow-up: ProfileService disk-only reconciliation state fix — 22.12.2026, 22:46 UTC
+
+При повторной проверке recovery path обнаружена ошибка состояния профиля в `ProfileService.readPersisted(UUID, String)`. Метод выполняет disk-only чтение и намеренно не помещает результат в cache, однако ранее в `finally` всегда вызывал `completeOperation(playerId, ProfileState.FAILED)`. Если у игрока не было cached profile, успешное чтение с диска ошибочно оставляло публичное состояние `FAILED`.
+
+Исправлено в PR #160:
+- при успешном чтении вызывается `completeOperation(playerId, ProfileState.NOT_LOADED)`: cached profile, если он есть, остаётся READY; при отсутствии cache состояние очищается до NOT_LOADED;
+- при IOException/RuntimeException по-прежнему публикуется FAILED;
+- результат чтения не записывается в cache и не меняет профиль.
+
+Добавлены два теста в `ProfileServiceTest`: успешное чтение без cache не выставляет FAILED; неуспешное чтение без cache выставляет FAILED. Существующий тест подтверждает, что при наличии cache disk snapshot не подменяет live cache.
+
+Последний commit feature branch: `675653683c0dda6143a77d0c4f193b085c8bd207`. Повторная статическая проверка подтвердила, что оба новых теста присутствуют, баланс фигурных скобок тестового файла равен нулю. PR остаётся Draft/open и mergeable=true; compare к базовому SHA PR #36: 35 commits ahead, 0 behind, 21 файл, 2,639 additions и 131 deletion.
+
+Для этого HEAD workflow run пока не появился. Gradle/JUnit не запускались; исправление проверено по коду и тестовым сценариям, но не считается выполненным тестом до запуска CI или локальной сборки.
