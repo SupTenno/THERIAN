@@ -9,7 +9,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
@@ -67,6 +66,6 @@ class SettlementCheckpointFileTest {
         } catch (UnsupportedOperationException | SecurityException | IOException exception) {
             abort("Symbolic links are unavailable in this test environment: " + exception.getMessage());
         }
-        assertFalse(Files.exists(link, java.nio.file.LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(link));
+        assertTrue(Files.isSymbolicLink(link));
     }
 }
