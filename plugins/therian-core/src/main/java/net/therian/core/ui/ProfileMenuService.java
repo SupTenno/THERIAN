@@ -47,6 +47,18 @@ public final class ProfileMenuService {
             }));
     }
 
+    public void close(Player player) {
+        if (player == null) {
+            throw new IllegalArgumentException("Player cannot be null");
+        }
+        UUID playerId = player.getUniqueId();
+        runOnMainThread(playerId, online -> {
+            if (isProfileMenuOpen(online)) {
+                online.closeInventory();
+            }
+        });
+    }
+
     public void allocateAttribute(Player player, int rawSlot) {
         CharacterAttribute attribute = switch (rawSlot) {
             case 21 -> CharacterAttribute.STRENGTH;
