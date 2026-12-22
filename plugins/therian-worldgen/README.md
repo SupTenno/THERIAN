@@ -220,3 +220,9 @@ The Java checksum-sidecar reader accepts only one matching SHA-256 filename
 line and rejects sidecars larger than 256 bytes before parsing. Regression
 tests cover oversized files and appended lines, in addition to missing,
 malformed, mismatched-filename and symbolic-link sidecars.
+
+
+The terrain bundle is a surface-world format. The Paper generator explicitly
+accepts only `World.Environment.NORMAL`; Nether and End worlds are rejected
+from every generation, height, biome and spawn callback. Use a separate
+world-generation format and plugin contract if those dimensions are ever added.
