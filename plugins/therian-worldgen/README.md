@@ -132,7 +132,9 @@ records per-water-body boundary counts and minimum bank clearances in bundle
 metadata. The runtime acceptance pipeline requires zero submerged dry-bank
 pairs. It also rejects a connected lake component
 whose exported water blocks contain more than one surface level; separate lakes
-may still have different levels. It also checks a 9x9 grid distributed across the complete source raster. Grid points also
+may still have different levels. River centreline levels are checked against the D8 parent graph as well:
+the exported block-level water surface may stay flat or descend downstream,
+but must never step upward. It also checks a 9x9 grid distributed across the complete source raster. Grid points also
 check the surface, three filler layers, stone foundation and biome mapping. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
