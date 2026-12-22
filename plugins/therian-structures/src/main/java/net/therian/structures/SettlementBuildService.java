@@ -86,6 +86,7 @@ final class SettlementBuildService {
             List<PreparedBuilding> buildings = prepareBuildings(world, plan, firstTerrainCheckIndex);
             validateRoads(world, plan);
 
+            // Keep the recovery marker until the resumed paste has actually completed.
             saveProgress(hash, world.getUID(), progress.nextBuilding, progress.nextRoad, false, progress.buildingInProgress);
             sender.sendMessage(ChatColor.GREEN + "План проверен: " + buildings.size()
                     + " зданий, " + plan.roads.size() + " дорожных блоков. Начинаю размещение.");
