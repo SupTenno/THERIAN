@@ -36,7 +36,7 @@
 ## Статическая проверка набора тестов
 
 На текущей ветке обнаружено **104 тестовых метода**:
-- backup/restore: 76;
+- backup/restore: 80;
 - diagnostics: 27;
 - acceptance fixture: 1.
 
