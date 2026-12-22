@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -13,6 +14,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -96,7 +99,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -127,7 +130,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -153,7 +156,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -179,7 +182,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -200,7 +203,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -222,7 +225,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.FAILED));
         }
     }
 
@@ -284,7 +287,7 @@ public final class ProfileService implements AutoCloseable {
                 } finally {
                     completeOperation(playerId, ProfileState.NOT_LOADED);
                 }
-            });
+            }, () -> completeOperation(playerId, ProfileState.NOT_LOADED));
         }
     }
 
@@ -336,18 +339,18 @@ public final class ProfileService implements AutoCloseable {
             if (remaining <= 0
                     ? !executor.isTerminated()
                     : !executor.awaitTermination(remaining, TimeUnit.NANOSECONDS)) {
-                executor.shutdownNow();
+                stopNowAndRejectQueuedTasks();
                 throw new IllegalStateException("Profile storage executor did not stop before timeout");
             }
         } catch (InterruptedException exception) {
-            executor.shutdownNow();
+            stopNowAndRejectQueuedTasks();
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while saving profiles during shutdown", exception);
         } catch (ExecutionException exception) {
-            executor.shutdownNow();
+            stopNowAndRejectQueuedTasks();
             throw new IllegalStateException("Failed to save profiles during shutdown", exception.getCause());
         } catch (TimeoutException exception) {
-            executor.shutdownNow();
+            stopNowAndRejectQueuedTasks();
             throw new IllegalStateException("Timed out while saving profiles during shutdown", exception);
         }
     }
@@ -387,19 +390,68 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
-    private <T> CompletableFuture<T> supplyAsync(java.util.function.Supplier<T> task) {
-        try {
-            return CompletableFuture.supplyAsync(task, executor);
-        } catch (RejectedExecutionException exception) {
-            return failed(exception);
+    private void stopNowAndRejectQueuedTasks() {
+        List<Runnable> neverStarted = executor.shutdownNow();
+        RejectedExecutionException rejection =
+                new RejectedExecutionException("Profile operation was not started because the service stopped");
+        for (Runnable task : neverStarted) {
+            if (task instanceof ProfileTask<?> profileTask) {
+                profileTask.rejectBeforeStart(rejection);
+            }
         }
     }
 
-    private CompletableFuture<Void> runAsync(Runnable task) {
+    private <T> CompletableFuture<T> supplyAsync(Supplier<T> task, Runnable onRejected) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        ProfileTask<T> submitted = new ProfileTask<>(task, result, onRejected);
         try {
-            return CompletableFuture.runAsync(task, executor);
+            executor.execute(submitted);
         } catch (RejectedExecutionException exception) {
-            return failed(exception);
+            submitted.rejectBeforeStart(exception);
+        }
+        return result;
+    }
+
+    private CompletableFuture<Void> runAsync(Runnable task, Runnable onRejected) {
+        return supplyAsync(() -> {
+            task.run();
+            return null;
+        }, onRejected);
+    }
+
+    /**
+     * Couples an executor queue entry to its future so shutdownNow can complete
+     * futures for tasks that were removed before their worker ever started them.
+     */
+    private static final class ProfileTask<T> implements Runnable {
+        private final Supplier<T> task;
+        private final CompletableFuture<T> result;
+        private final Runnable onRejected;
+        private final AtomicBoolean claimed = new AtomicBoolean();
+
+        private ProfileTask(Supplier<T> task, CompletableFuture<T> result, Runnable onRejected) {
+            this.task = task;
+            this.result = result;
+            this.onRejected = onRejected;
+        }
+
+        @Override
+        public void run() {
+            if (!claimed.compareAndSet(false, true)) return;
+            try {
+                result.complete(task.get());
+            } catch (Throwable throwable) {
+                result.completeExceptionally(throwable);
+            }
+        }
+
+        private void rejectBeforeStart(Throwable cause) {
+            if (!claimed.compareAndSet(false, true)) return;
+            try {
+                onRejected.run();
+            } finally {
+                result.completeExceptionally(cause);
+            }
         }
     }
 
