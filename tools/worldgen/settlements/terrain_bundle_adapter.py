@@ -13,7 +13,7 @@ import numpy as np
 from tools.worldgen.export_terrain_bundle import (
     FLAG_LAND, FLAG_RIVER, FLAG_WATER, build_cells,
 )
-from .site_evaluator import TerrainCell
+from .site_evaluator import FloodStatus, TerrainCell
 
 
 def load_canonical_terrain_cells(
@@ -57,7 +57,7 @@ def load_canonical_terrain_cells(
                     biome=f"code:{int(encoded['biome'][z, x])}",
                     water=water,
                     river=bool(flags & FLAG_RIVER),
-                    flood_risk=False,  # Bundle v1 has no flood-risk field.
+                    flood_status=FloodStatus.UNKNOWN,  # Bundle v1 has no flood-risk evidence.
                     buildable=bool(flags & FLAG_LAND) and not water,
                 )
     return result
