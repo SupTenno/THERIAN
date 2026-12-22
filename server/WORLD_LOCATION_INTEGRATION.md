@@ -91,7 +91,7 @@
 
 ## 6. Координаты и разрешение позиции
 
-- Внутри Paper использовать абсолютные block coordinates мира (world UUID, X, Y, Z).
+- Внутри Paper использовать абсолютные block coordinates мира (world UUID, X, Y, Z). Конфигурация/manifest связывает runtime world UUID с устойчивым world_id; UUID конкретного сохранения не подменяет канонический ID мира и не должен попадать в статические атласные файлы.
 - Terrain raster остаётся в LOCAL_XZ с originX/originZ; преобразование: localX = worldX - originX, localZ = worldZ - originZ.
 - Вычитание выполнять с расширенной арифметикой, чтобы не допустить integer overflow.
 - Нельзя подменять координаты вне raster ближайшей граничной ячейкой для определения региона.
