@@ -25,7 +25,7 @@ class CharacterProgressionTest {
     void cannotSpendUnownedAttributePoint() {
         PlayerProfile profile = PlayerProfile.create(UUID.randomUUID(), "Adventurer");
 
-        assertThrows(IllegalStateException.class,
+        assertThrows(InsufficientAttributePointsException.class,
                 () -> profile.allocateAttributePoint(CharacterAttribute.INTELLIGENCE));
     }
 
