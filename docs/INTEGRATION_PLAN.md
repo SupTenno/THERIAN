@@ -157,3 +157,14 @@ Staging включает:
 8. Выполнить Windows local Paper acceptance script; он пока не запускался на Windows host.
 
 Текущий staging остаётся draft. Ни успешные исторические runs, ни локальные isolated harnesses не заменяют проверки текущего объединённого HEAD.
+
+
+## 8. Дополнение: общий Core + WorldGen staging и оставшиеся блокеры
+
+- Текущая staging-основа: `integration/core-worldgen-staging`. Core, WorldGen и Structures остаются тремя независимыми Gradle builds. Core не зависит от WorldGen; WorldGen не зависит от Core; только Structures использует WorldEdit 7.3.19. Не вводить межмодульные compile/runtime dependencies.
+- В `.github/workflows/world-generation-runtime.yml` уже предусмотрен combined Paper 1.21.11 smoke: сборка трёх JAR, установка Core + WorldGen + Structures + WorldEdit, проверка запуска Core и команды `/therian`, валидация 15 schematics и команда WorldGen verify. Workflow также сохраняет отдельный Core smoke в `therian-core-build.yml`.
+- Wrapper 8.14.3, Java 21.0.13 и Paper build 133 закреплены. Добавлена отдельная CI-проверка SHA-256 wrapper JAR, checksum distribution, URL и наличия Unix/Windows scripts.
+- Dependency locking включён в каждом plugin build, но lockfiles ещё не созданы: текущие GitHub Actions runners не получают назначение. Не создавать lockfiles вручную. После восстановления CI выполнить команды из `docs/build/gradle-dependency-locking.md` и закоммитить полученные lock state.
+- Полная воспроизводимость пока не подтверждена: `paper-api:1.21.11-R0.1-SNAPSHOT` остаётся changing dependency; `verification-metadata.xml` для артефактов и hash-locked Python requirements ещё не сформированы.
+- Runtime smoke проверяет запуск и команды, но не заменяет вход реального игрока и проверку сохранения/загрузки профиля после рестарта. Отдельно остаётся сценарий повреждённого terrain bundle: отказ WorldGen не должен отключать Core или повреждать уже существующий мир.
+- Инвентаризация репозитория на момент аудита: 194 ветки, все без branch protection; 151 открытый PR, все Draft, 93 разных base-ветки; 43 ветки без открытого PR. Нужна одна утверждённая интеграционная очередь и правила защиты веток. Не объединять альтернативные integration baselines автоматически.
