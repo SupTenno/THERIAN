@@ -22,6 +22,7 @@ from typing import Any
 
 MANIFEST_NAME = "THERIAN_BACKUP_MANIFEST.json"
 SCHEMA_VERSION = 2
+MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 DEFAULT_EXCLUDED_DIRS = {".git", "cache", "logs", "crash-reports", "backups"}
 
 
@@ -249,6 +250,8 @@ def _read_manifest(
     manifest_info = entries[MANIFEST_NAME]
     if stat.S_ISLNK((manifest_info.external_attr >> 16) & 0xFFFF):
         raise BackupError("Manifest не может быть символической ссылкой.")
+    if manifest_info.file_size > MAX_MANIFEST_BYTES:
+        raise BackupError("Manifest превышает допустимый размер.")
     try:
         manifest = json.loads(
             archive.read(manifest_info).decode("utf-8"),
