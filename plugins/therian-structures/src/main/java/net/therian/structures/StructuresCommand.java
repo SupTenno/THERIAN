@@ -47,6 +47,10 @@ final class StructuresCommand implements CommandExecutor {
             list(sender);
             return true;
         }
+        if (args.length == 1 && args[0].equalsIgnoreCase("validate")) {
+            validate(sender);
+            return true;
+        }
         if (args.length != 5 || !args[0].equalsIgnoreCase("paste")) {
             sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | paste <id> <x> <y> <z>");
             return true;
@@ -94,6 +98,45 @@ final class StructuresCommand implements CommandExecutor {
         List<String> ids = Arrays.stream(files).map(f -> f.getName().substring(0, f.getName().length() - 6))
                 .sorted(Comparator.naturalOrder()).collect(Collectors.toList());
         sender.sendMessage(ChatColor.GREEN + "Доступные схемы (" + ids.size() + "): " + String.join(", ", ids));
+    }
+
+
+    private void validate(CommandSender sender) {
+        File[] files = plugin.getSchematicsDirectory().listFiles((dir, name) -> name.endsWith(".schem"));
+        if (files == null || files.length == 0) {
+            sender.sendMessage(ChatColor.YELLOW + "Нет схем для проверки.");
+            return;
+        }
+        int validated = 0;
+        boolean failed = false;
+        for (File file : files) {
+            ClipboardFormat format = ClipboardFormats.findByFile(file);
+            if (format == null) {
+                sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
+                failed = true;
+                continue;
+            }
+            try (FileInputStream input = new FileInputStream(file);
+                 ClipboardReader reader = format.getReader(input)) {
+                Clipboard clipboard = reader.read();
+                long volume = clipboard.getRegion().getVolume();
+                if (volume <= 0 || volume > MAX_VOLUME) {
+                    sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
+                    failed = true;
+                    continue;
+                }
+                validated++;
+            } catch (IOException | RuntimeException ex) {
+                plugin.getLogger().warning("Invalid schematic " + file.getName() + ": " + ex.getMessage());
+                sender.sendMessage(ChatColor.RED + "Не удалось прочитать: " + file.getName());
+                failed = true;
+            }
+        }
+        if (failed) {
+            sender.sendMessage(ChatColor.RED + "Проверка схем завершилась с ошибками: " + validated + "/" + files.length + ".");
+        } else {
+            sender.sendMessage(ChatColor.GREEN + "Validated " + validated + " THERIAN schematics with WorldEdit.");
+        }
     }
 
     private void paste(Player player, World world, File file, int x, int y, int z) {
