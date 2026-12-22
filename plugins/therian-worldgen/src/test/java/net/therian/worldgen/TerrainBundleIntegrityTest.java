@@ -108,8 +108,14 @@ class TerrainBundleIntegrityTest {
     @Test
     void rejectsMalformedUtf8EvenWhenReplacementCharacterMatchesBundleName() throws Exception {
         String bundleName = "\uFFFD(terrain.bundle";
-        Path bundle = directory.resolve(bundleName);
-        Files.writeString(bundle, "payload", StandardCharsets.UTF_8);
+        Path bundle;
+        try {
+            bundle = directory.resolve(bundleName);
+            Files.writeString(bundle, "payload", StandardCharsets.UTF_8);
+        } catch (IOException | java.nio.file.InvalidPathException | UnsupportedOperationException exception) {
+            abort("The test file system cannot represent U+FFFD in a filename: " + exception.getMessage());
+            return;
+        }
         String expectedLine = sha256(bundle) + "  " + bundleName + "\n";
 
         ByteArrayOutputStream malformedSidecar = new ByteArrayOutputStream();
