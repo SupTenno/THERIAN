@@ -53,6 +53,9 @@ public record TrainingTransactionRecord(
         if (!before.slots().equals(after.slots())) {
             throw new IllegalArgumentException("Before/after snapshots must cover identical inventory slots");
         }
+        if (before.equals(after)) {
+            throw new IllegalArgumentException("Inventory reservation must change the affected slot contents");
+        }
         if (lastReason == null || lastReason.isBlank()) {
             throw new IllegalArgumentException("lastReason is required");
         }
