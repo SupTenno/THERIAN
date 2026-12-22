@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
-    HEADER, build_cells, choose_spawn, export_bundle,
+    HEADER, build_cells, choose_spawn, export_bundle, validate_bundle_header,
 )
 
 
@@ -101,6 +101,26 @@ class TerrainBundleTests(unittest.TestCase):
                 json.loads(output_path.with_suffix(".bundle.json").read_text(encoding="utf-8"))["sha256"],
                 expected_digest,
             )
+
+    def test_exporter_rejects_vertical_range_above_java_loader_limit(self):
+        with self.assertRaisesRegex(ValueError, "span at most 1024"):
+            build_cells(sample_layers(), sea_level=63, min_y=-512, max_y=513)
+
+    def test_exporter_rejects_invalid_vertical_order(self):
+        with self.assertRaisesRegex(ValueError, "min_y < sea_level < max_y"):
+            build_cells(sample_layers(), sea_level=63, min_y=64, max_y=320)
+
+    def test_exporter_rejects_raster_larger_than_java_loader_limit(self):
+        with self.assertRaisesRegex(ValueError, "Java loader limits"):
+            validate_bundle_header(4001, 4000, 63, -64, 320, 0, 0)
+
+    def test_exporter_rejects_world_origin_coordinate_overflow(self):
+        with self.assertRaisesRegex(ValueError, "X coordinates exceed"):
+            validate_bundle_header(32, 32, 63, -64, 320, 2**31 - 16, 0)
+
+    def test_exporter_rejects_header_values_outside_signed_int32(self):
+        with self.assertRaisesRegex(ValueError, "signed 32-bit integer"):
+            validate_bundle_header(32, 32, 63, -64, 320, 2**31, 0)
 
     def test_rejects_non_binary_natural_layer_masks(self):
         layers = sample_layers()
