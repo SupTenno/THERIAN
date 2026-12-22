@@ -1,0 +1,51 @@
+name: THERIAN operations checks
+
+on:
+  push:
+    branches:
+      - "ops/**"
+      - "integration/repository-stabilization"
+      - ".github/workflows/ops-backup-tests.yml"
+    paths:
+      - "ops/backup/**"
+      - "ops/diagnostics/**"
+      - ".github/workflows/ops-backup-tests.yml"
+  pull_request:
+    branches:
+      - "server/paper-rpg-1.21.11"
+      - "integration/repository-stabilization"
+    paths:
+      - "ops/backup/**"
+      - "ops/diagnostics/**"
+      - ".github/workflows/ops-backup-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: therian-ops-backup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ops-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Compile backup utility
+        run: python -m py_compile ops/backup/therian_backup.py ops/diagnostics/therian_diagnostics.py
+      - name: Run backup and restore tests
+        run: |
+          python -m unittest discover -s ops/backup/tests -v
+          python -m unittest discover -s ops/diagnostics/tests -v
