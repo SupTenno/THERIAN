@@ -121,39 +121,60 @@ def region_map(atlas: dict, land: np.ndarray):
 
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                  threshold: int, major_threshold: int):
-    h,w=acc.shape
-    stream=land & (acc>=threshold)
-    # Heads are stream cells without a stream neighbour flowing into them.
-    incoming=np.zeros((h,w),dtype=bool)
-    for z,x in zip(*np.nonzero(stream)):
-        p=int(parent[z,x])
-        if p>=0:
-            pz,px=divmod(p,w)
-            if stream[pz,px]:
-                incoming[pz,px]=True
-    heads=np.argwhere(stream & ~incoming)
-    features=[]
-    for z0,x0 in heads:
-        coords=[]
-        z,x=int(z0),int(x0)
-        steps=0
-        while z>=0 and steps < h*w:
-            coords.append([x,z])
-            steps+=1
-            p=int(parent[z,x])
-            if p<0: break
-            z,x=divmod(p,w)
-            if not land[z,x]:
-                coords.append([x,z])
+    """Return stream mask and non-overlapping segments between heads, confluences and outlets."""
+    h, w = acc.shape
+    stream = land & (acc >= threshold)
+    incoming_count = np.zeros((h, w), dtype=np.uint32)
+
+    for z, x in zip(*np.nonzero(stream)):
+        p = int(parent[z, x])
+        if p >= 0:
+            pz, px = divmod(p, w)
+            if stream[pz, px]:
+                incoming_count[pz, px] += 1
+
+    # A segment begins at a head (zero incoming stream cells) or a confluence
+    # (more than one incoming stream cell). It stops at the next confluence
+    # or coastal outlet, so downstream edges are not duplicated per tributary.
+    starts = np.argwhere(stream & (incoming_count != 1))
+    features = []
+    for z0, x0 in starts:
+        z, x = int(z0), int(x0)
+        coords = [[x, z]]
+        steps = 0
+        termination = "coast_outlet" if parent[z, x] < 0 else "confluence"
+        while steps < h * w:
+            steps += 1
+            p = int(parent[z, x])
+            if p < 0:
+                termination = "coast_outlet"
                 break
-        if len(coords)>=8:
-            peak=int(max(acc[cz,cx] for cx,cz in coords if 0<=cz<h and 0<=cx<w))
-            features.append({"type":"Feature","properties":{
-                "id":f"FLOW-{len(features)+1:03d}",
-                "class":"major" if peak>=major_threshold else "tributary",
-                "peak_accumulation_cells":peak,
-                "confidence":"derived_from_surface"
-            },"geometry":{"type":"LineString","coordinates":coords}})
+            pz, px = divmod(p, w)
+            if not stream[pz, px]:
+                termination = "stream_threshold_boundary"
+                break
+            coords.append([px, pz])
+            z, x = pz, px
+            if incoming_count[z, x] != 1:
+                termination = "coast_outlet" if parent[z, x] < 0 else "confluence"
+                break
+
+        if len(coords) < 2:
+            continue
+        peak = int(max(acc[cz, cx] for cx, cz in coords))
+        head_accumulation = int(acc[int(z0), int(x0)])
+        features.append({
+            "type": "Feature",
+            "properties": {
+                "id": f"FLOW-{len(features) + 1:03d}",
+                "class": "major" if head_accumulation >= major_threshold else "tributary",
+                "head_accumulation_cells": head_accumulation,
+                "peak_accumulation_cells": peak,
+                "termination": termination,
+                "confidence": "derived_from_surface",
+            },
+            "geometry": {"type": "LineString", "coordinates": coords},
+        })
     return stream, features
 
 
@@ -261,12 +282,16 @@ def main():
         and np.all(coast[outlet_mask])
         and parent_order_valid
     )
-    river_mouths_reach_coast=bool(river_features) and all(
-        coast[int(round(feature["geometry"]["coordinates"][-1][1])),
-              int(round(feature["geometry"]["coordinates"][-1][0]))]
-        and parent[int(round(feature["geometry"]["coordinates"][-1][1])),
-                   int(round(feature["geometry"]["coordinates"][-1][0]))] < 0
-        for feature in river_features
+    outlet_features=[
+        feature for feature in river_features
+        if feature["properties"].get("termination") == "coast_outlet"
+    ]
+    river_mouths_reach_coast=bool(outlet_features) and all(
+        coast[int(feature["geometry"]["coordinates"][-1][1]),
+              int(feature["geometry"]["coordinates"][-1][0])]
+        and parent[int(feature["geometry"]["coordinates"][-1][1]),
+                   int(feature["geometry"]["coordinates"][-1][0])] < 0
+        for feature in outlet_features
     )
     uphill_violations=0
     for idx in order:
@@ -279,7 +304,7 @@ def main():
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
-        "river_segments":len(river_features),
+        "river_segments":len(river_features),\n        "river_outlet_segments":len(outlet_features),
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
