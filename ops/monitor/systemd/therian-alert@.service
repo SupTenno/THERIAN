@@ -1,0 +1,13 @@
+[Unit]
+Description=THERIAN operational alert for failed unit %i
+
+[Service]
+Type=oneshot
+User=therian
+Group=therian
+EnvironmentFile=/etc/therian/monitor.env
+ExecStart=/usr/bin/python3 /opt/therian/ops/monitor/therian_alert.py --message "systemd unit failed: %i"
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
