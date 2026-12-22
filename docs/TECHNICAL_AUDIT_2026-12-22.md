@@ -1,6 +1,6 @@
 # THERIAN — технический аудит и состояние интеграции
 
-**Срез GitHub:** 22.12.2026, 16:10 UTC.  
+**Срез GitHub:** 22.12.2026, 16:15 UTC.  
 **Рабочая ветка:** integration/repository-stabilization.  
 **База ветки:** integration/settlement-planner — 2620490038a6b901f6370f4d97f9955421fb6f30.  
 **Целевая платформа:** Minecraft Java 1.21.11 / Paper 1.21.11 / Java 21.
@@ -14,7 +14,7 @@
 ## Состояние GitHub
 
 - 100 веток.
-- 77 открытых PR; все 72 находятся в Draft.
+- 77 открытых PR; все 77 находятся в Draft.
 - Все возвращённые GitHub refs имеют protected: false.
 - main остаётся минимальным каркасом: .gitignore, README.md, ops/STAGING_RUNBOOK.md, ops/TEST_ENVIRONMENT.md.
 - Документационный PR #83 предлагает привести README в main к фактическому дереву. Он открыт как Draft и не объединён.
