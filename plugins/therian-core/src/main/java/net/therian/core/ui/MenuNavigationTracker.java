@@ -27,8 +27,12 @@ public final class MenuNavigationTracker implements Listener {
         return playerId != null && revisions.getOrDefault(playerId, 0L) == revision;
     }
 
+    public void forget(UUID playerId) {
+        if (playerId != null) revisions.remove(playerId);
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        revisions.remove(event.getPlayer().getUniqueId());
+        forget(event.getPlayer().getUniqueId());
     }
 }
