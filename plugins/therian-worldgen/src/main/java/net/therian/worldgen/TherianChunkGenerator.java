@@ -82,10 +82,17 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public void generateBedrock(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         int minY = chunkData.getMinHeight();
+        int maxY = chunkData.getMaxHeight();
+        // Paper supplies vanilla bedrock before this callback. Clear its five
+        // bottom layers first so the final layer is controlled by THERIAN.
+        int vanillaBedrockDepth = Math.min(5, maxY - minY);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
+                for (int depth = 0; depth < vanillaBedrockDepth; depth++) {
+                    chunkData.setBlock(x, minY + depth, z, Material.AIR);
+                }
                 int layers = 1 + random.nextInt(4);
-                for (int depth = 0; depth < layers && minY + depth < chunkData.getMaxHeight(); depth++) {
+                for (int depth = 0; depth < layers && minY + depth < maxY; depth++) {
                     chunkData.setBlock(x, minY + depth, z, Material.BEDROCK);
                 }
             }
