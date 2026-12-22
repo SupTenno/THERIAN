@@ -91,7 +91,7 @@ class ItemCatalogLoaderTest {
 
     @Test
     void rejectsSymbolicLinksAndPathsOutsideAllowedRoot() throws IOException {
-        Path target = write("items: {}\\n");
+        Path target = write("items: {}\n");
         Path link = temporaryDirectory.resolve("linked-items.yml");
         try {
             Files.createSymbolicLink(link, target.getFileName());
