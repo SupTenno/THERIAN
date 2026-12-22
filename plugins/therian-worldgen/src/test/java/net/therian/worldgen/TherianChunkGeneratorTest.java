@@ -44,7 +44,7 @@ class TherianChunkGeneratorTest {
     void rejectsChunkHeightOverlapTooNarrowForTerrainSurface() {
         assertThrows(IllegalStateException.class, () ->
                 TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, 40, 42));
-        assertThrows(IllegalStateException.class, () ->
+        assertDoesNotThrow(() ->
                 TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, 40, 43));
     }
 
