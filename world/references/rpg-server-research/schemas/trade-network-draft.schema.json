@@ -36,6 +36,7 @@
         "status": { "enum": ["candidate", "draft", "checked", "approved", "inactive"] },
         "source": { "$ref": "#/$defs/provenance" },
         "region_id": { "type": "string" },
+        "atlas_feature_ref": { "type": "string", "minLength": 1 },
         "local_position": {
           "type": "object",
           "additionalProperties": false,
@@ -67,6 +68,7 @@
         "status": { "enum": ["candidate", "draft", "checked", "approved", "blocked", "retired"] },
         "source": { "$ref": "#/$defs/provenance" },
         "travel_route_ref": { "type": "string" },
+        "atlas_trade_route_ref": { "type": "string", "minLength": 1 },
         "notes": { "type": "string" }
       }
     },
