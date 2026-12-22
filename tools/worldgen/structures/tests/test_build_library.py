@@ -130,6 +130,8 @@ class SchematicTests(unittest.TestCase):
   furnace=(2,2,build.length-3)
   self.assertEqual(build.blocks.get(furnace),
    "minecraft:blast_furnace[facing=north,lit=false]")
+  self.assertEqual(build.blocks.get((furnace[0],1,furnace[2])),
+   "minecraft:spruce_planks","blacksmith blast furnace is unsupported")
   self.assertEqual(build.blocks.get((furnace[0],furnace[1],furnace[2]-1),lib.AIR),
    lib.AIR,"blacksmith blast furnace front is obstructed")
 
@@ -139,6 +141,8 @@ class SchematicTests(unittest.TestCase):
     smoker=(build.width-3,2,2)
     self.assertEqual(build.blocks.get(smoker),
      "minecraft:smoker[facing=west,lit=false]",spec[0])
+    self.assertEqual(build.blocks.get((smoker[0],1,smoker[2])),
+     "minecraft:spruce_planks",f"{spec[0]} smoker is unsupported")
     self.assertEqual(build.blocks.get((smoker[0]-1,smoker[1],smoker[2]),lib.AIR),
      lib.AIR,f"{spec[0]} smoker front is obstructed")
 
@@ -147,6 +151,8 @@ class SchematicTests(unittest.TestCase):
   grindstone=(build.width-3,2,2)
   self.assertEqual(build.blocks.get(grindstone),
    "minecraft:grindstone[face=floor,facing=west]")
+  self.assertEqual(build.blocks.get((grindstone[0],1,grindstone[2])),
+   "minecraft:spruce_planks","mill grindstone is unsupported")
   self.assertEqual(build.blocks.get((grindstone[0]-1,grindstone[1],grindstone[2]),lib.AIR),
    lib.AIR,"mill grindstone front is obstructed")
 
@@ -156,6 +162,8 @@ class SchematicTests(unittest.TestCase):
     chest=(2,2,2)
     self.assertEqual(build.blocks.get(chest),
      "minecraft:chest[facing=east,type=single]",spec[0])
+    self.assertEqual(build.blocks.get((chest[0],1,chest[2])),
+     "minecraft:spruce_planks",f"{spec[0]} chest is unsupported")
     self.assertEqual(build.blocks.get((chest[0]+1,chest[1],chest[2]),lib.AIR),
      lib.AIR,f"{spec[0]} chest front is obstructed")
 
