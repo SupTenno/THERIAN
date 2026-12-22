@@ -8,8 +8,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -83,6 +86,35 @@ class TherianChunkGeneratorTest {
 
         assertEquals(Biome.TAIGA, provider.getBiome(null, 5, 83, 5));
         assertEquals(Biome.OCEAN, provider.getBiome(null, 0, 53, 0));
+    }
+
+    @Test
+    void noiseStageWritesTheBlockImmediatelyBelowTheFutureSurface() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+        List<int[]> regions = new ArrayList<>();
+        ChunkGenerator.ChunkData chunkData = (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
+                ChunkGenerator.ChunkData.class.getClassLoader(),
+                new Class<?>[] {ChunkGenerator.ChunkData.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getMinHeight")) return -64;
+                    if (method.getName().equals("getMaxHeight")) return 320;
+                    if (method.getName().equals("setRegion")) {
+                        regions.add(new int[] {
+                                (int) args[0], (int) args[1], (int) args[2],
+                                (int) args[3], (int) args[4], (int) args[5]
+                        });
+                    }
+                    return null;
+                });
+
+        generator.generateNoise(null, new Random(1), 0, 0, chunkData);
+
+        assertTrue(regions.stream().anyMatch(region ->
+                region[0] == 5 && region[2] == 5
+                        && region[3] == 6 && region[5] == 6
+                        && region[1] == -63 && region[4] == 83));
+        assertEquals(82, generator.getBaseHeight(
+                null, new Random(1), 5, 5, HeightMap.WORLD_SURFACE));
     }
 
     @Test
