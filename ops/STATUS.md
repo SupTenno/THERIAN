@@ -350,3 +350,5 @@ Windows restore останется недоступным до реализац�
 - Добавлен `test_backup_rejects_same_inode_temp_mutation_at_link_boundary`; также присутствуют тесты подмены временной записи перед карантином, изменения того же inode в prune, ошибки unlink и ошибки возврата из карантина.
 - README дополнен описанием временного quarantine cleanup. Статическая инвентаризация: 212 методов — 155 backup/restore, 56 diagnostics, 1 acceptance; дубликатов внутри каждого модуля нет. Источники, тесты и документация перечитаны. Фактическое выполнение не подтверждено.
 - Run `51143696201` для предыдущего HEAD завершился failure до первого шага на Ubuntu и Windows (`steps: []`). Для code HEAD `35ce1591122806ea83a4bb1a852779f218c7008d` создан run `51144076837` (queued на момент проверки).
+
+- CI run `51144076837` для code HEAD `35ce1591122806ea83a4bb1a852779f218c7008d` завершился failure на Ubuntu и Windows до первого шага; оба job-step endpoint вернули `steps: []`. `checkout`, `py_compile` и unittest не запускались. Это повторяющийся сбой выделения runner, не результат тестов.
