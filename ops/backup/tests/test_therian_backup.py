@@ -920,15 +920,50 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(len(parent_descriptors), 1)
         self.assertEqual(close_attempts, {next(iter(parent_descriptors)): 1})
 
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative publication is required")
+    def test_backup_preserves_replacement_of_temporary_link_before_quarantine(self):
+        replacement_payload = b"foreign temporary replacement must survive"
+        replacement = self.archive.parent / "replacement-temporary-payload.tmp"
+        replacement.write_bytes(replacement_payload)
+        original_rename = _rename_entry_noreplace_at
+        replaced = False
+
+        def replace_before_temp_quarantine(source_name, destination_name, directory_fd):
+            nonlocal replaced
+            if (
+                source_name.startswith(f".{self.archive.name}.")
+                and source_name.endswith(".tmp")
+                and not replaced
+            ):
+                replaced = True
+                os.replace(replacement, self.archive.parent / source_name)
+            return original_rename(source_name, destination_name, directory_fd)
+
+        with patch(
+            "therian_backup._rename_entry_noreplace_at",
+            side_effect=replace_before_temp_quarantine,
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "Резервная копия создана и проверена"
+            ):
+                self.make_backup()
+
+        self.assertTrue(replaced)
+        self.assertTrue(self.archive.is_file())
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+        temporary = next(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(temporary.read_bytes(), replacement_payload)
+        temporary.unlink()
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
-        original_unlink = Path.unlink
+        original_unlink = os.unlink
 
-        def fail_temp_cleanup(path, *args, **kwargs):
-            if path.parent == self.archive.parent and path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp":
+        def fail_temp_cleanup(name, *args, **kwargs):
+            if isinstance(name, str) and name.startswith(".therian-prune-"):
                 raise PermissionError("simulated temporary link cleanup failure")
-            return original_unlink(path, *args, **kwargs)
+            return original_unlink(name, *args, **kwargs)
 
-        with patch.object(Path, "unlink", autospec=True, side_effect=fail_temp_cleanup):
+        with patch("therian_backup.os.unlink", side_effect=fail_temp_cleanup):
             with self.assertRaisesRegex(BackupError, "Резервная копия создана и проверена"):
                 self.make_backup()
 
