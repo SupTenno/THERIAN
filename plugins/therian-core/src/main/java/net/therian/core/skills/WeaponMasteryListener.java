@@ -3,7 +3,6 @@ package net.therian.core.skills;
 import net.therian.core.profile.ProfileService;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import org.bukkit.Bukkit;
-import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -27,6 +26,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
 
 public final class WeaponMasteryListener implements Listener {
+    private static final long MASTERY_GAIN_COOLDOWN_NANOS = 1_000_000_000L;
+
     private final Plugin plugin;
     private final ProfileService profiles;
     private final NamespacedKey projectileFamilyKey;
@@ -34,7 +35,6 @@ public final class WeaponMasteryListener implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<UUID, Map<String, Integer>> mastery = new HashMap<>();
-    private static final long MASTERY_GAIN_COOLDOWN_NANOS = 1_000_000_000L;
     private final MasteryAwardGate awardGate = new MasteryAwardGate();
     private final Map<UUID, Long> sessions = new HashMap<>();
     private final AtomicLong sessionSequence = new AtomicLong();
