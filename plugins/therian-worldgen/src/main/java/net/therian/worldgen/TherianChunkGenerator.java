@@ -160,8 +160,17 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
+        validateSpawnHeight(data.spawnGroundY(), world.getMinHeight(), world.getMaxHeight());
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
+    }
+
+    static void validateSpawnHeight(int groundY, int worldMinY, int worldMaxY) {
+        long feetY = (long) groundY + 1L;
+        long headY = feetY + 1L;
+        if (groundY < worldMinY || headY >= worldMaxY) {
+            throw new IllegalStateException("Terrain spawn column does not fit inside the world height range");
+        }
     }
 
     static void validateGenerationHeightBounds(int dataMinY, int dataMaxY,
