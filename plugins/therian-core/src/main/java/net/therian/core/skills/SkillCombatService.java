@@ -19,6 +19,7 @@ import org.bukkit.util.RayTraceResult;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
 
 /** Executes the first server-side skill effects and owns per-player cooldowns. */
@@ -30,6 +31,7 @@ public final class SkillCombatService implements Listener {
     private final Logger logger;
     private final Map<String, Long> cooldowns = new HashMap<>();
     private final Map<UUID, Wolf> summonedWolves = new HashMap<>();
+    private final Map<UUID, Player> pendingCasts = new ConcurrentHashMap<>();
 
     public SkillCombatService(Plugin plugin, ProfileService profiles) {
         this.plugin = plugin;
@@ -73,7 +75,7 @@ public final class SkillCombatService implements Listener {
                     }
                 });
             } catch (RuntimeException exception) {
-                pendingCasts.remove(playerId);
+                pendingCasts.remove(playerId, player);
                 logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
             }
         });
