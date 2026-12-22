@@ -15,6 +15,8 @@ class SettlementPlannerTests(unittest.TestCase):
   self.assertEqual(a,b); self.assertEqual(a["qa"]["placed"],7)
   self.assertTrue(a["qa"]["all_non_overlapping"])
   self.assertTrue(a["qa"]["roads_avoid_other_buildings"])
+  self.assertTrue(a["qa"]["roads_avoid_own_buildings"])
+  self.assertTrue(a["qa"]["roads_avoid_unbuildable_terrain"])
   self.assertTrue(all(p["road_connection"] for p in a["placements"]))
  def test_rejects_steep_terrain(self):
   s=self.site()
@@ -22,8 +24,18 @@ class SettlementPlannerTests(unittest.TestCase):
   result=planner.plan(s)
   self.assertEqual(result["placements"],[])
   self.assertGreater(len(result["rejected_candidates"]),0)
- def test_watermill_exception_is_narrow(self):
-  self.assertEqual(planner.FOOTPRINTS["watermill_riverside_a"],(13,15))
+ def test_watermill_requires_nearby_water(self):
+  s=self.site()
+  for sample in s["terrain_samples"]: sample["water_distance"]=100
+  result=planner.plan(s)
+  self.assertNotIn("watermill_riverside_a",[p["building_id"] for p in result["placements"]])
+  self.assertIn("water_source_too_far",[p["reason"] for p in result["rejected_candidates"]])
+
+ def test_roads_reject_steep_and_flooded_samples(self):
+  building={"x":30,"z":0,"width":9,"length":11}
+  samples=[{"x":x,"z":z,"height":70,"slope":0.9,"water_distance":0}
+           for x in range(-80,81,8) for z in range(-80,81,8)]
+  self.assertEqual(planner.route_to_square(building,0,0,9,set(),samples,0.18,2),[])
  def test_cli_writes_json(self):
   with tempfile.TemporaryDirectory() as d:
    src=Path(d)/"in.json"; dst=Path(d)/"out.json"
