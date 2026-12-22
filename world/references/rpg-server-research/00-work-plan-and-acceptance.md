@@ -584,3 +584,23 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - Все sampled points попали ровно в один политический полигон; unassigned/multi-assigned samples на линиях не обнаружены.
 
 Результаты относятся только к текущей дискретной геометрии; не подтверждают границы, договоры, пошлины, права прохода или безопасность. Исходный atlas не менялся.
+
+
+## 49. Аудит природных регионов и biome assignment (22.12.2026)
+
+Проверены atlas v0.2, `region_map()` в `build_natural_layers.py` и biome mapping exporter. Добавлен `31-natural-region-overlap-and-biome-assignment-audit.md`.
+
+Выборочная сетка с шагом 2 local units внутри outline:
+- 122 921 точки суши;
+- 38 222 не попали ни в один natural region;
+- 10 031 попали в два и более;
+- 84 699 попали хотя бы в один.
+
+region_map назначает каждой клетке один hard ID по nearest polygon. На overlap равные нулевые дистанции разрешаются порядком REGIONS; на gaps назначается ближайший полигон. Отдельно считаются Gaussian region_weights, но biome_code/tree_species используют только hard ID. Exporter сводит biome code в 4×4 quart через majority vote и не использует region_weights.
+
+Settlement point findings:
+- SET-ADV находится в overlap REG-CENTRAL-PLAINS/REG-SOUTH-COAST;
+- SET-CITY-CENTRAL вне всех пяти исходных natural polygons;
+- остальные три точки имеют по одному попаданию.
+
+Producer/exporter biome codes 0..8 согласованы по mapping. Это не подтверждает in-game visual QA. Исходные карты и скрипты не менялись; полный raster run не выполнялся.
