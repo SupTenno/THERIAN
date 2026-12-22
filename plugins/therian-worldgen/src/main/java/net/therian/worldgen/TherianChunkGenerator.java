@@ -129,6 +129,8 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
+        validateGenerationHeightBounds(data.minY(), data.maxY(),
+                worldInfo.getMinHeight(), worldInfo.getMaxHeight());
         return baseHeightAt(data, x, z, heightMap);
     }
 
