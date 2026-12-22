@@ -262,7 +262,9 @@ class TrainingTransactionJournalTest {
         try {
             Files.createSymbolicLink(link, target);
         } catch (UnsupportedOperationException | SecurityException | IOException exception) {
-            abort("Symbolic links are unavailable in this test environment: " + exception.getMessage());
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+            return;
         }
         assertTrue(Files.isSymbolicLink(link));
     }
