@@ -91,8 +91,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     int32 = np.iinfo(np.int32)
     if any(value < int32.min or value > int32.max for value in (sea_level, min_y, max_y)):
         raise ValueError("World height settings must fit signed int32 bundle fields")
-    if min_y >= sea_level or sea_level >= max_y or max_y - min_y < 7 or max_y - min_y > 1024:
-        raise ValueError("Invalid world vertical range for THERIAN1 bundle; at least seven blocks are required")
+    if min_y >= sea_level or sea_level >= max_y or max_y - min_y < 8 or max_y - min_y > 1024:
+        raise ValueError("Invalid world vertical range for THERIAN1 bundle; at least eight blocks are required")
     if "land" not in data:
         raise ValueError("Missing natural-layer array: land")
     land_raw = np.asarray(data["land"])
