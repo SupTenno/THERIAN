@@ -288,3 +288,11 @@ Draft PR #118: https://github.com/SupTenno/THERIAN/pull/118. Base — PR #98 HEA
 
 Продолжить проверку границ жизненного цикла ProfileService и обработчиков async callbacks, уделив внимание обработке scheduler rejection и гарантированному снятию pending/reservation. Не менять семантику escrow при неизвестном результате сохранения. Отдельно проверить тесты и CI после появления runner.
 
+
+
+### Дополнение: защита от замены Inventory в той же сессии
+
+После первичного исправления выявлен соседний сценарий: игрок остаётся в той же Player session, но закрывает меню наставника и открывает другое окно до завершения обучения. Одной проверки Player identity недостаточно — callback мог закрыть новое окно.
+
+В PR #118 расширен guard методом `isCurrentSessionAndView`; MentorListener захватывает исходный `event.getView().getTopInventory()` и закрывает окно только при совпадении Player object и Inventory object. Unit tests покрывают тот же view, заменённый view, другую сессию и null. После обновления перечитаны helper, MentorListener и тест; полный PR diff и список четырёх файлов сверены. Head PR #118 — `034fa635070d5447ffdbb56dd0b3e3cf22362b5c`, Draft, mergeable=true. Workflow runs для нового head ещё не подтверждены; исполняемая проверка отсутствует.
+
