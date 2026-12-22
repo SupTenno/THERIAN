@@ -57,4 +57,4 @@ Unit-тесты проверяют модель профиля, навыки и 
 
 ## Статус проверки
 
-Интеграция навыков подготовлена в отдельной ветке `integration/core-skills-foundation` поверх `server/core-foundation-hardening`. Сборка, unit-тесты и Paper 1.21.11 smoke test для этой интеграционной ветки должны пройти отдельно; до этого интеграция не считается принятой.
+Ветка `integration/platform-unified-baseline` объединяет Core RPG исходники с WorldGen и Structures в одном корневом build entrypoint. В неё выборочно включены lifecycle/storage/callback fixes из PR #149, #136 и #138. Это ещё не подтверждённый выпуск: общий Gradle build, unit-тесты и Paper 1.21.11 smoke test должны пройти на интеграционной ветке.
