@@ -80,14 +80,14 @@ A save error alone is not enough to authorize a refund. First determine whether 
 
 The most dangerous window is after inventory mutation but before the journal reaches `RESERVED`. The record must contain both expected pre-reservation and post-reservation snapshots for the affected slots.
 
-The coordinator runs this recovery on `PlayerJoinEvent`. The player is blocked from mentor and scroll training until the unresolved records are settled or explicitly marked for administrator review. Before allowing another training attempt:
+The coordinator runs this recovery on `PlayerJoinEvent` and for players already online when the plugin enables. The player is blocked from mentor and scroll training until the unresolved records are settled or explicitly marked for administrator review. Before allowing another training attempt:
 
 1. Read the journal off the main thread.
 2. Read the player's current relevant inventory state on the main thread.
 3. If it exactly matches the pre-reservation snapshot, mark the transaction `ABORTED`.
 4. If it exactly matches the post-reservation snapshot, treat the resource as reserved and inspect the persisted profile.
 5. If it matches neither snapshot, do not guess. Mark `RECOVERY_REQUIRED` and retain the evidence for administrator reconciliation.
-6. If the profile already contains the skill, advance to `PROFILE_COMMITTED` and then `SETTLED`; never refund.
+6. If the profile already contains the skill while the transaction is `PREPARED` or `RESERVED`, advance through `PROFILE_COMMITTED` and `SETTLED`; never refund.
 7. If the profile does not contain the skill and the transaction is `RESERVED`, move to `REFUND_PENDING`. Restore the before-snapshot only if the affected slots still match the after-snapshot; then persist `ABORTED`. If the slots already match the before-snapshot on a later recovery pass, the refund happened before a crash and the transaction can be marked `ABORTED`. If neither snapshot matches, move to `RECOVERY_REQUIRED`. A `REFUND_PENDING` record whose profile unexpectedly contains the skill is treated as conflicting evidence and requires administrator review.
 
 The comparison is intentionally limited to affected inventory slots so unrelated inventory changes do not invalidate the whole inventory. If another plugin changes those slots before reconciliation, the result is ambiguous and must fail closed.
@@ -133,16 +133,12 @@ Implemented:
 - `PREPARED` before resource mutation, `RESERVED` before profile learning, profile verification after ambiguous save errors, and `PROFILE_COMMITTED -> SETTLED` on success;
 - `REFUND_PENDING` exact-slot restoration with before/after comparison and `ABORTED` only after restore verification;
 - join-time recovery gate that blocks new training while unresolved records remain;
-- JUnit tests for transition rules (including refund lifecycle), persistence round-trip, state updates, immutable evidence, duplicate creation, per-player recovery isolation/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched/no-op snapshots, service lifecycle and snapshot codec validation.
+- 24 JUnit test methods across the state, journal, service and snapshot test classes, covering transition/refund lifecycle, persistence round-trip, immutable evidence, duplicate creation, per-player recovery isolation/order, invalid schema, filename mismatch, source/resource mismatch, malformed/mismatched/no-op snapshots, service lifecycle and snapshot codec validation.
 
-Locally verified with Java 21:
-- a Java 21 local harness for the state/record/journal contracts, covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
-- a service lifecycle harness covering serialized ordering, failure isolation, shutdown drain and rejection after close;
-- four snapshot-codec test scenarios executed with a local JUnit-compatible assertion runner;
-- snapshot codec and adapter contract harness using a local ItemStack stub. This verifies the codec and slot mapping, not Paper's actual NBT implementation.
+Earlier in this branch, before the live coordinator integration and per-player journal sharding, local Java 21 harnesses checked the standalone state/record/journal contracts, service lifecycle, and snapshot codec. Those harnesses have not been rerun against the latest integrated HEAD and must not be treated as verification of the current coordinator.
 
 Not yet implemented or verified:
-- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; the latest coordinator commits currently have no GitHub Actions run or combined status reported);
+- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment. On the latest checked HEAD, Core build/Paper smoke run `51089771864` and repository quality run `51089771943` both failed before their first step; job steps were empty and logs unavailable, so the runner failure reason is unknown);
 - Paper runtime validation of the shared coordinator and real NBT snapshot adapter;
 - automated crash-window tests covering process termination between every journal, inventory and profile boundary;
 - administrator tooling to inspect and resolve `RECOVERY_REQUIRED` records;
