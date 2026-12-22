@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any
 import math
 import hashlib
+import platform
 from pathlib import Path
 
 GRID_ID = "LOCAL_XZ_1200"
@@ -206,3 +207,18 @@ def generation_manifest_from_archive(archive: Any) -> tuple[dict[str, Any] | Non
         return None, ["invalid generation_manifest"]
     errors = validate_generation_manifest(manifest)
     return manifest, errors
+
+
+def runtime_versions() -> dict[str, str]:
+    """Return versions of the interpreter and libraries used by worldgen."""
+    import numpy
+    import PIL
+    import scipy
+
+    return {
+        "python": platform.python_version(),
+        "implementation": platform.python_implementation(),
+        "numpy": numpy.__version__,
+        "scipy": scipy.__version__,
+        "pillow": PIL.__version__,
+    }
