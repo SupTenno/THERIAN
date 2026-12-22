@@ -154,16 +154,28 @@ def analyze(data: Any) -> dict[str, Any]:
                         {"id": bridge_id, "type": kind, "status": status, "distance": round(dist, 6)}
                         for dist, bridge_id, kind, status in nearby if dist <= tolerance
                     ]
-                    result["crossings"].append({
-                        "route_segment_id": route_id, "river_id": river_id,
-                        "river_status": river_status, "route_part_index": route_part,
-                        "river_part_index": river_part,
-                        "intersection": [round(hit[0], 6), round(hit[1], 6)],
-                        "nearby_bridge_candidates": candidates,
-                        "crossing_aid_confirmed": any(
-                            candidate["status"] == "approved" for candidate in candidates
-                        ),
-                    })
+                    existing = next((
+                        item for item in result["crossings"]
+                        if item["route_segment_id"] == route_id and item["river_id"] == river_id
+                        and distance(tuple(item["intersection"]), hit) <= 1e-6
+                    ), None)
+                    if existing is not None:
+                        if route_part not in existing["route_part_indices"]:
+                            existing["route_part_indices"].append(route_part)
+                        if river_part not in existing["river_part_indices"]:
+                            existing["river_part_indices"].append(river_part)
+                    else:
+                        result["crossings"].append({
+                            "route_segment_id": route_id, "river_id": river_id,
+                            "river_status": river_status,
+                            "route_part_indices": [route_part],
+                            "river_part_indices": [river_part],
+                            "intersection": [round(hit[0], 6), round(hit[1], 6)],
+                            "nearby_bridge_candidates": candidates,
+                            "crossing_aid_confirmed": any(
+                                candidate["status"] == "approved" for candidate in candidates
+                            ),
+                        })
     result["summary"]["crossing_count"] = len(result["crossings"])
     result["summary"]["unmatched_crossings"] = sum(
         1 for item in result["crossings"] if not item["nearby_bridge_candidates"]
