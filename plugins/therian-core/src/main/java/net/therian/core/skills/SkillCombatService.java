@@ -98,8 +98,7 @@ public final class SkillCombatService implements Listener {
         if (attempt == null || event.getDamager() != attempt.attacker
                 || event.getEntity() != attempt.target) return;
 
-        attempt.eventObserved = true;
-        attempt.accepted = !event.isCancelled() && event.getFinalDamage() > 0.0;
+        attempt.resolution.observe(event.isCancelled(), event.getFinalDamage());
     }
 
     @EventHandler
@@ -192,7 +191,7 @@ public final class SkillCombatService implements Listener {
         } finally {
             activeDamageAttempt = previousAttempt;
         }
-        if (!attempt.eventObserved || !attempt.accepted) {
+        if (!attempt.resolution.accepted()) {
             player.sendMessage(Component.text("Цель защищена или урон не может быть нанесён."));
             return;
         }
@@ -218,8 +217,7 @@ public final class SkillCombatService implements Listener {
     private static final class DamageAttempt {
         private final Player attacker;
         private final LivingEntity target;
-        private boolean eventObserved;
-        private boolean accepted;
+        private final SkillDamageResolution resolution = new SkillDamageResolution();
 
         private DamageAttempt(Player attacker, LivingEntity target) {
             this.attacker = attacker;
