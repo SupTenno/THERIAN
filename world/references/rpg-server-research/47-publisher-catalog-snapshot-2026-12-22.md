@@ -50,7 +50,7 @@
 - Каталог основной англоязычной серии показывает тома 1–30.
 - Том 30 имеет дату выпуска 08.12.2026, то есть уже вышел на дату проверки.
 - Re:ZERO Ex — отдельная побочная серия; каталог Yen Press перечисляет Ex 1–6. Не смешивать с основной нумерацией.
-- Отдельно существует Re:ZERO Short Story Collection; найденная карточка подтверждает как минимум первый сборник. Полный состав сборников и бонусных историй требует отдельного библиографического прохода.
+- Отдельно существует Re:ZERO Short Story Collection; каталог карточек Yen Press подтверждает тома 1–6, включая том 6 с датой выпуска 10.11.2026. Это отдельный корпус короткой прозы, не добавлять его тома в нумерацию основной серии. Для полного реестра бонусных историй и японских специальных публикаций всё ещё нужен отдельный проход.
 - Манга-адаптации, аниме-материалы и другие форматы не считать томами ранобэ.
 
 **Официальные источники**
@@ -58,6 +58,11 @@
 - Том 30: https://yenpress.com/titles/9781975378578-re-starting-life-in-another-world-vol-30-light-novel
 - Re:ZERO Ex: https://yenpress.com/series/reex-light-novel
 - Short Story Collection, Vol. 1: https://yenpress.com/titles/9781975392512-re-starting-life-in-another-world-short-story-collection-vol-1-light-novel
+- Short Story Collection, Vol. 2: https://yenpress.com/titles/9781975392536-re-starting-life-in-another-world-short-story-collection-vol-2-light-novel
+- Short Story Collection, Vol. 3: https://yenpress.com/titles/9781975393274-re-starting-life-in-another-world-short-story-collection-vol-3-light-novel
+- Short Story Collection, Vol. 4: https://yenpress.com/titles/9781975393298-re-starting-life-in-another-world-short-story-collection-vol-4-light-novel
+- Short Story Collection, Vol. 5: https://yenpress.com/titles/9781975393311-re-starting-life-in-another-world-short-story-collection-vol-5-light-novel
+- Short Story Collection, Vol. 6: https://yenpress.com/titles/9781975393335-re-starting-life-in-another-world-short-story-collection-vol-6-light-novel
 
 ## 4. That Time I Got Reincarnated as a Slime — Yen Press
 
