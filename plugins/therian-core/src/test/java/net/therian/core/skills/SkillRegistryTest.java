@@ -1,6 +1,7 @@
 package net.therian.core.skills;
 
 import org.junit.jupiter.api.Test;
+import org.bukkit.Material;
 
 import java.util.Set;
 
@@ -37,6 +38,17 @@ class SkillRegistryTest {
                 IllegalArgumentException.class, registry::validate);
 
         assertTrue(error.getMessage().contains("cycle"));
+    }
+
+    @Test
+    void recognizesNativeSpearMaterialsAsTheirOwnWeaponFamily() {
+        assertEquals(WeaponFamily.SPEAR, WeaponFamily.from(Material.WOODEN_SPEAR));
+        assertEquals(WeaponFamily.SPEAR, WeaponFamily.from(Material.NETHERITE_SPEAR));
+    }
+
+    @Test
+    void doesNotClassifyMiningToolsAsWeaponFamilies() {
+        assertNull(WeaponFamily.from(Material.STONE_PICKAXE));
     }
 
     private static SkillDefinition skill(String id, Set<String> prerequisites) {
