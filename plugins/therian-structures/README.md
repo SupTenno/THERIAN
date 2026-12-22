@@ -37,7 +37,7 @@ python -m tools.worldgen.settlements.planner \
   --output build/settlements/riverside-village-plan.json
 ```
 
-Copy that JSON file into `plugins/THERIANStructures/plans/`, then run from the server console or as an operator:
+The current runtime accepts settlement plan schema version 2 (including a terrain Y value for every road point). Copy the newly generated JSON into `plugins/THERIANStructures/plans/`, then run from the server console or as an operator:
 
 ```text
 therianstructures build therian riverside-village-plan.json
