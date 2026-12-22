@@ -1,0 +1,17 @@
+name: THERIANStructures
+version: '${version}'
+main: net.therian.structures.TherianStructuresPlugin
+api-version: '1.21'
+load: POSTWORLD
+depend: [WorldEdit]
+author: SupTenno
+description: Controlled placement of THERIAN Sponge schematics through WorldEdit.
+commands:
+  therianstructures:
+    description: Inspect and place approved THERIAN structures.
+    usage: /therianstructures <list|validate|paste <id> <x> <y> <z>>
+    permission: therian.structures.admin
+permissions:
+  therian.structures.admin:
+    description: Allows listing and placing THERIAN structure schematics.
+    default: op

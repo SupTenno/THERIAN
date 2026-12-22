@@ -1,0 +1,16 @@
+name: THERIANWorldGen
+version: '${version}'
+main: net.therian.worldgen.TherianWorldGenPlugin
+api-version: '1.21'
+load: STARTUP
+author: SupTenno
+description: Deterministic terrain, water and biome generation for THERIAN.
+commands:
+  therianworldgen:
+    description: Verify the generated THERIAN world.
+    usage: /therianworldgen verify
+    permission: therian.worldgen.verify
+permissions:
+  therian.worldgen.verify:
+    description: Allows checking generated THERIAN terrain.
+    default: op

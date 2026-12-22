@@ -1,0 +1,88 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from export_terrain_bundle import (
+    CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
+    HEADER, build_cells, choose_spawn,
+)
+
+
+def sample_layers(size=32):
+    y, x = np.indices((size, size))
+    land = np.ones((size, size), dtype=bool)
+    land[0, :] = False
+    land[-1, :] = False
+    land[:, 0] = False
+    land[:, -1] = False
+    height = (18.0 + x * 0.15 + y * 0.1).astype(np.float32)
+    filled = height.copy()
+    centerline = np.zeros_like(land)
+    centerline[16, 4:28] = True
+    river = np.zeros_like(land)
+    river[15:18, 4:28] = True
+    lake = np.zeros_like(land)
+    lake[8:11, 8:11] = True
+    filled[lake] += 3.5
+    accumulation = np.zeros((size, size), dtype=np.uint32)
+    accumulation[centerline] = 5000
+    tree = np.zeros_like(land)
+    tree[20, 20] = True
+    biome = np.ones((size, size), dtype=np.uint8)
+    species = np.zeros((size, size), dtype=np.uint8)
+    species[tree] = 1
+    return {
+        "land": land, "height": height, "filled_height": filled,
+        "river_mask": river, "lake_mask": lake, "river_centerline": centerline,
+        "flow_accumulation": accumulation, "biome_code": biome,
+        "tree_mask": tree, "tree_species": species,
+    }
+
+
+class TerrainBundleTests(unittest.TestCase):
+    def test_binary_cell_layout_is_eight_bytes(self):
+        self.assertEqual(CELL.itemsize, 8)
+        self.assertEqual(HEADER.size, 44)
+
+    def test_water_and_terrain_flags_are_consistent(self):
+        cells, _ = build_cells(sample_layers())
+        self.assertTrue(np.all((cells["flags"][:, 0] & FLAG_WATER) != 0))
+        self.assertTrue(np.all((cells["flags"][1:-1, 1:-1] & FLAG_LAND) != 0))
+        self.assertTrue(np.all((cells["flags"][15:18, 4:28] & FLAG_RIVER) != 0))
+        self.assertTrue(np.all((cells["flags"][8:11, 8:11] & FLAG_LAKE) != 0))
+        self.assertTrue((cells["flags"][20, 20] & FLAG_TREE) != 0)
+        self.assertTrue(np.all(cells["ground"][15:18, 4:28] < cells["water"][15:18, 4:28]))
+
+    def test_spawn_is_dry_flat_and_reproducible(self):
+        layers = sample_layers()
+        x1, z1, slope1, distance1 = choose_spawn(
+            layers["height"], layers["land"], layers["river_mask"],
+            layers["lake_mask"], layers["tree_mask"],
+        )
+        x2, z2, _, _ = choose_spawn(
+            layers["height"], layers["land"], layers["river_mask"],
+            layers["lake_mask"], layers["tree_mask"],
+        )
+        self.assertEqual((x1, z1), (x2, z2))
+        self.assertTrue(layers["land"][z1, x1])
+        self.assertFalse(layers["river_mask"][z1, x1])
+        self.assertFalse(layers["lake_mask"][z1, x1])
+        self.assertFalse(layers["tree_mask"][z1, x1])
+        self.assertLessEqual(slope1, 0.12)
+        self.assertGreaterEqual(distance1, 8.0)
+
+    def test_export_bundle_rejects_water_outside_land_masks(self):
+        layers = sample_layers()
+        layers["river_mask"][0, 3] = True
+        with self.assertRaisesRegex(ValueError, "contained by land"):
+            build_cells(layers)
+
+
+if __name__ == "__main__":
+    unittest.main()

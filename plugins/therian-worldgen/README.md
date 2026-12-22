@@ -1,0 +1,84 @@
+# THERIAN Paper WorldGen
+
+This module turns the generated local terrain raster into real Minecraft chunks
+through the public Paper 1.21.11 `ChunkGenerator` and `BiomeProvider` APIs.
+
+## Build the terrain bundle
+
+From the repository root, with Python 3.12 and dependencies installed:
+
+```bash
+python -m pip install -r tools/worldgen/requirements.txt
+python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
+python tools/worldgen/validate_surface_first_heightmap.py build/surface-first/therian-surface-first-heightmap-16bit.png
+python tools/worldgen/build_natural_layers.py
+python tools/worldgen/build_spatial_annotations.py
+python tools/ci/validate_spatial_annotations.py
+python tools/worldgen/export_terrain_bundle.py
+```
+
+The result is `build/worldgen/terrain.bundle` plus a JSON manifest containing
+its SHA-256, dimensions, origin, spawn candidate and feature counts.
+
+## Build the plugin
+
+Requires Java 21 and Gradle 8.14.3:
+
+```bash
+gradle --no-daemon -p plugins/therian-worldgen clean test build
+```
+
+Copy the JAR and bundle to a clean Paper 1.21.11 server:
+
+```text
+plugins/
+  therian-worldgen-0.1.0-SNAPSHOT.jar
+  THERIANWorldGen/
+    terrain.bundle
+```
+
+The bundle must be named exactly `terrain.bundle` inside the plugin data folder.
+Do not generate or replace it while the server is running.
+
+## Configure a dedicated world
+
+Add this to the server's `bukkit.yml`:
+
+```yaml
+worlds:
+  therian:
+    generator: THERIANWorldGen
+```
+
+Set `level-name=therian` in `server.properties`, then start the server.
+Use a new world folder. Do not point this generator at an existing production
+world: already-generated chunks are not retroactively replaced.
+
+The map is a local X/Z raster with origin (0, 0), not a global coordinate
+decision for the seven-continent setting. Outside the 1200x1200 raster, the
+generator creates a continuous deep-ocean floor and water.
+
+## What is generated
+
+- Solid stone terrain from the 16-bit height surface.
+- Ocean floor and water columns to sea level.
+- Carved river channels with water surfaces following the filled drainage
+  profile; lake basins are filled to their derived water level.
+- Five regional biome groups plus highland, beach and freshwater biomes.
+- Deterministic, simple tree forms from the tree-candidate layer.
+- A reproducible, dry, tree-free spawn candidate chosen from low-slope terrain.
+
+Vanilla noise, surface, caves, decorations and structures are disabled for this
+world so they cannot overwrite the generated terrain. The plugin does not
+generate cities, roads, bridges, dungeons, NPCs or gameplay content.
+
+## Verification and limitations
+
+Run `/therianworldgen verify` as console or an operator. It forces and checks
+the spawn column plus representative ocean, river and lake water blocks.
+GitHub Actions performs this check on a temporary Paper 1.21.11 server.
+
+This is the first real chunk-generation stage for one local continent prototype.
+It is not yet the final seven-continent world and has not received human visual
+acceptance. Review coastlines, river widths, slopes, tree appearance and spawn
+surroundings in Minecraft before promoting the result.

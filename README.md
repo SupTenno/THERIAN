@@ -39,13 +39,17 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - [Архитектура сервера](server/README.md)
 - [План реализации RPG-систем](server/ROADMAP.md)
 - [Собственный плагин THERIAN](plugins/therian-core/README.md)
+- [Генератор чанков Paper 1.21.11](plugins/therian-worldgen/README.md)
+- [Библиотека и планировщик построек](world-generation/structures/README.md)
+- [Плагин ручного размещения схем](plugins/therian-structures/README.md)
 - [Документация игрового мира](world/README.md)
 - [Текстуры, модели и интерфейсы](resource-pack/README.md)
 - [Рабочая область генерации мира](world-generation/README.md)
+- [Архитектурная библиотека построек THERIAN](world-generation/structures/README.md)
 
 ## Структура проекта
 
-- `server/` и `plugins/` — серверная архитектура и Paper-плагин.
+- `server/` и `plugins/` — серверная архитектура и Paper-плагины, включая WorldGen и структуры.
 - `world/` и `world/maps/` — исходная документация, карты и геоданные.
 - `tools/worldgen/` — существующие генераторы и валидаторы.
 - `world-generation/` — рабочая область создания полноценного Minecraft-сохранения.
