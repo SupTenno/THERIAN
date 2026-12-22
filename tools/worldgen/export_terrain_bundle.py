@@ -51,17 +51,18 @@ def choose_spawn(height, land, river, lake, trees):
     gx, gz = np.gradient(height)
     slope = np.hypot(gx, gz) * 0.55
     fresh_distance = distance_transform_edt(~(river | lake))
+    tree_distance = distance_transform_edt(~trees) if trees.any() else np.full(height.shape, np.inf)
     yy, xx = np.indices(height.shape)
     cx, cz = (height.shape[1] - 1) / 2, (height.shape[0] - 1) / 2
 
     candidates = (
         land & ~river & ~lake & ~trees
         & (height >= 8.0) & (height <= 45.0)
-        & (slope <= 0.08)
+        & (slope <= 0.08) & (tree_distance >= 4.0)
         & (fresh_distance >= 8.0) & (fresh_distance <= 120.0)
     )
     if not candidates.any():
-        candidates = land & ~river & ~lake & ~trees & (slope <= 0.12)
+        candidates = land & ~river & ~lake & ~trees & (slope <= 0.12) & (tree_distance >= 4.0) & (fresh_distance >= 4.0)
     if not candidates.any():
         raise ValueError("No safe spawn candidate found; terrain must be reviewed")
 
