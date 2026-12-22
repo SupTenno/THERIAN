@@ -47,6 +47,20 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void surfaceVerificationNeverInspectsReservedBedrockFoundationAsFiller() {
+        int minY = -64;
+
+        assertFalse(TherianWorldGenPlugin.isAboveBedrockFoundation(minY, minY));
+        assertFalse(TherianWorldGenPlugin.isAboveBedrockFoundation(minY + 1, minY));
+        assertFalse(TherianWorldGenPlugin.isAboveBedrockFoundation(minY + 2, minY));
+        assertFalse(TherianWorldGenPlugin.isAboveBedrockFoundation(minY + 3, minY));
+        assertFalse(TherianWorldGenPlugin.isAboveBedrockFoundation(minY + 4, minY));
+        assertTrue(TherianWorldGenPlugin.isAboveBedrockFoundation(minY + 5, minY));
+        assertTrue(TherianWorldGenPlugin.isAboveBedrockFoundation(minY + 6, minY));
+        assertFalse(TherianWorldGenPlugin.isAboveBedrockFoundation(Integer.MIN_VALUE, Integer.MAX_VALUE));
+    }
+
+    @Test
     void nearestChunkBoundaryHandlesPositiveAndNegativeCoordinates() {
         assertEquals(0, TherianWorldGenPlugin.nearestChunkBoundary(0));
         assertEquals(0, TherianWorldGenPlugin.nearestChunkBoundary(8));
