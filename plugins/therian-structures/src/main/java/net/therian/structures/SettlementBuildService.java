@@ -168,13 +168,7 @@ final class SettlementBuildService {
                 throw new IllegalArgumentException("Недопустимый ID постройки: " + building.schematicId);
             }
             File candidate = new File(plugin.getSchematicsDirectory(), building.schematicId + ".schem");
-            if (Files.isSymbolicLink(candidate.toPath())) {
-                throw new IllegalArgumentException("Символические ссылки на схемы запрещены: " + candidate.getName());
-            }
-            File file = candidate.getCanonicalFile();
-            if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getCanonicalFile()) || !file.isFile()) {
-                throw new IllegalArgumentException("Не найдена схема " + building.schematicId + ".schem");
-            }
+            File file = SchematicFiles.resolve(plugin.getSchematicsDirectory(), candidate);
             if (file.length() <= 0 || file.length() > MAX_FILE_BYTES) {
                 throw new IllegalArgumentException("Недопустимый размер схемы " + file.getName());
             }
@@ -185,7 +179,7 @@ final class SettlementBuildService {
                 if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
                 Clipboard clipboard;
-                try (var input = Files.newInputStream(file.toPath(), LinkOption.NOFOLLOW_LINKS);
+                try (var input = SchematicFiles.open(file);
                      ClipboardReader reader = format.getReader(input)) {
                     clipboard = reader.read();
                 }
