@@ -51,15 +51,11 @@ def find_road_route(
     blocked = blocked_cells or set()
     if start in blocked or goal in blocked:
         return None
-    # Road endpoints must be dry, buildable land. Water is only traversable
-    # as an explicitly marked bridge segment between land endpoints.
     for endpoint in (start, goal):
         cell = terrain[endpoint]
         if not cell.buildable or cell.water or cell.river:
             return None
 
-    # State includes current consecutive water span, so long crossings cannot
-    # sneak through by being split across alternative paths.
     serial = count()
     start_state = (start[0], start[1], 0)
     frontier: list[tuple[float, int, tuple[int, int, int]]] = []
@@ -77,24 +73,26 @@ def find_road_route(
             final_state = state
             break
         current = terrain[(x, z)]
+        current_wet = current.water or current.river
         for dx, dz in directions:
             nxt = (x + dx, z + dz)
             if nxt not in terrain or nxt in blocked:
                 continue
             cell = terrain[nxt]
             wet = cell.water or cell.river
-            # Water-cell height is the river/lake bed in the Core bundle, not
-            # the bridge deck. Do not apply road-grade limits to the water run;
-            # bridge engineering must determine deck elevation separately.
             height_delta = abs(cell.height - current.height)
-            if not wet and height_delta > rules.max_adjacent_height_delta:
+            # Core stores river/lake bed elevation for wet cells. A bank-to-bed
+            # difference is not a road grade; bridge deck design is separate.
+            if not wet and not current_wet and height_delta > rules.max_adjacent_height_delta:
                 continue
             if not wet and not cell.buildable:
                 continue
             next_water_run = water_run + 1 if wet else 0
             if wet and (not rules.allow_bridges or next_water_run > rules.max_bridge_span):
                 continue
-            step_cost = 1.0 + (0.0 if wet else height_delta * rules.slope_cost_per_block)
+            step_cost = 1.0
+            if not wet and not current_wet:
+                step_cost += height_delta * rules.slope_cost_per_block
             if wet:
                 step_cost += rules.water_cell_cost
             next_state = (nxt[0], nxt[1], next_water_run)
