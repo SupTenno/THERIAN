@@ -564,10 +564,13 @@ def _fsync_report_parent_directory(
                     == (current_info.st_dev, current_info.st_ino)
                     or parent_info.st_dev != current_info.st_dev
                 ):
-                    os.close(parent_fd)
+                    closing_parent_fd = parent_fd
                     parent_fd = -1
+                    os.close(closing_parent_fd)
                     break
-                os.close(current_fd)
+                previous_fd = current_fd
+                current_fd = -1
+                os.close(previous_fd)
                 current_fd = parent_fd
                 parent_fd = -1
                 current_info = parent_info
