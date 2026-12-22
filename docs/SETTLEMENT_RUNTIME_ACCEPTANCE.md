@@ -22,7 +22,7 @@
 - Rejects missing schematics, oversized files, unsupported formats, mismatched footprint dimensions and oversized clipboard regions.
 - Computes paste bounds relative to the clipboard origin, using long arithmetic before conversion to Minecraft coordinates.
 - Checks world height and WorldBorder before the first edit, then verifies the actual target-world surface Y and solid ground under every not-yet-started building footprint.
-- Places one building per tick and road cells in batches of 128 per tick.
+- Places one building per tick and road cells in batches of 128 per tick. Each synchronous schematic paste is capped at 8,000 block positions; the current largest generated asset is 5,814 positions.
 - Verifies the block ID at every clipboard coordinate after paste, including air, and checks the non-air block count.
 - Persists the plan hash, world UUID, next building/road indexes and the in-progress building marker using atomic file replacement. An interrupted building is re-pasted and block-verified on resume; completed buildings are not treated as untouched terrain. Another incomplete plan is rejected.
 
