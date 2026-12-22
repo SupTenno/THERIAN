@@ -11,7 +11,10 @@ class TrainingTransactionStateTest {
         assertTrue(TrainingTransactionState.PREPARED.canTransitionTo(TrainingTransactionState.ABORTED));
         assertTrue(TrainingTransactionState.PREPARED.canTransitionTo(TrainingTransactionState.RECOVERY_REQUIRED));
         assertTrue(TrainingTransactionState.RESERVED.canTransitionTo(TrainingTransactionState.PROFILE_COMMITTED));
+        assertTrue(TrainingTransactionState.RESERVED.canTransitionTo(TrainingTransactionState.REFUND_PENDING));
         assertTrue(TrainingTransactionState.RESERVED.canTransitionTo(TrainingTransactionState.RECOVERY_REQUIRED));
+        assertTrue(TrainingTransactionState.REFUND_PENDING.canTransitionTo(TrainingTransactionState.ABORTED));
+        assertTrue(TrainingTransactionState.REFUND_PENDING.canTransitionTo(TrainingTransactionState.RECOVERY_REQUIRED));
         assertTrue(TrainingTransactionState.PROFILE_COMMITTED.canTransitionTo(TrainingTransactionState.SETTLED));
     }
 
@@ -20,6 +23,9 @@ class TrainingTransactionStateTest {
         assertFalse(TrainingTransactionState.PREPARED.canTransitionTo(TrainingTransactionState.PROFILE_COMMITTED));
         assertFalse(TrainingTransactionState.PREPARED.canTransitionTo(TrainingTransactionState.SETTLED));
         assertFalse(TrainingTransactionState.RESERVED.canTransitionTo(TrainingTransactionState.SETTLED));
+        assertFalse(TrainingTransactionState.RESERVED.canTransitionTo(TrainingTransactionState.ABORTED));
+        assertFalse(TrainingTransactionState.REFUND_PENDING.canTransitionTo(TrainingTransactionState.SETTLED));
+        assertFalse(TrainingTransactionState.REFUND_PENDING.canTransitionTo(TrainingTransactionState.PROFILE_COMMITTED));
         assertFalse(TrainingTransactionState.PROFILE_COMMITTED.canTransitionTo(TrainingTransactionState.RESERVED));
         assertFalse(TrainingTransactionState.SETTLED.canTransitionTo(TrainingTransactionState.RECOVERY_REQUIRED));
         assertFalse(TrainingTransactionState.ABORTED.canTransitionTo(TrainingTransactionState.RESERVED));
