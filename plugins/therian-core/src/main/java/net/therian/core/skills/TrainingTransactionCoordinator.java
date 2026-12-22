@@ -35,6 +35,7 @@ public final class TrainingTransactionCoordinator implements Listener {
     private final Logger logger;
     private final ConcurrentMap<UUID, Boolean> pending = new ConcurrentHashMap<>();
     private final java.util.Set<UUID> recoveryBlocked = ConcurrentHashMap.newKeySet();
+    private final java.util.Set<UUID> recovering = ConcurrentHashMap.newKeySet();
 
     public TrainingTransactionCoordinator(
             Plugin plugin,
@@ -236,12 +237,14 @@ public final class TrainingTransactionCoordinator implements Listener {
     public void recover(Player player) {
         if (player == null) return;
         UUID playerId = player.getUniqueId();
+        if (!recovering.add(playerId)) return;
         recoveryBlocked.add(playerId);
         String playerName = player.getName();
         journal.findUnresolved(playerId)
                 .thenCompose(records -> recoverRecords(player, playerName, records))
                 .thenCompose(ignored -> journal.findUnresolved(playerId))
                 .whenComplete((remaining, error) -> {
+                    recovering.remove(playerId);
                     if (error != null) {
                         logger.log(Level.SEVERE, "Could not recover training transactions for " + playerId,
                                 unwrap(error));
