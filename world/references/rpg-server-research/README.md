@@ -157,3 +157,5 @@
 - `42-bridge-reference-integrity-fix.md` — исправление сопоставления переправ: ближайший мост теперь обязан соответствовать route_id и river_id пересечения.
 
 - `43-route-segmentation-and-junction-contract.md` — стабильные RouteDefinition/RouteJunction/RouteSegment IDs, разрезание линий в подтверждённых поселениях и граница с TradeNetwork.
+
+- `44-trade-edge-vs-physical-route-resilience.md` — уточнение: edge-disjoint paths считаются по TradeEdge IDs и не доказывают независимость физических дорог/сегментов.
