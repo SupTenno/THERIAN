@@ -92,7 +92,8 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #72 | `fix/projectile-mastery-source-item` → `fix/skill-cooldown-after-accepted-damage` | Cooldown списывается только при принятом уроне |
 | #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до начисления mastery |
 | #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Показывать полные требования навыка в меню наставника |
-| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Защита каталога предметов от symlink
+| #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Защита каталога предметов от symlink |
+| #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Общая проверка symlink для storage paths |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
