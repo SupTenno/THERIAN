@@ -99,7 +99,7 @@ public final class TherianPlugin extends JavaPlugin {
             throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
         }
         TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls,
-                profileMenus, mainMenus, skillMenus);
+                profileMenus, mainMenus, skillMenus, trainingTransactions);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
 
