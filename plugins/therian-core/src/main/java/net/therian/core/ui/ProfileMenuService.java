@@ -122,10 +122,13 @@ public final class ProfileMenuService {
                 List.of("Свободно: " + profile.unspentAttributePoints(),
                         "Нажмите на характеристику, чтобы потратить 1 очко.")));
         inventory.setItem(31, item(Material.ENCHANTED_BOOK, "Изученные навыки",
-                List.of("Количество: " + profile.learnedSkills().size())));
+                List.of("Количество: " + profile.learnedSkills().size(),
+                        "Нажмите, чтобы открыть каталог навыков.")));
         inventory.setItem(32, item(Material.IRON_CHESTPLATE, "Мастерство оружия",
                 List.of("Освоено семейств: " + profile.weaponMastery().size())));
 
+        inventory.setItem(36, item(Material.ARROW, "Назад",
+                List.of("Вернуться в главное меню.")));
         inventory.setItem(40, item(Material.BARRIER, "Закрыть",
                 List.of("Нажмите, чтобы закрыть меню.")));
         return inventory;
