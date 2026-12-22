@@ -15,13 +15,14 @@ on:
       - ".github/workflows/repository-quality.yml"
   pull_request:
     branches:
-      - world/surface-first-rebuild
+      - docs/project-start-readiness
     paths:
       - "**.md"
       - "**.json"
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "tools/research/**/*.py"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
 
