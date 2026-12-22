@@ -77,4 +77,16 @@ class TherianWorldGenPluginTest {
         assertThrows(IOException.class,
                 () -> TerrainBundlePin.resolveWorldFolder(container, "therian"));
     }
+    @Test
+    void requiresTwoAirBlocksAboveSpawnGround() {
+        assertTrue(TherianWorldGenPlugin.hasSpawnClearance(
+                org.bukkit.Material.AIR, org.bukkit.Material.AIR));
+        assertTrue(TherianWorldGenPlugin.hasSpawnClearance(
+                org.bukkit.Material.CAVE_AIR, org.bukkit.Material.VOID_AIR));
+        org.junit.jupiter.api.Assertions.assertFalse(TherianWorldGenPlugin.hasSpawnClearance(
+                org.bukkit.Material.STONE, org.bukkit.Material.AIR));
+        org.junit.jupiter.api.Assertions.assertFalse(TherianWorldGenPlugin.hasSpawnClearance(
+                org.bukkit.Material.AIR, org.bukkit.Material.OAK_LEAVES));
+    }
+
 }
