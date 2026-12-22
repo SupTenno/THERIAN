@@ -136,9 +136,17 @@ class SchematicTests(unittest.TestCase):
  def test_chapel_candle_is_not_overwritten_by_default_lighting(self):
   spec=next(spec for spec in lib.SPECS if spec[1]=="chapel")
   build=lib.make_build(spec)
-  position=(build.width//2,2,2)
+  position=(build.width//2-2,2,3)
   self.assertEqual(build.blocks[position],
    "minecraft:candle[candles=3,lit=true,waterlogged=false]")
+
+ def test_all_structures_keep_the_interior_entrance_clear(self):
+  for spec in lib.SPECS:
+   build=lib.make_build(spec)
+   center_x=build.width//2
+   for y in (2,3):
+    self.assertEqual(build.blocks.get((center_x,y,2),lib.AIR),lib.AIR,
+     f"{spec[0]} blocks the entrance approach at y={y}")
 
  def test_chapel_bell_is_supported_by_the_interior_floor(self):
   spec=next(spec for spec in lib.SPECS if spec[1]=="chapel")
