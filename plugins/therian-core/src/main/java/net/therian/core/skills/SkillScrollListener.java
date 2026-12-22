@@ -74,8 +74,7 @@ public final class SkillScrollListener implements Listener {
                 pending.remove(playerId);
                 return;
             }
-            ScrollReservation reservation = new ScrollReservation(
-                    player, online.getLocation().clone(), reserved);
+            ScrollReservation reservation = new ScrollReservation(online.getLocation().clone(), reserved);
             reservations.put(playerId, reservation);
             profiles.learnSkill(playerId, online.getName(), id, currentProfile ->
                     SkillLearningRules.canLearnFromScroll(
@@ -148,13 +147,11 @@ public final class SkillScrollListener implements Listener {
     }
 
     private static final class ScrollReservation {
-        private final Player owner;
         private final Location location;
         private final ItemStack item;
         private final SkillResourceReservation state = new SkillResourceReservation();
 
-        private ScrollReservation(Player owner, Location location, ItemStack item) {
-            this.owner = owner;
+        private ScrollReservation(Location location, ItemStack item) {
             this.location = location;
             this.item = item;
         }
