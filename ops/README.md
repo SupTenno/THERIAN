@@ -1,0 +1,55 @@
+# Эксплуатация THERIAN
+
+Этот каталог содержит инструменты и процедуры обслуживания отдельного экземпляра сервера. Он не заменяет существующие инструкции по разработке и CI.
+
+## Текущая реализация
+
+### Резервные копии
+
+Требования:
+- Python 3.10+ (используется только стандартная библиотека);
+- сервер должен быть полностью остановлен;
+- архив хранится вне каталога исходного сервера;
+- резервная копия может содержать пароли и токены из конфигураций плагинов — не загружайте её в Git или публичные хранилища.
+
+Примеры:
+
+```bash
+python ops/backup/therian_backup.py backup --source /srv/therian --output /srv/backups/therian-2026-12-22.zip --server-stopped
+python ops/backup/therian_backup.py verify --archive /srv/backups/therian-2026-12-22.zip
+python ops/backup/therian_backup.py restore --archive /srv/backups/therian-2026-12-22.zip --destination /srv/restore-test/therian
+```
+
+Windows PowerShell:
+
+```powershell
+py -3 ops/backup/therian_backup.py backup --source "D:\THERIAN-SERVER" --output "E:\THERIAN-BACKUPS\therian.zip" --server-stopped
+py -3 ops/backup/therian_backup.py verify --archive "E:\THERIAN-BACKUPS\therian.zip"
+py -3 ops/backup/therian_backup.py restore --archive "E:\THERIAN-BACKUPS\therian.zip" --destination "D:\RESTORE-TEST\therian"
+```
+
+Флаг `--server-stopped` — явное подтверждение оператора, а не автоматическое обнаружение процесса. Утилита не умеет безопасно снимать snapshot работающего мира. Для работающего Paper-сервера потребуется отдельный согласованный механизм snapshot с корректным сохранением миров и данных плагинов.
+
+В архив включаются файлы сервера, включая миры, плагины, конфигурации и пользовательские данные. По умолчанию исключаются только каталоги с именами `.git`, `cache`, `logs`, `crash-reports` и `backups`; список можно расширить через `--exclude`. Проверьте exclusions перед первым использованием.
+
+Восстановление:
+- сначала проверяет структуру архива, ZIP CRC и SHA-256 каждого файла;
+- извлекает файлы во временный staging-каталог рядом с назначением;
+- отказывается перезаписывать существующее назначение;
+- переименовывает staging в итоговый каталог только после успешной проверки.
+
+## Тесты
+
+```bash
+python -m unittest discover -s ops/backup/tests -v
+```
+
+## Что пока не реализовано
+
+- автоматический backup работающего сервера;
+- расписание резервных копий;
+- удалённое хранилище и ротация архивов;
+- автоматическое управление процессом Paper;
+- сбор live TPS/MSPT и интеграция с панелью мониторинга.
+
+Эти функции нельзя корректно выбрать без сведений о целевой ОС, хостинге, способе запуска Paper и разрешённом механизме RCON/консоли.
