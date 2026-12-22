@@ -46,6 +46,7 @@ py -3 ops/backup/therian_backup.py restore --archive "E:\THERIAN-BACKUPS\therian
 
 ```bash
 python -m unittest discover -s ops/backup/tests -v
+python -m unittest discover -s ops/diagnostics/tests -v
 ```
 
 ## Что пока не реализовано
