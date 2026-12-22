@@ -8,11 +8,11 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Future;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -25,6 +25,7 @@ public final class ProfileService implements AutoCloseable {
     private final Duration shutdownTimeout;
     private final Map<UUID, PlayerProfile> cache = new HashMap<>();
     private final Map<UUID, ProfileState> states = new ConcurrentHashMap<>();
+    private final Map<UUID, Integer> pendingOperations = new HashMap<>();
     private final Object lifecycleLock = new Object();
     private boolean closing;
 
@@ -76,9 +77,7 @@ public final class ProfileService implements AutoCloseable {
             if (closing) {
                 return failed(new IllegalStateException("Profile service is shutting down"));
             }
-            if (state(playerId) != ProfileState.READY) {
-                states.put(playerId, ProfileState.LOADING);
-            }
+            registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
                     PlayerProfile profile = cache.get(playerId);
@@ -91,13 +90,11 @@ public final class ProfileService implements AutoCloseable {
                         storage.save(profile);
                         cache.put(playerId, profile);
                     }
-
-                    states.put(playerId, ProfileState.READY);
                     return profile;
                 } catch (IOException | RuntimeException exception) {
-                    states.put(playerId, cache.containsKey(playerId)
-                            ? ProfileState.READY : ProfileState.FAILED);
                     throw failure("Could not load profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
                 }
             });
         }
@@ -114,9 +111,7 @@ public final class ProfileService implements AutoCloseable {
             if (closing) {
                 return failed(new IllegalStateException("Profile service is shutting down"));
             }
-            if (state(playerId) != ProfileState.READY) {
-                states.put(playerId, ProfileState.LOADING);
-            }
+            registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
                     PlayerProfile current = cache.get(playerId);
@@ -128,12 +123,11 @@ public final class ProfileService implements AutoCloseable {
                     PlayerProfile updated = current.addExperience(amount);
                     storage.save(updated);
                     cache.put(playerId, updated);
-                    states.put(playerId, ProfileState.READY);
                     return updated;
                 } catch (IOException | RuntimeException exception) {
-                    states.put(playerId, cache.containsKey(playerId)
-                            ? ProfileState.READY : ProfileState.FAILED);
                     throw failure("Could not update profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
                 }
             });
         }
@@ -152,24 +146,52 @@ public final class ProfileService implements AutoCloseable {
             if (closing) {
                 return CompletableFuture.completedFuture(null);
             }
-            if (state(playerId) == ProfileState.READY) {
-                states.put(playerId, ProfileState.LOADING);
-            }
+            registerOperation(playerId);
             return runAsync(() -> {
-                PlayerProfile profile = cache.remove(playerId);
-                if (profile == null) {
-                    states.remove(playerId);
-                    return;
-                }
                 try {
-                    storage.save(profile);
-                    states.remove(playerId);
-                } catch (IOException | RuntimeException exception) {
-                    cache.put(playerId, profile);
-                    states.put(playerId, ProfileState.READY);
-                    throw failure("Could not save profile while unloading " + playerId, exception);
+                    PlayerProfile profile = cache.remove(playerId);
+                    if (profile == null) {
+                        return;
+                    }
+                    try {
+                        storage.save(profile);
+                    } catch (IOException | RuntimeException exception) {
+                        cache.put(playerId, profile);
+                        throw failure("Could not save profile while unloading " + playerId, exception);
+                    }
+                } finally {
+                    completeOperation(playerId, ProfileState.NOT_LOADED);
                 }
             });
+        }
+    }
+
+    private void registerOperation(UUID playerId) {
+        pendingOperations.merge(playerId, 1, Integer::sum);
+        states.put(playerId, ProfileState.LOADING);
+    }
+
+    /**
+     * Called only by the serialized worker. Pending operations keep the public
+     * state at LOADING; after the last one, the state reflects the actual cache.
+     */
+    private void completeOperation(UUID playerId, ProfileState stateWhenNotCached) {
+        synchronized (lifecycleLock) {
+            int remaining = pendingOperations.getOrDefault(playerId, 1) - 1;
+            if (remaining > 0) {
+                pendingOperations.put(playerId, remaining);
+                states.put(playerId, ProfileState.LOADING);
+                return;
+            }
+
+            pendingOperations.remove(playerId);
+            if (cache.containsKey(playerId)) {
+                states.put(playerId, ProfileState.READY);
+            } else if (stateWhenNotCached == ProfileState.FAILED) {
+                states.put(playerId, ProfileState.FAILED);
+            } else {
+                states.remove(playerId);
+            }
         }
     }
 
