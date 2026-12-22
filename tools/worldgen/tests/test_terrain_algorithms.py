@@ -9,7 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood, region_mask_metrics
+from build_natural_layers import coastal_land_mask, drainage_accumulation, priority_flood, region_mask_metrics
 from build_spatial_annotations import astar_land, sample_line, validate_spatial_inputs
 from validate_spatial_annotations import validate_output_provenance, validate_route_completeness
 from validate_surface_first_heightmap import validate as validate_surface_heightmap
@@ -540,6 +540,37 @@ class PriorityFloodInputContractTests(unittest.TestCase):
     def test_non_array_inputs_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "two-dimensional NumPy array"):
             priority_flood([[1, 2], [3, 4]], np.ones((2, 2), dtype=bool))
+
+
+
+class DrainageAccumulationContractTests(unittest.TestCase):
+    def test_parent_shape_must_match_land_mask(self):
+        with self.assertRaisesRegex(ValueError, "identical shapes"):
+            drainage_accumulation(np.full((2, 2), -1), np.array([], dtype=np.int32), np.ones((2, 3), dtype=bool))
+
+    def test_order_must_cover_each_land_cell_once(self):
+        land = np.ones((2, 2), dtype=bool)
+        parent = np.full((2, 2), -1, dtype=np.int32)
+        with self.assertRaisesRegex(ValueError, "every land cell exactly once"):
+            drainage_accumulation(parent, np.array([0, 1, 1, 3]), land)
+
+    def test_parent_must_reference_land_or_outlet(self):
+        land = np.array([[True, False]], dtype=bool)
+        parent = np.array([[-1, 0]], dtype=np.int32)
+        with self.assertRaisesRegex(ValueError, "reference land cells"):
+            drainage_accumulation(parent, np.array([0]), land)
+
+    def test_parent_must_precede_child(self):
+        land = np.ones((1, 2), dtype=bool)
+        parent = np.array([[1, -1]], dtype=np.int32)
+        with self.assertRaisesRegex(ValueError, "precede children"):
+            drainage_accumulation(parent, np.array([0, 1]), land)
+
+    def test_valid_order_accumulates_upstream_cells(self):
+        land = np.ones((1, 3), dtype=bool)
+        parent = np.array([[-1, 0, 1]], dtype=np.int32)
+        result = drainage_accumulation(parent, np.array([0, 1, 2]), land)
+        np.testing.assert_array_equal(result, np.array([[3, 2, 1]], dtype=np.uint32))
 
 
 
