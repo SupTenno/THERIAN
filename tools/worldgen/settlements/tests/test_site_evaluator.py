@@ -6,11 +6,14 @@ from tools.worldgen.settlements.site_evaluator import (
 
 
 def flat_terrain(x0=-8, x1=8, z0=-8, z1=8):
-    return {
+    terrain = {
         (x, z): TerrainCell(x, z, 64, "plains")
         for x in range(x0, x1 + 1)
         for z in range(z0, z1 + 1)
     }
+    # Keep a nearby water feature outside all test footprints.
+    terrain[(-6, 0)] = TerrainCell(-6, 0, 63, "river", water=True)
+    return terrain
 
 
 class SiteEvaluatorTests(unittest.TestCase):
