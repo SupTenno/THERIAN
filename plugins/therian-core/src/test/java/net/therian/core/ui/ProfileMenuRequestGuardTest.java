@@ -43,6 +43,8 @@ class ProfileMenuRequestGuardTest {
         Object inventory = new Object();
 
         assertFalse(ProfileMenuRequestGuard.isCurrentSession(null, player));
+        assertFalse(ProfileMenuRequestGuard.isCurrentSession(player, null));
         assertFalse(ProfileMenuRequestGuard.isSameSessionAndView(player, player, null, inventory));
+        assertFalse(ProfileMenuRequestGuard.isSameSessionAndView(player, player, inventory, null));
     }
 }
