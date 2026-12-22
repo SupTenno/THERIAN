@@ -962,7 +962,8 @@ def _open_zip_archive(archive_path: Path) -> Iterator[zipfile.ZipFile]:
                 archive.close()
             finally:
                 stream.close()
-    except Exception:
+    except BaseException:
+        # Also close the transferred descriptor if archive construction is interrupted.
         if stream is not None and not stream.closed:
             stream.close()
         raise
