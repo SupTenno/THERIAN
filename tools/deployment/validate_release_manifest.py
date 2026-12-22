@@ -110,6 +110,39 @@ def _artifact(value: Any, where: str) -> dict[str, str]:
     return item
 
 
+def _validate_artifact_path_collisions(artifacts: list[dict[str, str]]) -> None:
+    """Reject portable path collisions and file/directory prefix conflicts."""
+    registered: dict[str, tuple[str, bool]] = {}
+    for item in artifacts:
+        name = item["name"]
+        parts = name.split("/")
+        for index in range(len(parts)):
+            prefix = "/".join(parts[: index + 1])
+            key = unicodedata.normalize("NFC", prefix).casefold()
+            is_directory = index < len(parts) - 1
+            previous = registered.get(key)
+            if previous is None:
+                registered[key] = (prefix, is_directory)
+                continue
+
+            previous_prefix, previous_is_directory = previous
+            if previous_prefix != prefix:
+                # Preserve the established duplicate-path error for two complete
+                # artifact names that differ only by case or Unicode normalization.
+                if not is_directory and not previous_is_directory:
+                    raise ManifestError(f"duplicate artifact path: {name}")
+                raise ManifestError(
+                    f"artifact path component collides by case or Unicode normalization: {name}"
+                )
+
+            if previous_is_directory != is_directory:
+                raise ManifestError(
+                    f"artifact path is used as both a file and a directory: {name}"
+                )
+            if not is_directory:
+                raise ManifestError(f"duplicate artifact path: {name}")
+
+
 def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]:
     """Validate schema-level invariants and, when given, artifact file hashes."""
     manifest = _object(data, "manifest", TOP_LEVEL_KEYS)
@@ -169,25 +202,7 @@ def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]
     if manifest["resource_pack"] is not None:
         artifact_items.append(_artifact(manifest["resource_pack"], "resource_pack"))
 
-    seen: set[str] = set()
-    seen_components: dict[str, str] = {}
-    for item in artifact_items:
-        name = item["name"]
-        key = unicodedata.normalize("NFC", name).casefold()
-        if key in seen:
-            raise ManifestError(f"duplicate artifact path: {name}")
-        seen.add(key)
-
-        parts = name.split("/")
-        for end in range(1, len(parts)):
-            prefix = "/".join(parts[:end])
-            portable_prefix = unicodedata.normalize("NFC", prefix).casefold()
-            previous = seen_components.get(portable_prefix)
-            if previous is not None and previous != prefix:
-                raise ManifestError(
-                    f"artifact path component collides by case or Unicode normalization: {name}"
-                )
-            seen_components[portable_prefix] = prefix
+    _validate_artifact_path_collisions(artifact_items)
 
     for index, item in enumerate(manifest["config_changes"]):
         entry = _object(item, f"config_changes[{index}]", {"path", "change", "backward_compatible"})
