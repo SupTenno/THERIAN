@@ -1,0 +1,16 @@
+{
+  "site": {
+    "id": "ci_riverside_village",
+    "type": "village",
+    "center": {
+      "x": 600,
+      "z": 600
+    },
+    "seed": 20261222,
+    "building_count": 8,
+    "radius": 48,
+    "min_water_clearance": 5,
+    "max_mill_water_distance": 24
+  },
+  "bounds": [520, 520, 680, 680]
+}
