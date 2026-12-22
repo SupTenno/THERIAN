@@ -51,6 +51,24 @@ class TherianWorldGenPluginTest {
     }
 
     @Test
+    void rejectsWorldFolderSymlinkWithoutCreatingItsMissingTarget() throws Exception {
+        Path container = Files.createDirectory(directory.resolve("worlds"));
+        Path outside = Files.createDirectory(directory.resolve("outside"));
+        Path missingTarget = outside.resolve("not-created-yet");
+        Path worldLink = container.resolve("therian");
+        try {
+            Files.createSymbolicLink(worldLink, missingTarget);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TherianWorldGenPlugin.prepareWorldFolder(container, "therian"));
+        assertTrue(Files.notExists(missingTarget, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+    }
+
+    @Test
     void rejectsRegularFileAtWorldFolderPath() throws Exception {
         Path container = Files.createDirectory(directory.resolve("worlds"));
         Files.writeString(container.resolve("therian"), "not a directory");
