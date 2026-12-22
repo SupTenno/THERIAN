@@ -12,6 +12,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
 
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class SkillScrollListener implements Listener {
@@ -58,77 +59,81 @@ public final class SkillScrollListener implements Listener {
         if (!transactions.claim(playerId)) return;
 
         String playerName = player.getName();
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> runOnServer(playerId, () -> {
-            Player online = Bukkit.getPlayer(playerId);
-            if (online == null || online != player) {
-                transactions.release(playerId);
-                return;
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.log(Level.WARNING, "Could not read profile for scroll use: " + playerId, error);
+            } else if (profile == null) {
+                logger.warning("Could not read profile for scroll use: empty profile for " + playerId);
             }
-            if (error != null || profile == null) {
-                online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
-                logger.warning("Could not read profile for scroll use: "
-                        + (error == null ? "empty profile" : error.getMessage()));
-                transactions.release(playerId);
-                return;
-            }
-            if (!SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
-                online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
-                transactions.release(playerId);
-                return;
-            }
+            runOnServer(playerId, () -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online == null || online != player) {
+                    transactions.release(playerId);
+                    return;
+                }
+                if (error != null || profile == null) {
+                    online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
+                    transactions.release(playerId);
+                    return;
+                }
+                if (!SkillLearningRules.canLearnFromScroll(profile, skill, true, profile.learnedSkills())) {
+                    online.sendMessage(Component.text("Вы не соответствуете требованиям свитка или уже знаете это умение."));
+                    transactions.release(playerId);
+                    return;
+                }
 
-            TrainingInventoryReservation reservation;
-            try {
-                reservation = TrainingInventoryReservation.scroll(
-                        online.getInventory().getStorageContents(), scrolls, id);
-            } catch (RuntimeException exception) {
-                logger.log(java.util.logging.Level.SEVERE,
-                        "Could not capture scroll inventory reservation for " + playerId, exception);
-                online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
-                transactions.release(playerId);
-                return;
-            }
-            if (reservation == null) {
-                online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
-                transactions.release(playerId);
-                return;
-            }
+                TrainingInventoryReservation reservation;
+                try {
+                    reservation = TrainingInventoryReservation.scroll(
+                            online.getInventory().getStorageContents(), scrolls, id);
+                } catch (RuntimeException exception) {
+                    logger.log(java.util.logging.Level.SEVERE,
+                            "Could not capture scroll inventory reservation for " + playerId, exception);
+                    online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
+                    transactions.release(playerId);
+                    return;
+                }
+                if (reservation == null) {
+                    online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
+                    transactions.release(playerId);
+                    return;
+                }
 
-            try {
-                transactions.begin(
-                    online,
-                    id,
-                    TrainingTransactionRecord.Source.SCROLL,
-                    TrainingTransactionRecord.ResourceKind.SKILL_SCROLL,
-                    1,
-                    reservation,
-                    (current, outcome) -> {
-                        switch (outcome) {
-                            case LEARNED -> current.sendMessage(Component.text("Вы изучили: " + id));
-                            case REFUNDED -> current.sendMessage(Component.text(
-                                    "Не удалось сохранить обучение. Свиток возвращён."));
-                            case NOT_RESERVED -> current.sendMessage(Component.text(
-                                    "Инвентарь изменился. Свиток не списан, обучение не началось."));
-                            case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
-                                    "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное использование свитков временно заблокировано."));
+                try {
+                    transactions.begin(
+                        online,
+                        id,
+                        TrainingTransactionRecord.Source.SCROLL,
+                        TrainingTransactionRecord.ResourceKind.SKILL_SCROLL,
+                        1,
+                        reservation,
+                        (current, outcome) -> {
+                            switch (outcome) {
+                                case LEARNED -> current.sendMessage(Component.text("Вы изучили: " + id));
+                                case REFUNDED -> current.sendMessage(Component.text(
+                                        "Не удалось сохранить обучение. Свиток возвращён."));
+                                case NOT_RESERVED -> current.sendMessage(Component.text(
+                                        "Инвентарь изменился. Свиток не списан, обучение не началось."));
+                                case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
+                                        "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное использование свитков временно заблокировано."));
+                            }
                         }
-                    }
-                );
-            } catch (RuntimeException exception) {
-                logger.log(java.util.logging.Level.SEVERE,
-                        "Could not start scroll training transaction for " + playerId, exception);
-                transactions.release(playerId);
-                online.sendMessage(Component.text("Не удалось начать обучение. Свиток не списан."));
-            }
-        }));
+                    );
+                } catch (RuntimeException exception) {
+                    logger.log(java.util.logging.Level.SEVERE,
+                            "Could not start scroll training transaction for " + playerId, exception);
+                    transactions.release(playerId);
+                    online.sendMessage(Component.text("Не удалось начать обучение. Свиток не списан."));
+                }
+            });
+        });
     }
 
     private void runOnServer(UUID playerId, Runnable task) {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
-            logger.severe("Could not schedule skill scroll completion: " + exception.getMessage()
-                    + "; any unresolved transaction will be recovered on the next join.");
+            logger.log(Level.WARNING, "Could not schedule skill scroll profile callback for " + playerId, exception);
             transactions.release(playerId);
         }
     }
