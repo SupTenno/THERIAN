@@ -972,3 +972,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Исправлен route A*: ранее он получал только land mask и мог проходить через river/lake cells без моста. Теперь используется `route_walkable=land & ~freshwater`; endpoints на freshwater получают отдельные failure reasons. Удалён недостижимый блок автоматической генерации bridge/ford candidates из пути, который теперь не может пересекать воду. Draft bridge points не считаются проходимыми.
 
 Добавлены 6 тестов (4 access + 2 A*). Всего 41 уникальный тестовый метод. Локально выполнены четыре access-сценария и два A* сценария. Первый corner-cut test позволял обойти блокировку на поле 4x4; исправлен на 2x2 и повторно прошёл. Полный suite/Actions и full raster generation не подтверждены. Отчёт 63.
+
+
+## 89. Atlas bridge marker alignment audit (22.12.2026)
+
+Пересчитаны геометрические пересечения trade routes и rivers в `world-atlas-v0.2.geojson`. Найдено 3 пересечения: ROUTE-01/RIVER-01 (497.500,573.500), ROUTE-02/RIVER-02 (805,565), ROUTE-03/RIVER-04 (474.074,792.593). Ближайшие bridge markers: BRIDGE-01 на 42.29; BRIDGE-03 на 240.52; BRIDGE-04 на 126.14. Все дальше bridge tolerance 8; значит, 3 пересечения unbridged. Bridge marker не гарантирует переправу даже если расположен на торговой линии.
+
+Добавлен integration test в `test_validate_trade_water_crossings.py`, читающий реальный atlas v0.2 и фиксирующий 3 crossings / 3 unbridged / null bridge IDs. Атлас не изменялся, bridge points остаются proposed. Отчёт 64.
