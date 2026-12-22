@@ -28,7 +28,7 @@ class SiteRules:
     max_height_delta: int = 2
     max_adjacent_height_delta: int = 1
     min_water_clearance: int = 4
-    max_water_distance: int = 96
+    max_water_distance: int | None = None
     allow_flood_risk: bool = False
     allowed_biomes: tuple[str, ...] = ()
 
@@ -115,7 +115,7 @@ def assess_footprint(
         water_distance = float("inf")
     if water_distance < rules.min_water_clearance:
         reasons.append("water_clearance_too_small")
-    if water_distance > rules.max_water_distance:
+    if rules.max_water_distance is not None and water_distance > rules.max_water_distance:
         reasons.append("water_too_far")
 
     counts: dict[str, int] = {}
