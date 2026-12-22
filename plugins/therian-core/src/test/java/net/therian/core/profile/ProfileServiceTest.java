@@ -227,6 +227,100 @@ class ProfileServiceTest {
     }
 
     @Test
+    void shutdownAttemptsToSaveEveryCachedProfileAfterOneSaveFails() {
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (saves.incrementAndGet() == 3) {
+                    throw new IOException("Simulated shutdown write failure");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        service.load(UUID.randomUUID(), "First").join();
+        service.load(UUID.randomUUID(), "Second").join();
+
+        assertThrows(IllegalStateException.class, service::close);
+        assertEquals(4, saves.get(), "Both cached profiles must be attempted during shutdown");
+    }
+
+    @Test
+    void shutdownWaitsForAcceptedOperationsAndRejectsNewOnes() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        CountDownLatch loadStarted = new CountDownLatch(1);
+        CountDownLatch allowLoad = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> lastSaved =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) throws IOException {
+                loadStarted.countDown();
+                try {
+                    if (!allowLoad.await(3, TimeUnit.SECONDS)) {
+                        throw new IOException("Timed out waiting for test release");
+                    }
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Interrupted", exception);
+                }
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) {
+                lastSaved.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository, Duration.ofSeconds(3));
+        CompletableFuture<PlayerProfile> loading = service.load(playerId, "Adventurer");
+        assertTrue(loadStarted.await(2, TimeUnit.SECONDS));
+
+        java.util.concurrent.CountDownLatch closeStarted = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch closeFinished = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicReference<Throwable> closeError =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread closer = new Thread(() -> {
+            closeStarted.countDown();
+            try {
+                service.close();
+            } catch (Throwable throwable) {
+                closeError.set(throwable);
+            } finally {
+                closeFinished.countDown();
+            }
+        });
+        closer.start();
+        assertTrue(closeStarted.await(1, TimeUnit.SECONDS));
+
+        CompletableFuture<PlayerProfile> rejected = null;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (System.nanoTime() < deadline) {
+            CompletableFuture<PlayerProfile> attempt =
+                    service.addExperience(playerId, "Adventurer", 1);
+            if (attempt.isCompletedExceptionally()) {
+                rejected = attempt;
+                break;
+            }
+            Thread.sleep(5);
+        }
+
+        allowLoad.countDown();
+        assertNotNull(rejected, "A new operation must be rejected once shutdown begins");
+        assertEquals(playerId, loading.join().playerId());
+        assertTrue(closeFinished.await(3, TimeUnit.SECONDS));
+        assertNull(closeError.get());
+        assertNotNull(lastSaved.get());
+        assertEquals(playerId, lastSaved.get().playerId());
+        closer.join();
+    }
+
+    @Test
     void concurrentExperienceAwardsAreSerializedWithoutLostUpdates() {
         UUID playerId = UUID.randomUUID();
         ProfileService service = new ProfileService(new ProfileStorage(directory));
