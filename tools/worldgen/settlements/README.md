@@ -101,6 +101,8 @@ It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
+Before candidate placement, the planner builds one Euclidean distance field for the complete rectangular terrain window. Each footprint then queries only its own cells instead of rescanning every water cell; sparse/incomplete mappings retain the exact direct-scan fallback. This preserves nearest-footprint-edge clearance semantics while removing repeated water-cell scans from the candidate loop.
+
 It returns a JSON placement plan, including terrain QA and bridge-cell markers.
 It does not instantiate schematics or modify a Minecraft world.
 
