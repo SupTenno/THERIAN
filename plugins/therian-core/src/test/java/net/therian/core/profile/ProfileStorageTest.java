@@ -34,6 +34,71 @@ class ProfileStorageTest {
     }
 
     @Test
+    void loadsSchemaOneProfileAndWritesSchemaTwoOnNextSave() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Path primary = directory.resolve(playerId + ".properties");
+        Files.createDirectories(directory);
+        Files.writeString(primary, legacyProfile(playerId, 3, 125, 7, 8, 9, 10));
+
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile loaded = storage.load(playerId, "ReturningPlayer");
+
+        assertEquals(3, loaded.level());
+        assertEquals(125, loaded.experience());
+        assertEquals(7, loaded.strength());
+        assertEquals(8, loaded.vitality());
+        assertEquals(9, loaded.agility());
+        assertEquals(10, loaded.intelligence());
+        assertTrue(loaded.learnedSkills().isEmpty());
+        assertTrue(loaded.weaponMastery().isEmpty());
+        assertTrue(Files.readString(primary).contains("schema=1"),
+                "A read-only load must not silently rewrite the legacy file");
+
+        storage.save(loaded);
+
+        String migrated = Files.readString(primary);
+        assertTrue(migrated.contains("schema=2"));
+        assertTrue(migrated.contains("skills="));
+        assertTrue(migrated.contains("weapon_mastery="));
+        assertEquals(loaded, storage.load(playerId, "ReturningPlayer"));
+    }
+
+    @Test
+    void restoresLegacyBackupAndAllowsItToBeMigratedOnSave() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Path primary = directory.resolve(playerId + ".properties");
+        Path backup = directory.resolve(playerId + ".properties.bak");
+        Files.createDirectories(directory);
+        Files.writeString(backup, legacyProfile(playerId, 2, 75, 6, 7, 8, 9));
+        Files.writeString(primary, "corrupted primary");
+
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile recovered = storage.load(playerId, "ReturningPlayer");
+
+        assertEquals(2, recovered.level());
+        assertEquals(75, recovered.experience());
+        assertTrue(Files.readString(primary).contains("schema=1"));
+
+        storage.save(recovered);
+
+        assertTrue(Files.readString(primary).contains("schema=2"));
+        assertEquals(recovered, storage.load(playerId, "ReturningPlayer"));
+    }
+
+    private static String legacyProfile(UUID playerId, int level, long experience,
+                                        int strength, int vitality, int agility, int intelligence) {
+        return "schema=1\\n"
+                + "uuid=" + playerId + "\\n"
+                + "name=LegacyPlayer\\n"
+                + "level=" + level + "\\n"
+                + "experience=" + experience + "\\n"
+                + "strength=" + strength + "\\n"
+                + "vitality=" + vitality + "\\n"
+                + "agility=" + agility + "\\n"
+                + "intelligence=" + intelligence + "\\n";
+    }
+
+    @Test
     void createsAndPersistsANewStorageDirectory() throws IOException {
         UUID playerId = UUID.randomUUID();
         Path newDirectory = directory.resolve("profiles");
