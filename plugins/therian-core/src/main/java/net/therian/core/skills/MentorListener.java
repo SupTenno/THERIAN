@@ -21,7 +21,6 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
@@ -130,8 +129,7 @@ public final class MentorListener implements Listener {
                     SkillLearningRules.canLearnFromMentor(
                             currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
                     .whenComplete((updated, saveError) -> {
-                        reservation.outcome.set(saveError == null
-                                ? ReservationOutcome.CONSUMED : ReservationOutcome.REFUND);
+                        reservation.state.complete(saveError == null);
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
                             if (saveError != null) {
@@ -163,10 +161,10 @@ public final class MentorListener implements Listener {
             UUID playerId = entry.getKey();
             EmeraldReservation reservation = entry.getValue();
             if (!reservations.remove(playerId, reservation)) continue;
-            if (reservation.outcome.get() == ReservationOutcome.REFUND) {
+            if (reservation.state.shouldRefund()) {
                 Player online = Bukkit.getPlayer(playerId);
                 refundEmeralds(online == reservation.owner ? online : null, reservation.location);
-            } else if (reservation.outcome.get() == ReservationOutcome.PENDING) {
+            } else if (reservation.state.isPending()) {
                 logger.severe("Mentor payment outcome is unknown during shutdown for " + playerId
                         + "; emeralds were not refunded to avoid duplicating a learned skill.");
             }
@@ -174,13 +172,10 @@ public final class MentorListener implements Listener {
         }
     }
 
-    private enum ReservationOutcome { PENDING, CONSUMED, REFUND }
-
     private static final class EmeraldReservation {
         private final Player owner;
         private final Location location;
-        private final AtomicReference<ReservationOutcome> outcome =
-                new AtomicReference<>(ReservationOutcome.PENDING);
+        private final SkillResourceReservation state = new SkillResourceReservation();
 
         private EmeraldReservation(Player owner, Location location) {
             this.owner = owner;
