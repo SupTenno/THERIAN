@@ -13,6 +13,7 @@ from typing import Any
 
 REGISTRY_ROW = re.compile(r"^\|\s*([A-Z][A-Z0-9-]+)\s*\|\s*([^|]+)", re.M)
 APPROVED = {"approved", "implemented"}
+EXPECTED_TYPES = {"Город авантюристов": "settlement", "Деревня": "settlement", "Королевства": "political_region", "Торговая башня": "landmark", "Храм": "landmark"}
 
 
 def registry_entries(markdown: str) -> dict[str, str]:
@@ -52,6 +53,8 @@ def audit(atlases: list[dict[str, Any]], registry: dict[str, str],
                 continue
             seen[identifier] = f"atlas[{layer_index}]"
             features[identifier] = props
+            if not isinstance(props.get("type"), str) or not props["type"].strip():
+                errors.append(f"{identifier}: missing feature type")
             status = props.get("status")
             if status in APPROVED and not (
                 isinstance(props.get("source"), (str, dict)) and props.get("source")
@@ -80,6 +83,11 @@ def audit(atlases: list[dict[str, Any]], registry: dict[str, str],
             aliases = [fid for fid in features if fid.startswith(identifier + "-") or identifier.startswith(fid + "-")]
             suffix = f"; possible related atlas IDs: {', '.join(aliases)}" if aliases else ""
             warnings.append(f"registry id {identifier!r} ({label}) has no exact atlas match{suffix}")
+        else:
+            expected = EXPECTED_TYPES.get(label)
+            actual = features[identifier].get("type")
+            if expected and actual != expected:
+                errors.append(f"{identifier}: registry type {expected!r} does not match atlas type {actual!r}")
 
     for identifier, props in features.items():
         if identifier not in registry:
