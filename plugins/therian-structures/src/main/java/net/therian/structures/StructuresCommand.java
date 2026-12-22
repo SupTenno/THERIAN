@@ -231,7 +231,7 @@ final class StructuresCommand implements CommandExecutor {
             // WorldEdit mutations are deliberately synchronous; the strict volume cap bounds admin edits.
             try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
                 Operation operation = new ClipboardHolder(clipboard).createPaste(session)
-                        .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).build();
+                        .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).copyEntities(false).build();
                 Operations.complete(operation);
             }
             player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
