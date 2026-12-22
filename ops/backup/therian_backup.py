@@ -267,9 +267,17 @@ def _cleanup_staging(path: Path) -> bool:
     return not os.path.lexists(path)
 
 
-def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
-    if not server_stopped:
-        raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
+def create_backup(
+    source: Path,
+    output: Path,
+    exclude: list[str],
+    server_stopped: bool,
+    snapshot_verified: bool = False,
+) -> dict[str, Any]:
+    if not server_stopped and not snapshot_verified:
+        raise BackupError(
+            "Остановите Paper или передайте только проверенный неизменяемый filesystem snapshot."
+        )
     source = source.expanduser()
     try:
         source_info = source.lstat()
@@ -343,6 +351,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         "schema_version": SCHEMA_VERSION,
         "created_utc": _format_utc_timestamp(datetime.now(timezone.utc)),
         "source_directory_name": source.name,
+        "source_consistency": "server-stopped" if server_stopped else "verified-filesystem-snapshot",
         "root_metadata": _metadata(source),
         "file_count": len(files),
         "directory_count": len(directories),
