@@ -6,7 +6,7 @@
 
 ## Текущее положение
 
-Срез GitHub 22.12.2026 содержит 107 веток и 81 открытый Pull Request. Все 79 PR находятся в Draft. Все ветки, возвращённые GitHub, имеют `protected: false`. Следовательно, ни один из этих PR не следует считать принятым.
+Срез GitHub 22.12.2026 содержит 110 веток и 84 открытых Pull Request. Все 79 PR находятся в Draft. Все ветки, возвращённые GitHub, имеют `protected: false`. Следовательно, ни один из этих PR не следует считать принятым.
 
 Ветка `integration/repository-stabilization` создана отдельно от `main`, на базе `integration/settlement-planner` (commit `2620490038a6b901f6370f4d97f9955421fb6f30`). Выбор базы сохраняет существующие WorldGen, Core и settlement planner на время стабилизации. Это не означает, что содержимое базы уже прошло полную приёмку.
 
@@ -77,3 +77,10 @@ WorldGen-файлы из этой runtime-ветки не копировалис
 PR #95 (общий Bukkit thread guard) пока не переносился: его diff зависит от более широкой Core/skills/profile UI цепочки, которой в текущей интеграционной ветке ещё нет. Частичный перенос helper без всей цепочки создал бы несовместимые ссылки и не дал бы полного доказательства. Сначала нужно интегрировать Core progression chain и затем перенести единый guard целиком.
 
 Ни один исходный PR или чужая ветка не переписывались. Перенос кода не равен прохождению тестов: GitHub Actions по-прежнему не назначает runner, а Paper runtime и визуальная приёмка остаются pending.
+
+
+## Дополнительное обновление runtime-кандидата
+
+В `integration/repository-stabilization` перенесены bounded schematic reader, no-follow plan/checkpoint reads, atomic checkpoint helper, fail-closed progress validation, per-build clipboard cache, decompressed-size limits и полная Bukkit BlockData verification из цепочки settlement runtime v2. Planner дополнен резервированием внутренней площади: дороги идут снаружи и заканчиваются только в выбранной точке периметра. Paper runtime независимо перепроверяет `schema_id`, `site_radius`, footprint и road geometry.
+
+Исходная ветка `integration/settlement-runtime-v2` и PR #93 не переписывались. PR #95 (общий Bukkit thread guard) отложен до переноса полной Core/skills/profile UI цепочки. Автоматическая и Paper runtime-проверка всё ещё pending из-за отсутствия GitHub Actions runner.
