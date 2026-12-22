@@ -81,7 +81,8 @@ jobs:
           assert plan["plans"][0]["qa"]["placed"] == 8
           print(f"Validated {len(manifest['assets'])} structures and {plan['plans'][0]['qa']['placed']} settlement placements")
           PY
-      - name: Publish generated THERIAN structure schematics
+      - name: Publish generated THERIAN structure schematics (optional)
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: therian-original-structure-schematics
@@ -239,7 +240,9 @@ jobs:
           wait "$server_pid"
           trap - EXIT
           grep -F "Worldgen grid verification passed" paper-worldgen.log
-      - name: Publish verified Paper 1.21.11 test world
+      - name: Publish verified Paper 1.21.11 test world (optional)
+        if: always()
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: therian-paper-1.21.11-worldgen-acceptance
