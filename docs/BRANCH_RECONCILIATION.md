@@ -127,39 +127,45 @@ PR #4 уже удаляет оба этих скрипта и удаляет з�
 
 Текущие ограничения сохраняются: мосты, terraform, ротация схем, rollback частичной постройки и проверка block-entity NBT не реализованы. Entity records из схем не копируются. Не объединять интеграционную ветку в main до успешного выполнения этих ворот и ручного подтверждения владельцем.
 
-## Последующие изменения settlement runtime v2 — 2026-12-22
+## Последующие изменения settlement runtime — 2026-12-22
 
-После PR #90 появились отдельные ветки исправлений. Они пока не входят в `integration/settlement-runtime-v2` и не должны считаться уже интегрированными.
+PR #96 перенаправлен непосредственно в `integration/settlement-runtime-v2`. GitHub compare подтвердил, что diff содержит только три файла planner v2; четыре уникальных документационных коммита integration сохраняются на base-стороне. PR остаётся Draft до запуска тестов.
 
 | PR | Base → head | Состояние | Назначение |
 |---|---|---|---|
-| #96 | `fix/strict-settlement-planner-v2-inputs` → `fix/strict-settlement-site-metadata` | Open, Draft, mergeable | Строгие site ID и allowed_biomes; полная проверка результата A*; запрет прохода маршрута через зарезервированную площадь в planner |
-| #101 | #96 → `fix/runtime-reject-plaza-transit` | Open, Draft, mergeable | Независимая проверка в Paper runtime: промежуточные точки дороги не могут находиться внутри площади |
-| #102 | #96 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; отсутствие или неверный тип блокируют автоматическое восстановление |
-| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни перенесён на поддерживаемый внутренний пол; добавлен регрессионный тест |
-| #110 | #96 → `fix/empty-settlement-plan-qa` | Open, Draft, mergeable | Пустой диагностический план больше не получает успешные placement QA-флаги |
+| #96 | `integration/settlement-runtime-v2` → `fix/strict-settlement-site-metadata` | Open, Draft, mergeable | Site ID / allowed_biomes validation, проверка полного A* маршрута и запрет транзита через площадь в planner |
+| #101 | #96 → `fix/runtime-reject-plaza-transit` | Open, Draft, mergeable | Независимый Paper-контракт: маршрут не пересекает внутреннюю область площади |
+| #115 | #101 → `fix/runtime-enforce-settlement-radius` | Open, Draft, mergeable | Schema v3: обязательный `site_radius`; Paper независимо проверяет дороги и footprint |
+| #102 | #115 → `fix/require-settlement-progress-marker` | Open, Draft, mergeable | Checkpoint требует явный boolean `building_in_progress`; malformed/legacy checkpoint блокирует авто-восстановление |
+| #116 | #115 → `fix/empty-settlement-plan-qa-v3` | Open, Draft, mergeable | Все пять placement QA-флагов false при нулевом количестве построек; перенесено на schema v3 |
+| #103 | #96 → `fix/chapel-bell-support` | Open, Draft, mergeable | Колокол часовни стоит на внутреннем полу; есть регрессионный тест |
+| #110 | #115 → `fix/empty-settlement-plan-qa` | Closed, superseded | Изменения перенесены в #116; старую ветку не интегрировать |
+| #106 | `integration/settlement-runtime-v2` → `docs/settlement-runtime-followup-map` | Open, Draft, mergeable | Эта карта зависимостей и статуса проверок |
 
-### Важное расхождение интеграционных веток
+### История и интеграция
 
-На момент проверки PR #93 указывает на `integration/settlement-runtime-v2` с head `03c204b46712d46c9982495e6ccaaa06384490c1`. PR #96 основан на ветке PR #87 и имеет head `7855642300569a06c9b230b48865a1f42774c35b`. GitHub compare показывает, что эти refs разошлись: общий предок `a71a71d2ce43ee2010288e01a7cb10711ca9b478`, в #96 есть 18 уникальных коммитов, а integration содержит 4 уникальных коммита, которых нет в #96. Эти четыре коммита — документационные: `ed2408d9` изменяет `world-generation/STATUS.md`, `cfa75d03` уточняет `world-generation/structures/README.md`, `b595574f` добавляет карту цепочки в `docs/BRANCH_RECONCILIATION.md`, `03c204b4` обновляет `docs/SETTLEMENT_RUNTIME_ACCEPTANCE.md`. Сверка diff от общего предка подтверждает, что файловые наборы сейчас не пересекаются: integration меняет только `docs/BRANCH_RECONCILIATION.md`, `docs/SETTLEMENT_RUNTIME_ACCEPTANCE.md`, `world-generation/STATUS.md` и `world-generation/structures/README.md`; #96 меняет только `tools/worldgen/settlements/README.md`, `planner.py` и `tests/test_planner.py`. Это снижает риск текстового конфликта, но не устраняет расхождение истории. Документационные файлы и все четыре коммита integration должны быть сохранены при трёхстороннем переносе. Нельзя просто переназначить base PR #96 на integration или считать его уже частью интеграции.
+Общий предок integration и ветки PR #96: `a71a71d2ce43ee2010288e01a7cb10711ca9b478`. PR #96 содержит 18 уникальных коммитов; integration содержит 4 уникальных документационных коммита: `ed2408d9` (`world-generation/STATUS.md`), `cfa75d03` (`world-generation/structures/README.md`), `b595574f` (`docs/BRANCH_RECONCILIATION.md`) и `03c204b4` (`docs/SETTLEMENT_RUNTIME_ACCEPTANCE.md`). Файловые наборы не пересекаются. После смены base PR #96 на integration compare показывает только три planner-файла и `mergeable=true`; это сохраняет обе стороны истории без ручного копирования файлов.
 
-### Безопасный порядок
+### Порядок последовательной интеграции
 
-1. Сначала согласовать PR #96 с актуальной `integration/settlement-runtime-v2` трёхсторонним сравнением, сохранив 4 уникальных коммита интеграционной ветки и все изменения planner v2. Не делать force-push и не переносить файлы поверх целиком.
-2. После проверки planner и CI включить согласованный planner в integration.
-3. PR #101, #102 и #103 — параллельные дочерние ветки от #96, а не последовательная цепочка друг от друга. После интеграции #96 переносить их изменения по одному на обновлённую integration-ветку, каждый раз проверяя diff и тесты.
-4. Не переводить эти PR из Draft и не объединять их в `main`, пока Python/Gradle и Paper 1.21.11 не пройдут реальные проверки.
+1. PR #96 — planner v2; не сливать до реального Python CI.
+2. PR #101 — Paper plaza guard, поверх #96.
+3. PR #115 — schema v3 / site radius, поверх #101.
+4. После #115 можно переносить #102 (checkpoint) и #116 (empty QA) по одному; они не должны обходить #115, так как обе ветки теперь основаны на нём.
+5. PR #103 (генератор часовни) можно интегрировать отдельно после #96, с повторной проверкой diff.
+6. После каждого шага обновлять эту карту и acceptance record. Никаких непроверенных слияний в `main`.
 
 ### CI для новых PR
 
-Последние известные runs:
-- PR #96: `51117587067`, `51117587070`;
-- PR #101: `51117796992`;
-- PR #102: `51131516671`, `51131516761`;
-- PR #103: `51131754238`;
-- PR #110: `51133063851`, `51133063685`.
+- PR #96: `51117587067`, `51117587070`.
+- PR #101: `51117796992`.
+- PR #102: `51131516671`, `51131516761`.
+- PR #103: `51131754238`.
+- PR #106: `51133257786`.
+- PR #115: `51134254404`, `51134254298`.
+- PR #116: workflow run ещё не зафиксирован на момент последнего чтения.
 
-Все соответствующие jobs завершились с `failure` и `steps=null`: шаги тестов не выполнялись. Для job PR #102 `157903186459` endpoint логов вернул `404 BlobNotFound`. Это не результат неуспешных тестов, а отсутствие подтверждённого запуска. До устранения инфраструктурной проблемы Python unittest, Gradle/JUnit и Paper runtime остаются непроверенными.
+У всех завершённых jobs, проверенных для этих runs, `steps=null`: выполнение завершалось до первого шага. Для job PR #102 `157903186459` endpoint логов вернул `404 BlobNotFound`. Это не результат проваленных unit tests — Python unittest, Gradle/JUnit и Paper runtime фактически не выполнялись. PR #110 закрыт как superseded и не входит в список проверок активной ветки.
 
 ## Вывод
 
