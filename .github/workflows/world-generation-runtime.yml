@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
+      - "world-generation/settlements/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
       - "COMPATIBILITY.md"
@@ -60,6 +61,7 @@ jobs:
           python -m compileall -q tools
           python -m unittest discover -s tools/worldgen/tests -v
           python -m unittest discover -s tools/worldgen/structures/tests -v
+          python -m unittest discover -s tools/worldgen/settlements/tests -v
           python tools/worldgen/structures/build_library.py --output build/structures
           python tools/worldgen/structures/plan_settlement.py --input world-generation/structures/examples/riverside-village-site.json --output build/structures/riverside-village-plan.json
           test "$(find build/structures -name '*.schem' | wc -l)" -eq 15
@@ -77,6 +79,7 @@ jobs:
           print(f"Validated {len(manifest['assets'])} structures and {plan['plans'][0]['qa']['placed']} settlement placements")
           PY
       - name: Publish generated THERIAN structure schematics
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: therian-original-structure-schematics
@@ -108,6 +111,27 @@ jobs:
           print(json.dumps({"bundle": bundle["file"], "sha256": bundle["sha256"],
                             "spawn": bundle["spawn"], "river_cells": bundle["river_cells"],
                             "lake_cells": bundle["lake_cells"]}, ensure_ascii=False, indent=2))
+          PY
+      - name: Plan settlement against canonical terrain
+        run: |
+          python tools/worldgen/settlements/planner.py \
+            --input world-generation/settlements/examples/riverside-village-site.json \
+            --layers build/natural-layers/therian-natural-layers.npz \
+            --output build/settlements/riverside-village-plan.json \
+            --origin-x 0 --origin-z 0 --sea-level 63
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
+          qa = plan["qa"]
+          assert qa["requested"] == 8
+          assert qa["placed"] <= qa["requested"]
+          assert qa["all_footprints_inside_terrain"] is True
+          assert qa["all_footprints_inside_site_radius"] is True
+          assert qa["all_placements_non_overlapping"] is True
+          assert qa["roads_avoid_building_footprints"] is True
+          assert qa["all_roads_inside_site_radius"] is True
+          print(f"Settlement planner accepted {qa['placed']}/{qa['requested']} placements")
           PY
       - name: Build and test Paper 1.21.11 generator plugin
         run: gradle --no-daemon -p plugins/therian-worldgen clean test build
