@@ -125,3 +125,5 @@
 - `26-astar-route-metrics-and-corner-policy-audit.md` — аудит A*: диагональное срезание углов, неточная длина, выборочный max slope, river crossings и проверки входных массивов.
 
 - `27-settlement-candidate-spatial-audit.md` — аудит глобального расстояния между поселениями, конфликтов с точками атласа, политической принадлежности, доступности пресной воды и footprint suitability.
+
+- `28-settlement-route-network-integration-contract.md` — контракт стабильных Node IDs, связи settlement candidates с route candidates и разделения физической дороги, TradeEdge и SupplyContract.
