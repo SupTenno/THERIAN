@@ -228,6 +228,23 @@ def _plugin_inventory_from_directory_descriptors(
             ):
                 raise DiagnosticsError(f"JAR изменился во время инвентаризации: {name}")
 
+        try:
+            final_plugins_path_info = os.stat(
+                "plugins", dir_fd=server_fd, follow_symlinks=False
+            )
+        except OSError as exc:
+            raise DiagnosticsError(
+                f"Не удалось повторно проверить запись каталога plugins: {exc}"
+            ) from exc
+        if (
+            _is_link_or_reparse_point(final_plugins_path_info)
+            or not stat.S_ISDIR(final_plugins_path_info.st_mode)
+            or (final_plugins_path_info.st_dev, final_plugins_path_info.st_ino) != plugins_identity
+        ):
+            raise DiagnosticsError(
+                "Каталог plugins был заменён во время инвентаризации."
+            )
+
         final_plugins_info = os.fstat(plugins_fd)
         final_directory_state = (
             final_plugins_info.st_dev,
