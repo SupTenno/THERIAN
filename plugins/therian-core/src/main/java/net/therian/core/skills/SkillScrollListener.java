@@ -82,8 +82,13 @@ public final class SkillScrollListener implements Listener {
                         Player current = Bukkit.getPlayer(playerId);
                         if (saveError != null) {
                             refundScroll(current == player ? current : null, refundLocation, reserved);
-                            logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
-                            if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                            if (isSkillLearningRejected(saveError)) {
+                                logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
+                                if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
+                            } else {
+                                logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
+                                if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                            }
                         } else if (current == player) {
                             current.sendMessage(Component.text("Вы изучили: " + id));
                         }
@@ -115,6 +120,13 @@ public final class SkillScrollListener implements Listener {
         }
         var overflow = player.getInventory().addItem(reserved);
         overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+    }
+
+    private static boolean isSkillLearningRejected(Throwable error) {
+        for (Throwable current = error; current != null; current = current.getCause()) {
+            if (current instanceof ProfileService.SkillLearningRejectedException) return true;
+        }
+        return false;
     }
 
     private void runOnServer(Runnable task) {
