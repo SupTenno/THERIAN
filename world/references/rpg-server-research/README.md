@@ -88,3 +88,4 @@
 
 Исследовательские Python-валидаторы подключены к `.github/workflows/repository-quality.yml`: изменения `tools/research/**/*.py` запускают workflow, а job выполняет весь набор `unittest` из `tools/research/tests`. До получения результата CI это изменение считается настройкой проверки, а не подтверждением прохождения тестов.
 - `13-directed-trade-flow-contract.md` — отделяет топологическую достижимость транспорта от направленного потока товара, подтверждённого источника и возможности поставки; фиксирует будущие поля/проверки и открытые решения без преждевременного изменения draft-схемы.
+- `tools/research/validate_directed_trade_flow.py` и `tools/research/tests/test_validate_directed_trade_flow.py` — отдельная draft-диагностика направленной достижимости `from_node_id → to_node_id`; не подтверждает наличие товара, договора или фактической доставки.
