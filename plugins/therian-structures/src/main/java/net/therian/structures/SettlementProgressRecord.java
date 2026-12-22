@@ -36,6 +36,9 @@ record SettlementProgressRecord(
         if (nextBuilding < 0 || nextRoad < 0) {
             throw new IllegalArgumentException("Индексы прогресса поселения не могут быть отрицательными.");
         }
+        if (complete && buildingInProgress) {
+            throw new IllegalArgumentException("Завершённый checkpoint не может содержать building_in_progress=true.");
+        }
         return new SettlementProgressRecord(
                 planHash, parsedWorldId, nextBuilding, nextRoad, complete, buildingInProgress);
     }
