@@ -278,3 +278,10 @@ Windows restore останется недоступным до реализац�
 - Статическая инвентаризация: 198 тестовых методов — 141 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён в двух проверенных тестовых модулях нет. Это статический подсчёт, не запуск тестов.
 - Коммиты текущего этапа: backup fsync 993a744ebb1aa34a23c20e35abf164976a28624f, diagnostics fsync 53687f6d62afaf065fba78664c2c970c24917a4e, backup test 2e8b881ef08b9139450b47c9099b743a7d8d85b0, diagnostics test 708c525253e3b46879cc57f2aa0bb7f124f7aabf, backup malformed-tail cleanup d6173d27c7d36eed6ec5682b5ce7ae405d688ea0.
 - CI по-прежнему не даёт execution evidence из-за runner allocation failures. PR остаётся Draft; обязательны фактические Linux/Windows тесты и отдельный Paper 1.21.11 / Java 21 restore drill.
+
+
+## Descriptor close error preservation — code HEAD `ecaf7f919d84102d531032304bbd0049fa297e2c`
+
+- `_open_source_file()` и `_open_zip_archive()` теперь передают ещё принадлежащие им fd в `_close_descriptors_once()`, relinquish ownership до `close()` и не позволяют неоднозначной ошибке закрытия затереть первичную ошибку `fdopen`/проверки. При отсутствии первичной ошибки ошибка закрытия преобразуется в `BackupError`.
+- Добавлены регрессионные тесты для обоих путей: искусственная ошибка `fdopen` остаётся основной, а дескриптор закрывается ровно один раз даже если `close()` сообщает вторичную ошибку после фактического закрытия.
+- Статическая инвентаризация: 200 методов — 143 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого тестового модуля нет. Фактический запуск не подтверждён.
