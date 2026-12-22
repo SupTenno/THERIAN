@@ -45,6 +45,12 @@ def _require_array(data, key, shape, dtype_kind=None):
         raise ValueError(f"{key} has unsupported dtype {value.dtype}")
     return value
 
+def _require_binary_mask(data, key, shape):
+    value = _require_array(data, key, shape, "biu")
+    if np.any((value != 0) & (value != 1)):
+        raise ValueError(f"{key} mask must contain only 0 or 1")
+    return value.astype(bool)
+
 
 def choose_spawn(height, land, river, lake, trees):
     """Choose a reproducible, low-slope, dry, tree-free spawn candidate."""
@@ -78,18 +84,19 @@ def choose_spawn(height, land, river, lake, trees):
 
 
 def build_cells(data, sea_level=63, min_y=-64, max_y=320):
-    land = np.asarray(data["land"], dtype=bool)
-    if land.ndim != 2 or min(land.shape) < 16:
+    land_values = np.asarray(data["land"])
+    if land_values.ndim != 2 or min(land_values.shape) < 16:
         raise ValueError("land mask must be a two-dimensional raster of at least 16x16")
-    shape = land.shape
+    shape = land_values.shape
+    land = _require_binary_mask(data, "land", shape)
     height = _require_array(data, "height", shape, "fiu").astype(np.float32)
     filled = _require_array(data, "filled_height", shape, "fiu").astype(np.float32)
-    river = _require_array(data, "river_mask", shape, "biu").astype(bool)
-    lake = _require_array(data, "lake_mask", shape, "biu").astype(bool)
+    river = _require_binary_mask(data, "river_mask", shape)
+    lake = _require_binary_mask(data, "lake_mask", shape)
     biome_values = _require_array(data, "biome_code", shape, "iu")
-    trees = _require_array(data, "tree_mask", shape, "biu").astype(bool)
+    trees = _require_binary_mask(data, "tree_mask", shape)
     species_values = _require_array(data, "tree_species", shape, "iu")
-    centerline = _require_array(data, "river_centerline", shape, "biu").astype(bool)
+    centerline = _require_binary_mask(data, "river_centerline", shape)
     accumulation_values = _require_array(data, "flow_accumulation", shape, "iu")
 
     if np.any(biome_values < 0) or np.any(biome_values >= BIOME_COUNT):
