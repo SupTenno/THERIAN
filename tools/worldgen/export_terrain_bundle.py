@@ -78,6 +78,11 @@ def choose_spawn(height, land, river, lake, trees):
 
 
 def build_cells(data, sea_level=63, min_y=-64, max_y=320):
+    int32 = np.iinfo(np.int32)
+    if any(value < int32.min or value > int32.max for value in (sea_level, min_y, max_y)):
+        raise ValueError("World height settings must fit signed int32 bundle fields")
+    if min_y >= sea_level or sea_level >= max_y or max_y - min_y > 1024:
+        raise ValueError("Invalid world vertical range for THERIAN1 bundle")
     land = np.asarray(data["land"], dtype=bool)
     if land.ndim != 2 or min(land.shape) < 16:
         raise ValueError("land mask must be a two-dimensional raster of at least 16x16")
@@ -181,6 +186,12 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         )
 
     height, width = cells.shape
+    int32 = np.iinfo(np.int32)
+    if (origin_x < int32.min or origin_x > int32.max
+            or origin_z < int32.min or origin_z > int32.max
+            or origin_x + width - 1 > int32.max
+            or origin_z + height - 1 > int32.max):
+        raise ValueError("Terrain raster coordinates exceed signed int32 bundle range")
     output_path.parent.mkdir(parents=True, exist_ok=True)
     header = HEADER.pack(
         MAGIC, width, height, sea_level, min_y, max_y,
