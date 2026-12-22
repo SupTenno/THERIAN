@@ -31,6 +31,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
                               int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
+        validateVerticalRange(minY, maxY);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int worldX = chunkX * 16 + x;
@@ -53,6 +54,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
+        validateVerticalRange(minY, maxY);
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
                 int worldX = chunkX * 16 + x;
@@ -95,6 +97,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
         int minY = Math.max(worldInfo.getMinHeight(), data.minY());
         int maxY = Math.min(worldInfo.getMaxHeight(), data.maxY());
+        validateVerticalRange(minY, maxY);
         int groundY = groundY(x, z, minY, maxY);
         int flags = data.flagsAt(x, z);
         boolean hasWater = (flags & WorldGenData.FLAG_WATER) != 0;
@@ -123,6 +126,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
         int groundY = data.seaLevel() + data.groundAt(x, z);
         int minY = Math.max(world.getMinHeight(), data.minY());
         int maxY = Math.min(world.getMaxHeight(), data.maxY());
+        if (!hasUsableVerticalRange(minY, maxY)) return false;
         // The spawn floor and both player-clearance blocks must fit inside the world.
         return groundY >= minY && (long) groundY + 2L < maxY;
     }
@@ -132,11 +136,22 @@ final class TherianChunkGenerator extends ChunkGenerator {
         int groundY = data.spawnGroundY();
         int minY = Math.max(world.getMinHeight(), data.minY());
         int maxY = Math.min(world.getMaxHeight(), data.maxY());
-        if (groundY < minY || (long) groundY + 2L >= maxY) {
+        if (!hasUsableVerticalRange(minY, maxY) || groundY < minY || (long) groundY + 2L >= maxY) {
             return null;
         }
         return new Location(world, data.worldSpawnX() + 0.5,
                 groundY + 1.0, data.worldSpawnZ() + 0.5);
+    }
+
+    private static boolean hasUsableVerticalRange(int minY, int maxY) {
+        return (long) maxY - minY >= 3L;
+    }
+
+    private static void validateVerticalRange(int minY, int maxY) {
+        if (!hasUsableVerticalRange(minY, maxY)) {
+            throw new IllegalStateException("Terrain bundle and Paper world have fewer than three overlapping vertical blocks: ["
+                    + minY + "," + maxY + ")");
+        }
     }
 
     private int groundY(int x, int z, int minY, int maxY) {
