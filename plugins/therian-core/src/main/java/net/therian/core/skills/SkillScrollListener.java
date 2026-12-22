@@ -85,7 +85,7 @@ public final class SkillScrollListener implements Listener {
             }
             if (reservation == null) {
                 online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
-                pending.remove(playerId);
+
                 transactions.release(playerId);
                 return;
             }
@@ -109,7 +109,7 @@ public final class SkillScrollListener implements Listener {
             } catch (RuntimeException exception) {
                 logger.log(java.util.logging.Level.SEVERE,
                         "Could not start scroll training transaction for " + playerId, exception);
-                pending.remove(playerId);
+
                 transactions.release(playerId);
                 online.sendMessage(Component.text("Не удалось начать обучение. Свиток не списан."));
             }
@@ -121,14 +121,7 @@ public final class SkillScrollListener implements Listener {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule skill scroll completion: " + exception.getMessage());
-            pending.remove(playerId);
             transactions.release(playerId);
-        }
-    }
-        try {
-            scheduler.runTask(plugin, task);
-        } catch (RuntimeException exception) {
-            logger.severe("Could not schedule skill scroll completion: " + exception.getMessage());
         }
     }
 }
