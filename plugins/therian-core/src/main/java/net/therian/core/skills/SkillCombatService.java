@@ -202,21 +202,16 @@ public final class SkillCombatService implements Listener {
     }
 
     private boolean isAllowedTarget(LivingEntity entity) {
-        SkillTargetPolicy.TargetKind kind;
-        if (entity instanceof Player) {
-            kind = SkillTargetPolicy.TargetKind.PLAYER;
-        } else if (entity.hasMetadata("NPC")) {
-            kind = SkillTargetPolicy.TargetKind.NPC;
-        } else if (entity.isInvulnerable()
-                || entity.getPersistentDataContainer().has(protectedEntityKey, PersistentDataType.BYTE)) {
-            kind = SkillTargetPolicy.TargetKind.PROTECTED;
-        } else if (entity instanceof Tameable tameable && tameable.isTamed()) {
-            kind = SkillTargetPolicy.TargetKind.PET_OR_SUMMON;
-        } else if (entity instanceof Monster) {
-            kind = SkillTargetPolicy.TargetKind.HOSTILE_MOB;
-        } else {
-            kind = SkillTargetPolicy.TargetKind.NEUTRAL_MOB;
-        }
+        boolean protectedEntity = entity.isInvulnerable()
+                || entity.getPersistentDataContainer().has(protectedEntityKey, PersistentDataType.BYTE);
+        boolean tamed = entity instanceof Tameable tameable && tameable.isTamed();
+        SkillTargetPolicy.TargetKind kind = SkillTargetPolicy.classify(
+                entity instanceof Player,
+                entity.hasMetadata("NPC"),
+                protectedEntity,
+                tamed,
+                entity instanceof Monster
+        );
         return SkillTargetPolicy.canTarget(kind);
     }
 
