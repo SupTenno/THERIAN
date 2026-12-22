@@ -24,7 +24,7 @@
 - Checks world height and WorldBorder before the first edit, then verifies the actual target-world surface Y and solid ground under every not-yet-started building footprint.
 - Places one building per tick and road cells in batches of 128 per tick. Each synchronous schematic paste is capped at 8,000 block positions; the current largest generated asset is 5,814 positions.
 - Verifies the block ID at every clipboard coordinate after paste, including air, and checks the non-air block count.
-- Persists the plan hash, world UUID, next building/road indexes and the in-progress building marker using atomic file replacement. The marker is preserved during preflight and an interrupted building is re-pasted and block-verified on resume; completed buildings are not treated as untouched terrain. Another incomplete plan is rejected.
+- Persists the plan hash, world UUID, next building/road indexes and the in-progress building marker using atomic file replacement. The marker is preserved during preflight and an interrupted building is re-pasted and block-verified on resume; completed buildings are not treated as untouched terrain. Another incomplete plan is rejected. Empty, malformed or structurally invalid progress files fail closed instead of being treated as a fresh build.
 
 ## Planner-to-world coordinate contract
 
