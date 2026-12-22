@@ -350,6 +350,31 @@ final class SettlementPlacementService {
         private void placeNext() {
             Placement placement = placements.get(placementIndex);
             Clipboard clipboard = clipboards.get(placementIndex);
+            int rotatedWidth = PlacementGeometry.rotatedWidth(
+                    placement.width(), placement.length(), placement.rotation());
+            int rotatedLength = PlacementGeometry.rotatedLength(
+                    placement.width(), placement.length(), placement.rotation());
+            PlacementGeometry.Bounds bounds = PlacementGeometry.centered(
+                    placement.x(), placement.z(), rotatedWidth, rotatedLength);
+            if (!insideWorldBorder(world, bounds)) {
+                activePlayers.remove(player.getUniqueId());
+                cancel();
+                player.sendMessage(ChatColor.RED + "Размещение остановлено: WorldBorder изменился, "
+                        + "постройка выходит за новые границы: " + placement.buildingId());
+                plugin.getLogger().warning("Settlement placement stopped because WorldBorder changed before "
+                        + placement.buildingId());
+                return;
+            }
+            if (placement.y() < world.getMinHeight()
+                    || (long) placement.y() + clipboard.getRegion().getHeight() > world.getMaxHeight()) {
+                activePlayers.remove(player.getUniqueId());
+                cancel();
+                player.sendMessage(ChatColor.RED + "Размещение остановлено: высотные границы мира изменились "
+                        + "или схема больше не помещается: " + placement.buildingId());
+                plugin.getLogger().warning("Settlement placement stopped because world height bounds changed before "
+                        + placement.buildingId());
+                return;
+            }
             try (EditSession editSession = WorldEdit.getInstance()
                     .newEditSession(BukkitAdapter.adapt(world))) {
                 // Planner coordinates identify the center of the footprint. Sponge
