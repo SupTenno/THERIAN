@@ -13,7 +13,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Owns profile lifecycle and serializes all storage/cache access away from the
@@ -25,7 +24,8 @@ public final class ProfileService implements AutoCloseable {
     private final Duration shutdownTimeout;
     private final Map<UUID, PlayerProfile> cache = new HashMap<>();
     private final Map<UUID, ProfileState> states = new ConcurrentHashMap<>();
-    private final AtomicBoolean closing = new AtomicBoolean();
+    private final Object lifecycleLock = new Object();
+    private boolean closing;
 
     public ProfileService(ProfileRepository storage) {
         this(storage, Duration.ofSeconds(30));
@@ -37,6 +37,11 @@ public final class ProfileService implements AutoCloseable {
         }
         if (shutdownTimeout == null || shutdownTimeout.isNegative() || shutdownTimeout.isZero()) {
             throw new IllegalArgumentException("shutdownTimeout must be positive");
+        }
+        try {
+            shutdownTimeout.toNanos();
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException("shutdownTimeout is too large", exception);
         }
         this.storage = storage;
         this.shutdownTimeout = shutdownTimeout;
@@ -66,33 +71,35 @@ public final class ProfileService implements AutoCloseable {
         if (playerId == null || playerName == null || playerName.isBlank()) {
             return failed(new IllegalArgumentException("playerId and playerName are required"));
         }
-        if (closing.get()) {
-            return failed(new IllegalStateException("Profile service is shutting down"));
-        }
-        if (state(playerId) != ProfileState.READY) {
-            states.put(playerId, ProfileState.LOADING);
-        }
-        return supplyAsync(() -> {
-            try {
-                PlayerProfile profile = cache.get(playerId);
-                if (profile == null) {
-                    profile = storage.load(playerId, playerName);
-                    storage.save(profile);
-                    cache.put(playerId, profile);
-                } else if (!profile.playerName().equals(playerName)) {
-                    profile = profile.withName(playerName);
-                    storage.save(profile);
-                    cache.put(playerId, profile);
-                }
-
-                states.put(playerId, ProfileState.READY);
-                return profile;
-            } catch (IOException | RuntimeException exception) {
-                states.put(playerId, cache.containsKey(playerId)
-                        ? ProfileState.READY : ProfileState.FAILED);
-                throw failure("Could not load profile " + playerId, exception);
+        synchronized (lifecycleLock) {
+            if (closing) {
+                return failed(new IllegalStateException("Profile service is shutting down"));
             }
-        });
+            if (state(playerId) != ProfileState.READY) {
+                states.put(playerId, ProfileState.LOADING);
+            }
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile profile = cache.get(playerId);
+                    if (profile == null) {
+                        profile = storage.load(playerId, playerName);
+                        storage.save(profile);
+                        cache.put(playerId, profile);
+                    } else if (!profile.playerName().equals(playerName)) {
+                        profile = profile.withName(playerName);
+                        storage.save(profile);
+                        cache.put(playerId, profile);
+                    }
+
+                    states.put(playerId, ProfileState.READY);
+                    return profile;
+                } catch (IOException | RuntimeException exception) {
+                    states.put(playerId, cache.containsKey(playerId)
+                            ? ProfileState.READY : ProfileState.FAILED);
+                    throw failure("Could not load profile " + playerId, exception);
+                }
+            });
+        }
     }
 
     public CompletableFuture<PlayerProfile> addExperience(UUID playerId, String playerName, long amount) {
@@ -102,31 +109,33 @@ public final class ProfileService implements AutoCloseable {
         if (amount <= 0) {
             return failed(new IllegalArgumentException("Experience amount must be positive"));
         }
-        if (closing.get()) {
-            return failed(new IllegalStateException("Profile service is shutting down"));
-        }
-        if (state(playerId) != ProfileState.READY) {
-            states.put(playerId, ProfileState.LOADING);
-        }
-        return supplyAsync(() -> {
-            try {
-                PlayerProfile current = cache.get(playerId);
-                if (current == null) {
-                    current = storage.load(playerId, playerName);
-                } else {
-                    current = current.withName(playerName);
-                }
-                PlayerProfile updated = current.addExperience(amount);
-                storage.save(updated);
-                cache.put(playerId, updated);
-                states.put(playerId, ProfileState.READY);
-                return updated;
-            } catch (IOException | RuntimeException exception) {
-                states.put(playerId, cache.containsKey(playerId)
-                        ? ProfileState.READY : ProfileState.FAILED);
-                throw failure("Could not update profile " + playerId, exception);
+        synchronized (lifecycleLock) {
+            if (closing) {
+                return failed(new IllegalStateException("Profile service is shutting down"));
             }
-        });
+            if (state(playerId) != ProfileState.READY) {
+                states.put(playerId, ProfileState.LOADING);
+            }
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile current = cache.get(playerId);
+                    if (current == null) {
+                        current = storage.load(playerId, playerName);
+                    } else {
+                        current = current.withName(playerName);
+                    }
+                    PlayerProfile updated = current.addExperience(amount);
+                    storage.save(updated);
+                    cache.put(playerId, updated);
+                    states.put(playerId, ProfileState.READY);
+                    return updated;
+                } catch (IOException | RuntimeException exception) {
+                    states.put(playerId, cache.containsKey(playerId)
+                            ? ProfileState.READY : ProfileState.FAILED);
+                    throw failure("Could not update profile " + playerId, exception);
+                }
+            });
+        }
     }
 
     /**
@@ -138,51 +147,46 @@ public final class ProfileService implements AutoCloseable {
         if (playerId == null) {
             return failed(new IllegalArgumentException("playerId cannot be null"));
         }
-        if (closing.get()) {
-            return CompletableFuture.completedFuture(null);
-        }
-        if (state(playerId) == ProfileState.READY) {
-            states.put(playerId, ProfileState.LOADING);
-        }
-        return runAsync(() -> {
-            PlayerProfile profile = cache.remove(playerId);
-            if (profile == null) {
-                states.put(playerId, ProfileState.NOT_LOADED);
-                return;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                return CompletableFuture.completedFuture(null);
             }
-            try {
-                storage.save(profile);
-                states.put(playerId, ProfileState.NOT_LOADED);
-            } catch (IOException | RuntimeException exception) {
-                cache.put(playerId, profile);
-                states.put(playerId, ProfileState.READY);
-                throw failure("Could not save profile while unloading " + playerId, exception);
+            if (state(playerId) == ProfileState.READY) {
+                states.put(playerId, ProfileState.LOADING);
             }
-        });
+            return runAsync(() -> {
+                PlayerProfile profile = cache.remove(playerId);
+                if (profile == null) {
+                    states.put(playerId, ProfileState.NOT_LOADED);
+                    return;
+                }
+                try {
+                    storage.save(profile);
+                    states.put(playerId, ProfileState.NOT_LOADED);
+                } catch (IOException | RuntimeException exception) {
+                    cache.put(playerId, profile);
+                    states.put(playerId, ProfileState.READY);
+                    throw failure("Could not save profile while unloading " + playerId, exception);
+                }
+            });
+        }
     }
 
     /**
-     * Waits for queued operations and persists all cached profiles.
+     * Stops accepting work, waits for already accepted operations, and attempts
+     * to persist every cached profile before the executor is terminated.
      */
     @Override
     public void close() {
-        if (!closing.compareAndSet(false, true)) {
+        var finalSave = beginShutdown();
+        if (finalSave == null) {
             return;
         }
 
-        var finalSave = executor.submit(() -> {
-            for (PlayerProfile profile : cache.values()) {
-                try {
-                    storage.save(profile);
-                } catch (IOException exception) {
-                    throw failure("Could not save profile during shutdown " + profile.playerId(), exception);
-                }
-            }
-        });
-        executor.shutdown();
-        long deadline = System.nanoTime() + shutdownTimeout.toNanos();
+        long timeoutNanos = shutdownTimeout.toNanos();
+        long deadline = System.nanoTime() + timeoutNanos;
         try {
-            finalSave.get(shutdownTimeout.toNanos(), TimeUnit.NANOSECONDS);
+            finalSave.get(timeoutNanos, TimeUnit.NANOSECONDS);
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0 || !executor.awaitTermination(remaining, TimeUnit.NANOSECONDS)) {
                 executor.shutdownNow();
@@ -198,6 +202,50 @@ public final class ProfileService implements AutoCloseable {
         } catch (TimeoutException exception) {
             executor.shutdownNow();
             throw new IllegalStateException("Timed out while saving profiles during shutdown", exception);
+        }
+    }
+
+    /**
+     * The lifecycle lock makes the closing check and executor submission one
+     * atomic decision relative to shutdown. No accepted operation can land
+     * behind the final-save task.
+     */
+    private CompletableFuture<Void> beginShutdown() {
+        synchronized (lifecycleLock) {
+            if (closing) {
+                return null;
+            }
+            closing = true;
+            var finalSave = executor.submit(() -> {
+                RuntimeException saveFailure = null;
+                for (PlayerProfile profile : cache.values()) {
+                    try {
+                        storage.save(profile);
+                    } catch (IOException | RuntimeException exception) {
+                        RuntimeException current = failure(
+                                "Could not save profile during shutdown " + profile.playerId(), exception);
+                        if (saveFailure == null) {
+                            saveFailure = current;
+                        } else {
+                            saveFailure.addSuppressed(current);
+                        }
+                    }
+                }
+                if (saveFailure != null) {
+                    throw saveFailure;
+                }
+            });
+            executor.shutdown();
+            return CompletableFuture.runAsync(() -> {
+                try {
+                    finalSave.get();
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Interrupted while saving profiles during shutdown", exception);
+                } catch (ExecutionException exception) {
+                    throw new IllegalStateException("Failed to save profiles during shutdown", exception.getCause());
+                }
+            }, Runnable::run);
         }
     }
 
