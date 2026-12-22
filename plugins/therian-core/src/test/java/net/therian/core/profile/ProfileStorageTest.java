@@ -72,7 +72,7 @@ class ProfileStorageTest {
         Path primary = directory.resolve(playerId + ".properties");
         Path backup = directory.resolve(playerId + ".properties.bak");
         String backupBefore = Files.readString(backup);
-        String unsupported = Files.readString(primary).replace("schema=1", "schema=99");
+        String unsupported = Files.readString(primary).replace("schema=2", "schema=99");
         Files.writeString(primary, unsupported);
 
         assertThrows(IOException.class,
