@@ -99,9 +99,23 @@ def main() -> int:
         print("Spatial annotations or source layers are missing")
         return 1
 
-    data = np.load(LAYERS)
-    land = data["land"].astype(bool)
-    region_id = data["region_id"]
+    with np.load(LAYERS, allow_pickle=False) as archive:
+        required = ("land", "region_id")
+        missing = [key for key in required if key not in archive.files]
+        if missing:
+            print(f"Natural layers are missing required arrays: {missing}")
+            return 1
+        land = archive["land"]
+        region_id = archive["region_id"]
+    if land.shape != (SIZE, SIZE) or land.dtype != np.bool_:
+        print("Natural-layer land mask must be 1200x1200 boolean")
+        return 1
+    if region_id.shape != (SIZE, SIZE) or not np.issubdtype(region_id.dtype, np.integer):
+        print("Natural-layer region_id must be a 1200x1200 integer array")
+        return 1
+    if np.any(region_id < 0) or np.any(region_id >= len(REGION_IDS)):
+        print("Natural-layer region_id contains unknown region codes")
+        return 1
     document = json.loads(OUTPUT.read_text(encoding="utf-8"))
     metadata = document.get("metadata", {})
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
