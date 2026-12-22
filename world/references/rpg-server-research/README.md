@@ -209,3 +209,5 @@
 - `60-tree-candidate-layer-extraction-and-tests.md` — детерминированная маска деревьев, ограничения по высоте/склону/воде и тесты.
 
 - `61-settlement-site-terrain-candidates.md` — исследовательская маска площадок поселений по высоте, уклону, воде и площади пятна.
+
+- `62-settlement-site-access-connectivity.md` — land-only A* доступность площадок-кандидатов до существующих поселений; draft мосты не считаются готовыми.
