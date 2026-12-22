@@ -8,7 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeNoException;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class PluginDataPathsTest {
     @TempDir
@@ -47,7 +47,9 @@ class PluginDataPathsTest {
         try {
             Files.createSymbolicLink(link, outside);
         } catch (IOException | UnsupportedOperationException | SecurityException exception) {
-            assumeNoException(exception);
+            assumeTrue(false, "Symbolic links are unavailable in this test environment: "
+                    + exception.getMessage());
+            return;
         }
 
         assertThrows(IOException.class,
