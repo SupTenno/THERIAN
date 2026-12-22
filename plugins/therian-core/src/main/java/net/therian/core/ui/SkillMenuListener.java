@@ -1,0 +1,60 @@
+package net.therian.core.ui;
+
+import net.kyori.adventure.text.Component;
+import net.therian.core.skills.SkillDefinition;
+import net.therian.core.skills.SkillRegistry;
+import net.therian.core.skills.SkillSource;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+
+public final class SkillMenuListener implements Listener {
+    private final MainMenuService mainMenus;
+    private final SkillRegistry skills;
+
+    public SkillMenuListener(MainMenuService mainMenus, SkillRegistry skills) {
+        this.mainMenus = mainMenus;
+        this.skills = skills;
+    }
+
+    @EventHandler
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder(false) instanceof SkillMenuHolder holder)) return;
+        event.setCancelled(true);
+        if (event.getRawSlot() < 0 || event.getRawSlot() >= event.getView().getTopInventory().getSize()) return;
+
+        if (event.getRawSlot() == 45 && event.getWhoClicked() instanceof Player player) {
+            mainMenus.open(player);
+            return;
+        }
+        if (event.getRawSlot() == 49) {
+            event.getWhoClicked().closeInventory();
+            return;
+        }
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        String skillId = holder.skillAt(event.getRawSlot());
+        if (skillId == null) return;
+        SkillDefinition skill = skills.get(skillId);
+        if (skill == null) {
+            player.sendMessage(Component.text("Это умение больше не зарегистрировано."));
+            return;
+        }
+        String acquisition = switch (skill.source()) {
+            case GUILD -> "Его можно изучить у наставника направления "
+                    + SkillMenuService.disciplineName(skill.discipline()) + ".";
+            case SCROLL -> "Для изучения нужен соответствующий свиток.";
+            case QUEST -> "Это умение выдаётся системой заданий.";
+        };
+        player.sendMessage(Component.text(SkillMenuService.skillName(skill.id()) + ": " + acquisition));
+    }
+
+    @EventHandler
+    public void onInventoryDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof SkillMenuHolder
+                && event.getRawSlots().stream().anyMatch(slot -> slot < event.getView().getTopInventory().getSize())) {
+            event.setCancelled(true);
+        }
+    }
+}

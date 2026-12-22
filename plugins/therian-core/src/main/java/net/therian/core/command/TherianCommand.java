@@ -10,6 +10,9 @@ import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillSource;
 import net.therian.core.skills.TrainingDiscipline;
+import net.therian.core.ui.MainMenuService;
+import net.therian.core.ui.ProfileMenuService;
+import net.therian.core.ui.SkillMenuService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -33,17 +36,24 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final SkillCombatService combat;
     private final MentorListener mentors;
     private final SkillScrollFactory scrolls;
+    private final ProfileMenuService profileMenus;
+    private final MainMenuService mainMenus;
+    private final SkillMenuService skillMenus;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
     public TherianCommand(JavaPlugin plugin, ProfileService profiles, SkillRegistry skills,
-                          SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls) {
+                          SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls,
+                          ProfileMenuService profileMenus, MainMenuService mainMenus, SkillMenuService skillMenus) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.skills = skills;
         this.combat = combat;
         this.mentors = mentors;
         this.scrolls = scrolls;
+        this.profileMenus = profileMenus;
+        this.mainMenus = mainMenus;
+        this.skillMenus = skillMenus;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -53,7 +63,25 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|xp|cast|mentor|scroll>"));
+            sender.sendMessage(Component.text("Использование: /therian <menu|profile|skills|xp|cast|mentor|scroll>"));
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("menu")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Эта команда доступна только игроку."));
+                return true;
+            }
+            mainMenus.open(player);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("skills")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Component.text("Эта команда доступна только игроку."));
+                return true;
+            }
+            skillMenus.open(player);
             return true;
         }
 
@@ -62,7 +90,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Эта команда доступна только игроку."));
                 return true;
             }
-            showProfile(player);
+            profileMenus.open(player);
             return true;
         }
 
@@ -145,7 +173,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("profile", "xp", "cast", "mentor", "scroll").stream()
+            return List.of("menu", "profile", "skills", "xp", "cast", "mentor", "scroll").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .filter(value -> !List.of("xp", "mentor", "scroll").contains(value)
                             || sender.hasPermission("therian.admin"))
