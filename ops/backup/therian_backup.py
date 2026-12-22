@@ -892,11 +892,17 @@ def _remove_directory_contents_fd(directory_fd: int) -> bool:
 
 
 def _cleanup_staging(
-    path: Path, expected_identity: tuple[int, int] | None = None
+    path: Path,
+    expected_identity: tuple[int, int] | None = None,
+    *,
+    held_parent_fd: int | None = None,
 ) -> bool:
     """Remove only the staging entry itself; never follow a replaced symlink."""
     try:
-        initial_info = path.lstat()
+        initial_info = (
+            os.stat(path.name, dir_fd=held_parent_fd, follow_symlinks=False)
+            if held_parent_fd is not None else path.lstat()
+        )
     except FileNotFoundError:
         return True
     except OSError:
@@ -913,13 +919,15 @@ def _cleanup_staging(
     # symlink itself (including a dangling one) rather than chmod/rmtree its target.
     if _is_link_or_reparse_point(initial_info):
         try:
-            if stat.S_ISDIR(initial_info.st_mode):
+            if held_parent_fd is not None:
+                os.unlink(path.name, dir_fd=held_parent_fd)
+            elif stat.S_ISDIR(initial_info.st_mode):
                 path.rmdir()
             else:
                 path.unlink()
         except OSError:
             return False
-        return not os.path.lexists(path)
+        return True if held_parent_fd is not None else not os.path.lexists(path)
     if not stat.S_ISDIR(initial_info.st_mode):
         # The staging entry must be a directory. A regular file or special
         # object here is a replacement, not something cleanup owns.
@@ -950,7 +958,9 @@ def _cleanup_staging(
                 | os.O_NOFOLLOW
                 | getattr(os, "O_CLOEXEC", 0)
             )
-            parent_fd = os.open(path.parent, flags)
+            parent_fd = (
+                os.dup(held_parent_fd) if held_parent_fd is not None else os.open(path.parent, flags)
+            )
             expected = expected_identity or (
                 initial_info.st_dev, initial_info.st_ino
             )
@@ -2255,7 +2265,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         # KeyboardInterrupt/SystemExit must not leave a partially extracted staging tree.
         if staging is not None and (
             staging_identity is None
-            or not _cleanup_staging(staging, staging_identity)
+            or not _cleanup_staging(
+                staging, staging_identity,
+                held_parent_fd=destination_parent_fd if destination_parent_fd >= 0 else None,
+            )
         ):
             raise BackupError(
                 f"Восстановление не завершено; временный каталог не удалось удалить: "
