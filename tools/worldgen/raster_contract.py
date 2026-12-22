@@ -191,3 +191,18 @@ def validate_generation_manifest(
     if expected_parameters is not None and manifest["parameters"] != expected_parameters:
         return ["generation manifest parameters do not match current configuration"]
     return []
+
+
+def generation_manifest_from_archive(archive: Any) -> tuple[dict[str, Any] | None, list[str]]:
+    """Read and self-validate the generation manifest stored in an NPZ archive."""
+    import json
+
+    files = getattr(archive, "files", None)
+    if files is None or "generation_manifest" not in files:
+        return None, ["missing required generation_manifest"]
+    try:
+        manifest = json.loads(str(archive["generation_manifest"].item()))
+    except (KeyError, ValueError, TypeError, json.JSONDecodeError, AttributeError):
+        return None, ["invalid generation_manifest"]
+    errors = validate_generation_manifest(manifest)
+    return manifest, errors
