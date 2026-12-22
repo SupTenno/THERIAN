@@ -74,6 +74,23 @@ generate cities, roads, bridges, dungeons, NPCs or gameplay content.
 
 ## Verification and limitations
 
+On Windows 11, the repository also contains `tools/worldgen/run-paper-acceptance.ps1`.
+From the repository root, after installing Python 3.12, Java 21 and Gradle 8.14.3,
+review the Minecraft EULA and run PowerShell with:
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\\tools\\worldgen\\run-paper-acceptance.ps1 -AcceptMinecraftEula
+```
+
+The script creates an isolated QA server under `build/paper-worldgen-acceptance-*`,
+verifies downloaded Paper and WorldEdit files by SHA-256, runs Python and Gradle
+checks, starts Paper, executes the structure and WorldGen acceptance commands,
+then stops the server and preserves the test world and log. It does not modify an
+existing Minecraft world. This local script has not yet been executed on a Windows
+host; its first real run is still required before treating the local path as verified.
+
+
 Run `/therianworldgen verify` from the console or as an operator. It checks
 the spawn column, representative ocean/river/lake samples, a safely placed tree
 (trunk and matching foliage), and a 9x9 grid distributed across the complete source raster. Around every grid
