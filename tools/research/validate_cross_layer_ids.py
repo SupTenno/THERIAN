@@ -13,7 +13,7 @@ from typing import Any
 
 REGISTRY_ROW = re.compile(r"^\|\s*([A-Z][A-Z0-9-]+)\s*\|\s*([^|]+)", re.M)
 APPROVED = {"approved", "implemented"}
-EXPECTED_TYPES = {"Город авантюристов": "settlement", "Деревня": "settlement", "Королевства": "political_region", "Торговая башня": "landmark", "Храм": "landmark"}
+EXPECTED_TYPES = {"Город авантюристов": "independent_city", "Деревня": "village", "Королевства": "political_region", "Торговая башня": "tower", "Храм": "temple"}
 
 
 def registry_entries(markdown: str) -> dict[str, str]:
@@ -92,9 +92,6 @@ def audit(atlases: list[dict[str, Any]], registry: dict[str, str],
     for identifier, props in features.items():
         if identifier not in registry:
             warnings.append(f"atlas id {identifier!r} ({props.get('type', 'unknown type')}) is absent from source registry; keep as proposal until reconciled")
-        if props.get("status") in {"proposed", "proposed_algorithmic", "candidate_only", "draft"}:
-            if props.get("status") in APPROVED:
-                errors.append(f"{identifier}: invalid status transition")
     return {"errors": errors, "warnings": warnings}
 
 
