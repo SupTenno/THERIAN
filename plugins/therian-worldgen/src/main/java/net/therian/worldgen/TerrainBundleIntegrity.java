@@ -1,10 +1,10 @@
 package net.therian.worldgen;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.charset.StandardCharsets;
 import java.util.HexFormat;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -38,5 +38,4 @@ final class TerrainBundleIntegrity {
         }
         return HexFormat.of().parseHex(matcher.group(1));
     }
-
 }
