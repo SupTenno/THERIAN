@@ -19,6 +19,30 @@ EXPECTED_FORMAT = [75, 0]
 SAFE_PATH = re.compile(r"^[a-z0-9._/-]+$")
 
 
+def _strict_json_loads(raw: str):
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise ValueError(f"Invalid JSON constant: {value}")
+
+    return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
+
+
+def _is_expected_format(value) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(type(component) is int for component in value)
+        and value == EXPECTED_FORMAT
+    )
+
+
 def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
     if pack_root.is_symlink() or not pack_root.is_dir():
         raise ValueError("Resource-pack root must be an existing, non-symlink directory")
@@ -27,8 +51,8 @@ def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
         raise ValueError("Missing or unsafe resource-pack/pack.mcmeta")
 
     try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        metadata = _strict_json_loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
         raise ValueError(f"Invalid pack.mcmeta: {exc}") from exc
 
     if not isinstance(metadata, dict) or not isinstance(metadata.get("pack"), dict):
@@ -36,7 +60,7 @@ def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
     pack = metadata["pack"]
     if not isinstance(pack.get("description"), str) or not pack["description"].strip():
         raise ValueError("pack.description must be a non-empty string")
-    if pack.get("min_format") != EXPECTED_FORMAT or pack.get("max_format") != EXPECTED_FORMAT:
+    if not _is_expected_format(pack.get("min_format")) or not _is_expected_format(pack.get("max_format")):
         raise ValueError("pack format must target exactly Minecraft Java 1.21.11 ([75, 0])")
     if "supported_formats" in pack:
         raise ValueError("supported_formats must not be set for this single-version pack")
@@ -64,7 +88,7 @@ def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
             raise ValueError(f"Invalid resource path: {relative}")
         if path.suffix.lower() in {".json", ".mcmeta"}:
             try:
-                json.loads(path.read_text(encoding="utf-8"))
+                _strict_json_loads(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeError, json.JSONDecodeError) as exc:
                 raise ValueError(f"Invalid JSON resource {relative}: {exc}") from exc
         files.append((path, relative))
@@ -155,6 +179,7 @@ def build_pack(pack_root: Path, output_path: Path) -> tuple[Path, str, int]:
     checksum_path = output_path.with_suffix(output_path.suffix + ".sha1")
     _write_atomic_text(checksum_path, f"{digest}  {output_path.name}\n")
     return output_path, digest, len(files) - 1
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
