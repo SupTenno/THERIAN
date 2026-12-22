@@ -22,10 +22,12 @@ public final class ProfileMenuService {
     private static final int MENU_SIZE = 45;
     private final Plugin plugin;
     private final ProfileService profiles;
+    private final MenuNavigationState navigation;
 
-    public ProfileMenuService(Plugin plugin, ProfileService profiles) {
+    public ProfileMenuService(Plugin plugin, ProfileService profiles, MenuNavigationState navigation) {
         this.plugin = plugin;
         this.profiles = profiles;
+        this.navigation = navigation;
     }
 
     public void open(Player player) {
@@ -34,6 +36,9 @@ public final class ProfileMenuService {
 
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
             runOnMainThread(playerId, online -> {
+                if (!navigation.isCurrent(playerId, requestId)) {
+                    return;
+                }
                 if (error != null || profile == null) {
                     online.sendMessage(Component.text(
                             "Не удалось открыть профиль. Сообщите администратору."));
