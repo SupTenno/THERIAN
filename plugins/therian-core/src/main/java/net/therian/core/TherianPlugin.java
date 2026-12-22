@@ -2,6 +2,7 @@ package net.therian.core;
 
 import net.therian.core.command.TherianCommand;
 import net.therian.core.items.EquipmentService;
+import net.therian.core.items.ItemCatalogLoader;
 import net.therian.core.items.ItemIdentityService;
 import net.therian.core.items.ItemRegistry;
 import net.therian.core.profile.ProfileListener;
@@ -83,7 +84,12 @@ public final class TherianPlugin extends JavaPlugin {
                 Duration.ofSeconds(shutdownTimeout)
         );
 
-        itemRegistry = new ItemRegistry();
+        saveResource("items.yml", false);
+        try {
+            itemRegistry = ItemCatalogLoader.load(getDataFolder().toPath().resolve("items.yml"));
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not load THERIAN item catalogue", exception);
+        }
         itemIdentity = new ItemIdentityService(this, itemRegistry);
 
         EquipmentService equipment = new EquipmentService(itemIdentity);
