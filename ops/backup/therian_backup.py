@@ -1200,21 +1200,15 @@ def _unlink_owned_temporary_archive_at(
     name: str, directory_fd: int, expected_identity: tuple[int, int]
 ) -> None:
     try:
-        info = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+        _unlink_verified_archive_at(name, directory_fd, expected_identity)
     except FileNotFoundError:
         return
+    except BackupError:
+        raise
     except OSError as exc:
-        raise BackupError(f"Не удалось проверить временный архив в открытом каталоге: {exc}") from exc
-    if (
-        _is_link_or_reparse_point(info)
-        or not stat.S_ISREG(info.st_mode)
-        or (info.st_dev, info.st_ino) != expected_identity
-    ):
-        raise BackupError("Временная запись была заменена; посторонний объект оставлен без изменений.")
-    try:
-        os.unlink(name, dir_fd=directory_fd)
-    except OSError as exc:
-        raise BackupError(f"Не удалось удалить временный архив из открытого каталога: {exc}") from exc
+        raise BackupError(
+            f"Не удалось безопасно удалить временный архив из открытого каталога: {exc}"
+        ) from exc
 
 
 def _unlink_owned_temporary_archive(
@@ -1246,6 +1240,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         raise BackupError(
             "Создание резервной копии на Windows временно отключено: "
             "публикация ZIP требует handle-relative операций с каталогом назначения."
+        )
+    if os.name == "posix" and not sys.platform.startswith("linux"):
+        raise BackupError(
+            "Создание резервной копии на этой POSIX-платформе временно недоступно: "
+            "безопасная публикация и очистка временной записи требуют Linux "
+            "renameat2(RENAME_NOREPLACE)."
         )
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
@@ -2430,7 +2430,7 @@ def _rename_entry_noreplace_at(
 def _unlink_verified_archive_at(
     name: str,
     directory_fd: int,
-    expected_identity: tuple[int, int, int, int, int],
+    expected_identity: tuple[int, ...],
 ) -> None:
     """Quarantine an entry atomically, then unlink only after identity verification."""
     quarantine_name = (
@@ -2462,14 +2462,22 @@ def _unlink_verified_archive_at(
     if (
         _is_link_or_reparse_point(quarantined)
         or not stat.S_ISREG(quarantined.st_mode)
-        # rename may update ctime on some filesystems; compare the stable
-        # object identity and content-relevant size/mtime captured at verify time.
+        # rename may update ctime on some filesystems. Compare the stable
+        # identity and, when available, the content-relevant size/mtime snapshot.
         or (
-            quarantined.st_dev,
-            quarantined.st_ino,
-            quarantined.st_size,
-            quarantined.st_mtime_ns,
-        ) != expected_identity[:4]
+            (quarantined.st_dev, quarantined.st_ino)
+            if len(expected_identity) == 2
+            else (
+                quarantined.st_dev,
+                quarantined.st_ino,
+                quarantined.st_size,
+                quarantined.st_mtime_ns,
+            )
+        ) != (
+            expected_identity
+            if len(expected_identity) == 2
+            else expected_identity[:4]
+        )
     ):
         restore_original_name(
             "Архив был заменён непосредственно перед карантинным перемещением"
