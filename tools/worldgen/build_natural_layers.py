@@ -110,6 +110,10 @@ def normalize_region_weights(weights: np.ndarray, region_ids: np.ndarray,
         raise ValueError("Region IDs and land mask must have identical shapes")
     if weights.shape[0] < 1:
         raise ValueError("At least one region weight layer is required")
+    if not np.issubdtype(region_ids.dtype, np.integer):
+        raise ValueError("Region IDs must use an integer dtype")
+    if not np.all(np.isfinite(weights)) or np.any(weights < 0):
+        raise ValueError("Region weights must be finite and non-negative")
     if np.any(land & ((region_ids < 0) | (region_ids >= weights.shape[0]))):
         raise ValueError("Land cells must reference an existing region ID")
     result = np.asarray(weights, dtype=np.float32).copy()
