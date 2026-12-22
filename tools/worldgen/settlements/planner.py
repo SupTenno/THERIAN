@@ -95,12 +95,18 @@ def plan_settlement(
             cells = _footprint_cells(x, z, width, depth)
             if _intersects(cells, occupied, margin=3) or cells & reserved_roads:
                 continue
+            # Keep the complete central square clear, not merely its centre.
+            if any(abs(px - cx) <= 9 and abs(pz - cz) <= 9 for px, pz in cells):
+                continue
             mill = building_id == "watermill_riverside_a"
             rules = SiteRules(
                 max_height_delta=int(site.get("max_height_delta", 2)),
                 max_adjacent_height_delta=int(site.get("max_adjacent_height_delta", 1)),
                 min_water_clearance=1 if mill else int(site.get("min_water_clearance", 5)),
-                max_water_distance=int(site.get("max_mill_water_distance", 24)) if mill else int(site.get("max_water_distance", 96)),
+                max_water_distance=(
+                    int(site.get("max_mill_water_distance", 24)) if mill
+                    else (int(site["max_water_distance"]) if "max_water_distance" in site else None)
+                ),
                 allowed_biomes=tuple(site.get("allowed_biomes", ())),
             )
             assessment = assess_footprint(x, z, width, depth, terrain, rules)
@@ -183,9 +189,11 @@ def plan_settlement(
                 for i, a in enumerate(placed) for b in placed[i + 1:]
             ),
             "roads_avoid_building_footprints": all(
-                not (set(tuple(point) for point in p["road_connection"])
-                     & _footprint_cells(p["x"], p["z"], p["width"], p["length"]))
-                for p in placed
+                not (
+                    set(tuple(point) for point in building["road_connection"])
+                    & _footprint_cells(other["x"], other["z"], other["width"], other["length"])
+                )
+                for building in placed for other in placed
             ),
             "needs_world_runtime_validation": True,
         },
