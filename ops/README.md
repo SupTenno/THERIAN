@@ -18,6 +18,8 @@
 python ops/backup/therian_backup.py backup --source /srv/therian --output /srv/backups/therian-2026-12-22.zip --server-stopped
 python ops/backup/therian_backup.py verify --archive /srv/backups/therian-2026-12-22.zip
 python ops/backup/therian_backup.py restore --archive /srv/backups/therian-2026-12-22.zip --destination /srv/restore-test/therian
+python ops/backup/therian_backup.py prune --directory /srv/backups --keep 7
+python ops/backup/therian_backup.py prune --directory /srv/backups --keep 7 --apply
 ```
 
 Windows PowerShell:
@@ -26,6 +28,8 @@ Windows PowerShell:
 py -3 ops/backup/therian_backup.py backup --source "D:\THERIAN-SERVER" --output "E:\THERIAN-BACKUPS\therian.zip" --server-stopped
 py -3 ops/backup/therian_backup.py verify --archive "E:\THERIAN-BACKUPS\therian.zip"
 py -3 ops/backup/therian_backup.py restore --archive "E:\THERIAN-BACKUPS\therian.zip" --destination "D:\RESTORE-TEST\therian"
+py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep 7
+py -3 ops/backup/therian_backup.py prune --directory "E:\THERIAN-BACKUPS" --keep 7 --apply
 ```
 
 Выходной путь архива не может быть символической ссылкой; существующий файл также не перезаписывается.
@@ -33,6 +37,12 @@ py -3 ops/backup/therian_backup.py restore --archive "E:\THERIAN-BACKUPS\therian
 Флаг `--server-stopped` — явное подтверждение оператора, а не автоматическое обнаружение процесса. Утилита не умеет безопасно снимать snapshot работающего мира. Для работающего Paper-сервера потребуется отдельный согласованный механизм snapshot с корректным сохранением миров и данных плагинов. На Windows дополнительно ограничьте доступ к каталогу резервных копий через NTFS ACL: `os.chmod` не заменяет настройку ACL и не гарантирует приватность архива.
 
 В архив включаются файлы сервера, включая миры, плагины, конфигурации и пользовательские данные. По умолчанию исключаются только каталоги с именами `.git`, `cache`, `logs`, `crash-reports` и `backups`; список можно расширить через `--exclude`. Проверьте exclusions перед первым использованием.
+
+Ротация архивов:
+- `prune --directory ... --keep 7` сначала показывает план удаления без изменений;
+- `prune --directory ... --keep 7 --apply` удаляет только старые архивы, прошедшие повторную проверку manifest, ZIP CRC и SHA-256;
+- повреждённые архивы, каталоги и symlink не удаляются автоматически, а попадают в `skipped`;
+- хранится не менее одного проверенного архива.
 
 Восстановление:
 - сначала проверяет структуру архива, ZIP CRC и SHA-256 каждого файла;
