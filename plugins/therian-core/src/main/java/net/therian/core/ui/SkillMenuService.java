@@ -100,7 +100,7 @@ public final class SkillMenuService {
             } else if (!learned && skill.source() == SkillSource.SCROLL) {
                 lore.add("Обучение: требуется соответствующий свиток.");
             } else if (!learned && skill.source() == SkillSource.QUEST) {
-                lore.add("Обучение: получение связано с заданием.");
+                lore.add("Получение через задания пока не подключено.");
             }
             inventory.setItem(slot, item(icon, skillName(skill.id()), lore));
             holder.add(slot, skill.id(), learned, available);
@@ -141,7 +141,7 @@ public final class SkillMenuService {
         return switch (source) {
             case GUILD -> "Гильдия / наставник";
             case SCROLL -> "Свиток";
-            case QUEST -> "Задание";
+            case QUEST -> "Задание (система не подключена)";
         };
     }
 
