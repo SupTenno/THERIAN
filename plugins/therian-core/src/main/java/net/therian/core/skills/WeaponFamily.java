@@ -22,7 +22,15 @@ public enum WeaponFamily {
         if (material == Material.CROSSBOW) return CROSSBOW;
         if (material == Material.TRIDENT) return TRIDENT;
         // Fishing rods and utility rods are not combat staves.
-        // Custom staves need an explicit PDC weapon-family marker.
+        // Custom weapons use the therian:weapon_family item PDC key.
+        return null;
+    }
+
+    public static WeaponFamily fromId(String id) {
+        if (id == null) return null;
+        for (WeaponFamily family : values()) {
+            if (family.id.equals(id)) return family;
+        }
         return null;
     }
 }
