@@ -202,7 +202,6 @@ public final class MentorListener implements Listener {
                             case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
                                     "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное обучение временно заблокировано."));
                         }
-                        transactions.release(playerId);
                         current.closeInventory();
                     }
                 );
