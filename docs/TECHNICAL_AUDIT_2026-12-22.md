@@ -242,3 +242,16 @@ PR #100 и #108 оба меняют `ProfileMenuService`; их нельзя пе
 
 CI первой ревизии #108 завершился failure без runner (`runner_id=0`, `steps=[]`) на обоих jobs. После последнего test-only commit `8c441785` созданы новые runs `51133091208` (validate) и `51133091049` (build-and-smoke-test); оба пока queued, runner не назначен и steps отсутствуют. Gradle/JUnit/Paper runtime не подтверждены. PR остаётся Draft.
 
+## Follow-up: устаревшие callbacks административных команд — PR #112
+
+Проверены `TherianCommand.grantExperience`, `grantAttributePoints`, `runForSender` и `runForOnlinePlayer`. До исправления два async пути разрешали получателя только по UUID. При disconnect/rejoin delayed callback мог обратиться к новой сессии того же UUID и показать сообщение/открыть профиль без её запроса.
+
+PR #112 `fix/command-callback-session-guard`:
+- передаёт исходный Player в callback XP и начисления очков;
+- проверяет identity исходного и текущего Player перед UI-эффектами;
+- проверяет, что плагин ещё включён, перед отложенным ответом;
+- защищает delayed response отправителю-командодателю, если им был Player, который успел отключиться;
+- добавляет `CommandCallbackGuard` и unit test на identity/null cases.
+
+Проверка после записи: все три файла PR перечитаны с GitHub; PR file list содержит ровно три ожидаемых пути, 51 additions / 8 deletions. PR #112 не изменяет PR #108 и не пересекается с его четырьмя файлами. PR #112 Draft, GitHub mergeable=true при первой проверке. CI run `51133617944` оставался queued; job `build-and-smoke-test` без назначенного runner и без шагов. Успех сборки и runtime не заявляется.
+
