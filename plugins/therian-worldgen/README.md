@@ -45,6 +45,10 @@ The bundle and sidecar must be named exactly `terrain.bundle` and
 the matching SHA-256 and bundle filename. Do not generate or replace either file
 while the server is running.
 
+The exported bundle must contain at least one ocean column, river, lake and
+runtime-safe tree candidate because `/therianworldgen verify` checks all four
+feature types. The exporter rejects a missing lake before writing the bundle.
+
 The bundle must provide at least eight vertical blocks between `minY` and
 exclusive `maxY`. Every terrain surface must remain at least five blocks above
 `minY`, leaving the bottom five blocks for the bedrock/stone foundation and
