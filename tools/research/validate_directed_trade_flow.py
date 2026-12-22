@@ -76,7 +76,7 @@ def analyze(data: Any = None, source_id: str | None = None,
             result["errors"].append(f"edge {edge_id}: self-loop is not a valid trade flow")
             valid = False
         status = edge.get("status")
-        if status not in allowed_statuses:
+        if not isinstance(status, str) or status not in allowed_statuses:
             result["errors"].append(f"edge {edge_id}: unknown edge status {status!r}")
             valid = False
         if not isinstance(refs, list) or not refs:
@@ -106,7 +106,9 @@ def analyze(data: Any = None, source_id: str | None = None,
         values.sort(key=lambda item: (item[0], item[1]))
 
     if source_id is not None:
-        if source_id not in nodes:
+        if not isinstance(source_id, str):
+            result["errors"].append(f"source_id must be a string, got {type(source_id).__name__}")
+        elif source_id not in nodes:
             result["errors"].append(f"source node {source_id!r} does not exist")
         else:
             parent: dict[str, tuple[str, str] | None] = {source_id: None}
@@ -118,7 +120,10 @@ def analyze(data: Any = None, source_id: str | None = None,
                         queue.append(neighbor)
             result["reachable_from_source"] = sorted(parent)
             if target_id is not None:
-                if target_id not in nodes:
+                if not isinstance(target_id, str):
+                    result["errors"].append(f"target_id must be a string, got {type(target_id).__name__}")
+                    result["target_reachable"] = False
+                elif target_id not in nodes:
                     result["errors"].append(f"target node {target_id!r} does not exist")
                     result["target_reachable"] = False
                 else:
