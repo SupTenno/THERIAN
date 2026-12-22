@@ -203,3 +203,5 @@
 - `57-drainage-and-river-tracing-regression-tests.md` — новые синтетические регрессионные тесты накопления стока и трассировки рек.
 
 - `58-lake-candidate-extraction-and-tests.md` — выделение depression-based lake candidates и пять регрессионных сценариев.
+
+- `59-region-weight-normalization-and-fallback.md` — нормализация региональных весов, nearest-region fallback и проверки входных массивов.
