@@ -121,6 +121,18 @@ public final class MentorListener implements Listener {
         player.openInventory(inventory);
     }
 
+    private void openPageNextTick(Player player, MentorMenuHolder currentHolder, int pageIndex) {
+        UUID playerId = player.getUniqueId();
+        runOnServer(() -> {
+            Player online = Bukkit.getPlayer(playerId);
+            if (online != player
+                    || online.getOpenInventory().getTopInventory().getHolder(false) != currentHolder) {
+                return;
+            }
+            open(online, currentHolder.discipline(), pageIndex);
+        });
+    }
+
     private static ItemStack menuControl(Material material, String name) {
         ItemStack item = new ItemStack(material);
         var meta = item.getItemMeta();
@@ -148,7 +160,7 @@ public final class MentorListener implements Listener {
                     registry.forDiscipline(holder.discipline()).size(), holder.pageIndex());
             int previousPage = MentorMenuPaging.previousPage(page);
             if (previousPage >= 0) {
-                open(player, holder.discipline(), previousPage);
+                openPageNextTick(player, holder, previousPage);
             }
             return;
         }
@@ -157,7 +169,7 @@ public final class MentorListener implements Listener {
                     registry.forDiscipline(holder.discipline()).size(), holder.pageIndex());
             int nextPage = MentorMenuPaging.nextPage(page);
             if (nextPage >= 0) {
-                open(player, holder.discipline(), nextPage);
+                openPageNextTick(player, holder, nextPage);
             }
             return;
         }
