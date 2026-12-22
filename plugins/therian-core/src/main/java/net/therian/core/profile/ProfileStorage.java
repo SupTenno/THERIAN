@@ -1,5 +1,6 @@
 package net.therian.core.profile;
 
+import net.therian.core.storage.PathSafety;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -199,9 +200,7 @@ public final class ProfileStorage implements ProfileRepository {
     }
 
     private void validateDirectory() throws IOException {
-        if (Files.isSymbolicLink(directory)) {
-            throw new IOException("Profile storage directory must not be a symbolic link");
-        }
+        PathSafety.rejectSymbolicLinks(directory);
         if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS)
                 && !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Profile storage path is not a directory");
@@ -209,9 +208,7 @@ public final class ProfileStorage implements ProfileRepository {
     }
 
     private static void validateProfileFile(Path file) throws IOException {
-        if (Files.isSymbolicLink(file)) {
-            throw new IOException("Profile files must not be symbolic links: " + file.getFileName());
-        }
+        PathSafety.rejectSymbolicLinks(file);
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)
                 && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Profile path is not a regular file: " + file.getFileName());

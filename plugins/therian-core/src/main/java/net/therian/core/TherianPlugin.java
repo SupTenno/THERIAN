@@ -8,6 +8,7 @@ import net.therian.core.items.ItemRegistry;
 import net.therian.core.profile.ProfileListener;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.profile.ProfileStorage;
+import net.therian.core.storage.PathSafety;
 import net.therian.core.skills.MentorListener;
 import net.therian.core.skills.SkillCombatService;
 import net.therian.core.skills.SkillRegistry;
@@ -21,6 +22,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.logging.Level;
@@ -35,9 +37,15 @@ public final class TherianPlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        saveDefaultConfig();
-
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
+        try {
+            // Check before saveDefaultConfig writes the first plugin-owned file.
+            PathSafety.rejectSymbolicLinks(dataDirectory);
+        } catch (IOException exception) {
+            throw new IllegalStateException("THERIAN data directory contains a symbolic link", exception);
+        }
+
+        saveDefaultConfig();
         String storageDirectory = getConfig().getString("profiles.directory", "players");
         if (storageDirectory == null || storageDirectory.isBlank()) {
             throw new IllegalArgumentException("profiles.directory must not be empty");
@@ -51,20 +59,23 @@ public final class TherianPlugin extends JavaPlugin {
             throw new IllegalArgumentException("profiles.directory must stay inside the THERIAN data folder");
         }
 
-        // Lexical normalization alone does not stop a symlink inside the plugin
-        // folder from redirecting profile files outside the intended data root.
+        // Validate the whole absolute path, including the plugin data directory
+        // itself and its ancestors, before creating or opening profile storage.
         try {
+            PathSafety.rejectSymbolicLinks(dataDirectory);
             Files.createDirectories(dataDirectory);
-            Path realDataDirectory = dataDirectory.toRealPath();
-            Path cursor = dataDirectory;
-            for (Path segment : dataDirectory.relativize(storagePath)) {
-                cursor = cursor.resolve(segment);
-                if (Files.isSymbolicLink(cursor)) {
-                    throw new IllegalArgumentException(
-                            "profiles.directory must not contain symbolic links");
-                }
+            PathSafety.rejectSymbolicLinks(dataDirectory);
+            if (!Files.isDirectory(dataDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("THERIAN data path is not a regular directory");
             }
+            Path realDataDirectory = dataDirectory.toRealPath();
+
+            PathSafety.rejectSymbolicLinks(storagePath);
             Files.createDirectories(storagePath);
+            PathSafety.rejectSymbolicLinks(storagePath);
+            if (!Files.isDirectory(storagePath, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Profile storage path is not a regular directory");
+            }
             Path realStoragePath = storagePath.toRealPath();
             if (!realStoragePath.startsWith(realDataDirectory)) {
                 throw new IllegalArgumentException(
