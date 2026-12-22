@@ -530,3 +530,8 @@ PR #160 основан на `integration/core-progression-ui-current` (точн�
 4. Проверить порядок shutdown при параллельных незавершённых транзакциях и два последовательных timeout ожидания (ProfileService и journal service).
 5. Добавить read-only команду просмотра unresolved records и отдельный аудируемый admin resolution workflow для `RECOVERY_REQUIRED`.
 6. Повторно проверить полный diff PR #160 перед review; PR нельзя объединять в `main` до выполнения перечисленных тестов.
+
+
+### CI rerun for wired coordinator HEAD — 22.12.2026, 19:33 UTC
+
+Для PR #160 HEAD `f99d4677d61c303ed6a6ea29c99b27fbb13725bd` обнаружен Core workflow run `51149969570`. Job `157967595432` завершился `failure`, поле steps равно null; получение job logs снова вернуло `BlobNotFound`. CI не даёт сведений о компиляции или тестах. Текущий PR metadata: `mergeable=true`, Draft, 19 файлов, 2,495 additions и 124 deletions. Статические проверки ключевых файлов повторены после wiring: brace delta 0, повторяющихся imports нет, прежние прямые ручные remove/refund методы из mentor/scroll listeners отсутствуют.
