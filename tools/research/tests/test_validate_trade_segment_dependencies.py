@@ -150,6 +150,88 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertTrue(result["target_reachable"])
         self.assertTrue(any("node junction_id is missing" in w for w in result["warnings"]))
 
+
+    def test_segment_geometry_matches_registered_junction_coordinates(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["nodes"][0].update({"junction_id":"J-A","local_position":{"x":10,"z":20}})
+        data["nodes"][1].update({"junction_id":"J-B","local_position":{"x":30,"z":40}})
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":40}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,20],[20,30],[30,40]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertTrue(result["junction_geometry_evaluated"])
+        self.assertTrue(result["target_reachable"])
+        self.assertEqual([], result["errors"])
+
+    def test_segment_geometry_start_mismatch_is_rejected(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":40}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[11,20],[30,40]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("geometry start does not match junction" in e for e in result["errors"]))
+
+    def test_segment_geometry_end_mismatch_is_rejected(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":40}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,20],[31,40]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("geometry end does not match junction" in e for e in result["errors"]))
+
+    def test_trade_node_position_must_match_junction(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["nodes"][0].update({"junction_id":"J-A","local_position":{"x":12,"z":20}})
+        data["nodes"][1].update({"junction_id":"J-B","local_position":{"x":30,"z":40}})
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":10,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":40}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,20],[30,40]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("node A position does not match junction" in e for e in result["errors"]))
+
+    def test_boolean_coordinate_is_rejected(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"approved","local_position":{"x":True,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":40}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,20],[30,40]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertTrue(any("invalid local_position" in e for e in result["errors"]))
+        self.assertFalse(result["target_reachable"])
+
+    def test_missing_junction_registry_is_not_reported_as_evaluated(self):
+        result = analyze(network(["A", "B"], ["S-AB"],
+                                 [edge("E-AB", "A", "B", ["S-AB"])]), "A", "B")
+        self.assertFalse(result["junction_geometry_evaluated"])
+        self.assertTrue(any("without route_junctions registry" in w for w in result["warnings"]))
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
