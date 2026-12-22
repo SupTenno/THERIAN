@@ -84,6 +84,13 @@ final class WorldGenData {
                 throw new IOException("Spawn candidate is outside the terrain raster");
             }
 
+            long lastWorldX = (long) originX + width - 1L;
+            long lastWorldZ = (long) originZ + height - 1L;
+            if (lastWorldX > Integer.MAX_VALUE || lastWorldX < Integer.MIN_VALUE
+                    || lastWorldZ > Integer.MAX_VALUE || lastWorldZ < Integer.MIN_VALUE) {
+                throw new IOException("Terrain bundle world coordinates overflow integer range");
+            }
+
             int size = (int) cellCount;
             short[] ground = new short[size];
             short[] water = new short[size];
@@ -162,9 +169,10 @@ final class WorldGenData {
     }
 
     private int index(int worldX, int worldZ) {
-        int x = worldX - originX;
-        int z = worldZ - originZ;
-        return x < 0 || z < 0 || x >= width || z >= height ? -1 : z * width + x;
+        long x = (long) worldX - originX;
+        long z = (long) worldZ - originZ;
+        return x < 0 || z < 0 || x >= width || z >= height
+                ? -1 : (int) (z * width + x);
     }
 
     int groundAt(int x, int z) {
