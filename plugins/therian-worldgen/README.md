@@ -122,7 +122,11 @@ Run `/therianworldgen verify` from the console or as an operator. It checks
 the two-block-safe spawn column, the final 1–4 layer bedrock profile, world-height
 compatibility, complete representative ocean/river/lake water columns, a safely
 placed tree (trunk and matching foliage),
-and a 9x9 grid distributed across the complete source raster. Grid points also
+and shoreline validation for dry land adjacent to ocean, rivers and lakes.
+The exporter rejects any shoreline bank below its neighboring water surface and
+records per-water-body boundary counts and minimum bank clearances in bundle
+metadata. The runtime acceptance pipeline requires zero submerged dry-bank
+pairs. It also checks a 9x9 grid distributed across the complete source raster. Grid points also
 check the surface, three filler layers, stone foundation and biome mapping. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
