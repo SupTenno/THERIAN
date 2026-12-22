@@ -64,6 +64,30 @@ class ProfileServiceTest {
         }
     }
 
+
+    @Test
+    void concurrentExperienceAwardsAreSerializedWithoutLostUpdates() {
+        UUID playerId = UUID.randomUUID();
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            service.load(playerId, "Adventurer").join();
+            java.util.List<java.util.concurrent.CompletableFuture<PlayerProfile>> updates =
+                    new java.util.ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                updates.add(service.addExperience(playerId, "Adventurer", 1));
+            }
+
+            java.util.concurrent.CompletableFuture.allOf(
+                    updates.toArray(java.util.concurrent.CompletableFuture[]::new)
+            ).join();
+
+            PlayerProfile profile = service.load(playerId, "Adventurer").join();
+            assertEquals(20, profile.experience());
+        } finally {
+            service.close();
+        }
+    }
+
     @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
