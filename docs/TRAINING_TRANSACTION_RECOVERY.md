@@ -106,7 +106,7 @@ The comparison is intentionally limited to affected inventory slots so unrelated
 
 The inventory and profile are not a shared transactional database. The before/after slot comparison plus `REFUND_PENDING` is the planned idempotency boundary: restoring the exact before-snapshot is safe only when the current affected slots still equal the recorded after-snapshot. If they already equal before, the restore has already happened. Any other state must remain `RECOVERY_REQUIRED`; do not silently mint a second resource or discard evidence.
 
-## 7. Acceptance tests before live integration is considered complete
+## 7. Acceptance tests before production readiness
 
 - Crash after `PREPARED` but before inventory mutation.
 - Crash after inventory mutation but before `RESERVED`.
@@ -142,7 +142,7 @@ Locally verified with Java 21:
 - snapshot codec and adapter contract harness using a local ItemStack stub. This verifies the codec and slot mapping, not Paper's actual NBT implementation.
 
 Not yet implemented or verified:
-- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; GitHub Actions currently fails before executing steps);
+- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; the latest GitHub Actions runs are queued and have not produced a result yet);
 - Paper runtime validation of the shared coordinator and real NBT snapshot adapter;
 - automated crash-window tests covering process termination between every journal, inventory and profile boundary;
 - administrator tooling to inspect and resolve `RECOVERY_REQUIRED` records;
