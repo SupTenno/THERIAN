@@ -232,6 +232,21 @@ class TradeSegmentDependencyTests(unittest.TestCase):
         self.assertFalse(result["junction_geometry_evaluated"])
         self.assertTrue(any("without route_junctions registry" in w for w in result["warnings"]))
 
+
+    def test_unapproved_route_junction_blocks_segment(self):
+        data = network(["A", "B"], ["S-AB"], [edge("E-AB", "A", "B", ["S-AB"])])
+        data["route_junctions"] = [
+            {"id":"J-A","status":"proposed","local_position":{"x":10,"z":20}},
+            {"id":"J-B","status":"approved","local_position":{"x":30,"z":40}},
+        ]
+        data["route_segments"][0].update({
+            "from_junction_id":"J-A","to_junction_id":"J-B",
+            "coordinates":[[10,20],[30,40]],
+        })
+        result = analyze(data, "A", "B")
+        self.assertFalse(result["target_reachable"])
+        self.assertTrue(any("status must be approved" in e for e in result["errors"]))
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
