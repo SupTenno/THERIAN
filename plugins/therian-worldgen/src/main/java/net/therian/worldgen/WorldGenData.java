@@ -3,11 +3,11 @@ package net.therian.worldgen;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.nio.channels.Channels;
-import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -219,7 +219,7 @@ final class WorldGenData {
             if (spawnGroundY + 2L >= maxY) {
                 throw new IOException("Spawn candidate does not leave two blocks of player clearance");
             }
-                return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
+            return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
         }
     }
 
