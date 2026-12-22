@@ -20,9 +20,6 @@ public final class TherianStructuresPlugin extends JavaPlugin {
             return;
         }
         getCommand("therianstructures").setExecutor(new StructuresCommand(this));
-        if (!getServer().getPluginManager().isPluginEnabled("WorldEdit")) {
-            getLogger().warning("WorldEdit is not installed. Structure listing works; paste requires WorldEdit 7.4.6+ for Minecraft 1.21.11.");
-        }
         getLogger().info("Loaded THERIAN structure service. Schematics directory: " + schematicsDirectory.getAbsolutePath());
     }
 
