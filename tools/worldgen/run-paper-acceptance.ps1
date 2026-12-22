@@ -244,7 +244,6 @@ try {
     $process.StandardInput.WriteLine("stop")
     if (-not $process.WaitForExit(120000)) { throw "Paper did not stop cleanly within 120 seconds." }
     $process.WaitForExit()
-    Write-Host (Select-String -Path $logPath -Pattern "Worldgen grid verification passed" | Select-Object -Last 1).Line
 }
 catch {
     if (-not $process.HasExited) {
@@ -258,6 +257,8 @@ finally {
     Merge-ServerLogs -Paths $logPaths -Destination $logPath
     $process.Dispose()
 }
+$verificationLine = Select-String -Path $logPath -Pattern "Worldgen grid verification passed" | Select-Object -Last 1
+if ($null -ne $verificationLine) { Write-Host $verificationLine.Line }
 
 $worldPath = Join-Path $serverRoot "therian"
 if (-not (Test-Path $worldPath)) { throw "Paper did not save the expected world: $worldPath" }
