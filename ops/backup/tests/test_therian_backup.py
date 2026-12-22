@@ -1068,6 +1068,17 @@ class TherianBackupTests(unittest.TestCase):
             with self.assertRaisesRegex(BackupError, "превышает допустимый размер после распаковки"):
                 _read_manifest(archive)
 
+    def test_verify_archive_converts_central_directory_read_oserror(self):
+        import therian_backup
+
+        self.make_backup()
+        with patch(
+            "therian_backup.zipfile.ZipFile",
+            side_effect=OSError("simulated central directory read failure"),
+        ):
+            with self.assertRaisesRegex(BackupError, "Некорректный ZIP-архив"):
+                verify_archive(self.archive)
+
     def test_verify_archive_converts_member_read_oserror_to_backup_error(self):
         import therian_backup
 
