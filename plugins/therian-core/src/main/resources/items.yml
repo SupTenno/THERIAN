@@ -1,4 +1,6 @@
 # Server-owned THERIAN item catalogue.
 # Item IDs are permanent identifiers; do not reuse an ID for a different item.
+# Optional weapon-family is supported for MAIN_HAND items: therian:sword, therian:axe,
+# therian:mace, therian:bow, therian:crossbow, therian:trident, therian:staff.
 # The catalogue is intentionally empty until item balance and content are approved.
 items: {}
