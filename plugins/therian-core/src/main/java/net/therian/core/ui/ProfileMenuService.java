@@ -1,0 +1,130 @@
+package net.therian.core.ui;
+
+import net.kyori.adventure.text.Component;
+import net.therian.core.profile.PlayerProfile;
+import net.therian.core.profile.ProfileService;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.plugin.Plugin;
+
+import java.util.List;
+import java.util.UUID;
+
+public final class ProfileMenuService {
+    private static final int MENU_SIZE = 45;
+    private final Plugin plugin;
+    private final ProfileService profiles;
+
+    public ProfileMenuService(Plugin plugin, ProfileService profiles) {
+        this.plugin = plugin;
+        this.profiles = profiles;
+    }
+
+    public void open(Player player) {
+        UUID playerId = player.getUniqueId();
+        String playerName = player.getName();
+
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (!plugin.isEnabled()) {
+                return;
+            }
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Player online = Bukkit.getPlayer(playerId);
+                    if (online == null) {
+                        return;
+                    }
+                    if (error != null || profile == null) {
+                        online.sendMessage(Component.text(
+                                "Не удалось открыть профиль. Сообщите администратору."));
+                        String reason = error == null ? "Profile snapshot was null" : rootMessage(error);
+                        plugin.getLogger().severe("Profile menu load failed for " + playerId + ": " + reason);
+                        return;
+                    }
+                    online.openInventory(createInventory(profile));
+                });
+            } catch (RuntimeException exception) {
+                if (plugin.isEnabled()) {
+                    plugin.getLogger().warning("Could not schedule profile menu for " + playerId
+                            + ": " + rootMessage(exception));
+                }
+            }
+        });
+    }
+
+    private Inventory createInventory(PlayerProfile profile) {
+        ProfileMenuHolder holder = new ProfileMenuHolder();
+        Inventory inventory = Bukkit.createInventory(holder, MENU_SIZE,
+                Component.text("THERIAN | Персонаж"));
+        holder.bind(inventory);
+
+        ItemStack frame = item(Material.GRAY_STAINED_GLASS_PANE, " ", List.of());
+        for (int slot = 0; slot < MENU_SIZE; slot++) {
+            if (slot < 9 || slot >= 36 || slot % 9 == 0 || slot % 9 == 8) {
+                inventory.setItem(slot, frame);
+            }
+        }
+
+        inventory.setItem(4, item(Material.NETHER_STAR, profile.playerName(),
+                List.of("Уровень персонажа: " + profile.level(),
+                        "ID: " + profile.playerId())));
+
+        long required = profile.experienceRequiredForNextLevel();
+        inventory.setItem(20, item(Material.EXPERIENCE_BOTTLE, "Опыт",
+                List.of("Текущий: " + profile.experience(),
+                        "До следующего уровня: "
+                                + (required == 0 ? "Максимальный уровень" : required),
+                        progress(profile.experience(), required))));
+
+        inventory.setItem(21, item(Material.IRON_SWORD, "Сила",
+                List.of("Текущее значение: " + profile.strength())));
+        inventory.setItem(22, item(Material.SHIELD, "Живучесть",
+                List.of("Текущее значение: " + profile.vitality())));
+        inventory.setItem(23, item(Material.FEATHER, "Ловкость",
+                List.of("Текущее значение: " + profile.agility())));
+        inventory.setItem(24, item(Material.BOOK, "Интеллект",
+                List.of("Текущее значение: " + profile.intelligence())));
+
+        inventory.setItem(30, item(Material.AMETHYST_SHARD, "Очки характеристик",
+                List.of("Свободно: " + profile.unspentAttributePoints(),
+                        "Распределение очков пока не подключено.")));
+        inventory.setItem(31, item(Material.ENCHANTED_BOOK, "Изученные навыки",
+                List.of("Количество: " + profile.learnedSkills().size())));
+        inventory.setItem(32, item(Material.IRON_CHESTPLATE, "Мастерство оружия",
+                List.of("Освоено семейств: " + profile.weaponMastery().size())));
+
+        inventory.setItem(40, item(Material.BARRIER, "Закрыть",
+                List.of("Нажмите, чтобы закрыть меню.")));
+        return inventory;
+    }
+
+    private static ItemStack item(Material material, String name, List<String> lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(Component.text(name));
+        meta.lore(lore.stream().map(Component::text).toList());
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private static String progress(long current, long required) {
+        if (required <= 0) {
+            return "Прогресс: максимальный уровень";
+        }
+        int filled = (int) Math.min(10, current * 10 / required);
+        return "Прогресс: " + "■".repeat(filled) + "□".repeat(10 - filled);
+    }
+
+    private static String rootMessage(Throwable throwable) {
+        Throwable current = throwable;
+        while (current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current.getMessage() == null
+                ? current.getClass().getSimpleName() : current.getMessage();
+    }
+}
