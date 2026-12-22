@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -43,7 +44,6 @@ class ProfileServiceSkillOperationsTest {
         }
     }
 
-
     @Test
     void attributePointOperationsAreSerializedAndPersisted() {
         UUID id = UUID.randomUUID();
@@ -72,12 +72,72 @@ class ProfileServiceSkillOperationsTest {
     }
 
     @Test
+    void concurrentAllocationCannotSpendTheSamePointTwice() {
+        UUID id = UUID.randomUUID();
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            service.load(id, "Adventurer").join();
+            service.grantAttributePoints(id, "Adventurer", 1).join();
+
+            var strength = service.allocateAttributePoint(id, "Adventurer", CharacterAttribute.STRENGTH);
+            var vitality = service.allocateAttributePoint(id, "Adventurer", CharacterAttribute.VITALITY);
+
+            int successes = 0;
+            PlayerProfile result = null;
+            try {
+                result = strength.join();
+                successes++;
+            } catch (CompletionException ignored) {
+                // The other queued operation may have consumed the only point.
+            }
+            try {
+                result = vitality.join();
+                successes++;
+            } catch (CompletionException ignored) {
+                // Exactly one allocation must fail.
+            }
+
+            assertEquals(1, successes);
+            PlayerProfile saved = service.snapshot(id, "Adventurer").join();
+            assertEquals(0, saved.unspentAttributePoints());
+            assertEquals(1, (saved.strength() - 5) + (saved.vitality() - 5));
+            assertNotNull(result);
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void experienceProgressionPersistsAcrossServiceRestart() {
+        UUID id = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        ProfileService service = new ProfileService(storage);
+        try {
+            service.load(id, "Adventurer").join();
+            PlayerProfile progressed = service.addExperience(id, "Adventurer", 375).join();
+            assertEquals(3, progressed.level());
+            assertEquals(125, progressed.experience());
+        } finally {
+            service.close();
+        }
+
+        ProfileService restored = new ProfileService(storage);
+        try {
+            PlayerProfile loaded = restored.load(id, "Adventurer").join();
+            assertEquals(3, loaded.level());
+            assertEquals(125, loaded.experience());
+        } finally {
+            restored.close();
+        }
+    }
+
+    @Test
     void cannotAllocateMoreAttributePointsThanOwned() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
             UUID id = UUID.randomUUID();
             service.load(id, "Adventurer").join();
-            assertThrows(java.util.concurrent.CompletionException.class,
+            assertThrows(CompletionException.class,
                     () -> service.allocateAttributePoint(id, "Adventurer", CharacterAttribute.STRENGTH).join());
         } finally {
             service.close();
@@ -89,11 +149,11 @@ class ProfileServiceSkillOperationsTest {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
             UUID id = UUID.randomUUID();
-            assertThrows(java.util.concurrent.CompletionException.class,
+            assertThrows(CompletionException.class,
                     () -> service.learnSkill(id, "Adventurer", "../bad").join());
-            assertThrows(java.util.concurrent.CompletionException.class,
+            assertThrows(CompletionException.class,
                     () -> service.addWeaponMastery(id, "Adventurer", "sword", 1).join());
-            assertThrows(java.util.concurrent.CompletionException.class,
+            assertThrows(CompletionException.class,
                     () -> service.addWeaponMastery(id, "Adventurer", "therian:sword", -1).join());
         } finally {
             service.close();
