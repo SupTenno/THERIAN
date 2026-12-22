@@ -1,14 +1,16 @@
 from __future__ import annotations
 
-import tempfile
+import sys
 import unittest
 from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
-    HEADER, MAGIC, build_cells, choose_spawn,
+    HEADER, build_cells, choose_spawn,
 )
 
 
