@@ -19,11 +19,11 @@ class PlatformBuildValidationTest(unittest.TestCase):
         (wrapper_dir / "gradle-wrapper.jar").write_bytes(b"test-wrapper-jar")
         (wrapper_dir / "gradle-wrapper.properties").write_text(
             "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\\n"
-            "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531\\n",
+            "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531" + chr(10),
             encoding="utf-8",
         )
-        (root / "gradlew").write_text("#!/bin/sh\\n", encoding="utf-8")
-        (root / "gradlew.bat").write_text("@echo off\\r\\n", encoding="utf-8")
+        (root / "gradlew").write_text("#!/bin/sh" + chr(10), encoding="utf-8")
+        (root / "gradlew.bat").write_text("@echo off" + chr(13) + chr(10), encoding="utf-8")
         (root / "gradle" / "libs.versions.toml").write_text(
             '[versions]\njava="21"\npaper-api="1.21.11-R0.1-SNAPSHOT"\n'
             'junit="5.11.4"\nworldedit="7.3.19"\nplugin="0.1.0-SNAPSHOT"\n'
