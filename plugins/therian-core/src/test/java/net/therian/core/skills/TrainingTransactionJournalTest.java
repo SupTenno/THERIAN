@@ -43,6 +43,30 @@ class TrainingTransactionJournalTest {
     }
 
     @Test
+    void journalTransitionsSurviveReopeningTheJournalInstance() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        TrainingTransactionRecord prepared = record(UUID.randomUUID(), playerId, 100L);
+
+        new TrainingTransactionJournal(directory).create(prepared);
+        TrainingTransactionJournal afterCreate = new TrainingTransactionJournal(directory);
+        assertEquals(Optional.of(prepared), afterCreate.load(playerId, prepared.transactionId()));
+
+        TrainingTransactionRecord reserved = prepared.transitionTo(
+                TrainingTransactionState.RESERVED, "resource reservation confirmed");
+        afterCreate.update(reserved);
+        TrainingTransactionJournal afterUpdate = new TrainingTransactionJournal(directory);
+        assertEquals(Optional.of(reserved), afterUpdate.load(playerId, prepared.transactionId()));
+
+        TrainingTransactionRecord refundPending = reserved.transitionTo(
+                TrainingTransactionState.REFUND_PENDING, "profile confirms skill absent");
+        afterUpdate.update(refundPending);
+        TrainingTransactionJournal afterRefundPending = new TrainingTransactionJournal(directory);
+        assertEquals(Optional.of(refundPending),
+                afterRefundPending.load(playerId, prepared.transactionId()));
+        assertEquals(List.of(refundPending), afterRefundPending.findUnresolved(playerId));
+    }
+
+    @Test
     void persistsRefundPendingAndOnlySettlesAfterVerifiedAbort() throws IOException {
         TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
         TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
