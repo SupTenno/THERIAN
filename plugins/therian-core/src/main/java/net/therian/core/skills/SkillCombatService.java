@@ -5,6 +5,7 @@ import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Tameable;
@@ -139,9 +140,12 @@ public final class SkillCombatService implements Listener {
             return;
         }
 
-        RayTraceResult trace = player.getWorld().rayTraceEntities(
+        // Trace blocks and entities together so a target behind a wall cannot be hit.
+        // Passable blocks (grass, signs, etc.) do not obstruct the skill ray.
+        RayTraceResult trace = player.getWorld().rayTrace(
                 player.getEyeLocation(), player.getEyeLocation().getDirection(),
-                20.0, 0.6, entity -> entity instanceof LivingEntity && entity != player
+                20.0, FluidCollisionMode.NEVER, true, 0.6,
+                entity -> entity instanceof LivingEntity && entity != player
                         && !(entity instanceof Tameable tameable
                         && tameable.getOwner() instanceof Player owner
                         && owner.getUniqueId().equals(player.getUniqueId())));
