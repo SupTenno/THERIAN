@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
-    HEADER, build_cells, choose_spawn,
+    HEADER, build_cells, choose_spawn, export_bundle,
 )
 
 
@@ -147,6 +148,25 @@ class TerrainBundleTests(unittest.TestCase):
         layers["filled_height"][16, 10] = -32768.0
         with self.assertRaisesRegex(ValueError, "Terrain elevations.*int16"):
             build_cells(layers)
+
+    def test_export_bundle_rejects_raster_larger_than_java_loader_limit(self):
+        oversized_land = np.broadcast_to(np.array(False), (4001, 4000))
+        with self.assertRaisesRegex(ValueError, "exceeds the 16000000-cell"):
+            build_cells({"land": oversized_land})
+
+    def test_export_bundle_rejects_spawn_without_two_block_clearance(self):
+        layers = sample_layers()
+        layers["height"] = np.full(layers["land"].shape, 318.0, dtype=np.float32)
+        layers["filled_height"] = layers["height"].copy()
+        layers["tree_mask"] = np.zeros_like(layers["land"])
+        layers["tree_species"] = np.zeros_like(layers["land"], dtype=np.uint8)
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "Spawn candidate.*two blocks"):
+                export_bundle(layers_path, output_path, sea_level=0, min_y=-64, max_y=320)
+            self.assertFalse(output_path.exists())
 
 
 if __name__ == "__main__":
