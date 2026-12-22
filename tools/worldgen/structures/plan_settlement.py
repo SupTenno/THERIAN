@@ -43,6 +43,10 @@ def route_to_square(building,cx,cz,half,obstacles,terrain_samples,max_slope,min_
     start=(sx,sz); target=(tx,tz)
     blocked=set(obstacles)
     blocked.discard(start); blocked.discard(target)
+    for point in (start,target):
+        sample=nearest_sample(terrain_samples,point[0],point[1])
+        if sample.get("slope",999)>max_slope or sample.get("water_distance",999)<min_water_clearance:
+            return []
     queue=deque([start]); previous={start:None}
     directions=((0,-1),(-1,0),(1,0),(0,1))
     limit=half+80
@@ -98,7 +102,8 @@ def plan(site):
             footprint_cells={(px,pz) for px in range(x-w//2,x+w//2+1) for pz in range(z-l//2,z+l//2+1)}
             if footprint_cells & road_cells:
                 rejected.append({"building":building,"x":x,"z":z,"reason":"road_reservation"}); continue
-            obstacles=set()
+            obstacles={(px,pz) for px in range(x-w//2,x+w//2+1)
+                       for pz in range(z-l//2,z+l//2+1)}
             for other in placements:
                 for ox in range(other["x"]-other["width"]//2-1,other["x"]+other["width"]//2+2):
                     for oz in range(other["z"]-other["length"]//2-1,other["z"]+other["length"]//2+2):
