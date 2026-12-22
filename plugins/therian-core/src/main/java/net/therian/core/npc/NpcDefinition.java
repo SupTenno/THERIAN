@@ -14,11 +14,11 @@ public record NpcDefinition(String id, String displayName, List<String> dialogue
         if (dialogue == null || dialogue.isEmpty() || dialogue.size() > 8) {
             throw new IllegalArgumentException("NPC dialogue must contain 1..8 lines");
         }
-        dialogue = List.copyOf(dialogue);
         for (String line : dialogue) {
             if (line == null || line.isBlank() || line.length() > 256) {
                 throw new IllegalArgumentException("NPC dialogue lines must contain 1..256 characters");
             }
         }
+        dialogue = List.copyOf(dialogue);
     }
 }
