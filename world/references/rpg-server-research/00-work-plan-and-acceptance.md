@@ -628,3 +628,21 @@ Producer/exporter biome codes 0..8 согласованы по mapping. Это �
 - тот же порядок atlas natural_region features используется как region_id index.
 
 Условие (0,0) — fail-open сценарий, его фактическое возникновение на текущем raster не проверено. Исходник и annotations не менялись, pipeline не запускался.
+
+
+## 52. Аудит природных ресурсов и экспорта растительности (22.12.2026)
+
+Проверены `build_natural_layers.py` и `export_surface_to_java_world.py`. Добавлен `34-natural-resources-and-vegetation-export-audit.md`.
+
+Фактические слои: гидрология, biome codes, tree mask, tree species. Руды, deposits и ресурсные запасы не генерируются.
+
+Риски растительности:
+- деревья выбираются независимо, без минимального расстояния между стволами/кронами;
+- exporter напрямую пишет ствол, не проверяя занятость блока;
+- листва ограничена текущим chunk и может обрезаться на границе;
+- species mapping spruce/oak/birch задан по region_id, но отдельная ecology table не утверждена;
+- tree selection зависит от hard region_id, не от region_weights.
+
+Biome code mapping 0..8 согласован между producer/exporter; biome quart patch выбирается majority vote 4×4, поэтому мелкие переходные/водные области могут исчезать. Exporter report правильно сохраняет complete=false и first_person_verified=false.
+
+Исходники не менялись; producer/exporter и in-game проверки не запускались.
