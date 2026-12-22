@@ -468,7 +468,11 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
     mtime_ns = item.get("mtime_ns")
     if not isinstance(mode, int) or isinstance(mode, bool) or not 0 <= mode <= 0o777:
         raise BackupError(f"Некорректные права доступа: {key}")
-    if not isinstance(mtime_ns, int) or isinstance(mtime_ns, bool) or mtime_ns < 0:
+    if (
+        not isinstance(mtime_ns, int)
+        or isinstance(mtime_ns, bool)
+        or not -(2**63) <= mtime_ns <= (2**63 - 1)
+    ):
         raise BackupError(f"Некорректная временная метка: {key}")
 
 
