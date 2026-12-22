@@ -70,6 +70,8 @@ jobs:
           assert len(manifest["assets"]) == 15
           assert plan["plans"][0]["qa"]["all_non_overlapping"] is True
           assert plan["plans"][0]["qa"]["roads_avoid_other_buildings"] is True
+          assert plan["plans"][0]["qa"]["roads_avoid_own_buildings"] is True
+          assert plan["plans"][0]["qa"]["roads_avoid_unbuildable_terrain"] is True
           assert plan["plans"][0]["qa"]["placed"] == 8
           print(f"Validated {len(manifest['assets'])} structures and {plan['plans'][0]['qa']['placed']} settlement placements")
           PY
