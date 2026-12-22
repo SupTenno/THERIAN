@@ -16,6 +16,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class SkillScrollListener implements Listener {
@@ -90,7 +91,7 @@ public final class SkillScrollListener implements Listener {
                                 if (isSkillLearningRejected(saveError)) {
                                     logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
                                 } else {
-                                    logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
+                                    logger.log(Level.SEVERE, "Scroll learning save failed for " + playerId, saveError);
                                 }
                             }
                             runOnServer(() -> {
