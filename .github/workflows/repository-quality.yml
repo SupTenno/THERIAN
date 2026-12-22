@@ -24,6 +24,7 @@ on:
       - "**.mcmeta"
       - "tools/ci/**"
       - "tools/research/**/*.py"
+      - "tools/worldgen/**"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
 
