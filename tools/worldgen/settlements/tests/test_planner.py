@@ -19,18 +19,6 @@ def flat_window(size=141):
     }
 
 
-def direct_route(start, goal):
-    points = [start]
-    x, z = start
-    while x != goal[0]:
-        x += 1 if goal[0] > x else -1
-        points.append((x, z))
-    while z != goal[1]:
-        z += 1 if goal[1] > z else -1
-        points.append((x, z))
-    return RoadRoute(tuple(points), (), float(len(points)))
-
-
 class SettlementPlannerTests(unittest.TestCase):
     def test_plaza_access_candidates_cover_multiple_sides_deterministically(self):
         first = _plaza_goals((0, 0), (24, 0))
@@ -106,7 +94,9 @@ class SettlementPlannerTests(unittest.TestCase):
 
         def route_finder(start, goal, _terrain, *, blocked_cells, rules):
             observed_rules.append(rules)
-            return direct_route(start, goal)
+            return find_road_route(
+                start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
 
         with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
             result = plan_settlement(site, terrain)
