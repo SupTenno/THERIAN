@@ -188,6 +188,27 @@ class ProfileStorageTest {
         assertTrue(Files.readString(directory.resolve(id + ".properties")).contains("unspent_attribute_points=0"));
     }
 
+
+    @Test
+    void migratesSchemaV1WithDefaultSkillsMasteryAndAttributePoints() throws IOException {
+        UUID id = UUID.randomUUID();
+        Files.createDirectories(directory);
+        Files.writeString(directory.resolve(id + ".properties"),
+                "schema=1\n" + "uuid=" + id + "\n" + "name=Legacy\n"
+                        + "level=3\n" + "experience=20\n" + "strength=11\n"
+                        + "vitality=12\n" + "agility=13\n" + "intelligence=14\n");
+
+        PlayerProfile loaded = new ProfileStorage(directory).load(id, "Legacy");
+
+        assertEquals(11, loaded.strength());
+        assertEquals(12, loaded.vitality());
+        assertEquals(13, loaded.agility());
+        assertEquals(14, loaded.intelligence());
+        assertEquals(0, loaded.unspentAttributePoints());
+        assertTrue(loaded.learnedSkills().isEmpty());
+        assertTrue(loaded.weaponMastery().isEmpty());
+    }
+
     @Test
     void rejectsUnsupportedSchema() throws IOException {
         UUID playerId = UUID.randomUUID();
