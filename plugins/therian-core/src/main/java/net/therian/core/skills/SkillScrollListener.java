@@ -26,6 +26,7 @@ public final class SkillScrollListener implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
+    private final java.util.Map<UUID, ScrollReservation> reservations = new ConcurrentHashMap<>();
 
     public SkillScrollListener(Plugin plugin, ProfileService profiles, SkillRegistry registry, SkillScrollFactory scrolls) {
         this.plugin = plugin;
@@ -73,27 +74,33 @@ public final class SkillScrollListener implements Listener {
                 pending.remove(playerId);
                 return;
             }
-            Location refundLocation = online.getLocation().clone();
+            ScrollReservation reservation = new ScrollReservation(
+                    player, online.getLocation().clone(), reserved);
+            reservations.put(playerId, reservation);
             profiles.learnSkill(playerId, online.getName(), id, currentProfile ->
                     SkillLearningRules.canLearnFromScroll(
                             currentProfile, skill, true, currentProfile.learnedSkills()))
-                    .whenComplete((updated, saveError) ->
-                    runOnServer(() -> {
-                        Player current = Bukkit.getPlayer(playerId);
-                        if (saveError != null) {
-                            refundScroll(current == player ? current : null, refundLocation, reserved);
-                            if (isSkillLearningRejected(saveError)) {
-                                logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
-                                if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
-                            } else {
-                                logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
-                                if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                    .whenComplete((updated, saveError) -> {
+                        reservation.state.complete(saveError == null);
+                        runOnServer(() -> {
+                            Player current = Bukkit.getPlayer(playerId);
+                            if (saveError != null) {
+                                refundScroll(current == player ? current : null,
+                                        reservation.location, reservation.item);
+                                if (isSkillLearningRejected(saveError)) {
+                                    logger.warning("Scroll learning rejected after eligibility recheck for " + playerId);
+                                    if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Свиток возвращён."));
+                                } else {
+                                    logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
+                                    if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                }
+                            } else if (current == player) {
+                                current.sendMessage(Component.text("Вы изучили: " + id));
                             }
-                        } else if (current == player) {
-                            current.sendMessage(Component.text("Вы изучили: " + id));
-                        }
-                        pending.remove(playerId);
-                    }));
+                            reservations.remove(playerId, reservation);
+                            pending.remove(playerId);
+                        });
+                    });
         }));
     }
 
@@ -110,6 +117,41 @@ public final class SkillScrollListener implements Listener {
             return reserved;
         }
         return null;
+    }
+
+    /**
+     * Called on the server thread after ProfileService has drained accepted work.
+     * Unresolved reservations are deliberately not refunded: the save outcome is
+     * unknown, and refunding could duplicate a scroll for an already learned skill.
+     */
+    public void close() {
+        for (var entry : java.util.Map.copyOf(reservations).entrySet()) {
+            UUID playerId = entry.getKey();
+            ScrollReservation reservation = entry.getValue();
+            if (!reservations.remove(playerId, reservation)) continue;
+            if (reservation.state.shouldRefund()) {
+                Player online = Bukkit.getPlayer(playerId);
+                refundScroll(online == reservation.owner ? online : null,
+                        reservation.location, reservation.item);
+            } else if (reservation.state.isPending()) {
+                logger.severe("Skill scroll reservation outcome is unknown during shutdown for " + playerId
+                        + "; scroll was not refunded to avoid duplicating a learned skill.");
+            }
+            pending.remove(playerId);
+        }
+    }
+
+    private static final class ScrollReservation {
+        private final Player owner;
+        private final Location location;
+        private final ItemStack item;
+        private final SkillResourceReservation state = new SkillResourceReservation();
+
+        private ScrollReservation(Player owner, Location location, ItemStack item) {
+            this.owner = owner;
+            this.location = location;
+            this.item = item;
+        }
     }
 
     private void refundScroll(Player player, Location location, ItemStack reserved) {

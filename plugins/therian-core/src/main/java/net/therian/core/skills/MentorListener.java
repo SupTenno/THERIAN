@@ -32,6 +32,7 @@ public final class MentorListener implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
+    private final java.util.Map<UUID, EmeraldReservation> reservations = new ConcurrentHashMap<>();
 
     public MentorListener(Plugin plugin, ProfileService profiles, SkillRegistry registry) {
         this.plugin = plugin;
@@ -121,29 +122,65 @@ public final class MentorListener implements Listener {
                 return;
             }
 
-            Location refundLocation = online.getLocation().clone();
+            EmeraldReservation reservation = new EmeraldReservation(
+                    player, online.getLocation().clone());
+            reservations.put(playerId, reservation);
             profiles.learnSkill(playerId, online.getName(), skillId, currentProfile ->
                     SkillLearningRules.canLearnFromMentor(
                             currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
-                    .whenComplete((updated, saveError) ->
-                    runOnServer(() -> {
-                        Player current = Bukkit.getPlayer(playerId);
-                        if (saveError != null) {
-                            refundEmeralds(current == player ? current : null, refundLocation);
-                            if (isSkillLearningRejected(saveError)) {
-                                logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
-                                if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
-                            } else {
-                                logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
-                                if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                    .whenComplete((updated, saveError) -> {
+                        reservation.state.complete(saveError == null);
+                        runOnServer(() -> {
+                            Player current = Bukkit.getPlayer(playerId);
+                            if (saveError != null) {
+                                refundEmeralds(current == player ? current : null, reservation.location);
+                                if (isSkillLearningRejected(saveError)) {
+                                    logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
+                                    if (current != null) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
+                                } else {
+                                    logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
+                                    if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                                }
+                            } else if (current == player) {
+                                current.sendMessage(Component.text("Изучено умение: " + skillId));
                             }
-                        } else if (current == player) {
-                            current.sendMessage(Component.text("Изучено умение: " + skillId));
-                        }
-                        pending.remove(playerId);
-                        if (current != null) current.closeInventory();
-                    }));
+                            reservations.remove(playerId, reservation);
+                            pending.remove(playerId);
+                            if (current != null) current.closeInventory();
+                        });
+                    });
         }));
+    }
+
+    /**
+     * Called on the server thread after ProfileService has drained accepted work.
+     * An unknown outcome is not refunded because the skill may already be saved.
+     */
+    public void close() {
+        for (var entry : java.util.Map.copyOf(reservations).entrySet()) {
+            UUID playerId = entry.getKey();
+            EmeraldReservation reservation = entry.getValue();
+            if (!reservations.remove(playerId, reservation)) continue;
+            if (reservation.state.shouldRefund()) {
+                Player online = Bukkit.getPlayer(playerId);
+                refundEmeralds(online == reservation.owner ? online : null, reservation.location);
+            } else if (reservation.state.isPending()) {
+                logger.severe("Mentor payment outcome is unknown during shutdown for " + playerId
+                        + "; emeralds were not refunded to avoid duplicating a learned skill.");
+            }
+            pending.remove(playerId);
+        }
+    }
+
+    private static final class EmeraldReservation {
+        private final Player owner;
+        private final Location location;
+        private final SkillResourceReservation state = new SkillResourceReservation();
+
+        private EmeraldReservation(Player owner, Location location) {
+            this.owner = owner;
+            this.location = location;
+        }
     }
 
     private static boolean isSkillLearningRejected(Throwable error) {
