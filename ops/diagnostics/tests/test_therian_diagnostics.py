@@ -411,6 +411,32 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(json.loads(output.read_text(encoding="utf-8")), {"external": True})
         self.assertEqual(list(self.root.glob(f".{output.name}.*.tmp")), [])
 
+    def test_report_writer_rejects_temp_path_replaced_immediately_before_link(self):
+        output = self.root / "report-temp-path-replaced.json"
+        original_link = os.link
+        displaced = self.root / "verified-report-temp-displaced.json"
+
+        def replace_temp_then_link(source, destination):
+            source_path = Path(source)
+            source_path.rename(displaced)
+            source_path.write_text('{"foreign": true}', encoding="utf-8")
+            original_link(source_path, destination)
+
+        with patch("therian_diagnostics.os.link", side_effect=replace_temp_then_link):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "не ссылается на проверенный временный JSON"
+            ) as raised:
+                write_report({"trusted": True}, output)
+
+        self.assertIn("Не используйте его", str(raised.exception))
+        self.assertEqual(output.read_text(encoding="utf-8"), '{"foreign": true}')
+        self.assertEqual(displaced.read_text(encoding="utf-8"), '{\n  "trusted": true\n}\n')
+        temporary = next(self.root.glob(f".{output.name}.*.tmp"))
+        self.assertEqual(temporary.read_text(encoding="utf-8"), '{"foreign": true}')
+        output.unlink()
+        temporary.unlink()
+        displaced.unlink()
+
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
         write_report({"safe": True}, output)
