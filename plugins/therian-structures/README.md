@@ -26,7 +26,7 @@ Gson is bundled into the plugin JAR for settlement-plan JSON parsing. Every sche
 4. Copy generated `.schem` files into `plugins/THERIANStructures/schematics/`.
 5. Restart Paper and run `/therianstructures validate`.
 
-The validator and both paste paths accept only regular `.schem` files located directly in the schematics directory. Symbolic links are rejected, file reads do not follow links, and each schematic must be between 1 byte and 32 MiB.
+The validator and both paste paths accept only regular `.schem` files located directly in the schematics directory. Symbolic links are rejected, reads do not follow links, the opened channel is checked against the 1-byte–32-MiB limit, and the stream refuses growth beyond that limit.
 
 ## Generate and place a settlement
 
