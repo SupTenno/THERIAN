@@ -1262,7 +1262,7 @@ class TherianBackupTests(unittest.TestCase):
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor capability is required")
     def test_restore_fails_closed_without_descriptor_relative_staging_io(self):
         self.make_backup()
-        target = self.root / "descriptor-io-unavailable"
+        target = self.root / "missing-parent" / "descriptor-io-unavailable"
 
         with patch(
             "therian_backup._supports_staging_directory_descriptors",
@@ -1273,6 +1273,7 @@ class TherianBackupTests(unittest.TestCase):
 
         self.assertFalse(target.exists())
         self.assertFalse(target.is_symlink())
+        self.assertFalse(target.parent.exists())
         self.assertFalse(any(
             path.name.startswith(f".{target.name}.restore-")
             for path in self.root.iterdir()
