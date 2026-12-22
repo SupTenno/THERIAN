@@ -953,6 +953,25 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(any(path.name.startswith(".insufficient-space.restore-") for path in self.root.iterdir()))
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_restore_cleans_staging_when_timestamp_application_fails(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "timestamp-failure-restore"
+        with patch.object(
+            therian_backup.os,
+            "utime",
+            side_effect=PermissionError("simulated timestamp application failure"),
+        ):
+            with self.assertRaisesRegex(PermissionError, "timestamp application failure"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_removes_staging_when_metadata_application_fails(self):
         self.make_backup()
         target = self.root / "metadata-failure-restore"
