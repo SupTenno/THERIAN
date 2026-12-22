@@ -63,6 +63,21 @@ class ProfileSkillPersistenceTest {
     }
 
     @Test
+    void ignoresStaleDeterministicPrimaryTemporaryPath() throws IOException {
+        UUID id = UUID.randomUUID();
+        Path staleTemporary = directory.resolve(id + ".properties.tmp");
+        Files.createDirectory(staleTemporary);
+        Files.writeString(staleTemporary.resolve("marker"), "keep this directory");
+        PlayerProfile profile = PlayerProfile.create(id, "Adventurer")
+                .learnSkill("therian:mage/arcane_bolt");
+
+        new ProfileStorage(directory).save(profile);
+
+        assertEquals(profile, new ProfileStorage(directory).load(id, "Adventurer"));
+        assertEquals("keep this directory", Files.readString(staleTemporary.resolve("marker")));
+    }
+
+    @Test
     void refusesUnsupportedFutureSchema() throws IOException {
         UUID id = UUID.randomUUID();
         Files.writeString(directory.resolve(id + ".properties"),
