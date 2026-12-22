@@ -80,8 +80,7 @@ Important limits of bundle v1:
   after agreeing the contract with that owner.
 
 The requested bounds must include the building footprints, road corridors and
-the complete water-search halo. The adapter clips bounds to the raster; callers
-must verify that the returned mapping covers the requested area before planning.
+the complete water-search halo. The adapter rejects bounds that extend beyond the canonical raster instead of silently clipping them. The CLI also verifies that the requested window covers the complete settlement radius and water-search halo before loading it.
 
 Run adapter tests:
 
@@ -96,7 +95,7 @@ python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter 
 It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
-north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints are constrained to the configured site radius.
+north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
 It returns a JSON placement plan, including terrain QA and bridge-cell markers.
 It does not instantiate schematics or modify a Minecraft world.
 
