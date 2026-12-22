@@ -1005,3 +1005,8 @@ TradeNetwork ссылается на разрешённые travel connections, 
 ## 91. Повторная проверка bridge approach validator (22.12.2026)
 
 При повторном просмотре helper обнаружена ошибка: после ужесточения входной валидации локальная переменная bridge_id не была инициализирована. Исправлено и подтверждено повторным чтением исходника. Дополнительно добавлены проверки непустого ID моста/маршрутов, конечности концов пролёта, повторных route IDs и повторных approach IDs. Добавлены 3 regression tests. Файл тестов теперь содержит 36 уникальных методов. Полный unittest suite/Actions всё ещё не подтверждён. Отчёт 67 дополнен.
+
+
+## 92. Shared raster-grid contract (22.12.2026)
+
+Добавлен `tools/worldgen/raster_contract.py`: канонические metadata для LOCAL_XZ_1200 (1200×1200, array [z,x], column +X, row +Z, Python int(round()) mapping, допустимые индексы 0..1199), проверка metadata/shape и преобразование local XZ в cell. Minecraft origin/scale намеренно остаются unset. Добавлен test file с 11 сценариями. Генераторы и map inputs не изменялись; helper пока не интегрирован в producer/reader. Полный unittest/Actions не подтверждён. Отчёт 68.
