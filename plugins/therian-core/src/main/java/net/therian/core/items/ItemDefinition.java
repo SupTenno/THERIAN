@@ -1,7 +1,7 @@
 package net.therian.core.items;
 
-import org.bukkit.Material;
 import net.therian.core.profile.CharacterAttribute;
+import org.bukkit.Material;
 
 import java.util.Map;
 
@@ -17,6 +17,7 @@ public record ItemDefinition(
     public ItemDefinition(String id, String displayName, Material material, EquipmentSlot equipmentSlot) {
         this(id, displayName, material, equipmentSlot, Map.of());
     }
+
     public ItemDefinition {
         if (id == null || !id.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
             throw new IllegalArgumentException("Item ID must be a valid namespaced ID");
