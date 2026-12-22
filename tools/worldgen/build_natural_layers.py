@@ -28,7 +28,11 @@ NEIGHBOURS = ((-1,-1),(-1,0),(-1,1),(0,-1),(0,1),(1,-1),(1,0),(1,1))
 
 
 def read_heightmap(path: Path) -> np.ndarray:
-    encoded = np.asarray(Image.open(path))
+    try:
+        with Image.open(path) as image:
+            encoded = np.asarray(image).copy()
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"Cannot read heightmap image: {exc}") from exc
     if encoded.shape != (SIZE, SIZE) or encoded.dtype != np.uint16:
         raise ValueError("Heightmap must be 1200x1200 uint16 PNG")
     return -100.0 + encoded.astype(np.float32) / 65535.0 * 250.0
