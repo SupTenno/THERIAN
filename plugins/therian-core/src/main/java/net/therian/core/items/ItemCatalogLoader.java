@@ -7,6 +7,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -53,7 +54,8 @@ public final class ItemCatalogLoader {
         }
 
         YamlConfiguration yaml = new YamlConfiguration();
-        try (Reader reader = Files.newBufferedReader(normalizedFile, StandardCharsets.UTF_8)) {
+        try (Reader reader = new InputStreamReader(
+                Files.newInputStream(normalizedFile, LinkOption.NOFOLLOW_LINKS), StandardCharsets.UTF_8)) {
             yaml.load(reader);
         } catch (InvalidConfigurationException exception) {
             throw new IOException("Invalid THERIAN item catalogue YAML: " + normalizedFile, exception);
