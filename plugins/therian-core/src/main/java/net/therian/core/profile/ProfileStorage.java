@@ -117,8 +117,21 @@ public final class ProfileStorage implements ProfileRepository {
             }
 
             if (Files.exists(target)) {
-                Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
-                moveReplace(backupTemporary, backup);
+                try {
+                    readProfile(target, profile.playerId(), profile.playerName());
+                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                    moveReplace(backupTemporary, backup);
+                } catch (UnsupportedProfileSchemaException exception) {
+                    if (!Files.exists(backup)) {
+                        throw new IOException("Refusing to overwrite a profile with an unsupported schema "
+                                + "without a backup: " + profile.playerId(), exception);
+                    }
+                } catch (IOException exception) {
+                    if (!Files.exists(backup)) {
+                        throw new IOException("Refusing to overwrite a damaged profile without a backup: "
+                                + profile.playerId(), exception);
+                    }
+                }
             }
             moveReplace(temporary, target);
         } finally {
