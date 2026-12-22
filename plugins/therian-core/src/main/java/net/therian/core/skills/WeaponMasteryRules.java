@@ -37,6 +37,26 @@ public final class WeaponMasteryRules {
         return !hasCausingEntity || directPlayerId.equals(causingPlayerId);
     }
 
+    /**
+     * A projectile can be attributed only to its actual player shooter.
+     * If Paper supplies both shooter and causing entity, they must agree.
+     * When the projectile has no shooter, a player causing entity is the
+     * only available authoritative attribution.
+     */
+    public static boolean isConsistentProjectileAttribution(
+            UUID projectileShooterId,
+            boolean hasProjectileShooter,
+            boolean hasCausingEntity,
+            UUID causingPlayerId) {
+        if (hasProjectileShooter && projectileShooterId == null) return false;
+        if (!hasProjectileShooter && projectileShooterId != null) return false;
+        if (hasCausingEntity && causingPlayerId == null) return false;
+        if (projectileShooterId != null) {
+            return !hasCausingEntity || projectileShooterId.equals(causingPlayerId);
+        }
+        return !hasProjectileShooter && causingPlayerId != null;
+    }
+
     public static boolean isSuccessfulHit(boolean cancelled, double finalDamage) {
         return !cancelled && Double.isFinite(finalDamage) && finalDamage > 0.0;
     }
