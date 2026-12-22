@@ -2232,6 +2232,50 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(sum(path.exists() for path in archives), 1)
         self.assertTrue((backup_dir / "broken.zip").exists())
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
+    def test_prune_preserves_fstat_error_if_directory_fd_close_also_fails(self):
+        backup_dir = self.root / "retention-fstat-close-error"
+        backup_dir.mkdir()
+        original_open = os.open
+        original_fstat = os.fstat
+        original_close = os.close
+        opened_descriptors = set()
+        close_attempts = []
+
+        def capture_directory_fd(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            if Path(path) == backup_dir.resolve() and kwargs.get("dir_fd") is None:
+                opened_descriptors.add(descriptor)
+            return descriptor
+
+        def fail_directory_fstat(descriptor):
+            if descriptor in opened_descriptors:
+                raise OSError("simulated prune directory fstat failure")
+            return original_fstat(descriptor)
+
+        def close_then_report_error(descriptor):
+            if descriptor in opened_descriptors:
+                close_attempts.append(descriptor)
+                original_close(descriptor)
+                raise OSError("simulated ambiguous prune directory close failure")
+            return original_close(descriptor)
+
+        with patch("therian_backup.os.open", side_effect=capture_directory_fd):
+            with patch("therian_backup.os.fstat", side_effect=fail_directory_fstat):
+                with patch("therian_backup.os.close", side_effect=close_then_report_error):
+                    with self.assertRaisesRegex(
+                        BackupError, "Не удалось безопасно открыть каталог резервных копий: "
+                        "simulated prune directory fstat failure"
+                    ):
+                        prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertEqual(len(opened_descriptors), 1)
+        self.assertEqual(close_attempts, list(opened_descriptors))
+        for descriptor in opened_descriptors:
+            with self.assertRaises(OSError):
+                original_fstat(descriptor)
+        self.assertEqual(list(backup_dir.iterdir()), [])
+
     @unittest.skipUnless(os.name == "nt", "Windows path-based prune fallback")
     def test_prune_aborts_if_backup_directory_is_replaced_during_listing(self):
         backup_dir = self.root / "retention-directory-race"
