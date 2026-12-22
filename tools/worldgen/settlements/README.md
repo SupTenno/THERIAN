@@ -97,6 +97,13 @@ python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter 
 
 ## Integrated terrain-aware settlement planner
 
+The canonical plan producer consumed by THERIANStructures is
+`tools/worldgen/settlements/planner.py`. The older
+`tools/worldgen/structures/plan_settlement.py` remains in place for its
+existing compatibility tests and supplies the shared `ARCHETYPES` and
+`FOOTPRINTS` constants; its JSON output is not consumed by the Paper runtime.
+Do not generate one settlement through both planners and combine their plans.
+
 `planner.py` composes the Core adapter, footprint evaluator and A* road router.
 It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
