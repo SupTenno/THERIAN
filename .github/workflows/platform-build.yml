@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - integration/platform-architecture-baseline
+      - integration/platform-unified-baseline
     paths:
       - "build.gradle.kts"
       - "settings.gradle.kts"
       - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
       - "plugins/therian-core/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
@@ -41,17 +44,16 @@ jobs:
       - uses: actions/setup-java@b843ebf9b913146b38da2aa7aeddf76074ae1ad
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "21.0.13"
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.12"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
-          gradle-version: "8.14.3"
           cache-disabled: true
       - name: Validate the shared platform build graph
         run: |
           python tools/ci/validate_platform_build.py
           python -m unittest discover -s tools/ci -p "test_validate_platform_build.py" -v
       - name: Build and test every first-party plugin
-        run: gradle --no-daemon verifyAll
+        run: ./gradlew --no-daemon verifyAll
