@@ -76,6 +76,36 @@ class SourceLayerValidationTests(unittest.TestCase):
             MODULE.load_source_layers(self.path)
 
 
+    def test_rejects_non_binary_land_values(self) -> None:
+        shape = (MODULE.SIZE, MODULE.SIZE)
+        land = np.ones(shape, dtype=np.uint8)
+        land[0, 0] = 2
+        np.savez(self.path, land=land, region_id=np.zeros(shape, dtype=np.int16))
+
+        with self.assertRaisesRegex(ValueError, "only binary values"):
+            MODULE.load_source_layers(self.path)
+
+    def test_rejects_out_of_range_region_on_land(self) -> None:
+        shape = (MODULE.SIZE, MODULE.SIZE)
+        region_id = np.zeros(shape, dtype=np.int16)
+        region_id[0, 0] = len(MODULE.REGION_IDS)
+        np.savez(self.path, land=np.ones(shape, dtype=np.uint8), region_id=region_id)
+
+        with self.assertRaisesRegex(ValueError, "configured range 0..4"):
+            MODULE.load_source_layers(self.path)
+
+    def test_allows_out_of_range_region_index_outside_land(self) -> None:
+        shape = (MODULE.SIZE, MODULE.SIZE)
+        land = np.zeros(shape, dtype=np.uint8)
+        region_id = np.full(shape, -1, dtype=np.int16)
+        np.savez(self.path, land=land, region_id=region_id)
+
+        loaded_land, loaded_regions = MODULE.load_source_layers(self.path)
+
+        self.assertFalse(loaded_land.any())
+        self.assertTrue(np.all(loaded_regions == -1))
+
+
 class AnnotationDocumentStructureTests(unittest.TestCase):
     def test_accepts_minimal_well_formed_document(self) -> None:
         document = {"metadata": {"route_checks": []}, "features": []}
