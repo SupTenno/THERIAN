@@ -110,6 +110,7 @@ class RiverTracingTests(unittest.TestCase):
 
         self.assertEqual(int(stream.sum()), 10)
         self.assertEqual(len(features), 1)
+        self.assertEqual(features[0]["properties"]["end_type"], "outlet")
         self.assertEqual(
             features[0]["geometry"]["coordinates"],
             [[x, 1] for x in range(1, 11)],
@@ -152,6 +153,10 @@ class RiverTracingTests(unittest.TestCase):
             ((8, 3), (9, 3)),
         }
         self.assertEqual(len(features), 3)
+        self.assertEqual(
+            sorted(feature["properties"]["end_type"] for feature in features),
+            ["confluence", "confluence", "outlet"],
+        )
         self.assertEqual(set(edges), expected)
         self.assertEqual(len(edges), len(expected))
 
