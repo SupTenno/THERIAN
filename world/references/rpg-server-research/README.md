@@ -231,3 +231,5 @@
 - `71-natural-layer-source-fingerprint.md` — SHA-256 provenance исходной heightmap и проверки writer/readers/CI.
 
 - `72-natural-layer-generation-manifest.md` — generation manifest исходников и параметров natural layers с проверками в readers/CI.
+
+- `73-natural-layer-runtime-reproducibility.md` — версии Python/NumPy/SciPy/Pillow, runtime validation и ограничения воспроизводимости.
