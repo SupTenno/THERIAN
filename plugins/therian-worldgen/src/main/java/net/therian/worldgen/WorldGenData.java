@@ -157,9 +157,13 @@ final class WorldGenData {
                 if (hasWater != (water[i] != NO_WATER)) {
                     throw new IOException("Water flag/surface mismatch at cell " + i);
                 }
-                if ((mask & FLAG_TREE) != 0
-                        && (!hasLand || hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
-                    throw new IOException("Tree candidate must be dry land with a species at cell " + i);
+                boolean hasTree = (mask & FLAG_TREE) != 0;
+                boolean hasTreeSpecies = Byte.toUnsignedInt(species[i]) != 0;
+                if (hasTree != hasTreeSpecies) {
+                    throw new IOException("Tree flag/species mismatch at cell " + i);
+                }
+                if (hasTree && (!hasLand || hasWater)) {
+                    throw new IOException("Tree candidate must be dry land at cell " + i);
                 }
                 if ((mask & (FLAG_RIVER | FLAG_LAKE)) == (FLAG_RIVER | FLAG_LAKE)) {
                     throw new IOException("Cell cannot be both river and lake at cell " + i);

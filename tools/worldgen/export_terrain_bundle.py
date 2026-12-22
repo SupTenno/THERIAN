@@ -133,6 +133,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("Unknown biome code in natural layer")
     if np.any(species_values < 0) or np.any(species_values > 3):
         raise ValueError("Unknown tree species code")
+    if np.any((species_values != 0) != trees):
+        raise ValueError("Tree species must be present exactly for tree candidates")
     if np.any(accumulation_values < 0) or np.any(accumulation_values > np.iinfo(np.uint32).max):
         raise ValueError("Flow accumulation cannot be represented as uint32")
 
