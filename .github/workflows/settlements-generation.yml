@@ -1,0 +1,50 @@
+name: THERIAN settlement generation tests
+
+on:
+  pull_request:
+    paths:
+      - "tools/worldgen/settlements/**"
+      - "tools/worldgen/export_terrain_bundle.py"
+      - "tools/worldgen/structures/plan_settlement.py"
+      - "tools/worldgen/requirements.txt"
+      - ".github/workflows/settlements-generation.yml"
+  push:
+    branches:
+      - feature/settlements-generation
+    paths:
+      - "tools/worldgen/settlements/**"
+      - "tools/worldgen/export_terrain_bundle.py"
+      - "tools/worldgen/structures/plan_settlement.py"
+      - "tools/worldgen/requirements.txt"
+      - ".github/workflows/settlements-generation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: therian-settlements-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  settlement-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/worldgen/requirements.txt
+      - name: Install world-generation dependencies
+        run: python -m pip install -r tools/worldgen/requirements.txt
+      - name: Compile settlement and Core modules
+        run: |
+          python -m compileall -q tools/worldgen/settlements
+          python -m compileall -q tools/worldgen/export_terrain_bundle.py tools/worldgen/structures/plan_settlement.py
+      - name: Run settlement unit tests
+        run: python -m unittest discover -s tools/worldgen/settlements/tests -v
