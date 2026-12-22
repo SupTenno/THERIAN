@@ -1,7 +1,6 @@
 package net.therian.core.skills;
 
 import net.kyori.adventure.text.Component;
-import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -10,11 +9,10 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 
@@ -64,7 +62,7 @@ public final class MentorListener implements Listener {
         int slot = 0;
         for (SkillDefinition skill : skills) {
             ItemStack icon = new ItemStack(Material.ENCHANTED_BOOK);
-            ItemMeta meta = icon.getItemMeta();
+            var meta = icon.getItemMeta();
             meta.displayName(Component.text(skill.id()));
             meta.lore(java.util.List.of(
                     Component.text("Уровень: " + skill.requiredLevel()),
@@ -101,7 +99,9 @@ public final class MentorListener implements Listener {
                         pending.remove(player.getUniqueId());
                         return;
                     }
-                    if (!hasEmeralds(player, PRICE_EMERALDS)) {
+                    // Reserve the cost before async persistence, so moving inventory items
+                    // cannot turn a successful lesson into a free one.
+                    if (!removeEmeralds(player, PRICE_EMERALDS)) {
                         player.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
                         pending.remove(player.getUniqueId());
                         return;
@@ -109,26 +109,29 @@ public final class MentorListener implements Listener {
                     profiles.learnSkill(player.getUniqueId(), player.getName(), skillId).whenComplete((updated, saveError) ->
                             Bukkit.getScheduler().runTask(plugin, () -> {
                                 if (saveError != null) {
-                                    player.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды не списаны."));
+                                    refundEmeralds(player);
+                                    player.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
                                     plugin.getLogger().severe("Skill learning save failed: " + saveError.getMessage());
                                 } else {
-                                    removeEmeralds(player, PRICE_EMERALDS);
                                     player.sendMessage(Component.text("Изучено умение: " + skillId));
                                 }
                                 pending.remove(player.getUniqueId());
-                                player.closeInventory();
+                                if (player.isOnline()) player.closeInventory();
                             }));
                 }));
     }
 
-    private static boolean hasEmeralds(Player player, int amount) {
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        pending.remove(event.getPlayer().getUniqueId());
+    }
+
+    private static boolean removeEmeralds(Player player, int amount) {
         int total = 0;
         for (ItemStack item : player.getInventory().getStorageContents())
             if (item != null && item.getType() == Material.EMERALD) total += item.getAmount();
-        return total >= amount;
-    }
+        if (total < amount) return false;
 
-    private static void removeEmeralds(Player player, int amount) {
         int remaining = amount;
         for (int i = 0; i < player.getInventory().getStorageContents().length && remaining > 0; i++) {
             ItemStack item = player.getInventory().getItem(i);
@@ -137,5 +140,17 @@ public final class MentorListener implements Listener {
             item.setAmount(item.getAmount() - taken);
             remaining -= taken;
         }
+        return remaining == 0;
+    }
+
+    private static void refundEmeralds(Player player) {
+        ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
+        if (!player.isOnline()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), refund);
+            return;
+        }
+        var overflow = player.getInventory().addItem(refund);
+        for (ItemStack item : overflow.values())
+            player.getWorld().dropItemNaturally(player.getLocation(), item);
     }
 }
