@@ -30,14 +30,14 @@ class SettlementRoadContractTest {
     @Test
     void acceptsPlannerRouteFromOutsideToSquarePerimeter() {
         assertDoesNotThrow(() -> SettlementRoadContract.validateRoute(
-                20, 0, 1, 0, 0, horizontalRoute(20, 9, -1)));
+                20, 0, 1, 0, 0, 24, horizontalRoute(20, 9, -1)));
     }
 
     @Test
     void rejectsRouteThatDoesNotStartAtBuildingEntrance() {
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateRoute(
-                        9, 20, 11, 0, 0, verticalRoute(8, 14, 0)));
+                        9, 20, 11, 0, 0, 48, verticalRoute(8, 14, 0)));
     }
 
     @Test
@@ -50,21 +50,43 @@ class SettlementRoadContractTest {
             points.add(new SettlementRoadContract.Point(0, z));
         }
         assertThrows(IllegalArgumentException.class, () ->
-                SettlementRoadContract.validateRoute(20, 1, 1, 0, 0, points));
+                SettlementRoadContract.validateRoute(20, 1, 1, 0, 0, 48, points));
     }
 
     @Test
     void rejectsRouteThatDoesNotReachSquarePerimeter() {
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateRoute(
-                        9, 20, 11, 0, 0, verticalRoute(9, 14, 10)));
+                        9, 20, 11, 0, 0, 48, verticalRoute(9, 14, 10)));
+    }
+
+    @Test
+    void rejectsRouteDetoursOutsideSettlementRadius() {
+        List<SettlementRoadContract.Point> points = new ArrayList<>(horizontalRoute(20, 30, 0));
+        points.add(new SettlementRoadContract.Point(30, -1));
+        for (int x = 29; x >= 9; x--) {
+            points.add(new SettlementRoadContract.Point(x, -1));
+        }
+
+        assertThrows(IllegalArgumentException.class, () ->
+                SettlementRoadContract.validateRoute(20, 1, 1, 0, 0, 24, points));
+    }
+
+    @Test
+    void validatesEveryCornerOfBuildingFootprintAgainstSettlementRadius() {
+        assertDoesNotThrow(() ->
+                SettlementRoadContract.validateFootprintWithinSiteRadius(20, 0, 3, 3, 0, 0, 24));
+        assertThrows(IllegalArgumentException.class, () ->
+                SettlementRoadContract.validateFootprintWithinSiteRadius(20, 0, 5, 5, 0, 0, 20));
+        assertThrows(IllegalArgumentException.class, () ->
+                SettlementRoadContract.validateFootprintWithinSiteRadius(20, 0, 3, 3, 0, 0, 11));
     }
 
     @Test
     void rejectsDiscontinuousOrRepeatedRouteCoordinates() {
         assertThrows(IllegalArgumentException.class, () ->
                 SettlementRoadContract.validateRoute(
-                        9, 20, 11, 0, 0,
+                        9, 20, 11, 0, 0, 48,
                         List.of(
                                 new SettlementRoadContract.Point(9, 14),
                                 new SettlementRoadContract.Point(7, 14),
