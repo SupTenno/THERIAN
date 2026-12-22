@@ -52,7 +52,7 @@ public final class SkillCombatService implements Listener {
         }
 
         UUID playerId = player.getUniqueId();
-        if (!pendingCasts.add(playerId)) {
+        if (pendingCasts.putIfAbsent(playerId, player) != null) {
             player.sendMessage(Component.text("Предыдущее применение умения ещё обрабатывается."));
             return;
         }
@@ -69,7 +69,7 @@ public final class SkillCombatService implements Listener {
                         }
                         execute(online, skill, profile);
                     } finally {
-                        pendingCasts.remove(playerId);
+                        pendingCasts.remove(playerId, player);
                     }
                 });
             } catch (RuntimeException exception) {
@@ -91,7 +91,7 @@ public final class SkillCombatService implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         String prefix = playerId + ":";
         cooldowns.keySet().removeIf(key -> key.startsWith(prefix));
-        pendingCasts.remove(playerId);
+        pendingCasts.remove(playerId, event.getPlayer());
         Wolf wolf = summonedWolves.remove(playerId);
         if (wolf != null && wolf.isValid()) wolf.remove();
     }
