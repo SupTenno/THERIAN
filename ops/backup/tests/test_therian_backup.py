@@ -73,6 +73,27 @@ class TherianBackupTests(unittest.TestCase):
             _cleanup_staging(staging)
         self.assertFalse(staging.exists())
 
+    def test_cleanup_staging_preserves_replacement_directory_present_before_cleanup(self):
+        staging = self.root / "staging-replaced-before-cleanup"
+        staging.mkdir()
+        original = staging / "original.txt"
+        original.write_text("owned staging", encoding="utf-8")
+        original_info = staging.lstat()
+        expected_identity = (original_info.st_dev, original_info.st_ino)
+
+        moved = self.root / "original-staging-moved-aside"
+        staging.rename(moved)
+        staging.mkdir()
+        replacement = staging / "replacement.txt"
+        replacement.write_text("foreign directory", encoding="utf-8")
+
+        self.assertFalse(_cleanup_staging(staging, expected_identity))
+
+        self.assertEqual(replacement.read_text(encoding="utf-8"), "foreign directory")
+        self.assertEqual(original.read_text(encoding="utf-8"), "owned staging")
+        shutil.rmtree(staging)
+        shutil.rmtree(moved)
+
     def test_cleanup_staging_preserves_replacement_regular_file(self):
         staging = self.root / "staging-replaced-file"
         staging.write_text("replacement data", encoding="utf-8")
