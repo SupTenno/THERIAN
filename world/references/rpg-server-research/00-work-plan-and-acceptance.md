@@ -1017,3 +1017,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Подключён общий raster contract к `build_natural_layers.py`: все 16 raster arrays проверяются на форму (1200,1200), NPZ получает scalar JSON `raster_metadata`; derived-rivers GeoJSON и QA JSON получают raster_grid metadata. `build_spatial_annotations.py` требует metadata, проверяет NPZ members и shapes `land/river_mask/lake_mask` через `validate_npz_archive`, открывает NPZ с allow_pickle=False и записывает raster_grid metadata в выходной GeoJSON. Добавлен fallback импортов для package/direct script invocation.
 
 В raster contract добавлены metadata_json, validate_raster_array, validate_npz_archive. В test_raster_contract.py добавлено 7 сценариев, всего 18 уникальных методов; один сценарий проверяет реальный compressed NPZ round-trip через np.savez_compressed и np.load(allow_pickle=False). Полная генерация не запускалась: реальный heightmap/build output недоступен в текущем runtime. GitHub Actions для актуального HEAD не подтверждён. Старые NPZ без metadata требуют пересборки; исходные карты и параметры генерации не менялись. Отчёт 69.
+
+
+## 94. Natural-layer NPZ reader audit (22.12.2026)
+
+Аудированы читатели `therian-natural-layers.npz`: основной `build_spatial_annotations.py` и CI `tools/ci/validate_spatial_annotations.py`. CI reader ранее обходил raster contract; исправлен: теперь использует `validate_npz_archive`, `allow_pickle=False`, context manager, требует land/region_id и сверяет raster_grid в output GeoJSON. Основной reader дополнительно проверяет исходную heightmap на shape 1200×1200 и dtype uint16 через `validate_heightmap_array`.
+
+Добавлен regression test для heightmap shape/dtype. В test_raster_contract.py теперь 19 уникальных методов, включая реальный NPZ round-trip. Повторно прочитаны оба reader, contract и tests. Полный unittest/Actions/worldgen build не подтверждён. Обнаружено, что текущая metadata не содержит fingerprint исходной heightmap; следующий шаг — source fingerprint/generation ID. Отчёт 70.
