@@ -6,6 +6,19 @@ import java.util.Map;
 
 /** Immutable equipment contribution to a character's four base attributes. */
 public record EquipmentStats(int strength, int vitality, int agility, int intelligence) {
+    public static EquipmentStats from(Map<EquipmentSlot, ItemDefinition> equipped) {
+        if (equipped == null) throw new IllegalArgumentException("Equipped items cannot be null");
+        EquipmentStats result = empty();
+        for (var entry : equipped.entrySet()) {
+            if (entry.getKey() == null) throw new IllegalArgumentException("Equipment slot cannot be null");
+            ItemDefinition definition = entry.getValue();
+            if (definition != null && definition.equipmentSlot() == entry.getKey()) {
+                result = result.plus(definition.attributeBonuses());
+            }
+        }
+        return result;
+    }
+
     public static EquipmentStats empty() {
         return new EquipmentStats(0, 0, 0, 0);
     }
