@@ -9,13 +9,13 @@ The current flow is:
 1. Read a profile snapshot.
 2. Remove five emeralds or one PDC-tagged scroll from the player's inventory.
 3. Call `ProfileService.learnSkill`, which writes the updated profile on its serialized storage executor.
-4. If the future completes with an error, schedule a Bukkit callback to refund the resource.
+4. If the future completes with an error, read the profile directly from the repository (bypassing stale cache) before deciding whether a refund is safe. If the persisted profile contains the skill, keep the resource consumed; if it can be read and does not contain the skill, refund; if it cannot be verified, do not refund automatically and log a recovery-required error.
 
 This handles ordinary in-process save failures when the callback can return to the server thread. It does not cover:
 - process termination after the resource was removed but before the profile write;
 - process termination after the profile write but before the callback;
 - scheduler rejection while the server/plugin is stopping;
-- an ambiguous storage error where the profile may already have been replaced;
+- an ambiguous storage error where the profile may already have been replaced (runtime callbacks now verify the persisted file before refunding);
 - a refund that cannot be delivered because the player is offline and the original world is unavailable.
 
 The profile file and the player's inventory are separate persistence systems. They cannot be committed atomically by the current implementation. A callback-only refund is therefore insufficient.
@@ -107,4 +107,4 @@ The inventory and profile are not a shared transactional database. A refund that
 
 ## 8. Current implementation status
 
-The existing listeners still use callback-only refunds. The durable journal, inventory snapshots, recovery gate and idempotent refund delivery described above are not implemented. Keep the feature marked as a prototype until those checks pass on Paper 1.21.11.
+The existing listeners now verify persisted profile state before refunding after a reported save error, which avoids refunding when the skill was actually written. They still rely on callbacks and cannot recover a process crash or scheduler rejection after reservation. The durable journal, inventory snapshots, recovery gate and idempotent refund delivery described above are not implemented. Keep the feature marked as a prototype until those checks pass on Paper 1.21.11.
