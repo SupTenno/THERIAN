@@ -146,13 +146,13 @@ public final class WeaponMasteryListener implements Listener {
                         // a failed write must be retryable, while a stale session must
                         // never alter a reservation owned by a newer connection.
                         awardGate.complete(
-                                throttleKey, session, System.nanoTime(), error == null);
+                                throttleKey, session, System.nanoTime(), error == null && updated != null);
                         if (error != null) return;
-                        if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
                         if (updated == null) {
                             logger.warning("Could not save weapon mastery for " + id + ": update result was empty");
                             return;
                         }
+                        if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
                         mastery.put(id, updated.weaponMastery());
                     });
                 });
