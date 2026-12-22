@@ -5,7 +5,7 @@ from tools.worldgen.settlements.planner import (
     _plaza_goals, _route_to_public_square, plan_settlement,
     select_site_center, validate_site_bounds,
 )
-from tools.worldgen.settlements.road_router import RoadRoute, RoadRules
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
@@ -39,23 +39,36 @@ class SettlementPlannerTests(unittest.TestCase):
         center = (0, 0)
         goals = _plaza_goals(center, start)
         attempted = []
+        observed_blocked = []
 
         def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
             attempted.append(goal)
+            observed_blocked.append(set(blocked_cells))
             if len(attempted) == 1:
                 return None
-            return RoadRoute((route_start, goal), (), 1.0)
+            return find_road_route(
+                route_start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
 
-        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder), \
-                patch("tools.worldgen.settlements.planner.build_road_profile", return_value=object()):
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
             route, profile, failure = _route_to_public_square(
                 start, center, terrain,
-                blocked_cells=set(), rules=RoadRules(), site_radius=48,
+                blocked_cells={(30, 30)}, rules=RoadRules(), site_radius=48,
             )
 
         self.assertEqual(attempted[:2], list(goals[:2]))
+        self.assertIn((0, 0), observed_blocked[0])
+        self.assertIn((1, 1), observed_blocked[0])
+        self.assertIn((30, 30), observed_blocked[0])
+        self.assertNotIn(goals[0], observed_blocked[0])
+        self.assertNotIn(goals[1], observed_blocked[1])
         self.assertIsNotNone(route)
-        self.assertEqual(route.points, (start, goals[1]))
+        self.assertEqual(route.points[0], start)
+        self.assertEqual(route.points[-1], goals[1])
+        self.assertTrue(all(
+            max(abs(x), abs(z)) > 9
+            for x, z in route.points[:-1]
+        ))
         self.assertIsNotNone(profile)
         self.assertIsNone(failure)
 
@@ -67,7 +80,9 @@ class SettlementPlannerTests(unittest.TestCase):
         profiles = [None, object()]
 
         def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
-            return RoadRoute((route_start, goal), (), 1.0)
+            return find_road_route(
+                route_start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
 
         with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder), \
                 patch("tools.worldgen.settlements.planner.build_road_profile", side_effect=profiles) as profile_builder:
@@ -76,10 +91,29 @@ class SettlementPlannerTests(unittest.TestCase):
                 blocked_cells=set(), rules=RoadRules(), site_radius=48,
             )
 
-        self.assertEqual(route.points, (start, goals[1]))
+        self.assertEqual(route.points[0], start)
+        self.assertEqual(route.points[-1], goals[1])
         self.assertIsNotNone(profile)
         self.assertIsNone(failure)
         self.assertEqual(profile_builder.call_count, 2)
+
+    def test_rejects_router_result_that_crosses_reserved_plaza_interior(self):
+        terrain = flat_window()
+        center = (0, 0)
+        start = (24, 0)
+
+        def malicious_router(route_start, goal, _terrain, *, blocked_cells, rules):
+            return RoadRoute((route_start, center, goal), (), 2.0)
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=malicious_router):
+            route, profile, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells=set(), rules=RoadRules(), site_radius=48,
+            )
+
+        self.assertIsNone(route)
+        self.assertIsNone(profile)
+        self.assertEqual(failure, "road_route_unavailable")
 
     def test_road_planner_reports_unavailable_when_no_plaza_entry_is_reachable(self):
         terrain = flat_window()
