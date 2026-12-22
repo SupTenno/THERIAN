@@ -17,7 +17,10 @@ from export_terrain_bundle import (
 def sample_layers(size=32):
     y, x = np.indices((size, size))
     land = np.ones((size, size), dtype=bool)
+    land[0, :] = False
+    land[-1, :] = False
     land[:, 0] = False
+    land[:, -1] = False
     height = (18.0 + x * 0.15 + y * 0.1).astype(np.float32)
     filled = height.copy()
     centerline = np.zeros_like(land)
