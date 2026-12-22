@@ -1,4 +1,4 @@
-name: THERIAN operations tests
+name: THERIAN operations checks
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - "server/paper-rpg-1.21.11"
     paths:
       - "ops/backup/**"
+      - "ops/diagnostics/**"
       - ".github/workflows/ops-backup-tests.yml"
 
 permissions:
@@ -23,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  backup-tests:
+  ops-tests:
     strategy:
       fail-fast: false
       matrix:
