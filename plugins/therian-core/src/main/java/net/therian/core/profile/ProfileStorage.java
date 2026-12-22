@@ -24,18 +24,52 @@ public final class ProfileStorage implements ProfileRepository {
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
         Path file = profilePath(playerId);
-        if (!Files.exists(file)) {
-            return PlayerProfile.create(playerId, playerName);
+        Path backup = backupPath(playerId);
+
+        if (Files.exists(file)) {
+            try {
+                return readProfile(file, playerId, playerName);
+            } catch (UnsupportedProfileSchemaException exception) {
+                throw exception;
+            } catch (IOException primaryFailure) {
+                if (!Files.exists(backup)) {
+                    throw primaryFailure;
+                }
+                try {
+                    PlayerProfile recovered = readProfile(backup, playerId, playerName);
+                    restoreBackup(backup, file);
+                    return recovered;
+                } catch (IOException backupFailure) {
+                    primaryFailure.addSuppressed(backupFailure);
+                    throw new IOException("Primary and backup profile are unreadable for " + playerId,
+                            primaryFailure);
+                }
+            }
         }
 
+        if (Files.exists(backup)) {
+            PlayerProfile recovered = readProfile(backup, playerId, playerName);
+            restoreBackup(backup, file);
+            return recovered;
+        }
+        return PlayerProfile.create(playerId, playerName);
+    }
+
+    private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
         Properties data = new Properties();
         try (InputStream input = Files.newInputStream(file)) {
             data.load(input);
         }
 
-        int schema = Integer.parseInt(required(data, "schema"));
+        int schema;
+        try {
+            schema = Integer.parseInt(required(data, "schema"));
+        } catch (NumberFormatException exception) {
+            throw new IOException("Invalid profile schema for " + playerId, exception);
+        }
         if (schema != SCHEMA_VERSION) {
-            throw new IOException("Unsupported profile schema " + schema + " for " + playerId);
+            throw new UnsupportedProfileSchemaException(
+                    "Unsupported profile schema " + schema + " for " + playerId);
         }
 
         try {
@@ -63,6 +97,8 @@ public final class ProfileStorage implements ProfileRepository {
         Files.createDirectories(directory);
         Path target = profilePath(profile.playerId());
         Path temporary = directory.resolve(profile.playerId() + ".properties.tmp");
+        Path backup = backupPath(profile.playerId());
+        Path backupTemporary = directory.resolve(profile.playerId() + ".properties.bak.tmp");
 
         Properties data = new Properties();
         data.setProperty("schema", Integer.toString(SCHEMA_VERSION));
@@ -79,19 +115,43 @@ public final class ProfileStorage implements ProfileRepository {
             try (OutputStream output = Files.newOutputStream(temporary)) {
                 data.store(output, "THERIAN player profile");
             }
-            try {
-                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE,
-                        StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+
+            if (Files.exists(target)) {
+                Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
+                moveReplace(backupTemporary, backup);
             }
+            moveReplace(temporary, target);
+        } finally {
+            Files.deleteIfExists(temporary);
+            Files.deleteIfExists(backupTemporary);
+        }
+    }
+
+    private void restoreBackup(Path backup, Path target) throws IOException {
+        Path temporary = directory.resolve(target.getFileName() + ".restore.tmp");
+        try {
+            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING);
+            moveReplace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
         }
     }
 
+    private static void moveReplace(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException exception) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
     private Path profilePath(UUID playerId) {
         return directory.resolve(playerId + ".properties");
+    }
+
+    private Path backupPath(UUID playerId) {
+        return directory.resolve(playerId + ".properties.bak");
     }
 
     private static String required(Properties data, String key) throws IOException {
@@ -100,5 +160,11 @@ public final class ProfileStorage implements ProfileRepository {
             throw new IOException("Missing profile property: " + key);
         }
         return value;
+    }
+
+    private static final class UnsupportedProfileSchemaException extends IOException {
+        private UnsupportedProfileSchemaException(String message) {
+            super(message);
+        }
     }
 }
