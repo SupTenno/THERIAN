@@ -92,140 +92,138 @@ final class WorldGenData {
             var fileInput = Channels.newInputStream(channel);
             var bufferedInput = new BufferedInputStream(fileInput);
             var checkedInput = digest == null ? bufferedInput : new DigestInputStream(bufferedInput, digest);
-            try (DataInputStream input = new DataInputStream(checkedInput)) {
-                byte[] magic = input.readNBytes(MAGIC.length);
-                if (!Arrays.equals(magic, MAGIC)) {
-                    throw new IOException("Invalid THERIAN terrain bundle signature");
+            DataInputStream input = new DataInputStream(checkedInput);
+            byte[] magic = input.readNBytes(MAGIC.length);
+            if (!Arrays.equals(magic, MAGIC)) {
+                throw new IOException("Invalid THERIAN terrain bundle signature");
+            }
+            int width = input.readInt();
+            int height = input.readInt();
+            int seaLevel = input.readInt();
+            int minY = input.readInt();
+            int maxY = input.readInt();
+            int originX = input.readInt();
+            int originZ = input.readInt();
+            int spawnX = input.readInt();
+            int spawnZ = input.readInt();
+            long cellCount = (long) width * height;
+            if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
+                throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
+            }
+            if (minY >= seaLevel || seaLevel >= maxY
+                    || (long) maxY - minY < 8L || (long) maxY - minY > 1024L) {
+                throw new IOException("Invalid terrain bundle vertical range; at least eight blocks are required");
+            }
+            if ((long) originX + width - 1L > Integer.MAX_VALUE
+                    || (long) originZ + height - 1L > Integer.MAX_VALUE) {
+                throw new IOException("Terrain raster coordinates exceed the supported integer range");
+            }
+            if (spawnX < 0 || spawnZ < 0 || spawnX >= width || spawnZ >= height) {
+                throw new IOException("Spawn candidate is outside the terrain raster");
+            }
+
+            long expectedFileSize = 44L + cellCount * 8L;
+            if (openedFileSize != expectedFileSize || channel.size() != expectedFileSize) {
+                throw new IOException("Terrain bundle size does not match its header dimensions");
+            }
+
+            int size = (int) cellCount;
+            short[] ground = new short[size];
+            short[] water = new short[size];
+            byte[] biome = new byte[size];
+            byte[] flags = new byte[size];
+            byte[] species = new byte[size];
+            for (int i = 0; i < size; i++) {
+                ground[i] = input.readShort();
+                water[i] = input.readShort();
+                biome[i] = input.readByte();
+                flags[i] = input.readByte();
+                species[i] = input.readByte();
+                input.readByte(); // reserved for compatible future formats
+                int mask = Byte.toUnsignedInt(flags[i]);
+                if ((mask & ~31) != 0) {
+                    throw new IOException("Unknown cell flags at cell " + i);
                 }
-                int width = input.readInt();
-                int height = input.readInt();
-                int seaLevel = input.readInt();
-                int minY = input.readInt();
-                int maxY = input.readInt();
-                int originX = input.readInt();
-                int originZ = input.readInt();
-                int spawnX = input.readInt();
-                int spawnZ = input.readInt();
-                long cellCount = (long) width * height;
-                if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
-                    throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
+                boolean hasWater = (mask & FLAG_WATER) != 0;
+                boolean isLand = (mask & FLAG_LAND) != 0;
+                boolean isRiver = (mask & FLAG_RIVER) != 0;
+                boolean isLake = (mask & FLAG_LAKE) != 0;
+                boolean isFreshwater = isRiver || isLake;
+                if (hasWater != (water[i] != NO_WATER)) {
+                    throw new IOException("Water flag/surface mismatch at cell " + i);
                 }
-                if (minY >= seaLevel || seaLevel >= maxY
-                        || (long) maxY - minY < 8L || (long) maxY - minY > 1024L) {
-                    throw new IOException("Invalid terrain bundle vertical range; at least eight blocks are required");
+                if (!hasWater && !isLand) {
+                    throw new IOException("Cell is neither land nor water at cell " + i);
                 }
-                if ((long) originX + width - 1L > Integer.MAX_VALUE
-                        || (long) originZ + height - 1L > Integer.MAX_VALUE) {
-                    throw new IOException("Terrain raster coordinates exceed the supported integer range");
+                if (isRiver && isLake) {
+                    throw new IOException("Cell cannot be both river and lake at cell " + i);
                 }
-                if (spawnX < 0 || spawnZ < 0 || spawnX >= width || spawnZ >= height) {
-                    throw new IOException("Spawn candidate is outside the terrain raster");
+                if (isFreshwater && (!isLand || !hasWater)) {
+                    throw new IOException("Freshwater feature must be water over land at cell " + i);
                 }
-    
-                long expectedFileSize = 44L + cellCount * 8L;
-                if (openedFileSize != expectedFileSize || channel.size() != expectedFileSize) {
-                    throw new IOException("Terrain bundle size does not match its header dimensions");
+                if (hasWater && isLand && !isFreshwater) {
+                    throw new IOException("Water over land must be classified as river or lake at cell " + i);
                 }
-    
-                int size = (int) cellCount;
-                short[] ground = new short[size];
-                short[] water = new short[size];
-                byte[] biome = new byte[size];
-                byte[] flags = new byte[size];
-                byte[] species = new byte[size];
-                for (int i = 0; i < size; i++) {
-                    ground[i] = input.readShort();
-                    water[i] = input.readShort();
-                    biome[i] = input.readByte();
-                    flags[i] = input.readByte();
-                    species[i] = input.readByte();
-                    input.readByte(); // reserved for compatible future formats
-                    int mask = Byte.toUnsignedInt(flags[i]);
-                    if ((mask & ~31) != 0) {
-                        throw new IOException("Unknown cell flags at cell " + i);
-                    }
-                    boolean hasWater = (mask & FLAG_WATER) != 0;
-                    boolean isLand = (mask & FLAG_LAND) != 0;
-                    boolean isRiver = (mask & FLAG_RIVER) != 0;
-                    boolean isLake = (mask & FLAG_LAKE) != 0;
-                    boolean isFreshwater = isRiver || isLake;
-                    if (hasWater != (water[i] != NO_WATER)) {
-                        throw new IOException("Water flag/surface mismatch at cell " + i);
-                    }
-                    if (!hasWater && !isLand) {
-                        throw new IOException("Cell is neither land nor water at cell " + i);
-                    }
-                    if (isRiver && isLake) {
-                        throw new IOException("Cell cannot be both river and lake at cell " + i);
-                    }
-                    if (isFreshwater && (!isLand || !hasWater)) {
-                        throw new IOException("Freshwater feature must be water over land at cell " + i);
-                    }
-                    if (hasWater && isLand && !isFreshwater) {
-                        throw new IOException("Water over land must be classified as river or lake at cell " + i);
-                    }
-                    int speciesCode = Byte.toUnsignedInt(species[i]);
-                    if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || speciesCode == 0)) {
-                        throw new IOException("Tree candidate must be dry land with a valid species at cell " + i);
-                    }
-                    if ((mask & FLAG_TREE) == 0 && speciesCode != 0) {
-                        throw new IOException("Tree species code requires the tree flag at cell " + i);
-                    }
-                    if (Byte.toUnsignedInt(biome[i]) > 8 || speciesCode > 3) {
-                        throw new IOException("Unknown biome or tree code at cell " + i);
-                    }
-                    int biomeCode = Byte.toUnsignedInt(biome[i]);
-                    if ((isLand && biomeCode == 0) || (!isLand && biomeCode != 0)) {
-                        throw new IOException("Land/ocean biome code mismatch at cell " + i);
-                    }
-                    long groundY = (long) seaLevel + ground[i];
-                    if (groundY < (long) minY + 5L || groundY >= (long) maxY - 1L) {
-                        throw new IOException("Ground intersects the five-block bedrock foundation or exceeds world height at cell " + i);
-                    }
-                    if (hasWater) {
-                        long waterY = (long) seaLevel + water[i];
-                        if (waterY <= groundY || waterY >= maxY) {
-                            throw new IOException("Invalid water column at cell " + i);
-                        }
-                    }
+                int speciesCode = Byte.toUnsignedInt(species[i]);
+                if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || speciesCode == 0)) {
+                    throw new IOException("Tree candidate must be dry land with a valid species at cell " + i);
                 }
-                for (int x = 0; x < width; x++) {
-                    if ((Byte.toUnsignedInt(flags[x]) & FLAG_LAND) != 0
-                            || (Byte.toUnsignedInt(flags[(height - 1) * width + x]) & FLAG_LAND) != 0) {
-                        throw new IOException("Terrain raster must have an ocean border on every edge");
+                if ((mask & FLAG_TREE) == 0 && speciesCode != 0) {
+                    throw new IOException("Tree species code requires the tree flag at cell " + i);
+                }
+                if (Byte.toUnsignedInt(biome[i]) > 8 || speciesCode > 3) {
+                    throw new IOException("Unknown biome or tree code at cell " + i);
+                }
+                int biomeCode = Byte.toUnsignedInt(biome[i]);
+                if ((isLand && biomeCode == 0) || (!isLand && biomeCode != 0)) {
+                    throw new IOException("Land/ocean biome code mismatch at cell " + i);
+                }
+                long groundY = (long) seaLevel + ground[i];
+                if (groundY < (long) minY + 5L || groundY >= (long) maxY - 1L) {
+                    throw new IOException("Ground intersects the five-block bedrock foundation or exceeds world height at cell " + i);
+                }
+                if (hasWater) {
+                    long waterY = (long) seaLevel + water[i];
+                    if (waterY <= groundY || waterY >= maxY) {
+                        throw new IOException("Invalid water column at cell " + i);
                     }
                 }
-                for (int z = 0; z < height; z++) {
-                    if ((Byte.toUnsignedInt(flags[z * width]) & FLAG_LAND) != 0
-                            || (Byte.toUnsignedInt(flags[z * width + width - 1]) & FLAG_LAND) != 0) {
-                        throw new IOException("Terrain raster must have an ocean border on every edge");
-                    }
+            }
+            for (int x = 0; x < width; x++) {
+                if ((Byte.toUnsignedInt(flags[x]) & FLAG_LAND) != 0
+                        || (Byte.toUnsignedInt(flags[(height - 1) * width + x]) & FLAG_LAND) != 0) {
+                    throw new IOException("Terrain raster must have an ocean border on every edge");
                 }
-                if (input.read() != -1) {
-                    throw new IOException("Terrain bundle contains unexpected trailing data");
+            }
+            for (int z = 0; z < height; z++) {
+                if ((Byte.toUnsignedInt(flags[z * width]) & FLAG_LAND) != 0
+                        || (Byte.toUnsignedInt(flags[z * width + width - 1]) & FLAG_LAND) != 0) {
+                    throw new IOException("Terrain raster must have an ocean border on every edge");
                 }
-                if (channel.size() != expectedFileSize) {
-                    throw new IOException("Terrain bundle changed size while it was being read");
-                }
-                if (expectedSha256 != null && !MessageDigest.isEqual(expectedSha256, digest.digest())) {
-                    throw new IOException("Terrain bundle SHA-256 does not match its sidecar");
-                }
-                int spawnIndex = spawnZ * width + spawnX;
-                int spawnFlags = Byte.toUnsignedInt(flags[spawnIndex]);
-                if ((spawnFlags & FLAG_LAND) == 0 || (spawnFlags & (FLAG_WATER | FLAG_TREE)) != 0) {
-                    throw new IOException("Spawn candidate is not dry, tree-free land");
-                }
-                long spawnGroundY = (long) seaLevel + ground[spawnIndex];
-                if (spawnGroundY + 2L >= maxY) {
-                    throw new IOException("Spawn candidate does not leave two blocks of player clearance");
-                }
+            }
+            if (input.read() != -1) {
+                throw new IOException("Terrain bundle contains unexpected trailing data");
+            }
+            if (channel.size() != expectedFileSize) {
+                throw new IOException("Terrain bundle changed size while it was being read");
+            }
+            if (expectedSha256 != null && !MessageDigest.isEqual(expectedSha256, digest.digest())) {
+                throw new IOException("Terrain bundle SHA-256 does not match its sidecar");
+            }
+            int spawnIndex = spawnZ * width + spawnX;
+            int spawnFlags = Byte.toUnsignedInt(flags[spawnIndex]);
+            if ((spawnFlags & FLAG_LAND) == 0 || (spawnFlags & (FLAG_WATER | FLAG_TREE)) != 0) {
+                throw new IOException("Spawn candidate is not dry, tree-free land");
+            }
+            long spawnGroundY = (long) seaLevel + ground[spawnIndex];
+            if (spawnGroundY + 2L >= maxY) {
+                throw new IOException("Spawn candidate does not leave two blocks of player clearance");
+            }
                 return new WorldGenData(width, height, seaLevel, minY, maxY, originX, originZ,
-                        spawnX, spawnZ, ground, water, biome, flags, species);
-                }
         }
     }
 
-    private int findSample(byte required, byte forbidden) {
+    private int findSamplete int findSample(byte required, byte forbidden) {
         for (int i = 0; i < flags.length; i++) {
             int value = Byte.toUnsignedInt(flags[i]);
             if ((value & Byte.toUnsignedInt(required)) == Byte.toUnsignedInt(required)
