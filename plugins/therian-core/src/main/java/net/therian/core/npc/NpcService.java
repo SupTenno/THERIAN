@@ -47,15 +47,28 @@ public final class NpcService {
             throw new IllegalStateException("This entity is already bound to an NPC definition");
         }
 
-        data.set(previousPersistenceKey, PersistentDataType.BYTE, (byte) (mob.isPersistent() ? 1 : 0));
-        data.set(previousDespawnKey, PersistentDataType.BYTE, (byte) (mob.getRemoveWhenFarAway() ? 1 : 0));
-        data.set(previousAiKey, PersistentDataType.BYTE, (byte) (mob.hasAI() ? 1 : 0));
-        data.set(previousInvulnerabilityKey, PersistentDataType.BYTE, (byte) (mob.isInvulnerable() ? 1 : 0));
-        data.set(npcIdKey, PersistentDataType.STRING, definition.id());
-        mob.setPersistent(true);
-        mob.setRemoveWhenFarAway(false);
-        mob.setAI(false);
-        mob.setInvulnerable(true);
+        EntityState previous = capture(mob);
+        try {
+            applyNpcState(mob);
+            data.set(previousPersistenceKey, PersistentDataType.BYTE, flag(previous.persistent()));
+            data.set(previousDespawnKey, PersistentDataType.BYTE, flag(previous.removeWhenFarAway()));
+            data.set(previousAiKey, PersistentDataType.BYTE, flag(previous.ai()));
+            data.set(previousInvulnerabilityKey, PersistentDataType.BYTE, flag(previous.invulnerable()));
+            data.set(npcIdKey, PersistentDataType.STRING, definition.id());
+        } catch (RuntimeException exception) {
+            try {
+                clearBindingData(data);
+            } catch (RuntimeException cleanupFailure) {
+                exception.addSuppressed(cleanupFailure);
+            }
+            try {
+                apply(mob, previous);
+            } catch (RuntimeException rollbackFailure) {
+                exception.addSuppressed(rollbackFailure);
+            }
+            throw new IllegalStateException("Could not bind NPC; the entity state was rolled back where possible",
+                    exception);
+        }
         return definition;
     }
 
@@ -64,19 +77,23 @@ public final class NpcService {
         var data = mob.getPersistentDataContainer();
         if (!data.has(npcIdKey, PersistentDataType.STRING)) return false;
 
-        Byte previousPersistence = data.get(previousPersistenceKey, PersistentDataType.BYTE);
-        Byte previousDespawn = data.get(previousDespawnKey, PersistentDataType.BYTE);
-        Byte previousAi = data.get(previousAiKey, PersistentDataType.BYTE);
-        Byte previousInvulnerability = data.get(previousInvulnerabilityKey, PersistentDataType.BYTE);
-        data.remove(npcIdKey);
-        data.remove(previousPersistenceKey);
-        data.remove(previousDespawnKey);
-        data.remove(previousAiKey);
-        data.remove(previousInvulnerabilityKey);
-        if (previousPersistence != null) mob.setPersistent(previousPersistence == 1);
-        if (previousDespawn != null) mob.setRemoveWhenFarAway(previousDespawn == 1);
-        if (previousAi != null) mob.setAI(previousAi == 1);
-        if (previousInvulnerability != null) mob.setInvulnerable(previousInvulnerability == 1);
+        EntityState previous = readPreviousState(data);
+        EntityState npcState = capture(mob);
+        try {
+            apply(mob, previous);
+        } catch (RuntimeException exception) {
+            try {
+                apply(mob, npcState);
+            } catch (RuntimeException rollbackFailure) {
+                exception.addSuppressed(rollbackFailure);
+            }
+            throw new IllegalStateException("Could not restore the entity state; NPC binding was retained",
+                    exception);
+        }
+
+        // The binding marker is removed last so a failed flag restoration never
+        // leaves an entity looking unbound while it is still in NPC mode.
+        clearBindingData(data);
         return true;
     }
 
@@ -90,5 +107,57 @@ public final class NpcService {
 
     public List<NpcDefinition> definitions() {
         return registry.all();
+    }
+
+    private EntityState readPreviousState(
+            org.bukkit.persistence.PersistentDataContainer data) {
+        Byte persistent = data.get(previousPersistenceKey, PersistentDataType.BYTE);
+        Byte despawn = data.get(previousDespawnKey, PersistentDataType.BYTE);
+        Byte ai = data.get(previousAiKey, PersistentDataType.BYTE);
+        Byte invulnerable = data.get(previousInvulnerabilityKey, PersistentDataType.BYTE);
+        if (!validFlag(persistent) || !validFlag(despawn) || !validFlag(ai) || !validFlag(invulnerable)) {
+            throw new IllegalStateException(
+                    "NPC binding metadata is incomplete or corrupt; refusing to change entity flags");
+        }
+        return new EntityState(persistent == 1, despawn == 1, ai == 1, invulnerable == 1);
+    }
+
+    private static boolean validFlag(Byte value) {
+        return value != null && (value == 0 || value == 1);
+    }
+
+    private static byte flag(boolean value) {
+        return (byte) (value ? 1 : 0);
+    }
+
+    private static EntityState capture(Mob mob) {
+        return new EntityState(mob.isPersistent(), mob.getRemoveWhenFarAway(),
+                mob.hasAI(), mob.isInvulnerable());
+    }
+
+    private static void applyNpcState(Mob mob) {
+        mob.setPersistent(true);
+        mob.setRemoveWhenFarAway(false);
+        mob.setAI(false);
+        mob.setInvulnerable(true);
+    }
+
+    private static void apply(Mob mob, EntityState state) {
+        mob.setPersistent(state.persistent());
+        mob.setRemoveWhenFarAway(state.removeWhenFarAway());
+        mob.setAI(state.ai());
+        mob.setInvulnerable(state.invulnerable());
+    }
+
+    private void clearBindingData(org.bukkit.persistence.PersistentDataContainer data) {
+        data.remove(previousPersistenceKey);
+        data.remove(previousDespawnKey);
+        data.remove(previousAiKey);
+        data.remove(previousInvulnerabilityKey);
+        data.remove(npcIdKey);
+    }
+
+    private record EntityState(boolean persistent, boolean removeWhenFarAway, boolean ai,
+                               boolean invulnerable) {
     }
 }
