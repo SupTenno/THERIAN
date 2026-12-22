@@ -53,3 +53,18 @@ python -m unittest discover -s ops/backup/tests -v
 - сбор live TPS/MSPT и интеграция с панелью мониторинга.
 
 Эти функции нельзя корректно выбрать без сведений о целевой ОС, хостинге, способе запуска Paper и разрешённом механизме RCON/консоли.
+
+ 
+## Диагностика хоста
+
+Скрипт собирает короткий JSON-отчёт об ОС, архитектуре, версии Python, доступности Java и (если указан каталог сервера) доступном месте на диске и правах доступа.
+
+Он **не читает** переменные окружения, конфиги плагинов, пароли, IP-адреса, имена пользователей, логи или содержимое миров. Путь сервера также не записывается в отчёт.
+
+```bash
+python ops/diagnostics/therian_diagnostics.py
+python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian
+python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian --output therian-diagnostics.json
+```
+
+Существующий файл отчёта не перезаписывается. Перед отправкой отчёта всё равно проверьте его содержимое.
