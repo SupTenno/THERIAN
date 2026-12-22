@@ -8,8 +8,7 @@ Staging PR #173: latest code-tested HEAD `e2ecc49a0cdf06db4a904b99a282c936927fc9
 
 На момент снимка GitHub API показывал:
 
-- В начале аудита: 194 ветки, 150 открытых PR и 44 ветки без открытого PR.
-- После создания staging PR #173 и параллельной работы других веток: 196 веток, 154 открытых PR и 42 ветки без открытого PR.
+- Последняя инвентаризация: 200 веток, 156 открытых PR и 44 ветки без открытого PR. Снимок динамический: параллельные ветки продолжают обновляться.
 - основные префиксы веток: `fix` — 100, `integration` — 38, `build` — 8, `docs` — 7, `ops` — 7, `world` — 7, `server` — 6.
 
 Ветки без открытого PR не удалялись: среди них есть рабочие интеграционные и альтернативные архитектурные линии. Большое количество веток и PR требует дальнейшей поэтапной сверки; полный построчный аудит всех 150 PR не следует считать завершённым.
@@ -118,7 +117,7 @@ PR #148–#152 образуют линейную цепочку на отдел�
 
 - `TerrainBundlePinTest`: 26 методов.
 - `TerrainBundleIntegrityTest`: 9 методов.
-- `TherianWorldGenPluginTest`: 9 методов.
+- `TherianWorldGenPluginTest`: 10 методов (включая отказ от symlink world-folder с отсутствующей целью).
 - `TherianChunkGeneratorTest`: 21 метод.
 - Isolated Java 21 path-safety harness: 6/6 PASS, `javac -Xlint:all -Werror`.
 - Isolated Java 21 world-storage harness: 4/4 PASS.
@@ -137,3 +136,13 @@ PR #148–#152 образуют линейную цепочку на отдел�
 9. Не заявлять поддержку Nether/End/custom dimensions: текущий terrain bundle предназначен только для `World.Environment.NORMAL`.
 
 **Решение:** staging остаётся Draft. Не переводить его в production-ready и не объединять до прохождения текущих Gradle/JUnit/Paper checks и combined runtime acceptance.
+
+
+## Последующие изменения после первичного снимка
+
+- PR #175 добавил исправление фикстур WorldGen: mock `WorldInfo` и `World` теперь возвращают `World.Environment.NORMAL`, а generator callbacks не получают `null`. Эти две тестовые правки перенесены в staging commit `71551f05c6cde68e73b06f1f0b17371eeef4f8c4`; PR #175 оставлен открытым, чтобы исправление попало и в базовую WorldGen ветку.
+- PR #176 (`build/gradle-locking-wrapper-checks`) — отдельная активная подготовка: проверка wrapper JAR/distribution SHA-256, `lockAllConfigurations()` во всех трёх Gradle builds и задачи генерации lock state. На последнем проверенном HEAD `d95de9dc` lockfiles и `gradle/verification-metadata.xml` ещё отсутствовали; PR отставал от текущего staging на 2 commits и опережал на 5. Его CI также завершался до первого шага с runner_id=0.
+- В PR #176 обнаружен пропущенный фильтр: `gradle/**`, `gradlew`, `gradlew.bat` добавлены в `push.paths` combined WorldGen workflow, но не в `pull_request.paths`. Комментарий с замечанием оставлен в PR #176.
+- PR #162 дублирует исправление вызова Core Wrapper из корня; соответствующий вызов уже используется в staging. PR #171 включает dependency locking, но основан на альтернативной platform-architecture ветке; не переносить его целиком.
+- PR #168 содержит альтернативный all-plugin runtime smoke workflow на другой архитектурной базе; staging уже имеет собственный combined Paper workflow, поэтому автоматическое объединение не требуется.
+- Python requirements в `tools/worldgen/requirements.txt` по-прежнему задают диапазоны `numpy>=1.26`, `Pillow>=10.0`, `scipy>=1.11`, а не точные версии и hashes. PR #174 проверяет соответствие импортов зависимостям, но не закрепляет версии; Python build environment тоже пока не воспроизводим.
