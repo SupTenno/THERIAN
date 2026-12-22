@@ -227,3 +227,5 @@
 - `69-natural-layer-raster-contract-integration.md` — подключение raster metadata и shape validation к writer/readers природных слоёв.
 
 - `70-natural-layer-reader-audit.md` — аудит NPZ readers, исправление CI consumer и проверка source heightmap.
+
+- `71-natural-layer-source-fingerprint.md` — SHA-256 provenance исходной heightmap и проверки writer/readers/CI.
