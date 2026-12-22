@@ -26,7 +26,7 @@ class SkillRegistryTest {
     void rejectsUnknownPrerequisitesInsteadOfRegisteringUnlearnableSkill() {
         SkillRegistry registry = new SkillRegistry();
         SkillDefinition invalid = new SkillDefinition(
-                "therian:mage:unbound_bolt",
+                "therian:mage/unbound_bolt",
                 TrainingDiscipline.MAGE,
                 SkillSource.GUILD,
                 8, 0, 0, 14,
