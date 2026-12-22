@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 import random
+import re
 from pathlib import Path
 from typing import Mapping
 
@@ -17,6 +18,27 @@ from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
+
+
+_SAFE_SITE_ID = re.compile(r"[a-z0-9_]{3,80}")
+
+
+def _require_site_id(site: Mapping) -> str:
+    """Match the identifier contract enforced by the Paper runtime."""
+    value = site.get("id")
+    if not isinstance(value, str) or _SAFE_SITE_ID.fullmatch(value) is None:
+        raise ValueError("site.id must contain 3–80 lowercase letters, digits or underscores")
+    return value
+
+
+def _require_allowed_biomes(site: Mapping) -> tuple[str, ...]:
+    """Accept only an array of non-empty biome identifiers, never a string's characters."""
+    value = site.get("allowed_biomes", ())
+    if not isinstance(value, (list, tuple)) or any(
+        not isinstance(biome, str) or not biome.strip() for biome in value
+    ):
+        raise ValueError("allowed_biomes must be an array of non-empty strings")
+    return tuple(value)
 
 
 def _require_int(value, label: str) -> int:
@@ -142,6 +164,8 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
     """Reject windows that cannot cover the site, its roads, and water-search halo."""
     if not isinstance(site, Mapping):
         raise ValueError("settlement site must be an object")
+    _require_site_id(site)
+    _require_allowed_biomes(site)
     if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
         raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
     min_x, min_z, max_x, max_z = (
@@ -187,6 +211,8 @@ def plan_settlement(
     """Plan a settlement against the full supplied terrain window."""
     if not isinstance(site, Mapping):
         raise ValueError("settlement site must be an object")
+    site_id = _require_site_id(site)
+    allowed_biomes = _require_allowed_biomes(site)
     kind = site.get("type")
     if not isinstance(kind, str) or kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
@@ -257,7 +283,7 @@ def plan_settlement(
                 max_adjacent_height_delta=max_adjacent_height_delta,
                 min_water_clearance=1 if mill else min_water_clearance,
                 max_water_distance=max_mill_water_distance if mill else max_water_distance,
-                allowed_biomes=tuple(site.get("allowed_biomes", ())),
+                allowed_biomes=allowed_biomes,
             )
             assessment = assess_footprint(x, z, width, depth, terrain, rules)
             if not assessment.accepted:
@@ -317,7 +343,7 @@ def plan_settlement(
     return {
         "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
-        "site_id": str(site["id"]),
+        "site_id": site_id,
         "type": kind,
         "center": {"x": cx, "z": cz},
         "public_square": {"x": cx, "z": cz, "clear_radius": 9},
