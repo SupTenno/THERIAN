@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt, gaussian_filter, label
+from scipy.ndimage import distance_transform_edt, find_objects, gaussian_filter, label
 
 SIZE = 1200
 REGIONS = (
@@ -134,18 +134,23 @@ def extract_lakes(depression: np.ndarray, land: np.ndarray,
     labels, count = label(candidates, structure=structure)
     lakes = np.zeros_like(land, dtype=bool)
     features = []
-    for component_id in range(1, count + 1):
-        cells = labels == component_id
-        area = int(cells.sum())
+    # Restrict each component scan to its bounding box. A full-raster comparison
+    # for every tiny candidate would scale as O(component_count * raster_size).
+    for component_id, region in enumerate(find_objects(labels), start=1):
+        if region is None:
+            continue
+        component = labels[region] == component_id
+        area = int(component.sum())
         if area < min_area:
             continue
-        lakes |= cells
-        zz, xx = np.nonzero(cells)
+        lakes[region] |= component
+        zz, xx = np.nonzero(component)
+        z0, x0 = region[0].start, region[1].start
         features.append({
             "id": f"LAKE-{len(features) + 1:02d}",
             "area_blocks": area,
-            "centroid_xz": [float(xx.mean()), float(zz.mean())],
-            "max_fill_depth": float(depression[cells].max()),
+            "centroid_xz": [float(xx.mean() + x0), float(zz.mean() + z0)],
+            "max_fill_depth": float(depression[region][component].max()),
         })
     return lakes, features, int(count)
 
