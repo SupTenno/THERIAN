@@ -357,9 +357,9 @@ Paper 1.21.11 / Java 21
 | AUD-009 | Medium | Каталог навыков зашит в Java, cooldown volatile | Вынести data registry и определить политику сохранения cooldown |
 | AUD-010 | Medium | WorldEdit — обязательная зависимость THERIANStructures | Проверить и документировать установку/версию; оценить tick budget вставки |
 | AUD-011 | Medium | PR #2 конфликтует, PR #3 содержит альтернативный генератор | Трёхсторонне сравнить исходные геоданные и сохранить уникальные atlas assets |
-| AUD-012 | High | Оплата обучения/свиток и запись навыка не являются crash-safe транзакцией | Ввести журнал операций и восстановление незавершённых commit/refund; см. CORE_SKILL-001 |
-| AUD-013 | High | Нет интеграционных тестов Bukkit listeners; часть shutdown failures только логируется | Добавить Paper integration tests и сценарии аварийного завершения; см. CORE_SKILL-003/005 |
-| AUD-014 | Medium | SkillCombatService допускает очередь повторных snapshot до постановки cooldown | Ввести pending guard по игроку и навыку; см. CORE_SKILL-002 |
+| AUD-012 | High | Оплата обучения/свиток и запись навыка не являются crash-safe транзакцией | Ввести журнал операций и восстановление незавершённых commit/refund; см. CORE-SKILL-001 |
+| AUD-013 | High | Нет интеграционных тестов Bukkit listeners; часть shutdown failures только логируется | Добавить Paper integration tests и сценарии аварийного завершения; см. CORE-SKILL-003/005 |
+| AUD-014 | Medium | SkillCombatService допускает очередь повторных snapshot до постановки cooldown | Ввести pending guard по игроку и навыку; см. CORE-SKILL-002 |
 
 ## 9. Границы этого аудита
 
