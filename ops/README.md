@@ -137,3 +137,26 @@ python ops/diagnostics/therian_diagnostics.py --probe-host 127.0.0.1 --probe-por
 ```
 
 Результат: `reachable`, `timeout` или `unreachable`. Проверка не сканирует диапазоны, не отправляет Minecraft-пакеты и не использует RCON. Она подтверждает только установление TCP-соединения. Это не проверка Minecraft status, входа игрока, готовности мира, TPS/MSPT или здоровья Paper. Указывайте только адрес, который вы контролируете или имеете право проверять. Указанные host и port попадут в JSON-отчёт.
+
+
+## Автоматический мониторинг Paper
+
+В `ops/monitor/therian_monitor.py` добавлен one-shot monitor:
+- TPS и MSPT читаются через локальный RCON;
+- RSS процесса Paper читается через PID file;
+- новые ERROR/SEVERE/FATAL/Exception строки считаются инкрементально, содержимое логов не отправляется;
+- при превышении порогов отправляется webhook alert;
+- отчёт JSON выводится в stdout.
+
+Скрипт рассчитан на Paper, где доступны команды `tps` и `mspt`. RCON должен слушать только localhost или защищённый приватный интерфейс. Пароль и webhook URL задаются только через переменные окружения `THERIAN_RCON_PASSWORD` и `THERIAN_ALERT_WEBHOOK`; не храните их в Git.
+
+Linux systemd:
+1. Установите скрипт в `/opt/therian/ops/monitor/`.
+2. Создайте PID file Paper в `/run/therian/paper.pid`.
+3. Создайте `/etc/therian/monitor.env` с двумя переменными; установите владельца root и права `0600`.
+4. Установите service/timer из `ops/monitor/systemd/`.
+5. Выполните `systemctl enable --now therian-monitor.timer` и проверьте `systemctl list-timers therian-monitor.timer`.
+
+Пороговые значения по умолчанию: TPS ниже 18, MSPT выше 50, RSS выше 8192 MiB. Параметры можно переопределить аргументами. При первом запуске текущий лог используется как baseline, чтобы не отправлять старые ошибки повторно.
+
+**Ограничение:** это мониторинг на основе RCON и log tail, а не метрики Prometheus. Он не проверяет здоровье БД/Redis и не заменяет отдельную проверку доступности сервера из внешней сети. RCON-ответы и формат команд должны быть подтверждены на целевом Paper build до включения в production.
