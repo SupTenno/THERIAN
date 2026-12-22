@@ -160,3 +160,61 @@ Linux systemd:
 Пороговые значения по умолчанию: TPS ниже 18, MSPT выше 50, RSS выше 8192 MiB. Параметры можно переопределить аргументами. При первом запуске текущий лог используется как baseline, чтобы не отправлять старые ошибки повторно.
 
 **Ограничение:** это мониторинг на основе RCON и log tail, а не метрики Prometheus. Он не проверяет здоровье БД/Redis и не заменяет отдельную проверку доступности сервера из внешней сети. RCON-ответы и формат команд должны быть подтверждены на целевом Paper build до включения в production.
+
+
+## Live backup работающего Paper
+
+Добавлен `ops/backup/therian_live_backup.py`. Он не копирует изменяющийся каталог сервера напрямую. Последовательность:
+
+1. RCON `save-off` и `save-all flush`.
+2. `/therian backup begin`: Core ставит барьер на новые операции профиля, ждёт сериализованную очередь и сохраняет все cached profiles.
+3. Скрипт ждёт `BACKUP_BARRIER_READY`.
+4. Snapshot provider создаёт неизменяемый filesystem snapshot.
+5. Барьер профилей снимается, Paper autosave включается.
+6. Offline backup utility архивирует snapshot, проверяет ZIP/manifest/SHA-256.
+7. `rclone copyto` отправляет архив в удалённое хранилище.
+8. Проверенные локальные и удалённые архивы ротируются по retention count.
+9. Snapshot удаляется.
+
+Пример конфигурации: [live-backup.example.json](backup/live-backup.example.json). В нём используется Btrfs read-only subvolume snapshot и remote `rclone` destination. Для S3-compatible storage настройте отдельный rclone remote и, желательно, rclone crypt remote. Credentials остаются в `rclone.conf`/environment вне Git.
+
+Подготовка Linux:
+- серверный каталог должен быть Btrfs subvolume для приведённого примера; для ZFS/LVM нужен свой snapshot adapter;
+- Paper RCON включить только на localhost, задать сильный пароль и не открывать порт наружу;
+- собрать Core с backup barrier и установить этот JAR в тестовый сервер;
+- проверить `/therian backup begin`, `status`, `end` вручную;
+- положить JSON config в `/etc/therian/live-backup.json`, RCON password — в `/etc/therian/backup.env` с правами `0600`;
+- настроить rclone remote и `RCLONE_CONFIG=/etc/therian/rclone.conf`;
+- установить systemd service/timer из `ops/backup/systemd/`.
+
+Запуск вручную:
+
+```bash
+python ops/backup/therian_live_backup.py --config /etc/therian/live-backup.json
+```
+
+**Ограничение:** Btrfs — только пример snapshot backend. Скрипт не объявляется production-ready, пока он не выполнен на целевом хосте, удалённая копия не проверена скачиванием и реальный restore drill не прошёл. Если filesystem не Btrfs, не используйте примерные команды без адаптера. Ошибка освобождения барьера/возврата autosave приводит к аварийному завершению backup; проверьте Paper log и статус сервера.
+
+## Настоящий Paper restore drill
+
+`ops/backup/therian_restore_drill.py` выбирает последнюю проверенную ZIP-копию, восстанавливает её в новый staging-каталог, переписывает только staging `server.properties` (loopback, отдельный порт, online-mode=true, RCON off), запускает Paper jar и ждёт startup marker `Done (`. Можно потребовать загрузку конкретных плагинов через повторяющийся `--require-plugin`.
+
+Пример ручного запуска:
+
+```bash
+python ops/backup/therian_restore_drill.py \
+  --backup-dir /srv/therian-backups \
+  --destination-root /srv/therian-restore-tests \
+  --paper-jar /opt/paper/paper-1.21.11.jar \
+  --report-dir /var/log/therian-restore-drill \
+  --network-isolated \
+  --require-plugin THERIAN
+```
+
+Флаг `--network-isolated` обязателен: восстановленные plugin configs могут содержать production endpoints/secrets. До запуска staging настройте firewall так, чтобы копия не могла обращаться к production DB, Redis, платежам, webhook и внешним API. Скрипт сам по себе не создаёт network namespace/firewall и не может доказать изоляцию. EULA автоматически не принимается: в архиве уже должен быть `eula=true`.
+
+Для периодической проверки установите `therian-restore-drill.service` и `therian-restore-drill.timer`. Timer запускается раз в месяц. Для реальной приёмки используйте тот же Paper 1.21.11 build, что и production, и перечислите обязательные плагины через `--require-plugin`.
+
+## Текущий статус автоматизации
+
+Реализованы кодовые компоненты и шаблоны расписания. Не выполнены в этой среде: подключение к реальному RCON, создание snapshot на целевой файловой системе, загрузка в реальное remote-хранилище и запуск Paper restore drill на выделенном staging. До выполнения этих операций не отмечайте live backup/restore как принятые.
