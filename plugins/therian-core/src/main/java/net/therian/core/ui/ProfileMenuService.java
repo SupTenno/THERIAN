@@ -13,7 +13,6 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 public final class ProfileMenuService {
     private static final int MENU_SIZE = 45;
@@ -32,19 +31,28 @@ public final class ProfileMenuService {
             if (!plugin.isEnabled()) {
                 return;
             }
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            try {
+                Bukkit.getScheduler().runTask(plugin, () -> {
                     Player online = Bukkit.getPlayer(playerId);
                     if (online == null) {
                         return;
                     }
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось открыть профиль. Сообщите администратору."));
-                        plugin.getLogger().severe("Profile menu load failed for " + playerId + ": "
-                                + rootMessage(error));
+                    if (error != null || profile == null) {
+                        online.sendMessage(Component.text(
+                                "Не удалось открыть профиль. Сообщите администратору."));
+                        String reason = error == null ? "Profile snapshot was null" : rootMessage(error);
+                        plugin.getLogger().severe("Profile menu load failed for " + playerId + ": " + reason);
                         return;
                     }
                     online.openInventory(createInventory(profile));
                 });
+            } catch (RuntimeException exception) {
+                // The plugin may begin shutting down between isEnabled() and runTask().
+                if (plugin.isEnabled()) {
+                    plugin.getLogger().warning("Could not schedule profile menu for " + playerId
+                            + ": " + rootMessage(exception));
+                }
+            }
         });
     }
 
@@ -80,7 +88,7 @@ public final class ProfileMenuService {
                 List.of("Текущее значение: " + profile.intelligence())));
 
         inventory.setItem(40, item(Material.BARRIER, "Закрыть",
-                List.of("Нажмите клавишу выхода, чтобы закрыть меню.")));
+                List.of("Нажмите, чтобы закрыть меню.")));
         return inventory;
     }
 
