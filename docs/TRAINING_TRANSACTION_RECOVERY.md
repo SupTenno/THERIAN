@@ -1,6 +1,6 @@
 # Training transaction recovery
 
-**Status:** design and audit. The current mentor/scroll flow is not yet crash-safe. Do not treat this document as an implemented transaction manager.
+**Status:** partial foundation. The mentor/scroll flow is not yet crash-safe. The state enum below is implemented and unit-tested in source, but there is no durable journal or transaction manager yet.
 
 ## 1. Current behavior and failure windows
 
@@ -35,7 +35,7 @@ Do not store Bukkit objects in the journal. Convert inventory information to imm
 
 ## 3. State machine
 
-Proposed states:
+The state names and legal transitions are implemented in `TrainingTransactionState`. The enum is deliberately only a transition contract; it does not persist records, mutate inventories, or claim crash safety.
 
 | State | Meaning |
 |---|---|
@@ -54,6 +54,8 @@ Allowed forward transitions:
 - `RESERVED -> PROFILE_COMMITTED`
 - `RESERVED -> RECOVERY_REQUIRED`
 - `PROFILE_COMMITTED -> SETTLED`
+
+`canTransitionTo` checks the transition without changing state; `transitionTo` returns the next enum value or throws `IllegalStateException`. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal. JUnit coverage checks all permitted transitions, skipped/reversed transitions, null input, and terminal-state reopening.
 
 A save error alone is not enough to authorize a refund. First determine whether the profile actually contains the skill. If the result is uncertain, preserve the journal and move to `RECOVERY_REQUIRED`.
 
@@ -107,4 +109,17 @@ The inventory and profile are not a shared transactional database. A refund that
 
 ## 8. Current implementation status
 
-The existing listeners now verify persisted profile state before refunding after a reported save error, which avoids refunding when the skill was actually written. A verified read refreshes the in-memory cache so shutdown cannot overwrite the persisted skill with a stale profile. Scheduler rejection after a reservation is logged as requiring manual reconciliation. The listeners still rely on callbacks and cannot recover a process crash or scheduler rejection automatically. The durable journal, inventory snapshots, recovery gate and idempotent refund delivery described above are not implemented. Keep the feature marked as a prototype until those checks pass on Paper 1.21.11.
+The existing listeners verify persisted profile state before refunding after a reported save error, which avoids refunding when the skill was actually written. A verified read refreshes the in-memory cache so shutdown cannot overwrite the persisted skill with a stale profile. Scheduler rejection after a reservation is logged as requiring manual reconciliation.
+
+Implemented in this change:
+- pure Java transaction-state enum with explicit transition validation;
+- unit tests for valid/invalid transitions and terminal-state behavior.
+
+Still not implemented:
+- durable journal and versioned journal storage;
+- immutable inventory snapshots and reservation reconciliation;
+- join-time recovery gate;
+- idempotent profile-learning/refund delivery;
+- shared transaction engine used by both mentor and scroll listeners.
+
+The listeners still rely on callbacks and cannot recover a process crash or scheduler rejection automatically. Keep the feature marked as a prototype until the remaining acceptance checks pass on Paper 1.21.11.
