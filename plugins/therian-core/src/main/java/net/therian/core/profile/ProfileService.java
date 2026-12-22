@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -210,7 +211,7 @@ public final class ProfileService implements AutoCloseable {
      * atomic decision relative to shutdown. No accepted operation can land
      * behind the final-save task.
      */
-    private CompletableFuture<Void> beginShutdown() {
+    private Future<?> beginShutdown() {
         synchronized (lifecycleLock) {
             if (closing) {
                 return null;
@@ -236,16 +237,7 @@ public final class ProfileService implements AutoCloseable {
                 }
             });
             executor.shutdown();
-            return CompletableFuture.runAsync(() -> {
-                try {
-                    finalSave.get();
-                } catch (InterruptedException exception) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException("Interrupted while saving profiles during shutdown", exception);
-                } catch (ExecutionException exception) {
-                    throw new IllegalStateException("Failed to save profiles during shutdown", exception.getCause());
-                }
-            }, Runnable::run);
+            return finalSave;
         }
     }
 
