@@ -851,6 +851,7 @@ def _cleanup_staging(
         ):
             parent_fd = -1
             directory_fd = -1
+            descriptor_close_error = None
             try:
                 # The staging root itself may already have mode 000. Open its
                 # parent first, then chmod the owned entry relative to that
@@ -892,10 +893,13 @@ def _cleanup_staging(
             except OSError:
                 pass
             finally:
-                if directory_fd >= 0:
-                    os.close(directory_fd)
-                if parent_fd >= 0:
-                    os.close(parent_fd)
+                descriptor_close_error = _close_descriptors_once(
+                    (directory_fd, parent_fd)
+                )
+            if descriptor_close_error is not None:
+                # Ownership is ambiguous after a close error. Leave staging for
+                # manual inspection rather than proceeding with path-based deletion.
+                return False
     # Do not let cleanup delete a different directory that replaced staging
     # while permissions were being relaxed. A late symlink is unlinked as an
     # entry; a different ordinary directory is left untouched for inspection.
