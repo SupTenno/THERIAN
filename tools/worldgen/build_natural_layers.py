@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
-from tools.worldgen.raster_contract import canonical_metadata, metadata_json, validate_raster_array
+from tools.worldgen.raster_contract import metadata_json, validate_raster_array
 
 SIZE = 1200
 REGIONS = (
