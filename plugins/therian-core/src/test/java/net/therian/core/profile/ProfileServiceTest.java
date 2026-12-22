@@ -242,6 +242,14 @@ class ProfileServiceTest {
         } finally {
             service.close();
         }
+
+        ProfileService restoredService = new ProfileService(repository);
+        try {
+            assertTrue(restoredService.load(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+        } finally {
+            restoredService.close();
+        }
     }
 
     @Test
