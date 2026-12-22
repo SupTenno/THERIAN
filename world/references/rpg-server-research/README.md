@@ -199,3 +199,5 @@
 
 - `55-terrain-manifest-generator-consistency-audit.md` — сверка высотных диапазонов, выходных имён, горных осей и версии контура между terrain manifest и генераторами.
 - `56-natural-layers-ci-coverage-audit.md` — алгоритмы natural layers, пробелы тестирования и включение worldgen suite в CI.
+
+- `57-drainage-and-river-tracing-regression-tests.md` — новые синтетические регрессионные тесты накопления стока и трассировки рек.
