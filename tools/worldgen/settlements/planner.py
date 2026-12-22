@@ -103,6 +103,8 @@ def select_site_center(site, bounds, terrain, *, selection_radius=24, candidate_
                max_mill_water_distance if "watermill_riverside_a" in ARCHETYPES[kind] else 0)
     margin = radius + halo
     candidate_bounds = (min_x + margin, min_z + margin, max_x - margin, max_z - margin)
+    if candidate_bounds[0] >= candidate_bounds[2] or candidate_bounds[1] >= candidate_bounds[3]:
+        raise ValueError("no suitable automatic settlement center found inside the supplied terrain bounds")
     rules = SiteSelectionRules(
         radius=selection_radius, candidate_step=candidate_step,
         min_buildable_ratio=float(site.get("selection_min_buildable_ratio", 0.72)),
