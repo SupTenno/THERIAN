@@ -1,11 +1,15 @@
+import os
 import tempfile
 import unittest
+from argparse import Namespace
+from unittest.mock import patch
 from pathlib import Path
 
 from ops.monitor.therian_monitor import (
     evaluate,
     parse_paper_metrics,
     read_new_error_count,
+    run,
 )
 
 
@@ -42,6 +46,42 @@ class PaperMonitorTest(unittest.TestCase):
             max_memory_mb=8192.0,
         )
         self.assertEqual(len(alerts), 4)
+
+    def test_delivered_threshold_alert_is_a_successful_monitor_run(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pid_file = root / "paper.pid"
+            log_file = root / "latest.log"
+            state_file = root / "monitor-state.json"
+            pid_file.write_text("123", encoding="ascii")
+            log_file.write_text("baseline\n", encoding="utf-8")
+            args = Namespace(
+                rcon_password_env="THERIAN_TEST_RCON",
+                rcon_host="127.0.0.1",
+                rcon_port=25575,
+                tps_command="tps",
+                mspt_command="mspt",
+                pid_file=pid_file,
+                log_file=log_file,
+                state_file=state_file,
+                min_tps=18.0,
+                max_mspt=50.0,
+                max_memory_mb=8192.0,
+                webhook_env="THERIAN_TEST_WEBHOOK",
+            )
+            with patch.dict(os.environ, {
+                "THERIAN_TEST_RCON": "test-password",
+                "THERIAN_TEST_WEBHOOK": "https://example.invalid/webhook",
+            }), patch("ops.monitor.therian_monitor.RconClient"), \
+                    patch("ops.monitor.therian_monitor.parse_paper_metrics",
+                          return_value={"tps_1m": 15.0, "mspt_1m": 60.0}), \
+                    patch("ops.monitor.therian_monitor.read_process_memory_mb", return_value=9000.0), \
+                    patch("ops.monitor.therian_monitor.read_new_error_count", return_value=1), \
+                    patch("ops.monitor.therian_monitor.send_alert") as send_alert:
+                result = run(args)
+
+        self.assertEqual(result, 0)
+        send_alert.assert_called_once()
 
     def test_log_monitor_reads_only_new_lines(self):
         with tempfile.TemporaryDirectory() as temp:
