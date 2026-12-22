@@ -921,6 +921,41 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(close_attempts, {next(iter(parent_descriptors)): 1})
 
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative publication is required")
+    def test_backup_rejects_same_inode_temp_mutation_at_link_boundary(self):
+        import therian_backup
+
+        original_check = therian_backup._verify_directory_entry_identity
+        check_calls = 0
+
+        def mutate_after_final_entry_check(name, directory_fd, expected_identity, description):
+            nonlocal check_calls
+            result = original_check(name, directory_fd, expected_identity, description)
+            check_calls += 1
+            if check_calls == 3:
+                descriptor = os.open(name, os.O_WRONLY, dir_fd=directory_fd)
+                try:
+                    os.pwrite(descriptor, b"X", 0)
+                finally:
+                    os.close(descriptor)
+            return result
+
+        with patch(
+            "therian_backup._verify_directory_entry_identity",
+            side_effect=mutate_after_final_entry_check,
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "Конечный путь архива опубликован"
+            ):
+                self.make_backup()
+
+        self.assertTrue(self.archive.is_file())
+        with self.assertRaises(BackupError):
+            verify_archive(self.archive)
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        leftovers[0].unlink()
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative publication is required")
     def test_backup_preserves_replacement_of_temporary_link_before_quarantine(self):
         replacement_payload = b"foreign temporary replacement must survive"
         replacement = self.archive.parent / "replacement-temporary-payload.tmp"
