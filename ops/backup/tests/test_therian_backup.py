@@ -290,6 +290,42 @@ class TherianBackupTests(unittest.TestCase):
         replacement_path.unlink()
         displaced.unlink()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX mode assertions are not available")
+    def test_backup_does_not_chmod_replacement_of_temporary_archive(self):
+        import therian_backup
+
+        original_identity_check = therian_backup._verify_temporary_archive_identity
+        displaced = self.root / "verified-temporary-archive-before-mode-change.zip"
+        replacement_payload = b"foreign file whose mode must not be changed"
+        identity_checks = 0
+
+        def replace_after_last_prepublication_identity_check(path, expected):
+            nonlocal identity_checks
+            original_identity_check(path, expected)
+            identity_checks += 1
+            if identity_checks == 3:
+                path.rename(displaced)
+                path.write_bytes(replacement_payload)
+                os.chmod(path, 0o644)
+
+        with patch(
+            "therian_backup._verify_temporary_archive_identity",
+            side_effect=replace_after_last_prepublication_identity_check,
+        ):
+            with self.assertRaisesRegex(
+                BackupError, "посторонний объект оставлен без изменений"
+            ):
+                self.make_backup()
+
+        self.assertEqual(identity_checks, 3)
+        self.assertFalse(self.archive.exists())
+        temporary = next(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(temporary.read_bytes(), replacement_payload)
+        self.assertEqual(stat.S_IMODE(temporary.stat().st_mode), 0o644)
+        self.assertEqual(verify_archive(displaced)["file_count"], 2)
+        temporary.unlink()
+        displaced.unlink()
+
     def test_backup_refuses_temporary_archive_replaced_during_verification(self):
         import therian_backup
 
