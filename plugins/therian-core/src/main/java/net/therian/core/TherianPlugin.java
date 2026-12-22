@@ -39,6 +39,7 @@ public final class TherianPlugin extends JavaPlugin {
     private ItemRegistry itemRegistry;
     private ItemIdentityService itemIdentity;
     private TrainingTransactionService trainingTransactions;
+    private TrainingTransactionCoordinator trainingCoordinator;
 
     @Override
     public void onEnable() {
@@ -101,8 +102,7 @@ public final class TherianPlugin extends JavaPlugin {
                 new TrainingTransactionJournal(journalPath),
                 Duration.ofSeconds(shutdownTimeout)
         );
-        TrainingTransactionCoordinator trainingCoordinator =
-                new TrainingTransactionCoordinator(this, profiles, trainingTransactions);
+        trainingCoordinator = new TrainingTransactionCoordinator(this, profiles, trainingTransactions);
 
         saveResource("items.yml", false);
         try {
@@ -173,6 +173,10 @@ public final class TherianPlugin extends JavaPlugin {
     public void onDisable() {
         if (combat != null) {
             combat.close();
+        }
+        // Prevent new training/recovery work before draining either storage executor.
+        if (trainingCoordinator != null) {
+            trainingCoordinator.stopAccepting();
         }
         if (profiles != null) {
             try {
