@@ -215,7 +215,7 @@ try {
     for ($i=0; $i -lt 180; $i++) {
         Start-Sleep -Seconds 2
         if ($process.HasExited) { throw "Paper exited during startup. Log: $logPath" }
-        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Done \\(") { $ready=$true; break }
+        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Done \(") { $ready=$true; break }
     }
     if (-not $ready) { throw "Paper startup timed out. Log: $logPath" }
     if (-not (Test-ServerLogPattern -Paths $logPaths -Pattern "Loaded THERIAN structure service")) {
@@ -225,7 +225,7 @@ try {
     $structuresOk = $false
     for ($i=0; $i -lt 45; $i++) {
         Start-Sleep -Seconds 2
-        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Validated 15 THERIAN schematics with WorldEdit\\.") { $structuresOk=$true; break }
+        if (Test-ServerLogPattern -Paths $logPaths -Pattern "Validated 15 THERIAN schematics with WorldEdit\.") { $structuresOk=$true; break }
         if (Test-ServerLogPattern -Paths $logPaths -Pattern "Schematic validation failed") { throw "Schematic validation failed. Log: $logPath" }
         if ($process.HasExited) { throw "Paper exited during structure validation. Log: $logPath" }
     }
