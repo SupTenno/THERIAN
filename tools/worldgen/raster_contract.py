@@ -78,3 +78,28 @@ def validate_raster_array(array: Any, name: str = "raster") -> list[str]:
     if tuple(shape) != (GRID_HEIGHT, GRID_WIDTH):
         return [f"{name} shape must be (1200, 1200) in [z, x] order"]
     return []
+
+
+def validate_npz_archive(archive: Any, required_arrays: tuple[str, ...]) -> tuple[dict[str, Any] | None, list[str]]:
+    """Validate required NPZ members, embedded metadata and array shapes."""
+    import json
+
+    files = getattr(archive, "files", None)
+    if files is None:
+        return None, ["archive does not expose NPZ member names"]
+    errors = []
+    if "raster_metadata" not in files:
+        return None, ["missing required raster_metadata"]
+    try:
+        raw = archive["raster_metadata"]
+        metadata = json.loads(str(raw.item()))
+    except (KeyError, ValueError, TypeError, json.JSONDecodeError, AttributeError):
+        return None, ["invalid raster_metadata"]
+    errors.extend(validate_metadata(metadata))
+    missing = [name for name in required_arrays if name not in files]
+    if missing:
+        errors.append("missing arrays: " + ", ".join(missing))
+    for name in required_arrays:
+        if name in files:
+            errors.extend(validate_raster_array(archive[name], name))
+    return metadata, errors
