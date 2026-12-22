@@ -97,6 +97,41 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertIsNone(route)
         self.assertEqual(failure, "road_route_unavailable")
 
+    def test_road_planner_rejects_discontinuous_router_path_and_tries_next_entry(self):
+        terrain = flat_window()
+        start = (24, 0)
+        center = (0, 0)
+        goals = _plaza_goals(center, start)
+        attempted = []
+
+        def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
+            attempted.append(goal)
+            if len(attempted) == 1:
+                return RoadRoute(
+                    points=(route_start, (route_start[0] + 2, route_start[1]), goal),
+                    bridge_cells=(), total_cost=1.0,
+                )
+            return find_road_route(
+                route_start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
+            route, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells=set(), rules=RoadRules(allow_bridges=False),
+                site_radius=48,
+            )
+
+        self.assertEqual(attempted[:2], list(goals[:2]))
+        self.assertIsNotNone(route)
+        self.assertEqual(route.points[0], start)
+        self.assertEqual(route.points[-1], goals[1])
+        self.assertTrue(all(
+            abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
+            for a, b in zip(route.points, route.points[1:])
+        ))
+        self.assertIsNone(failure)
+
     def test_road_planner_reports_unavailable_when_no_plaza_entry_is_reachable(self):
         with patch("tools.worldgen.settlements.planner.find_road_route", return_value=None):
             route, failure = _route_to_public_square(
@@ -182,6 +217,46 @@ class SettlementPlannerTests(unittest.TestCase):
         validate_site_bounds(site, (520, 520, 680, 680))
         with self.assertRaisesRegex(ValueError, "water-search halo"):
             validate_site_bounds(site, (550, 550, 650, 650))
+
+    def test_site_metadata_is_validated_before_terrain_loading(self):
+        bounds = (-60, -60, 61, 61)
+        base_site = {
+            "id": "valid_site", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 24,
+        }
+        invalid_ids = (None, 7, "ABc", "../village", "ab", "x" * 81)
+        for site_id in invalid_ids:
+            with self.subTest(site_id=site_id):
+                site = {**base_site, "id": site_id}
+                with self.assertRaisesRegex(ValueError, "site.id must contain"):
+                    validate_site_bounds(site, bounds)
+                with self.assertRaisesRegex(ValueError, "site.id must contain"):
+                    plan_settlement(site, flat_window())
+
+    def test_allowed_biomes_must_be_an_array_of_non_empty_strings(self):
+        base_site = {
+            "id": "valid_site", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 24,
+        }
+        invalid_values = ("code:1", ["code:1", 7], [""], ["  "], None)
+        for value in invalid_values:
+            with self.subTest(allowed_biomes=value):
+                site = {**base_site, "allowed_biomes": value}
+                with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+                    validate_site_bounds(site, (-60, -60, 61, 61))
+                with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+                    plan_settlement(site, flat_window())
+
+    def test_accepts_explicit_allowed_biome_list(self):
+        site = {
+            "id": "allowed_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 1, "radius": 48,
+            "min_water_clearance": 2, "allowed_biomes": ["code:1"],
+        }
+        result = plan_settlement(site, flat_window())
+        self.assertGreater(result["qa"]["placed"], 0)
+        self.assertEqual(result["site_id"], "allowed_biomes")
 
     def test_bounds_validation_rejects_negative_water_distances(self):
         site = {
