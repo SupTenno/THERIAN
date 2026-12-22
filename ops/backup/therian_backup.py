@@ -537,7 +537,7 @@ def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
                 size, digest = _hash_stream(stream, max_bytes=item["size"])
             if size != item["size"]:
                 raise BackupError(f"Размер не совпадает: {relative}")
-            if digest != item["sha256"]:
+            if digest != item["sha256"].lower():
                 raise BackupError(f"SHA-256 не совпадает: {relative}")
         return manifest
     except (
@@ -603,7 +603,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                         target_stream,
                         max_bytes=item["size"],
                     )
-                if size != item["size"] or digest != item["sha256"]:
+                if size != item["size"] or digest != item["sha256"].lower():
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
                 if "mode" in item and "mtime_ns" in item:
                     _apply_metadata(target, item)
