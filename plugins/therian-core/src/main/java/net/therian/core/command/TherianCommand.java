@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
@@ -74,7 +75,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
             return List.of("profile", "xp").stream()
-                    .filter(value -> value.startsWith(args[0].toLowerCase()))
+                    .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .filter(value -> !value.equals("xp") || sender.hasPermission("therian.admin"))
                     .toList();
         }
