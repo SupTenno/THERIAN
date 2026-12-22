@@ -110,6 +110,23 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Flow accumulation.*uint32"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_flow_accumulation_above_uint32(self):
+        layers = sample_layers()
+        layers["flow_accumulation"] = layers["flow_accumulation"].astype(np.uint64)
+        layers["flow_accumulation"][16, 10] = np.iinfo(np.uint32).max + 1
+        with self.assertRaisesRegex(ValueError, "Flow accumulation.*uint32"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_world_height_range_incompatible_with_loader(self):
+        layers = sample_layers()
+        with self.assertRaisesRegex(ValueError, "Invalid world vertical range"):
+            build_cells(layers, sea_level=0, min_y=-600, max_y=500)
+
+    def test_export_bundle_rejects_world_height_outside_int32(self):
+        layers = sample_layers()
+        with self.assertRaisesRegex(ValueError, "signed int32"):
+            build_cells(layers, sea_level=2**31, min_y=-64, max_y=320)
+
     def test_export_bundle_rejects_biome_code_below_zero(self):
         layers = sample_layers()
         layers["biome_code"] = layers["biome_code"].astype(np.int16)
