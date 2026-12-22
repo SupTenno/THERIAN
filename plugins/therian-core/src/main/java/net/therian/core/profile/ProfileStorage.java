@@ -107,7 +107,7 @@ public final class ProfileStorage implements ProfileRepository {
     public void save(PlayerProfile profile) throws IOException {
         Files.createDirectories(directory);
         Path target = profilePath(profile.playerId());
-        Path temporary = directory.resolve(profile.playerId() + ".properties.tmp");
+        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backup = backupPath(profile.playerId());
         Path backupTemporary = null;
 
