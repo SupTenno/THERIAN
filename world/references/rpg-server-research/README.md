@@ -217,3 +217,5 @@
 - `64-atlas-bridge-crossing-alignment-audit.md` — проверка трёх реальных пересечений trade routes/rivers относительно draft bridge markers.
 
 - `65-bridge-span-geometry-contract.md` — контракт геометрии пролёта, legacy Point и LineString span diagnostics.
+
+- `66-bridge-bank-endpoint-validation.md` — проверка береговых концов LineString bridge span по raster land mask.
