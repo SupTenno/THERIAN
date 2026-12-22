@@ -35,6 +35,7 @@ public final class WeaponMasteryListener implements Listener {
     private final Logger logger;
     private final Map<UUID, Map<String, Integer>> mastery = new HashMap<>();
     private final Map<UUID, Map<String, Integer>> pendingGains = new HashMap<>();
+    private final Map<UUID, Integer> inFlightBatches = new HashMap<>();
     private final Map<UUID, String> playerNames = new HashMap<>();
     private final Map<String, Long> lastGain = new HashMap<>();
     private final Map<UUID, Long> sessions = new HashMap<>();
@@ -119,7 +120,7 @@ public final class WeaponMasteryListener implements Listener {
         boolean flushQueued = flushPlayer(id, event.getPlayer().getName());
         sessions.remove(id);
         mastery.remove(id);
-        if (!flushQueued) playerNames.remove(id);
+        if (!flushQueued && !inFlightBatches.containsKey(id)) playerNames.remove(id);
         String prefix = id + ":";
         lastGain.keySet().removeIf(key -> key.startsWith(prefix));
     }
@@ -141,10 +142,12 @@ public final class WeaponMasteryListener implements Listener {
         Map<String, Integer> batch = pendingGains.remove(id);
         if (batch == null || batch.isEmpty()) return false;
         long session = sessions.getOrDefault(id, -1L);
+        inFlightBatches.merge(id, 1, Integer::sum);
 
         profiles.addWeaponMastery(id, playerName, batch).whenComplete((updated, error) -> {
             if (error != null) {
                 runOnServer(() -> {
+                    finishFlush(id);
                     Map<String, Integer> newer = pendingGains.remove(id);
                     if (newer != null) {
                         newer.forEach((weapon, amount) -> batch.merge(weapon, amount, Math::addExact));
@@ -155,14 +158,21 @@ public final class WeaponMasteryListener implements Listener {
                 return;
             }
             runOnServer(() -> {
+                finishFlush(id);
                 if (Long.valueOf(session).equals(sessions.get(id)) && Bukkit.getPlayer(id) != null) {
                     mastery.put(id, mergePending(updated, pendingGains.get(id)));
-                } else if (!pendingGains.containsKey(id)) {
+                } else if (!pendingGains.containsKey(id) && !inFlightBatches.containsKey(id)) {
                     playerNames.remove(id);
                 }
             });
         });
         return true;
+    }
+
+    private void finishFlush(UUID id) {
+        int remaining = inFlightBatches.getOrDefault(id, 1) - 1;
+        if (remaining > 0) inFlightBatches.put(id, remaining);
+        else inFlightBatches.remove(id);
     }
 
     private static Map<String, Integer> mergePending(
