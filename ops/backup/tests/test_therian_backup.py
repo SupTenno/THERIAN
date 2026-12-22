@@ -778,7 +778,6 @@ class TherianBackupTests(unittest.TestCase):
         invalid_values = (
             "not-a-timestamp",
             "2026-12-22T00:00:00",
-            "2026-12-22T00:00:00+00:00",
             "2026-12-22T03:00:00+03:00",
             123,
             None,
@@ -815,10 +814,11 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "created_utc"):
             verify_archive(archive)
 
-    def test_accepts_canonical_utc_created_utc(self):
+    def test_accepts_canonical_and_legacy_utc_created_utc(self):
         for index, value in enumerate((
             "2026-12-22T00:00:00Z",
             "2026-12-22T00:00:00.123456Z",
+            "2026-12-22T00:00:00+00:00",
         )):
             manifest = {
                 "schema_version": 2,
