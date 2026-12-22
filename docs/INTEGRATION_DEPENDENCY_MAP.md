@@ -57,7 +57,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #67 | `fix/disable-schematic-entity-paste` → `fix/manual-paste-coordinate-overflow` | Защита координат ручной вставки |
 | #70 | `fix/manual-paste-coordinate-overflow` → `fix/schematic-validator-file-safety` | Безопасность чтения/валидации файлов схем |
 | #73 | `fix/schematic-validator-file-safety` → `fix/schematic-decompression-limits` | Ограничение распакованного объёма схем |
-| #74 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-pin-atomic-publish` | Атомарная публикация WorldGen bundle pins |
+| #76 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-pin-atomic-publish-current` | Атомарная публикация WorldGen bundle pins |
 
 **Правило интеграции:** единственный владелец природных данных — WorldGen Core. Settlements потребляет bounded window через адаптер и не создаёт собственные heightmap, hydrology, biome map или terrain bundle. Канонический planner — `tools/worldgen/settlements/planner.py`; старый sampled planner — legacy-вход, не альтернативный источник runtime-планов. Общие archetypes и footprint dimensions читаются из `world-generation/structures/catalog/buildings.json`.
 
@@ -84,9 +84,11 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #50 | `fix/skill-interaction-cancellation` → `fix/skill-prerequisite-graph-current-core` | Валидация графа навыков до старта профилей |
 | #55 | `fix/skill-prerequisite-graph-current-core` → `fix/skill-resource-refund-on-disable` | Возврат зарезервированного ресурса |
 | #57 | `fix/skill-resource-refund-on-disable` → `fix/skill-cast-dedup-on-resource-fix` | Дедупликация после resource refund |
-| #68 | `fix/projectile-mastery-source-item` → `fix/summon-persistence-and-expiry` | Mastery из фактического projectile launch item |
-| #66 | `fix/summon-persistence-and-expiry` → `fix/custom-weapon-family-integrated-chain` | Временные summons и cleanup при restart/scheduler failure |
-| #63 | `fix/custom-weapon-family-integrated-chain` → `fix/equipment-safety-on-skill-chain` | Custom weapon families и equipment safety в боевой цепочке |
+| #68 | `fix/summon-persistence-and-expiry` → `fix/projectile-mastery-source-item` | Mastery из фактического projectile launch item |
+| #72 | `fix/projectile-mastery-source-item` → `fix/skill-cooldown-after-accepted-damage` | Cooldown списывается только при принятом уроне |
+| #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до начисления mastery |
+| #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
+| #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
 | #15 | `server/core-foundation-hardening` → `server/rpg-interface-foundation` | Первый экран персонажа |
 | #18 | `server/rpg-interface-foundation` → `ui/unified-interface-foundation` | Общая навигация меню |
