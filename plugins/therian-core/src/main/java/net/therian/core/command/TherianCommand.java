@@ -1,7 +1,6 @@
 package net.therian.core.command;
 
 import net.kyori.adventure.text.Component;
-import net.therian.core.profile.PlayerProfile;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.ui.ProfileMenuService;
 import org.bukkit.Bukkit;
@@ -99,20 +98,6 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         return List.of();
     }
 
-    private void showProfile(Player player) {
-        UUID playerId = player.getUniqueId();
-        profiles.load(playerId, player.getName()).whenComplete((profile, error) ->
-                runForOnlinePlayer(playerId, online -> {
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
-                        logger.severe("Ошибка профиля " + playerId + ": " + rootMessage(error));
-                        return;
-                    }
-                    sendProfile(online, profile);
-                })
-        );
-    }
-
     private void grantExperience(UUID playerId, String playerName, long amount) {
         profiles.addExperience(playerId, playerName, amount).whenComplete((profile, error) ->
                 runForOnlinePlayer(playerId, online -> {
@@ -122,7 +107,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                         return;
                     }
                     online.sendMessage(Component.text("Начислено " + amount + " опыта."));
-                    sendProfile(online, profile);
+                    profileMenus.open(online);
                 })
         );
     }
@@ -139,17 +124,6 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             logger.warning("Не удалось отправить ответ игроку " + playerId
                     + ": " + rootMessage(exception));
         }
-    }
-
-    private void sendProfile(Player player, PlayerProfile profile) {
-        player.sendMessage(Component.text("=== Профиль THERIAN ==="));
-        player.sendMessage(Component.text(profile.playerName() + " | Уровень " + profile.level()));
-        player.sendMessage(Component.text("Опыт: " + profile.experience() + " / "
-                + profile.experienceRequiredForNextLevel()));
-        player.sendMessage(Component.text("Сила: " + profile.strength()
-                + " | Живучесть: " + profile.vitality()));
-        player.sendMessage(Component.text("Ловкость: " + profile.agility()
-                + " | Интеллект: " + profile.intelligence()));
     }
 
     private static String rootMessage(Throwable throwable) {
