@@ -72,6 +72,11 @@ Important limits of bundle v1:
   `FloodStatus.UNKNOWN`; unknown is not treated as safe and blocks placement
   by default. An explicit site-level override permits only provisional
   placement and leaves the plan marked as requiring flood review.
+- Requested terrain windows must be fully inside the source raster. The adapter
+  now rejects incomplete/out-of-bounds windows instead of silently clipping them.
+- The adapter can emit a source descriptor with the exact NPZ SHA-256, dimensions,
+  coordinate-contract version, origin and requested world bounds. The fingerprint
+  is computed by streaming the file and does not load a second copy into memory.
 - Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
   is not yet published as a Python contract.
 - Buildability here means land and not water only. Slope and footprint checks
@@ -82,8 +87,8 @@ Important limits of bundle v1:
   after agreeing the contract with that owner.
 
 The requested bounds must include the building footprints, road corridors and
-the complete water-search halo. The adapter clips bounds to the raster; callers
-must verify that the returned mapping covers the requested area before planning.
+the complete water-search halo. The adapter rejects bounds that are not fully covered by the raster; it never
+silently clips a requested planning window.
 
 Run adapter tests:
 
