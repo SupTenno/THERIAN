@@ -6,6 +6,7 @@ import json
 import sys
 import io
 import hashlib
+import math
 from pathlib import Path
 
 import numpy as np
@@ -30,6 +31,16 @@ LAND_POINT_ANNOTATIONS = {
     "exploration_zone_anchor",
     "bridge_or_ford_site_candidate",
 }
+
+def rounded_xz(point):
+    """Return integer X/Z for a finite coordinate pair, otherwise None."""
+    if not isinstance(point, (list, tuple)) or len(point) < 2:
+        return None
+    x, z = point[0], point[1]
+    if any(isinstance(value, bool) or not isinstance(value, (int, float))
+           or not math.isfinite(value) for value in (x, z)):
+        return None
+    return int(round(x)), int(round(z))
 
 
 def validate_output_provenance(metadata, heightmap_sha256: str, atlas_sha256: str, layers_sha256: str, layer_metadata) -> list[str]:
@@ -177,11 +188,11 @@ def main() -> int:
             continue
 
         if geometry.get("type") == "Point" and annotation in LAND_POINT_ANNOTATIONS:
-            x_raw, z_raw = geometry.get("coordinates", [None, None])[:2]
-            if x_raw is None or z_raw is None:
-                errors.append(f"{props.get('id')}: point has no X/Z coordinates")
+            point = rounded_xz(geometry.get("coordinates"))
+            if point is None:
+                errors.append(f"{props.get('id')}: point has malformed or non-finite X/Z coordinates")
                 continue
-            x, z = int(round(x_raw)), int(round(z_raw))
+            x, z = point
             if not (0 <= x < SIZE and 0 <= z < SIZE):
                 errors.append(f"{props.get('id')}: point is outside the 1200x1200 map")
                 continue
@@ -198,17 +209,18 @@ def main() -> int:
 
         if annotation == "slope_aware_trade_route_option":
             coordinates = geometry.get("coordinates", [])
+            parsed_coordinates = []
             for point in coordinates:
-                if len(point) < 2:
-                    errors.append(f"{props.get('id')}: malformed route point")
+                parsed = rounded_xz(point)
+                if parsed is None:
+                    errors.append(f"{props.get('id')}: malformed or non-finite route point")
                     break
-                x, z = int(round(point[0])), int(round(point[1]))
+                parsed_coordinates.append(parsed)
+                x, z = parsed
                 if not (0 <= x < SIZE and 0 <= z < SIZE and land[z, x]):
                     errors.append(f"{props.get('id')}: revised route leaves land or map bounds")
                     break
-            for first, second in zip(coordinates, coordinates[1:]):
-                x1, z1 = int(round(first[0])), int(round(first[1]))
-                x2, z2 = int(round(second[0])), int(round(second[1]))
+            for (x1, z1), (x2, z2) in zip(parsed_coordinates, parsed_coordinates[1:]):
                 dx, dz = x2 - x1, z2 - z1
                 if max(abs(dx), abs(dz)) > 1 or (dx == 0 and dz == 0):
                     errors.append(f"{props.get('id')}: route contains a non-adjacent step")
@@ -237,10 +249,12 @@ def main() -> int:
         if source_id in expected_routes:
             errors.append(f"{source_id}: source atlas contains a duplicate trade route ID")
             continue
-        expected_routes[source_id] = [
-            [int(round(source_coordinates[0][0])), int(round(source_coordinates[0][1]))],
-            [int(round(source_coordinates[-1][0])), int(round(source_coordinates[-1][1]))],
-        ]
+        start = rounded_xz(source_coordinates[0])
+        end = rounded_xz(source_coordinates[-1])
+        if start is None or end is None:
+            errors.append(f"{source_id}: source route endpoints must be finite numeric X/Z pairs")
+            continue
+        expected_routes[source_id] = [list(start), list(end)]
     if not expected_routes:
         errors.append("Source atlas contains no required trade routes")
     errors.extend(validate_route_completeness(expected_routes, route_checks, features))
