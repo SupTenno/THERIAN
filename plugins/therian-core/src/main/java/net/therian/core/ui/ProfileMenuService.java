@@ -18,15 +18,18 @@ public final class ProfileMenuService {
     private static final int MENU_SIZE = 45;
     private final Plugin plugin;
     private final ProfileService profiles;
+    private final MenuNavigationTracker navigation;
 
-    public ProfileMenuService(Plugin plugin, ProfileService profiles) {
+    public ProfileMenuService(Plugin plugin, ProfileService profiles, MenuNavigationTracker navigation) {
         this.plugin = plugin;
         this.profiles = profiles;
+        this.navigation = navigation;
     }
 
     public void open(Player player) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        long navigationRevision = navigation.begin(player);
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
             if (!plugin.isEnabled()) {
                 return;
@@ -34,7 +37,7 @@ public final class ProfileMenuService {
             try {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     Player online = Bukkit.getPlayer(playerId);
-                    if (online == null || online != player) {
+                    if (online == null || online != player || !navigation.isCurrent(online, navigationRevision)) {
                         return;
                     }
                     if (error != null || profile == null) {
