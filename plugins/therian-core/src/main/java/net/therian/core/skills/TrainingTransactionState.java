@@ -10,6 +10,7 @@ public enum TrainingTransactionState {
     PREPARED,
     RESERVED,
     PROFILE_COMMITTED,
+    REFUND_PENDING,
     SETTLED,
     RECOVERY_REQUIRED,
     ABORTED;
@@ -25,6 +26,9 @@ public enum TrainingTransactionState {
                     || next == ABORTED
                     || next == RECOVERY_REQUIRED;
             case RESERVED -> next == PROFILE_COMMITTED
+                    || next == REFUND_PENDING
+                    || next == RECOVERY_REQUIRED;
+            case REFUND_PENDING -> next == ABORTED
                     || next == RECOVERY_REQUIRED;
             case PROFILE_COMMITTED -> next == SETTLED;
             case SETTLED, RECOVERY_REQUIRED, ABORTED -> false;
