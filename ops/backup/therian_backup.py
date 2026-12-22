@@ -348,6 +348,24 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
             os.close(child_fd)
 
 
+def _verify_staging_identity(
+    path: Path, expected_identity: tuple[int, int]
+) -> None:
+    """Reject a staging path that no longer names the directory created by mkdtemp."""
+    try:
+        info = path.lstat()
+    except OSError as exc:
+        raise BackupError(f"Временный каталог восстановления недоступен: {path}: {exc}") from exc
+    if (
+        _is_link_or_reparse_point(info)
+        or not stat.S_ISDIR(info.st_mode)
+        or (info.st_dev, info.st_ino) != expected_identity
+    ):
+        raise BackupError(
+            f"Временный каталог восстановления был заменён во время распаковки: {path}"
+        )
+
+
 def _cleanup_staging(
     path: Path, expected_identity: tuple[int, int] | None = None
 ) -> bool:
@@ -1091,27 +1109,35 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             if _is_link_or_reparse_point(staging_info) or not stat.S_ISDIR(staging_info.st_mode):
                 raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
             staging_identity = (staging_info.st_dev, staging_info.st_ino)
-            # Create directories first, including empty ones.
+            # Recheck the staging root before each path-based extraction or metadata operation.
+            # This detects replacement between phases and prevents continuing through a symlink.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
+                _verify_staging_identity(staging, staging_identity)
                 safe_path = _safe_relative_path(relative)
                 staging.joinpath(*safe_path.parts).mkdir(parents=True, exist_ok=True)
             for relative, info in expected_files.items():
+                _verify_staging_identity(staging, staging_identity)
                 safe_path = _safe_relative_path(relative)
                 target = staging.joinpath(*safe_path.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
+                _verify_staging_identity(staging, staging_identity)
                 item = file_items[relative]
                 with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
                     size, digest = _hash_stream(source_stream, target_stream, max_bytes=item["size"])
+                _verify_staging_identity(staging, staging_identity)
                 if size != item["size"] or digest != item["sha256"].lower():
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
                 if "mode" in item and "mtime_ns" in item:
+                    _verify_staging_identity(staging, staging_identity)
                     _apply_metadata(target, item)
             # Apply directory metadata last so child creation does not alter directory mtimes.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
+                _verify_staging_identity(staging, staging_identity)
                 item = directory_items.get(relative)
                 if item is not None:
                     _apply_metadata(staging.joinpath(*_safe_relative_path(relative).parts), item)
             if "root_metadata" in manifest:
+                _verify_staging_identity(staging, staging_identity)
                 _apply_metadata(staging, manifest["root_metadata"])
         if staging is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
