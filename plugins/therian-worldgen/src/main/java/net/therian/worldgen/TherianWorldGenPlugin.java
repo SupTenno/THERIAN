@@ -3,30 +3,32 @@ package net.therian.worldgen;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 
 public final class TherianWorldGenPlugin extends JavaPlugin {
     private WorldGenData data;
     private TherianChunkGenerator generator;
+    private byte[] bundleDigest;
 
     @Override
     public void onEnable() {
         Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
-        if (!Files.isRegularFile(bundle)) {
+        if (!Files.exists(bundle, LinkOption.NOFOLLOW_LINKS)) {
             getLogger().warning("terrain.bundle отсутствует. Генератор будет недоступен до установки файла.");
             return;
         }
         try {
             loadBundle(bundle);
         } catch (IOException exception) {
-            getLogger().severe("Не удалось прочитать terrain.bundle: " + exception.getMessage());
+            getLogger().severe("Не удалось проверить terrain.bundle: " + exception.getMessage());
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
@@ -35,23 +37,35 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
     }
 
     private void loadBundle(Path path) throws IOException {
-        data = WorldGenData.load(path);
-        generator = new TherianChunkGenerator(data);
+        byte[] expectedDigest = TerrainBundleIntegrity.readExpectedDigest(path);
+        WorldGenData loadedData = WorldGenData.load(path, expectedDigest);
+        Path worldContainer = getServer().getWorldContainer().toPath();
+
+        this.bundleDigest = expectedDigest.clone();
+        this.data = loadedData;
+        this.generator = new TherianChunkGenerator(loadedData, worldContainer, this.bundleDigest);
+    }
+
+    static boolean supportsGeneratorId(String id) {
+        return id == null || id.isBlank() || id.equalsIgnoreCase("continent-01");
     }
 
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
-        if (generator == null) {
-            Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
-            try {
-                loadBundle(bundle);
-            } catch (IOException exception) {
-                throw new IllegalStateException("Cannot initialize THERIAN world generator", exception);
-            }
-        }
-        if (id != null && !id.isBlank() && !id.equalsIgnoreCase("continent-01")) {
+        // Reject unknown IDs before touching the bundle or creating any world state.
+        if (!supportsGeneratorId(id)) {
             getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
             return null;
+        }
+
+        try {
+            TerrainBundlePin.resolveWorldFolder(getServer().getWorldContainer().toPath(), worldName);
+            if (generator == null) {
+                loadBundle(getDataFolder().toPath().resolve("terrain.bundle"));
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException("Cannot initialize THERIAN world generator for '"
+                    + worldName + "'", exception);
         }
         return generator;
     }
@@ -73,6 +87,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             return true;
         }
         try {
+            generator.pinWorld(world.getName());
             verifySpawn(world);
             verifyWaterSample(world, data.oceanSample(), "океан");
             verifyWaterSample(world, data.riverSample(), "река");

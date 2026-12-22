@@ -27,6 +27,31 @@ final class TerrainBundlePin {
 
     private TerrainBundlePin() {}
 
+    static Path resolveWorldFolder(Path worldContainer, String worldName) throws IOException {
+        if (worldContainer == null || worldName == null || worldName.isBlank()
+                || worldName.equals(".") || worldName.equals("..")
+                || worldName.contains("/") || worldName.indexOf('\\') >= 0) {
+            throw new IOException("Invalid WorldGen world name or container path");
+        }
+        Path relative;
+        try {
+            relative = Path.of(worldName);
+        } catch (java.nio.file.InvalidPathException exception) {
+            throw new IOException("Invalid WorldGen world name", exception);
+        }
+        if (relative.isAbsolute() || relative.getNameCount() != 1) {
+            throw new IOException("WorldGen world name must be a single folder name");
+        }
+
+        Path root = worldContainer.toAbsolutePath().normalize();
+        Path folder = root.resolve(relative).normalize();
+        if (!root.equals(folder.getParent())) {
+            throw new IOException("WorldGen world folder escapes the server world container");
+        }
+        TerrainBundlePathSafety.rejectSymbolicLinks(folder);
+        return folder;
+    }
+
     static void verifyOrCreate(Path worldFolder, byte[] digest) throws IOException {
         if (digest == null || digest.length != 32) {
             throw new IOException("Terrain bundle digest must contain exactly 32 bytes");
