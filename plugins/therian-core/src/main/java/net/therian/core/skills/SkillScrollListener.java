@@ -72,15 +72,25 @@ public final class SkillScrollListener implements Listener {
                 return;
             }
 
-            TrainingInventoryReservation reservation = TrainingInventoryReservation.scroll(
-                    online.getInventory().getStorageContents(), scrolls, id);
+            TrainingInventoryReservation reservation;
+            try {
+                reservation = TrainingInventoryReservation.scroll(
+                        online.getInventory().getStorageContents(), scrolls, id);
+            } catch (RuntimeException exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                        "Could not capture scroll inventory reservation for " + playerId, exception);
+                online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
+                transactions.release(playerId);
+                return;
+            }
             if (reservation == null) {
                 online.sendMessage(Component.text("Свиток должен находиться в инвентаре."));
                 transactions.release(playerId);
                 return;
             }
 
-            transactions.begin(
+            try {
+                transactions.begin(
                     online,
                     id,
                     TrainingTransactionRecord.Source.SCROLL,
@@ -99,7 +109,13 @@ public final class SkillScrollListener implements Listener {
                         }
                         transactions.release(playerId);
                     }
-            );
+                );
+            } catch (RuntimeException exception) {
+                logger.log(java.util.logging.Level.SEVERE,
+                        "Could not start scroll training transaction for " + playerId, exception);
+                transactions.release(playerId);
+                online.sendMessage(Component.text("Не удалось начать обучение. Свиток не списан."));
+            }
         }));
     }
 
