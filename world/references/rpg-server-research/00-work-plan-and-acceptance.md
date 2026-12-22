@@ -956,3 +956,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Добавлен `build_settlement_suitability`: фильтрация по высоте, slope, river/lake exclusion, водному буферу и размеру 8-connected компоненты. Параметры по умолчанию (height 8..58, slope <=0.08, water distance >6, area >=16) диагностические, не утверждённые игровые требования. Основной генератор добавляет candidate mask и water distance в NPZ, метаданные пятен — в QA JSON. Существующие settlement points, карты и маршруты не менялись.
 
 Добавлено 5 тестов. Первый вариант теста минимальной площади не создавал отдельные компоненты; тест исправлен на два изолированных участка 5×5 и 2×2, при пороге 10 остаётся только 25-cell patch. Локально на NumPy/SciPy повторно выполнены два ключевых сценария (площадь и water/slope exclusions) — оба прошли. Полный unittest suite и CI не подтверждены. Отчёт 61.
+
+
+## 87. Settlement-site access connectivity (22.12.2026)
+
+В `build_spatial_annotations.py` добавлен `assess_site_access`: для settlement opportunity ищется A* путь к ближайшему по прямому расстоянию достижимому существующему поселению. Проверяется walkable mask `land & ~freshwater`; реки и озёра считаются препятствиями, draft bridge не считается готовой переправой. Endpoint snapping запрещён. Найденные пути записываются только как planning annotations, construction=false; access status включается в metadata.
+
+Добавлены 4 теста: связная суша, водный барьер, endpoint вне walkable mask, отсутствие settlements. Тестовый файл содержит 39 уникальных методов. Четыре синтетических сценария локально выполнены с NumPy — все ожидаемые статусы получены. После коммита helper, tests и integration повторно считаны из GitHub. Полный unittest suite/Actions не подтверждён. Отчёт 62.
