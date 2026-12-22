@@ -52,7 +52,7 @@ final class StructuresCommand implements CommandExecutor {
             return true;
         }
         if (args.length != 5 || !args[0].equalsIgnoreCase("paste")) {
-            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | paste <id> <x> <y> <z>");
+            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | validate | paste <id> <x> <y> <z>");
             return true;
         }
         if (!(sender instanceof Player player)) {
@@ -60,7 +60,7 @@ final class StructuresCommand implements CommandExecutor {
             return true;
         }
         if (!plugin.getServer().getPluginManager().isPluginEnabled("WorldEdit")) {
-            sender.sendMessage(ChatColor.RED + "Для вставки требуется серверный плагин WorldEdit 7.4.6 или новее.");
+            sender.sendMessage(ChatColor.RED + "Для вставки требуется серверный плагин WorldEdit 7.3.19 для Minecraft 1.21.11.");
             return true;
         }
         String id = args[1].toLowerCase(Locale.ROOT);
