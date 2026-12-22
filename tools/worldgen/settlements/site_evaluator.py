@@ -86,11 +86,21 @@ def assess_footprint(
     if delta > rules.max_height_delta:
         reasons.append("height_variation_exceeded")
     max_slope = 0.0
+    missing_neighbors = False
     for cell in actual:
-        for neighbor_pos in ((cell.x + 1, cell.z), (cell.x, cell.z + 1)):
+        for neighbor_pos in (
+            (cell.x - 1, cell.z),
+            (cell.x + 1, cell.z),
+            (cell.x, cell.z - 1),
+            (cell.x, cell.z + 1),
+        ):
             neighbor = terrain.get(neighbor_pos)
-            if neighbor is not None:
-                max_slope = max(max_slope, abs(cell.height - neighbor.height))
+            if neighbor is None:
+                missing_neighbors = True
+                continue
+            max_slope = max(max_slope, abs(cell.height - neighbor.height))
+    if missing_neighbors:
+        reasons.append("terrain_data_missing")
     if max_slope > rules.max_adjacent_height_delta:
         reasons.append("local_slope_exceeded")
     if any(not cell.buildable for cell in actual):
