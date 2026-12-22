@@ -176,20 +176,20 @@ final class SettlementBuildService {
 
             LoadedSchematic loaded = loadedSchematics.get(building.schematicId);
             if (loaded == null) {
+                byte[] snapshot = SchematicFiles.readSnapshot(file);
                 long uncompressedBytes = SchematicFiles.validateGzipSize(
-                        file, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
+                        snapshot, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
                 if (uncompressedBytes > MAX_TOTAL_UNCOMPRESSED_SCHEMATIC_BYTES
                         - totalUncompressedSchematicBytes) {
                     throw new IllegalArgumentException("Суммарный объём распакованных схем превышает 32 MiB.");
                 }
                 totalUncompressedSchematicBytes += uncompressedBytes;
 
-                ClipboardFormat format = SchematicFiles.findFormat(file);
+                ClipboardFormat format = SchematicFiles.findFormat(snapshot);
                 if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
                 Clipboard clipboard;
-                try (var input = SchematicFiles.open(file);
-                     ClipboardReader reader = format.getReader(input)) {
+                try (ClipboardReader reader = SchematicFiles.reader(format, snapshot)) {
                     clipboard = reader.read();
                 }
                 var loadedRegion = clipboard.getRegion();
