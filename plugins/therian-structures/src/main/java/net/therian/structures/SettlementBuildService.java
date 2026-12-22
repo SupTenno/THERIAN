@@ -312,6 +312,13 @@ final class SettlementBuildService {
                     integer(item, "z"), integer(item, "width"), integer(item, "length")
             );
             if (building.width < 1 || building.length < 1) throw new IllegalArgumentException("Некорректный footprint.");
+            JsonObject terrain = object(item, "terrain");
+            int minGroundY = integer(terrain, "min_height");
+            int maxGroundY = integer(terrain, "max_height");
+            if (minGroundY != building.y || maxGroundY != building.y) {
+                throw new IllegalArgumentException("Основание " + building.schematicId
+                        + " должно стоять на ровной площадке: y/min_height/max_height должны совпадать.");
+            }
             for (Building existing : buildings) {
                 long aMinX = (long) building.x - (building.width - 1L) / 2L;
                 long aMinZ = (long) building.z - (building.length - 1L) / 2L;
