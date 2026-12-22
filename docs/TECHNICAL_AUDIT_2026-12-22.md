@@ -311,3 +311,85 @@ CI уточнение после последнего изменения PR #118
 - ProfileService tests уже покрывают сериализацию обновлений, unload/reload ordering, неудачный save/unload, сохранение при shutdown, отказ новых операций после начала shutdown и конкурентный close.
 
 В этих просмотренных участках отдельный воспроизводимый дефект, требующий нового изменения, не подтверждён. Это не заменяет выполнение тестов: CI на PR #118 не стартовал ни на одном шаге. Следующий приоритет — получить реальные runner logs и выполнить Java/Paper acceptance, а не добавлять изменения без подтверждённого дефекта.
+
+
+## Повторный интеграционный срез — 22.12.2026, 19:20 UTC
+
+### Масштаб текущего состояния
+
+- Получены обе страницы открытых PR: 134 PR; все возвращённые открытые PR находятся в Draft.
+- Получено 170 названий веток в двух выборках; поиск возвращает cursor для продолжения, поэтому число веток не фиксируется как окончательное.
+- main на проверенном SHA 3b3cca18e112a584de718260a1b6e021d31ce569 содержит только минимальные файлы и не содержит .github/workflows/. Рабочие workflow находятся в feature/integration ветках.
+- Большое количество Draft PR не означает, что все они должны попасть в интеграционную основу. Приоритет — цепочки, от которых зависят рабочие вертикальные сценарии.
+
+### CI: повторно проверенные актуальные запуски
+
+Проверены workflow runs на head commits:
+- Core #149: run 51145359294, job build-and-smoke-test;
+- Core/UI #21: run 51145299127;
+- Repository Quality #21: run 51145299137;
+- Surface-first QA #21: run 51145299087;
+- WorldGen #152: run 51145050098;
+- WorldGen #13 head: run 51140261398.
+
+Все перечисленные runs завершились failure. Jobs API для каждого доступного job возвращает steps: null (в ранее проверенных raw job snapshots — runner_id: 0, пустые steps); логи jobs недоступны. Run metadata показывает короткий промежуток между созданием и завершением, но не содержит причины отказа. Следовательно:
+- Gradle/JUnit не подтверждены как запущенные;
+- Python QA не подтверждён как запущенный;
+- Paper smoke/runtime не подтверждён как запущенный;
+- текущий CI failure нельзя классифицировать как исходниковый failure;
+- переписывать тесты или workflow по предположению о причине нельзя.
+
+Следующее действие по CI — владелец репозитория должен проверить Actions availability/billing/runner provisioning в Settings и предоставить работающий GitHub-hosted либо self-hosted runner. После этого нужно повторно запустить существующие workflow на неизменённых commit и только по фактическим логам исправлять код или YAML. Доступный API в этой сессии не позволяет прочитать repository Actions permissions/runners settings.
+
+### Core: уточнение единого baseline
+
+Проверка compare:
+- PR #11 — 44 коммита поверх Core #6; ожидаемо меняет TherianPlugin, TherianCommand, PlayerProfile, ProfileService, ProfileStorage и добавляет skills.
+- PR #19 — 133 коммита поверх #11, но compare показывает diverged и 1 commit behind. Он добавляет schema v3, progression, item catalog/equipment и профильный GUI, повторно меняя те же Core profile/command/service файлы.
+- PR #21 — 331 коммит поверх #11 и тоже меняет эти общие Core-файлы, а также добавляет меню и transaction journal.
+- PR #36 — более новая попытка UI-интеграции, основанная уже на #19. Её назначение — сохранить свежие изменения #19, не накладывая старую UI-версию поверх Core. Она остаётся Draft; Gradle/JUnit и Paper runtime не подтверждены.
+
+Решение для интеграции: #21 не использовать как конечную UI-основу поверх #19; сравнивать #36 с текущим head #19 и выбирать согласованную UI-версию. Не переносить ProfileService/ProfileStorage/TherianCommand целыми файлами из одной ветки в другую. Требуется единый Core baseline с одним владельцем профиля, одной schema migration chain, одной очередью persistence и одним lifecycle owner.
+
+### Обнаруженный незакрытый транзакционный путь обучения
+
+В актуальном описании #36 зафиксировано, что в #21 появились TrainingTransactionJournal, TrainingTransactionService и модели состояний, но MentorListener и SkillScrollListener не подключены к transaction engine и продолжают использовать старый callback-based flow. Join recovery также не завершён.
+
+Это означает, что наличие durable journal в исходниках не доказывает защиту реальных списаний. До production-использования обучения необходимо:
+1. подключить оба listener к общему transaction coordinator;
+2. добавить recovery gate при входе игрока;
+3. связать operation ID с сохранением изучения навыка и возвратом ресурса;
+4. проверить повторную доставку callback и повторное выполнение операции;
+5. добавить crash-point tests для резервирования, записи журнала, persistence профиля, списания/возврата и восстановления;
+6. сохранить Bukkit/Paper операции с ItemStack и Inventory на основном потоке.
+
+До этого стоимость обучения и текущий refund flow остаются прототипом, не production-safe экономикой.
+
+### WorldGen / Settlements: карта цепочки
+
+Проверенные последовательные изменения:
+- #7 — исходная интеграция WorldGen в Paper;
+- #13 — исправление Paper height semantics и bundle validation;
+- #14 — canonical settlement planner adapter и Python tests;
+- #17 — отдельная крупная ветка runtime acceptance (419 commits ahead от #13);
+- #22 — runtime settlement placement, но compare с #14 показывает diverged (94 ahead / 2 behind);
+- #148–#152 — последовательная цепочка pin recovery, directory replacement, same-size bundle mutation и ограничение только NORMAL environment.
+
+Решение для интеграции: #148–#152 рассматривать как одну последовательную цепочку и проверять cumulative diff от общей базы, не как пять независимых PR. #17 не подменять автоматически ветку #14: его 419-коммитный diff нужно разбирать по компонентам и уникальным файлам. #22 не переносить без трёхстороннего reconciliation с текущим planner; сначала сверить runtime placement contract, schema ID/version, footprint, road geometry, progress/checkpoint ownership и фактические зависимости Structures.
+
+### Текущий рекомендуемый интеграционный порядок
+
+1. Зафиксировать runner availability как внешний blocker; не объявлять CI исправленным до реального job execution.
+2. Использовать integration/repository-stabilization как кандидат на reconciliation workspace, а не как автоматически принятый baseline: сверить его HEAD и дерево с текущими Core/WorldGen heads и сохранить уже реализованные settlement/backup improvements.
+3. Для Core собрать одну цепочку: #6 → #11 → актуальная progression #19 → UI #36; отдельно выбрать более поздние fixes по lifecycle/session/path safety, проверяя cumulative diff и не перетирая файлы.
+4. Для WorldGen собрать одну цепочку #7 → #13 → #14, затем переносить уникальные acceptance/security improvements из #17 и #148–#152 с тестами.
+5. Только после этих двух vertical slices подключать Structures runtime placement и проводить общий Paper acceptance.
+6. Выполнить корневой воспроизводимый Gradle build + Python QA на одном integration commit, затем Paper 1.21.11 runtime с hash evidence.
+7. После фактического успешного результата сформировать отдельные небольшие PR в main; исходные Draft PR и ветки не удалять до подтверждения переноса.
+
+### Ограничения текущего среза
+
+- В этой итерации GitHub API использовался для чтения веток, PR, compare, workflow runs/jobs и файлов. Код, workflow, refs и PR не изменялись.
+- Не выполнены локальные Gradle/Python команды и не запускался Paper сервер.
+- Не подтверждён доступ к Actions settings/runners.
+- Никакой PR не был объединён и main не изменялся.
