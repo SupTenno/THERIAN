@@ -80,6 +80,12 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertLessEqual(slope1, 0.12)
         self.assertGreaterEqual(distance1, 8.0)
 
+    def test_export_bundle_rejects_missing_lake_sample(self):
+        layers = sample_layers()
+        layers["lake_mask"][:] = False
+        with self.assertRaisesRegex(ValueError, "at least one lake"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_water_outside_land_masks(self):
         layers = sample_layers()
         layers["river_mask"][0, 3] = True

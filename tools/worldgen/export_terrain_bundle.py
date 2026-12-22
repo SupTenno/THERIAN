@@ -142,6 +142,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         raise ValueError("River, lake and tree masks must be contained by land")
     if np.any(river & lake) or np.any((river | lake) & trees):
         raise ValueError("Water and tree masks overlap")
+    if not lake.any():
+        raise ValueError("Terrain bundle requires at least one lake for runtime acceptance")
     if np.any(trees & (species == 0)):
         raise ValueError("Every tree candidate must have a valid nonzero species code")
     if np.any(~trees & (species != 0)):
