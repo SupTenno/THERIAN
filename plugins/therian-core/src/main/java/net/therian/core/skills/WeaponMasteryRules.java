@@ -2,6 +2,8 @@ package net.therian.core.skills;
 
 import org.bukkit.GameMode;
 
+import java.util.UUID;
+
 /** Weapon families are independent of training disciplines. */
 public final class WeaponMasteryRules {
     private WeaponMasteryRules() {}
@@ -23,6 +25,16 @@ public final class WeaponMasteryRules {
     public static int masteryFromHit(int current, int amount) {
         if (current < 0 || current > 100 || amount < 0) throw new IllegalArgumentException("Invalid mastery");
         return (int) Math.min(100L, (long) current + amount);
+    }
+
+    /**
+     * A direct player hit may be attributed only when Paper does not name a
+     * different causing entity. A non-player causing entity is also a mismatch.
+     */
+    public static boolean isConsistentPlayerAttribution(
+            UUID directPlayerId, boolean hasCausingEntity, UUID causingPlayerId) {
+        if (directPlayerId == null) return false;
+        return !hasCausingEntity || directPlayerId.equals(causingPlayerId);
     }
 
     public static boolean isSuccessfulHit(boolean cancelled, double finalDamage) {
