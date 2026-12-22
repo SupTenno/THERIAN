@@ -134,6 +134,21 @@ class TherianBackupTests(unittest.TestCase):
         restore_backup(archive, target)
         self.assertEqual((target / "world" / "region" / "level.dat").read_bytes(), payload)
 
+    def test_verify_reports_non_zip_input_as_backup_error(self):
+        invalid = self.root / "not-a-zip.zip"
+        invalid.write_bytes(b"not a ZIP archive")
+        with self.assertRaisesRegex(BackupError, "Некорректный ZIP-архив"):
+            verify_archive(invalid)
+
+    def test_rejects_deeply_nested_manifest_as_backup_error(self):
+        nested = "[" * 1500 + "0" + "]" * 1500
+        manifest_text = '{"schema_version":2,"unexpected":' + nested + "}"
+        archive = self.root / "deep-manifest.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(MANIFEST_NAME, manifest_text)
+        with self.assertRaisesRegex(BackupError, "Manifest повреждён"):
+            verify_archive(archive)
+
     def test_rejects_manifest_above_configured_size_limit(self):
         archive = self.root / "oversized-manifest.zip"
         manifest = {
