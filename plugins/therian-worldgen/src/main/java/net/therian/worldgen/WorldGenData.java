@@ -77,7 +77,7 @@ final class WorldGenData {
             if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
                 throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
             }
-            if (minY >= seaLevel || seaLevel >= maxY || maxY - minY > 1024) {
+            if (minY >= seaLevel || seaLevel >= maxY || (long) maxY - minY > 1024L) {
                 throw new IOException("Invalid terrain bundle vertical range");
             }
             if (spawnX < 0 || spawnZ < 0 || spawnX >= width || spawnZ >= height) {
@@ -121,12 +121,12 @@ final class WorldGenData {
                 if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
                     throw new IOException("Unknown biome or tree code at cell " + i);
                 }
-                int groundY = seaLevel + ground[i];
-                if (groundY <= minY || groundY >= maxY - 1) {
+                long groundY = (long) seaLevel + ground[i];
+                if (groundY <= minY || groundY >= (long) maxY - 1L) {
                     throw new IOException("Ground outside world height at cell " + i);
                 }
                 if (hasWater) {
-                    int waterY = seaLevel + water[i];
+                    long waterY = (long) seaLevel + water[i];
                     if (waterY <= groundY || waterY >= maxY) {
                         throw new IOException("Invalid water column at cell " + i);
                     }
