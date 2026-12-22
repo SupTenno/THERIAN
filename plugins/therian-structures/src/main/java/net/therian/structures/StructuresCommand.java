@@ -52,8 +52,16 @@ final class StructuresCommand implements CommandExecutor {
             validate(sender);
             return true;
         }
+        if (args.length == 2 && args[0].equalsIgnoreCase("place-plan")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(ChatColor.RED + "Размещение поселения нужно запускать игроком в целевом мире.");
+                return true;
+            }
+            plugin.getSettlementPlacement().start(player, args[1].toLowerCase(Locale.ROOT));
+            return true;
+        }
         if (args.length != 5 || !args[0].equalsIgnoreCase("paste")) {
-            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | validate | paste <id> <x> <y> <z>");
+            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | validate | paste <id> <x> <y> <z> | place-plan <plan-id>");
             return true;
         }
         if (!(sender instanceof Player player)) {
