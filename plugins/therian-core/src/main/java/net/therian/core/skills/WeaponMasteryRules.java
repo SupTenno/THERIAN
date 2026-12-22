@@ -13,4 +13,12 @@ public final class WeaponMasteryRules {
         if (current < 0 || current > 100 || amount < 0) throw new IllegalArgumentException("Invalid mastery");
         return (int) Math.min(100L, (long) current + amount);
     }
+
+    /** Progress is earned only from a final, accepted hit and never beyond the cap. */
+    public static boolean shouldAwardProgress(boolean cancelled, double finalDamage, int currentMastery) {
+        if (currentMastery < 0 || currentMastery > 100) {
+            throw new IllegalArgumentException("mastery must be 0..100");
+        }
+        return !cancelled && finalDamage > 0.0 && currentMastery < 100;
+    }
 }
