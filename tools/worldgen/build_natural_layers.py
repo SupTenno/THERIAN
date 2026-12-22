@@ -119,6 +119,37 @@ def region_map(atlas: dict, land: np.ndarray):
     return ids, weights, covered
 
 
+
+def extract_lakes(depression: np.ndarray, land: np.ndarray,
+                  min_depth: float = 2.5, min_area: int = 24):
+    """Extract four-connected inland depression components above depth/area limits."""
+    if depression.shape != land.shape:
+        raise ValueError("Depression depth and land mask shapes must match")
+    if min_depth <= 0 or min_area < 1:
+        raise ValueError("Lake depth and area thresholds must be positive")
+    if not np.isfinite(depression).all():
+        raise ValueError("Depression depth contains NaN or infinite values")
+    candidates = land & (depression >= min_depth)
+    structure = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=np.uint8)
+    labels, count = label(candidates, structure=structure)
+    lakes = np.zeros_like(land, dtype=bool)
+    features = []
+    for component_id in range(1, count + 1):
+        cells = labels == component_id
+        area = int(cells.sum())
+        if area < min_area:
+            continue
+        lakes |= cells
+        zz, xx = np.nonzero(cells)
+        features.append({
+            "id": f"LAKE-{len(features) + 1:02d}",
+            "area_blocks": area,
+            "centroid_xz": [float(xx.mean()), float(zz.mean())],
+            "max_fill_depth": float(depression[cells].max()),
+        })
+    return lakes, features, int(count)
+
+
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                  threshold: int, major_threshold: int):
     """Return stream mask and non-overlapping segments between heads, confluences and outlets."""
@@ -239,19 +270,7 @@ def main():
                           np.where(nearest_acc>=8000,1.0,0.0))
     river_mask=land & (stream_distance<=river_radius)
     depression=np.maximum(filled-height,0)
-    lake_candidates=land & (depression>=2.5)
-    lake_labels,count=label(lake_candidates,structure=np.ones((3,3),dtype=np.uint8))
-    lakes=np.zeros_like(land)
-    lake_features=[]
-    for k in range(1,count+1):
-        cells=lake_labels==k
-        area=int(cells.sum())
-        if area<24: continue
-        lakes|=cells
-        zz,xx=np.nonzero(cells)
-        lake_features.append({"id":f"LAKE-{len(lake_features)+1:02d}","area_blocks":area,
-                              "centroid_xz":[float(xx.mean()),float(zz.mean())],
-                              "max_fill_depth":float(depression[cells].max())})
+    lakes,lake_features,lake_candidate_components=extract_lakes(depression,land)
     river_connectors=diagonal_flow_connectors(stream,parent,land & ~lakes,height)
     river_mask |= river_connectors
     river_mask &= ~lakes
@@ -357,7 +376,7 @@ def main():
         "river_confluence_segments":len(confluence_features),
         "river_segments_well_formed":river_segments_well_formed,
         "tree_candidates":int(tree_mask.sum()),
-        "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
+        "lake_cells":int(lakes.sum()),"lake_candidate_components":lake_candidate_components,
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
         "river_mouths_reach_coast":river_mouths_reach_coast,
