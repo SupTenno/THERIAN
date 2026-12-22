@@ -43,6 +43,25 @@ class SiteEvaluatorTests(unittest.TestCase):
         self.assertFalse(result.accepted)
         self.assertEqual(result.reasons, ("terrain_data_missing",))
 
+    def test_inland_site_does_not_require_water_by_default(self):
+        terrain = {
+            (x, z): TerrainCell(x, z, 64, "plains")
+            for x in range(-4, 5) for z in range(-4, 5)
+        }
+        result = assess_footprint(0, 0, 3, 3, terrain)
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.water_distance, float("inf"))
+
+    def test_optional_max_water_distance_is_enforced(self):
+        terrain = {
+            (x, z): TerrainCell(x, z, 64, "plains")
+            for x in range(-4, 5) for z in range(-4, 5)
+        }
+        result = assess_footprint(
+            0, 0, 3, 3, terrain, SiteRules(max_water_distance=20)
+        )
+        self.assertIn("water_too_far", result.reasons)
+
     def test_water_clearance_uses_nearest_footprint_edge(self):
         terrain = flat_terrain(x0=-12, x1=12, z0=-12, z1=12)
         # The centre is far enough away, but the edge of this wide footprint
