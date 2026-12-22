@@ -14,7 +14,7 @@ The current flow is:
 This handles ordinary in-process save failures when the callback can return to the server thread. It does not cover:
 - process termination after the resource was removed but before the profile write;
 - process termination after the profile write but before the callback;
-- scheduler rejection while the server/plugin is stopping;
+- scheduler rejection while the server/plugin is stopping (the listeners now log that any reserved resource requires manual reconciliation);
 - an ambiguous storage error where the profile may already have been replaced (runtime callbacks now verify the persisted file before refunding);
 - a refund that cannot be delivered because the player is offline and the original world is unavailable.
 
@@ -107,4 +107,4 @@ The inventory and profile are not a shared transactional database. A refund that
 
 ## 8. Current implementation status
 
-The existing listeners now verify persisted profile state before refunding after a reported save error, which avoids refunding when the skill was actually written. They still rely on callbacks and cannot recover a process crash or scheduler rejection after reservation. The durable journal, inventory snapshots, recovery gate and idempotent refund delivery described above are not implemented. Keep the feature marked as a prototype until those checks pass on Paper 1.21.11.
+The existing listeners now verify persisted profile state before refunding after a reported save error, which avoids refunding when the skill was actually written. A verified read refreshes the in-memory cache so shutdown cannot overwrite the persisted skill with a stale profile. Scheduler rejection after a reservation is logged as requiring manual reconciliation. The listeners still rely on callbacks and cannot recover a process crash or scheduler rejection automatically. The durable journal, inventory snapshots, recovery gate and idempotent refund delivery described above are not implemented. Keep the feature marked as a prototype until those checks pass on Paper 1.21.11.
