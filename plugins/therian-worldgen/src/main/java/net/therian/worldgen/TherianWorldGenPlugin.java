@@ -189,7 +189,11 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                 throw new IllegalStateException("water column mismatch at " + x + "," + waterY + "," + z);
             }
         }
-        Biome expectedBiome = TherianBiomeProvider.biomeForCode(data.biomeAt(x, z));
+        // Paper stores noise biomes per 4x4x4 quart and queries the provider
+        // at QuartPos.toBlock coordinates (the lower block coordinate of the quart).
+        int biomeX = Math.floorDiv(x, 4) * 4;
+        int biomeZ = Math.floorDiv(z, 4) * 4;
+        Biome expectedBiome = TherianBiomeProvider.biomeForCode(data.biomeAt(biomeX, biomeZ));
         if (world.getBiome(x, groundY, z) != expectedBiome) {
             throw new IllegalStateException("biome mismatch at " + x + "," + groundY + "," + z);
         }
