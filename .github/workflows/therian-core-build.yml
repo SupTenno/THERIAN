@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - server/paper-rpg-1.21.11
+      - integration/platform-unified-baseline
     paths:
       - "plugins/therian-core/**"
       - ".github/workflows/therian-core-build.yml"
