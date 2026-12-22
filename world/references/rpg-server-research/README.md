@@ -167,3 +167,5 @@
 - `46-route-segment-junction-continuity.md` — ordered RouteSegment chain и сопоставление её крайних junction с `TradeNode.junction_id`.
 
 - `45-route-segment-failure-diagnostic.md` — отказоустойчивость RouteSegment, junction chain и координатная сверка геометрии сегментов с junction registry.
+
+- `47-route-segment-geometry-integrity.md` — самопересечения, нулевые отрезки и endpoint geometry checks для RouteSegment.
