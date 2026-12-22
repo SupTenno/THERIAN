@@ -66,10 +66,13 @@ def local_xz_to_cell(x: Any, z: Any) -> tuple[int, int]:
     return column, row
 
 
-def metadata_json() -> str:
-    """Serialize canonical raster metadata for storage inside NPZ archives."""
+def metadata_json(source_heightmap_sha256: str | None = None) -> str:
+    """Serialize raster metadata and optional exact source-heightmap fingerprint."""
     import json
-    return json.dumps(canonical_metadata(), sort_keys=True, separators=(",", ":"))
+    metadata = canonical_metadata()
+    if source_heightmap_sha256 is not None:
+        metadata["source_heightmap_sha256"] = source_heightmap_sha256
+    return json.dumps(metadata, sort_keys=True, separators=(",", ":"))
 
 
 def validate_raster_array(array: Any, name: str = "raster") -> list[str]:
