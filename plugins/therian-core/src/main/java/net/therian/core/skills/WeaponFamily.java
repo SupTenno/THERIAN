@@ -33,4 +33,9 @@ public enum WeaponFamily {
         }
         return null;
     }
+
+    public static WeaponFamily resolve(Material material, String customId) {
+        WeaponFamily customFamily = fromId(customId);
+        return customFamily == null ? from(material) : customFamily;
+    }
 }
