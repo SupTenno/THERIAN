@@ -213,7 +213,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
 
 def _read_manifest(
     archive: zipfile.ZipFile,
-) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo], dict[str, zipfile.ZipInfo]]:
+) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo], dict[str, zipfile.ZipInfo | None]]:
     infos = archive.infolist()
     names = [info.filename for info in infos]
     if len(names) != len(set(names)):
