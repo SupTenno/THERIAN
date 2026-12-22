@@ -2,12 +2,34 @@ package net.therian.structures;
 
 import org.junit.jupiter.api.Test;
 
+import org.bukkit.configuration.file.YamlConfiguration;
+
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SettlementProgressRecordTest {
+
+    @Test
+    void requiresExplicitBooleanBuildingInProgressMarker() {
+        YamlConfiguration missing = new YamlConfiguration();
+        assertThrows(IllegalStateException.class,
+                () -> SettlementProgressRecord.requireBuildingInProgress(missing));
+
+        YamlConfiguration malformed = new YamlConfiguration();
+        malformed.set("building_in_progress", "false");
+        assertThrows(IllegalStateException.class,
+                () -> SettlementProgressRecord.requireBuildingInProgress(malformed));
+
+        YamlConfiguration inProgress = new YamlConfiguration();
+        inProgress.set("building_in_progress", true);
+        assertEquals(true, SettlementProgressRecord.requireBuildingInProgress(inProgress));
+
+        YamlConfiguration idle = new YamlConfiguration();
+        idle.set("building_in_progress", false);
+        assertEquals(false, SettlementProgressRecord.requireBuildingInProgress(idle));
+    }
 
     @Test
     void acceptsValidCheckpointMetadata() {
