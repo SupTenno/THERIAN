@@ -339,6 +339,11 @@ final class SettlementPlacementService {
             Clipboard clipboard = clipboards.get(placementIndex);
             try (EditSession editSession = WorldEdit.getInstance()
                     .newEditSession(BukkitAdapter.adapt(world))) {
+                // Planner coordinates identify the center of the footprint. Sponge
+                // schematics are generated with a zero origin, so move the clipboard
+                // origin to the footprint center before applying a rotation.
+                clipboard.setOrigin(BlockVector3.at(
+                        placement.width() / 2, 0, placement.length() / 2));
                 ClipboardHolder holder = new ClipboardHolder(clipboard);
                 if (placement.rotation() != 0) {
                     holder.setTransform(new AffineTransform().rotateY(placement.rotation()));
