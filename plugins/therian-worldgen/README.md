@@ -45,6 +45,12 @@ The bundle and sidecar must be named exactly `terrain.bundle` and
 the matching SHA-256 and bundle filename. Do not generate or replace either file
 while the server is running.
 
+The bundle must provide at least seven vertical blocks between `minY` and
+exclusive `maxY`. Every terrain surface must remain at least five blocks above
+`minY), leaving the bottom five blocks for the bedrock/stone foundation and
+room for a water block above a wet surface. The Paper generator also clamps
+terrain below the exclusive world ceiling so at least one air block remains.
+
 When a world first selects this generator, the plugin stores
 `therian-worldgen.bundle.sha256` in that world's folder. The pin prevents a
 server restart from combining chunks whose noise stage used one bundle with a
