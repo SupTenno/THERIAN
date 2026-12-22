@@ -127,6 +127,27 @@ class ProfileStorageTest {
     }
 
     @Test
+    void ignoresStaleRestoreTemporaryPathWhenRecoveringBackup() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "Adventurer");
+        storage.save(original);
+        storage.save(original.addExperience(25));
+
+        Path primary = directory.resolve(playerId + ".properties");
+        Path staleRestorePath = directory.resolve(playerId + ".properties.restore.tmp");
+        Files.writeString(primary, "corrupted");
+        Files.createDirectory(staleRestorePath);
+        Files.writeString(staleRestorePath.resolve("marker"), "leave untouched");
+
+        PlayerProfile recovered = storage.load(playerId, "Adventurer");
+
+        assertEquals(original, recovered);
+        assertEquals("leave untouched", Files.readString(staleRestorePath.resolve("marker")));
+        assertEquals(original, storage.load(playerId, "Adventurer"));
+    }
+
+    @Test
     void ignoresStaleDeterministicBackupTemporaryPath() throws IOException {
         UUID playerId = UUID.randomUUID();
         ProfileStorage storage = new ProfileStorage(directory);
