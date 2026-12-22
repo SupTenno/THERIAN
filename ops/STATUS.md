@@ -332,3 +332,12 @@ Windows restore останется недоступным до реализац�
 
 - CI run `51142987048` для code HEAD `aa5173ac6c62674b514ff0ac7d9db4af529e80ba` завершился failure на Ubuntu и Windows до первого шага; оба job-step endpoint вернули `steps: []`. Checkout, py_compile и unittest не подтверждены как запущенные. Это не результат тестов и не ошибка assertions.
 - Workflow `.github/workflows/ops-backup-tests.yml` перечитан: matrix корректно содержит `ubuntu-latest` и `windows-latest`, checkout/setup-python закреплены полными SHA, команды compile и unittest объявлены. Сбой происходит до первого шага; признаков ошибки конфигурации job steps при статической проверке не обнаружено.
+
+
+## Backup temporary-link cleanup uses verified quarantine — code HEAD `6ccf52764c97a57af656c3e19e68e910ec2a94f3`
+
+- Обнаружено аналогичное check-to-unlink окно при очистке временной hard-link после публикации backup. `_unlink_owned_temporary_archive_at()` теперь использует общий атомарный quarantine helper: перемещает запись через `renameat2(RENAME_NOREPLACE)`, сверяет её с ожидаемым device/inode и удаляет только после проверки. Подмена временного имени возвращается обратно и не удаляется.
+- Добавлен `test_backup_preserves_replacement_of_temporary_link_before_quarantine`; существующий тест ошибки удаления временной hard-link переведён на перехват quarantine unlink и проверяет, что исходное временное имя восстанавливается.
+- На не-Linux POSIX создание backup и restore теперь отказывают до создания временных/целевых каталогов: нужная атомарная публикация и quarantine cleanup реализованы только для Linux. README обновлён: Windows допускает verify и prune dry-run, а backup/restore/prune apply отключены; Linux — поддерживаемая платформа destructive операций.
+- Статическая инвентаризация: 211 методов — 154 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого из трёх тестовых модулей нет. Импорты новых тестов и содержимое обновлённых документов перечитаны. Фактический запуск тестов не подтверждён.
+- CI run `51143557255` для code HEAD `6ccf52764c97a57af656c3e19e68e910ec2a94f3` завершился failure на Ubuntu и Windows до первого шага (`steps: []`); checkout, py_compile и unittest не стартовали. Это не результат тестов.
