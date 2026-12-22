@@ -45,11 +45,21 @@ def _hash_file(path: Path) -> tuple[int, str]:
     return size, digest.hexdigest()
 
 
-def _hash_stream(stream: Any, output: Any | None = None) -> tuple[int, str]:
+def _hash_stream(
+    stream: Any,
+    output: Any | None = None,
+    max_bytes: int | None = None,
+) -> tuple[int, str]:
     digest = hashlib.sha256()
     size = 0
     while chunk := stream.read(1024 * 1024):
-        size += len(chunk)
+        next_size = size + len(chunk)
+        if max_bytes is not None and next_size > max_bytes:
+            raise BackupError(
+                f"Распакованное содержимое превышает размер из manifest: "
+                f"{next_size} > {max_bytes} байт."
+            )
+        size = next_size
         digest.update(chunk)
         if output is not None:
             output.write(chunk)
@@ -305,7 +315,12 @@ def _read_manifest(
         info = entries[archive_name]
         mode = (info.external_attr >> 16) & 0xFFFF
         file_type = stat.S_IFMT(mode)
-        if not info.is_dir() or stat.S_ISLNK(mode) or file_type not in (0, stat.S_IFDIR):
+        if (
+            not info.is_dir()
+            or info.file_size != 0
+            or stat.S_ISLNK(mode)
+            or file_type not in (0, stat.S_IFDIR)
+        ):
             raise BackupError(f"Неподдерживаемый тип каталога в архиве: {key}")
         if schema_version == 2:
             _validate_metadata(item, key)
@@ -325,6 +340,8 @@ def _read_manifest(
             raise BackupError(f"Неподдерживаемый тип записи в архиве: {key}")
         if not isinstance(item.get("size"), int) or isinstance(item.get("size"), bool) or item["size"] < 0:
             raise BackupError(f"Некорректный размер файла: {key}")
+        if info.file_size != item["size"]:
+            raise BackupError(f"Размер в ZIP и manifest не совпадает: {key}")
         digest = item.get("sha256")
         if not isinstance(digest, str) or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest.lower()):
             raise BackupError(f"Некорректная SHA-256 запись: {key}")
@@ -436,15 +453,15 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
 
 def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
     try:
-        corrupt = archive.testzip()
-        if corrupt is not None:
-            raise BackupError(f"ZIP CRC не пройден для файла: {corrupt}")
+        # Reading the manifest and every listed file to EOF validates their
+        # ZIP CRCs. Validate declared sizes before decompression to reject
+        # inconsistent or oversized members without expanding them first.
         manifest, expected, _ = _read_manifest(archive)
         manifest_items = {item["path"]: item for item in manifest["files"]}
         for relative, info in expected.items():
             item = manifest_items[relative]
             with archive.open(info, "r") as stream:
-                size, digest = _hash_stream(stream)
+                size, digest = _hash_stream(stream, max_bytes=item["size"])
             if size != item["size"]:
                 raise BackupError(f"Размер не совпадает: {relative}")
             if digest != item["sha256"]:
@@ -502,7 +519,11 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 item = file_items[relative]
                 with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
-                    size, digest = _hash_stream(source_stream, target_stream)
+                    size, digest = _hash_stream(
+                        source_stream,
+                        target_stream,
+                        max_bytes=item["size"],
+                    )
                 if size != item["size"] or digest != item["sha256"]:
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
                 if "mode" in item and "mtime_ns" in item:
