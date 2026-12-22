@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.HexFormat;
+import java.util.Objects;
 
 /**
  * Pins the terrain bundle version used to generate a world.
@@ -30,19 +31,19 @@ final class TerrainBundlePin {
         if (digest == null || digest.length != 32) {
             throw new IOException("Terrain bundle digest must contain exactly 32 bytes");
         }
-        Object directoryKey = verifyWorldFolder(worldFolder);
+        BasicFileAttributes directoryAttributes = verifyWorldFolder(worldFolder);
 
         Path pin = worldFolder.resolve(FILE_NAME);
         String expected = HexFormat.of().formatHex(digest) + "\n";
         if (Files.exists(pin, LinkOption.NOFOLLOW_LINKS)) {
             verifyExistingPin(pin, expected);
-            verifyWorldFolderUnchanged(worldFolder, directoryKey);
+            verifyWorldFolderUnchanged(worldFolder, directoryAttributes);
             return;
         }
 
         publishPin(worldFolder, pin, expected, directoryKey);
         verifyExistingPin(pin, expected);
-        verifyWorldFolderUnchanged(worldFolder, directoryKey);
+        verifyWorldFolderUnchanged(worldFolder, directoryAttributes);
     }
 
     /**
@@ -55,7 +56,7 @@ final class TerrainBundlePin {
             Path worldFolder,
             Path pin,
             String expected,
-            Object directoryKey
+            BasicFileAttributes directoryAttributes
     ) throws IOException {
         Path temporary = Files.createTempFile(worldFolder, TEMP_PREFIX, ".tmp");
         boolean published = false;
@@ -122,20 +123,41 @@ final class TerrainBundlePin {
         }
     }
 
-    private static Object verifyWorldFolder(Path worldFolder) throws IOException {
+    private static BasicFileAttributes verifyWorldFolder(Path worldFolder) throws IOException {
         TerrainBundlePathSafety.rejectSymbolicLinks(worldFolder);
         BasicFileAttributes attributes = Files.readAttributes(
                 worldFolder, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
         if (!attributes.isDirectory() || attributes.isSymbolicLink()) {
             throw new IOException("World folder must be an existing regular directory");
         }
-        return attributes.fileKey();
+        return attributes;
     }
 
-    private static void verifyWorldFolderUnchanged(Path worldFolder, Object expectedKey) throws IOException {
-        Object actualKey = verifyWorldFolder(worldFolder);
-        if (expectedKey != null && !expectedKey.equals(actualKey)) {
+    private static void verifyWorldFolderUnchanged(
+            Path worldFolder,
+            BasicFileAttributes expectedAttributes
+    ) throws IOException {
+        BasicFileAttributes actualAttributes = verifyWorldFolder(worldFolder);
+        if (!sameDirectoryIdentity(expectedAttributes, actualAttributes)) {
             throw new IOException("World folder was replaced while publishing its terrain bundle pin");
         }
+    }
+
+    static boolean sameDirectoryIdentity(
+            BasicFileAttributes expected,
+            BasicFileAttributes actual
+    ) {
+        if (!expected.isDirectory() || !actual.isDirectory()
+                || actual.isSymbolicLink()) {
+            return false;
+        }
+        Object expectedKey = expected.fileKey();
+        Object actualKey = actual.fileKey();
+        if (expectedKey != null || actualKey != null) {
+            return Objects.equals(expectedKey, actualKey);
+        }
+        // Some file systems do not expose directory file keys. Use creation time
+        // as a conservative identity fallback instead of silently skipping the check.
+        return expected.creationTime().equals(actual.creationTime());
     }
 }
