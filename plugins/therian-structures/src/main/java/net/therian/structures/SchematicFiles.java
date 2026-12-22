@@ -33,6 +33,7 @@ final class SchematicFiles {
         if (maximumBytes < 1) {
             throw new IllegalArgumentException("maximumBytes must be positive");
         }
+        rejectSymbolicLinks(directory.toPath());
         File canonicalDirectory = directory.getCanonicalFile();
         File[] candidates = directory.listFiles((parent, name) -> name.endsWith(".schem"));
         if (candidates == null) {
@@ -54,7 +55,22 @@ final class SchematicFiles {
         return List.copyOf(valid);
     }
 
+    private static void rejectSymbolicLinks(Path path) throws IOException {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path cursor = absolute.getRoot();
+        if (cursor == null) {
+            throw new IOException("schematic path must be absolute");
+        }
+        for (Path segment : absolute) {
+            cursor = cursor.resolve(segment);
+            if (Files.isSymbolicLink(cursor)) {
+                throw new IOException("symbolic links are not supported: " + cursor);
+            }
+        }
+    }
+
     static File resolve(File directory, File candidate) throws IOException {
+        rejectSymbolicLinks(candidate.toPath());
         if (Files.isSymbolicLink(candidate.toPath())) {
             throw new IOException("symbolic links are not supported");
         }
