@@ -13,6 +13,7 @@ import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public final class ProfileMenuService {
     private static final int MENU_SIZE = 45;
@@ -31,6 +32,11 @@ public final class ProfileMenuService {
         String playerName = player.getName();
         long navigationRevision = navigation.begin(player.getUniqueId());
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.SEVERE, "Profile menu load failed for " + playerId, error);
+            } else if (profile == null) {
+                plugin.getLogger().warning("Profile menu load returned an empty snapshot for " + playerId);
+            }
             if (!plugin.isEnabled()) {
                 return;
             }
@@ -43,8 +49,6 @@ public final class ProfileMenuService {
                     if (error != null || profile == null) {
                         online.sendMessage(Component.text(
                                 "Не удалось открыть профиль. Сообщите администратору."));
-                        String reason = error == null ? "Profile snapshot was null" : rootMessage(error);
-                        plugin.getLogger().severe("Profile menu load failed for " + playerId + ": " + reason);
                         return;
                     }
                     online.openInventory(createInventory(profile));
@@ -52,8 +56,8 @@ public final class ProfileMenuService {
             } catch (RuntimeException exception) {
                 // The plugin may begin shutting down between isEnabled() and runTask().
                 if (plugin.isEnabled()) {
-                    plugin.getLogger().warning("Could not schedule profile menu for " + playerId
-                            + ": " + rootMessage(exception));
+                    plugin.getLogger().log(Level.WARNING, "Could not schedule profile menu for " + playerId,
+                            exception);
                 }
             }
         });
@@ -122,11 +126,4 @@ public final class ProfileMenuService {
         return "Прогресс: " + "■".repeat(filled) + "□".repeat(10 - filled);
     }
 
-    private static String rootMessage(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null) {
-            current = current.getCause();
-        }
-        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
-    }
 }

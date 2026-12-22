@@ -20,6 +20,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
@@ -147,71 +148,76 @@ public final class MentorListener implements Listener {
         }
 
         String playerName = player.getName();
-        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> runOnServer(playerId, () -> {
-            Player online = Bukkit.getPlayer(playerId);
-            if (online == null || online != player) {
-                transactions.release(playerId);
-                return;
+        profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.log(Level.WARNING, "Could not read profile for mentor training: " + playerId, error);
+            } else if (profile == null) {
+                logger.warning("Could not read profile for mentor training: empty profile for " + playerId);
             }
-            if (error != null || profile == null) {
-                online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
-                logger.warning("Could not read profile for mentor training: "
-                        + (error == null ? "empty profile" : error.getMessage()));
-                transactions.release(playerId);
-                return;
-            }
-            if (!SkillLearningRules.canLearnFromMentor(
-                    profile, skill, holder.discipline(), profile.learnedSkills())) {
-                online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
-                transactions.release(playerId);
-                return;
-            }
+            runOnServer(playerId, () -> {
+                Player online = Bukkit.getPlayer(playerId);
+                if (online == null || online != player) {
+                    transactions.release(playerId);
+                    return;
+                }
+                if (error != null || profile == null) {
+                    online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
+                    transactions.release(playerId);
+                    return;
+                }
+                if (!SkillLearningRules.canLearnFromMentor(
+                        profile, skill, holder.discipline(), profile.learnedSkills())) {
+                    online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
+                    transactions.release(playerId);
+                    return;
+                }
 
-            TrainingInventoryReservation reservation;
-            try {
-                reservation = TrainingInventoryReservation.emeralds(
-                        online.getInventory().getStorageContents(), PRICE_EMERALDS);
-            } catch (RuntimeException exception) {
-                logger.log(java.util.logging.Level.SEVERE,
-                        "Could not capture mentor inventory reservation for " + playerId, exception);
-                online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
-                transactions.release(playerId);
-                return;
-            }
-            if (reservation == null) {
-                online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
-                transactions.release(playerId);
-                return;
-            }
+                TrainingInventoryReservation reservation;
+                try {
+                    reservation = TrainingInventoryReservation.emeralds(
+                            online.getInventory().getStorageContents(), PRICE_EMERALDS);
+                } catch (RuntimeException exception) {
+                    logger.log(java.util.logging.Level.SEVERE,
+                            "Could not capture mentor inventory reservation for " + playerId, exception);
+                    online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
+                    transactions.release(playerId);
+                    return;
+                }
+                if (reservation == null) {
+                    online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
+                    transactions.release(playerId);
+                    return;
+                }
 
-            try {
-                transactions.begin(
-                    online,
-                    skillId,
-                    TrainingTransactionRecord.Source.MENTOR,
-                    TrainingTransactionRecord.ResourceKind.EMERALD,
-                    PRICE_EMERALDS,
-                    reservation,
-                    (current, outcome) -> {
-                        switch (outcome) {
-                            case LEARNED -> current.sendMessage(Component.text("Изучено умение: " + skillId));
-                            case REFUNDED -> current.sendMessage(Component.text(
-                                    "Не удалось сохранить обучение. Изумруды возвращены."));
-                            case NOT_RESERVED -> current.sendMessage(Component.text(
-                                    "Инвентарь изменился. Обучение не началось, изумруды не списаны."));
-                            case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
-                                    "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное обучение временно заблокировано."));
+                try {
+                    transactions.begin(
+                        online,
+                        skillId,
+                        TrainingTransactionRecord.Source.MENTOR,
+                        TrainingTransactionRecord.ResourceKind.EMERALD,
+                        PRICE_EMERALDS,
+                        reservation,
+                        (current, outcome) -> {
+                            switch (outcome) {
+                                case LEARNED -> current.sendMessage(Component.text("Изучено умение: " + skillId));
+                                case REFUNDED -> current.sendMessage(Component.text(
+                                        "Не удалось сохранить обучение. Изумруды возвращены."));
+                                case NOT_RESERVED -> current.sendMessage(Component.text(
+                                        "Инвентарь изменился. Обучение не началось, изумруды не списаны."));
+                                case RECOVERY_REQUIRED -> current.sendMessage(Component.text(
+                                        "Не удалось безопасно завершить обучение. Обратитесь к администрации; повторное обучение временно заблокировано."));
+                            }
+                            current.closeInventory();
                         }
-                        current.closeInventory();
-                    }
-                );
-            } catch (RuntimeException exception) {
-                logger.log(java.util.logging.Level.SEVERE,
-                        "Could not start mentor training transaction for " + playerId, exception);
-                transactions.release(playerId);
-                online.sendMessage(Component.text("Не удалось начать обучение. Изумруды не списаны."));
-            }
-        }));
+                    );
+                } catch (RuntimeException exception) {
+                    logger.log(java.util.logging.Level.SEVERE,
+                            "Could not start mentor training transaction for " + playerId, exception);
+                    transactions.release(playerId);
+                    online.sendMessage(Component.text("Не удалось начать обучение. Изумруды не списаны."));
+                }
+            });
+        });
     }
 
     private static ItemStack navigationItem(Material material, String name) {
@@ -226,8 +232,7 @@ public final class MentorListener implements Listener {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
-            logger.severe("Could not schedule mentor completion: " + exception.getMessage()
-                    + "; any reserved emeralds require manual reconciliation.");
+            logger.log(Level.WARNING, "Could not schedule mentor profile callback for " + playerId, exception);
             // Bukkit state must not be touched from this completion thread.
             // The server is stopping or its scheduler is unavailable.
             transactions.release(playerId);

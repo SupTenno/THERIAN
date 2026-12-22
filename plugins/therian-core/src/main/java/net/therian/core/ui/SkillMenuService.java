@@ -19,6 +19,7 @@ import org.bukkit.plugin.Plugin;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public final class SkillMenuService {
     private static final int MENU_SIZE = 54;
@@ -45,6 +46,11 @@ public final class SkillMenuService {
         String playerName = player.getName();
         long navigationRevision = navigation.begin(player.getUniqueId());
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.WARNING, "Skill menu load failed for " + playerId, error);
+            } else if (profile == null) {
+                plugin.getLogger().warning("Skill menu load returned an empty snapshot for " + playerId);
+            }
             if (!plugin.isEnabled()) return;
             try {
                 Bukkit.getScheduler().runTask(plugin, () -> {
@@ -52,15 +58,13 @@ public final class SkillMenuService {
                     if (online == null || online != player || !navigation.isCurrent(playerId, navigationRevision)) return;
                     if (error != null || profile == null) {
                         online.sendMessage(Component.text("Не удалось загрузить список навыков."));
-                        plugin.getLogger().warning("Skill menu load failed for " + playerId + ": "
-                                + (error == null ? "empty profile" : rootMessage(error)));
                         return;
                     }
                     online.openInventory(createInventory(profile, requestedPage));
                 });
             } catch (RuntimeException exception) {
-                if (plugin.isEnabled()) plugin.getLogger().warning(
-                        "Could not schedule skill menu for " + playerId + ": " + rootMessage(exception));
+                if (plugin.isEnabled()) plugin.getLogger().log(
+                        Level.WARNING, "Could not schedule skill menu for " + playerId, exception);
             }
         });
     }
@@ -181,9 +185,4 @@ public final class SkillMenuService {
         return stack;
     }
 
-    private static String rootMessage(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null) current = current.getCause();
-        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
-    }
 }

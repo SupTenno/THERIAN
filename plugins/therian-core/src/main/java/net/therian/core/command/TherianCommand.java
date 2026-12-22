@@ -29,6 +29,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class TherianCommand implements CommandExecutor, TabCompleter {
@@ -136,26 +137,29 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Укажите корректный UUID игрока."));
                 return true;
             }
-            trainingTransactions.findUnresolved(playerId).whenComplete((records, error) ->
-                    runForSender(sender, () -> {
-                        if (error != null) {
-                            sender.sendMessage(Component.text("Не удалось прочитать журнал обучения."));
-                            logger.severe("Не удалось прочитать training journal " + playerId + ": " + rootMessage(error));
-                            return;
-                        }
-                        if (records.isEmpty()) {
-                            sender.sendMessage(Component.text("Для игрока " + playerId + " нет незавершённых транзакций."));
-                            return;
-                        }
-                        sender.sendMessage(Component.text("Незавершённые транзакции обучения: " + records.size()));
-                        for (TrainingTransactionRecord record : records) {
-                            sender.sendMessage(Component.text(
-                                    record.transactionId() + " | " + record.state() + " | " + record.skillId()
-                                            + " | " + record.source() + " | " + record.resourceKind()
-                                            + " x" + record.resourceAmount()));
-                            sender.sendMessage(Component.text("Причина: " + record.lastReason()));
-                        }
-                    }));
+            trainingTransactions.findUnresolved(playerId).whenComplete((records, error) -> {
+                if (error != null) {
+                    logger.log(Level.SEVERE, "Не удалось прочитать training journal " + playerId, error);
+                }
+                runForSender(sender, () -> {
+                    if (error != null) {
+                        sender.sendMessage(Component.text("Не удалось прочитать журнал обучения."));
+                        return;
+                    }
+                    if (records.isEmpty()) {
+                        sender.sendMessage(Component.text("Для игрока " + playerId + " нет незавершённых транзакций."));
+                        return;
+                    }
+                    sender.sendMessage(Component.text("Незавершённые транзакции обучения: " + records.size()));
+                    for (TrainingTransactionRecord record : records) {
+                        sender.sendMessage(Component.text(
+                                record.transactionId() + " | " + record.state() + " | " + record.skillId()
+                                        + " | " + record.source() + " | " + record.resourceKind()
+                                        + " x" + record.resourceAmount()));
+                        sender.sendMessage(Component.text("Причина: " + record.lastReason()));
+                    }
+                });
+            });
             return true;
         }
 
@@ -254,35 +258,37 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
 
     private void showProfile(Player player) {
         UUID id = player.getUniqueId();
-        profiles.snapshot(id, player.getName()).whenComplete((profile, error) ->
-                runForOnlinePlayer(id, online -> {
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
-                        logger.severe("Ошибка профиля " + id + ": " + rootMessage(error));
-                        return;
-                    }
-                    sendProfile(online, profile);
-                }));
+        profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> {
+            if (error != null) logger.log(Level.SEVERE, "Ошибка профиля " + id, error);
+            runForOnlinePlayer(id, online -> {
+                if (error != null) {
+                    online.sendMessage(Component.text("Не удалось загрузить профиль. Сообщите администратору."));
+                    return;
+                }
+                sendProfile(online, profile);
+            });
+        });
     }
 
     private void grantExperience(UUID id, String name, long amount) {
-        profiles.addExperience(id, name, amount).whenComplete((profile, error) ->
-                runForOnlinePlayer(id, online -> {
-                    if (error != null) {
-                        online.sendMessage(Component.text("Не удалось начислить опыт."));
-                        logger.severe("Ошибка начисления опыта " + id + ": " + rootMessage(error));
-                        return;
-                    }
-                    online.sendMessage(Component.text("Начислено " + amount + " опыта."));
-                    sendProfile(online, profile);
-                }));
+        profiles.addExperience(id, name, amount).whenComplete((profile, error) -> {
+            if (error != null) logger.log(Level.SEVERE, "Ошибка начисления опыта " + id, error);
+            runForOnlinePlayer(id, online -> {
+                if (error != null) {
+                    online.sendMessage(Component.text("Не удалось начислить опыт."));
+                    return;
+                }
+                online.sendMessage(Component.text("Начислено " + amount + " опыта."));
+                sendProfile(online, profile);
+            });
+        });
     }
 
     private void runForSender(CommandSender sender, Runnable action) {
         try {
             scheduler.runTask(plugin, action);
         } catch (RuntimeException exception) {
-            logger.warning("Не удалось отправить ответ командующему: " + rootMessage(exception));
+            logger.log(Level.WARNING, "Не удалось отправить ответ командующему", exception);
         }
     }
 
@@ -293,7 +299,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 if (online != null) action.accept(online);
             });
         } catch (RuntimeException exception) {
-            logger.warning("Не удалось отправить ответ игроку " + id + ": " + rootMessage(exception));
+            logger.log(Level.WARNING, "Не удалось отправить ответ игроку " + id, exception);
         }
     }
 
@@ -308,9 +314,4 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         player.sendMessage(Component.text("Мастерство оружия: " + profile.weaponMastery()));
     }
 
-    private static String rootMessage(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null) current = current.getCause();
-        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
-    }
 }

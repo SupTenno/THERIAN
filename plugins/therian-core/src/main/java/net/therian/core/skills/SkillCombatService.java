@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /** Executes the first server-side skill effects and owns per-player cooldowns. */
@@ -74,6 +75,9 @@ public final class SkillCombatService implements Listener {
             return;
         }
         profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.log(Level.WARNING, "Could not read profile before skill cast for " + playerId, error);
+            }
             try {
                 scheduler.runTask(plugin, () -> {
                     try {
@@ -81,8 +85,9 @@ public final class SkillCombatService implements Listener {
                         if (online == null || online != player) return;
                         if (error != null || profile == null) {
                             online.sendMessage(Component.text("Не удалось проверить профиль. Попробуйте позже."));
-                            logger.warning("Could not read profile before skill cast: "
-                                    + (error == null ? "empty profile" : error.getMessage()));
+                            if (error == null) {
+                                logger.warning("Could not read profile before skill cast: empty profile for " + playerId);
+                            }
                             return;
                         }
                         if (!profile.learnedSkills().contains(skill.id())) {
@@ -96,7 +101,7 @@ public final class SkillCombatService implements Listener {
                 });
             } catch (RuntimeException exception) {
                 pendingCasts.remove(playerId, player);
-                logger.warning("Could not schedule skill cast callback: " + exception.getMessage());
+                logger.log(Level.WARNING, "Could not schedule skill cast callback for " + playerId, exception);
             }
         });
     }
