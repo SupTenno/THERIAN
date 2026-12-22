@@ -296,15 +296,31 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
 
     files, directories, directory_identities = _iter_source_tree(source, exclude)
 
-    def verify_source_directories() -> None:
-        for relative, expected_identity in directory_identities.items():
-            directory_path = source if not relative else source.joinpath(*Path(relative).parts)
+    def verify_source_directories(relative: str | None = None) -> None:
+        if relative is None:
+            identities_to_check = directory_identities.items()
+        else:
+            parts = Path(relative).parts
+            ancestors = [""]
+            for index in range(1, len(parts) + 1):
+                candidate = Path(*parts[:index]).as_posix()
+                if candidate in directory_identities:
+                    ancestors.append(candidate)
+            identities_to_check = (
+                (item, directory_identities[item])
+                for item in ancestors
+            )
+        for directory_relative, expected_identity in identities_to_check:
+            directory_path = (
+                source if not directory_relative
+                else source.joinpath(*Path(directory_relative).parts)
+            )
             try:
                 current_info = directory_path.lstat()
             except OSError as exc:
                 raise BackupError(
                     f"Не удалось повторно проверить каталог исходного сервера "
-                    f"{relative or '.'}: {exc}"
+                    f"{directory_relative or '.'}: {exc}"
                 ) from exc
             if (
                 not stat.S_ISDIR(current_info.st_mode)
@@ -312,7 +328,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             ):
                 raise BackupError(
                     f"Каталог исходного сервера был заменён во время резервного копирования: "
-                    f"{relative or '.'}"
+                    f"{directory_relative or '.'}"
                 )
 
     if not files and not directories:
@@ -336,7 +352,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for directory_path, relative in directories:
-                verify_source_directories()
+                verify_source_directories(relative)
                 metadata = _metadata(directory_path)
                 entry = zipfile.ZipInfo(relative + "/")
                 entry.create_system = 3
@@ -344,7 +360,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 archive.writestr(entry, b"")
                 manifest["directories"].append({"path": relative, **metadata})
             for file_path, relative in files:
-                verify_source_directories()
+                verify_source_directories(relative)
                 source_stream, opened_info = _open_source_file(file_path)
                 with source_stream:
                     metadata = _source_metadata(opened_info)
