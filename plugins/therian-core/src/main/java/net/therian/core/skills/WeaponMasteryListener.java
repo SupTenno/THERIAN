@@ -129,8 +129,7 @@ public final class WeaponMasteryListener implements Listener {
                     // a failed write must be retryable, while a stale session must
                     // never alter a reservation owned by a newer connection.
                     awardGate.complete(
-                            throttleKey, session, System.nanoTime(),
-                            MASTERY_GAIN_COOLDOWN_NANOS, error == null);
+                            throttleKey, session, System.nanoTime(), error == null);
                     if (error != null) {
                         logger.warning("Could not save weapon mastery for " + id + ": " + error.getMessage());
                         return;
