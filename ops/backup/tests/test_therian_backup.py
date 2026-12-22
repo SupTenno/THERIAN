@@ -237,6 +237,28 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    def test_backup_preserves_replacement_of_temporary_archive_during_failure(self):
+        import therian_backup
+
+        displaced = self.root / "original-owned-temporary-archive.tmp"
+
+        def replace_temp_then_fail(path):
+            path.rename(displaced)
+            path.write_text("foreign replacement", encoding="utf-8")
+            raise BackupError("simulated verification failure after replacement")
+
+        with patch("therian_backup.verify_archive", side_effect=replace_temp_then_fail):
+            with self.assertRaisesRegex(BackupError, "посторонний объект оставлен без изменений"):
+                self.make_backup()
+
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        self.assertEqual(leftovers[0].read_text(encoding="utf-8"), "foreign replacement")
+        self.assertTrue(displaced.is_file())
+        self.assertFalse(self.archive.exists())
+        leftovers[0].unlink()
+        displaced.unlink()
+
     def test_backup_reports_temp_archive_when_cleanup_fails_before_publish(self):
         original_unlink = Path.unlink
 
