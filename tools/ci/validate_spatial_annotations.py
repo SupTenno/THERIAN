@@ -56,6 +56,30 @@ def load_source_layers(path: Path):
     return land.astype(bool), region_id
 
 
+def validate_annotation_document(document) -> str | None:
+    """Return a readable error when the annotation document has invalid structure."""
+    if not isinstance(document, dict):
+        return "Spatial annotations root must be a JSON object"
+    if not isinstance(document.get("metadata"), dict):
+        return "Spatial annotations metadata must be a JSON object"
+    features = document.get("features")
+    if not isinstance(features, list):
+        return "Spatial annotations features must be an array"
+    for index, feature in enumerate(features):
+        if not isinstance(feature, dict):
+            return f"Spatial annotation feature {index} must be an object"
+        if not isinstance(feature.get("properties", {}), dict):
+            return f"Spatial annotation feature {index} properties must be an object"
+        if not isinstance(feature.get("geometry", {}), dict):
+            return f"Spatial annotation feature {index} geometry must be an object"
+    route_checks = document["metadata"].get("route_checks", [])
+    if not isinstance(route_checks, list) or any(
+        not isinstance(route, dict) for route in route_checks
+    ):
+        return "Spatial annotation route_checks must be an array of objects"
+    return None
+
+
 def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
     """Require one explicit A* outcome and one endpoint-matched path per source route."""
     errors: list[str] = []
@@ -137,27 +161,11 @@ def main() -> int:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         print(f"Cannot read spatial annotations: {exc}")
         return 1
-    if not isinstance(document, dict):
-        print("Spatial annotations root must be a JSON object")
+    structure_error = validate_annotation_document(document)
+    if structure_error:
+        print(structure_error)
         return 1
-    metadata = document.get("metadata")
-    features = document.get("features")
-    if not isinstance(metadata, dict):
-        print("Spatial annotations metadata must be a JSON object")
-        return 1
-    if not isinstance(features, list):
-        print("Spatial annotations features must be an array")
-        return 1
-    for index, feature in enumerate(features):
-        if not isinstance(feature, dict):
-            print(f"Spatial annotation feature {index} must be an object")
-            return 1
-        if not isinstance(feature.get("properties", {}), dict):
-            print(f"Spatial annotation feature {index} properties must be an object")
-            return 1
-        if not isinstance(feature.get("geometry", {}), dict):
-            print(f"Spatial annotation feature {index} geometry must be an object")
-            return 1
+    metadata = document["metadata"]
 
     if metadata.get("coordinate_system") != "LOCAL_XZ_1200":
         print("Unexpected spatial annotation coordinate system")
@@ -234,12 +242,6 @@ def main() -> int:
         errors.append(f"Regions without settlement candidates: {sorted(missing_settlements)}")
 
     route_checks = metadata.get("route_checks", [])
-    if not isinstance(route_checks, list) or any(
-        not isinstance(route, dict) for route in route_checks
-    ):
-        print("Spatial annotation route_checks must be an array of objects")
-        return 1
-
     try:
         atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
