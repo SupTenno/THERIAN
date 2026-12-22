@@ -8,7 +8,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from build_spatial_annotations import astar_land, polygon_centroid, sample_line
+from build_spatial_annotations import (
+    astar_land,
+    kingdom_centre_candidate,
+    polygon_centroid,
+    rasterize_polygon,
+    sample_line,
+)
 
 
 class SpatialAnnotationTests(unittest.TestCase):
@@ -69,6 +75,42 @@ class SpatialAnnotationTests(unittest.TestCase):
         self.assertTrue(all(
             np.hypot(x2 - x1, z2 - z1) <= 8.0
             for (x1, z1), (x2, z2) in zip(points, points[1:])
+        ))
+
+    def test_kingdom_centre_candidate_stays_inside_source_polygon(self):
+        ring = [[2, 2], [6, 2], [6, 6], [2, 6], [2, 2]]
+        score = np.zeros((10, 10), dtype=np.float32)
+        score[8, 8] = 9.0  # Better score, but outside the kingdom.
+        score[3, 3] = 4.0
+
+        candidate = kingdom_centre_candidate(
+            {"type": "Polygon", "coordinates": [ring]},
+            score,
+        )
+
+        self.assertEqual(candidate, (3, 3, 4.0))
+        self.assertTrue(rasterize_polygon(ring, 10)[candidate[1], candidate[0]])
+
+    def test_kingdom_centre_falls_back_to_polygon_when_local_window_is_empty(self):
+        ring = [[2, 2], [8, 2], [8, 8], [2, 8], [2, 2]]
+        score = np.zeros((12, 12), dtype=np.float32)
+        score[2, 2] = 3.0
+
+        candidate = kingdom_centre_candidate(
+            {"type": "Polygon", "coordinates": [ring]},
+            score,
+            radius=1,
+        )
+
+        self.assertEqual(candidate, (2, 2, 3.0))
+
+    def test_kingdom_centre_returns_none_without_habitable_land(self):
+        ring = [[2, 2], [6, 2], [6, 6], [2, 6], [2, 2]]
+        score = np.zeros((10, 10), dtype=np.float32)
+
+        self.assertIsNone(kingdom_centre_candidate(
+            {"type": "Polygon", "coordinates": [ring]},
+            score,
         ))
 
     def test_polygon_centroid_for_rectangle(self):
