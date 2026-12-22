@@ -107,7 +107,7 @@ class TerrainBundleIntegrityTest {
 
     @Test
     void rejectsMalformedUtf8EvenWhenReplacementCharacterMatchesBundleName() throws Exception {
-        String bundleName = "\uFFFD(terrain.bundle";
+        String bundleName = "\uFFFDterrain.bundle";
         Path bundle;
         try {
             bundle = directory.resolve(bundleName);
@@ -120,7 +120,7 @@ class TerrainBundleIntegrityTest {
 
         ByteArrayOutputStream malformedSidecar = new ByteArrayOutputStream();
         malformedSidecar.write((sha256(bundle) + "  ").getBytes(StandardCharsets.US_ASCII));
-        malformedSidecar.write(new byte[] {(byte) 0xC3, (byte) 0x28});
+        malformedSidecar.write(new byte[] {(byte) 0xC3});
         malformedSidecar.write(bundleName.substring(1).getBytes(StandardCharsets.UTF_8));
         malformedSidecar.write('\n');
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
