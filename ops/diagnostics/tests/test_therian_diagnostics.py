@@ -40,6 +40,32 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("disk_free_bytes", report["server_storage"])
         self.assertNotIn(str(server), json.dumps(report))
 
+    def test_plugin_inventory_lists_only_jar_names_and_sizes(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"plugin-jar")
+        (plugins / "readme.txt").write_text("not a plugin", encoding="utf-8")
+        report = collect_report(server)
+        inventory = report["plugin_inventory"]
+        self.assertEqual(inventory["jar_count"], 1)
+        self.assertEqual(inventory["jars"][0]["name"], "THERIAN-Core.jar")
+        self.assertEqual(inventory["jars"][0]["size_bytes"], len(b"plugin-jar"))
+        self.assertNotIn(str(server), json.dumps(report))
+        self.assertNotIn("readme.txt", json.dumps(report))
+
+    def test_rejects_plugin_directory_symlink(self):
+        server = self.root / "server"
+        server.mkdir()
+        external = self.root / "external-plugins"
+        external.mkdir()
+        link = server / "plugins"
+        try:
+            link.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(server)
     def test_report_file_is_exclusive(self):
         output = self.root / "report.json"
         write_report({"safe": True}, output)
