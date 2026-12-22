@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "coordinate_system_id": "LOCAL_XZ_1200",
+  "status": "draft",
+  "nodes": [
+    {"id":"SET-ALPHA","type":"settlement","status":"proposed","source":{"ref":"synthetic:test","confidence":"low"},"local_position":{"x":100,"z":200}}
+  ],
+  "routes": [
+    {"id":"ROUTE-TEST-01","status":"candidate","source":{"ref":"synthetic:test","confidence":"low"}}
+  ],
+  "edges": [
+    {"id":"TRADE-TEST-01","from_node_id":"SET-ALPHA","to_node_id":"SET-MISSING","route_refs":["ROUTE-TEST-01"],"status":"active","source":{"ref":"synthetic:test","confidence":"low"}}
+  ]
+}

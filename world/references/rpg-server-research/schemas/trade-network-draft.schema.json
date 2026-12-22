@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://therian.invalid/schemas/trade-network-draft.schema.json",
+  "title": "THERIAN draft trade network",
+  "description": "Draft interchange format. It is not a production economy database.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "coordinate_system_id", "status", "nodes", "routes", "edges"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "coordinate_system_id": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["draft", "checked", "approved"] },
+    "source": { "$ref": "#/$defs/provenance" },
+    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+    "routes": { "type": "array", "items": { "$ref": "#/$defs/route" } },
+    "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+  },
+  "$defs": {
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "confidence"],
+      "properties": {
+        "ref": { "type": "string", "minLength": 1 },
+        "confidence": { "enum": ["low", "medium", "high"] },
+        "notes": { "type": "string" }
+      }
+    },
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "status", "source"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^(SET|LAND|NODE)-[A-Z0-9-]+$" },
+        "type": { "enum": ["settlement", "warehouse", "port", "transfer_point", "landmark"] },
+        "status": { "enum": ["candidate", "draft", "checked", "approved", "inactive"] },
+        "source": { "$ref": "#/$defs/provenance" },
+        "region_id": { "type": "string" },
+        "atlas_feature_ref": { "type": "string", "minLength": 1 },
+        "local_position": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "z"],
+          "properties": {
+            "x": { "type": "number", "minimum": 0, "maximum": 1200 },
+            "z": { "type": "number", "minimum": 0, "maximum": 1200 }
+          }
+        },
+        "game_position": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["world_id", "x", "z"],
+          "properties": {
+            "world_id": { "type": "string", "minLength": 1 },
+            "x": { "type": "integer" },
+            "z": { "type": "integer" }
+          }
+        }
+      },
+      "not": { "required": ["local_position", "game_position"] }
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "source"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^ROUTE-[A-Z0-9-]+$" },
+        "status": { "enum": ["candidate", "draft", "checked", "approved", "blocked", "retired"] },
+        "source": { "$ref": "#/$defs/provenance" },
+        "travel_route_ref": { "type": "string" },
+        "atlas_trade_route_ref": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "from_node_id", "to_node_id", "route_refs", "status", "source"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^TRADE-[A-Z0-9-]+$" },
+        "from_node_id": { "type": "string" },
+        "to_node_id": { "type": "string" },
+        "route_refs": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "status": { "enum": ["proposed", "active", "restricted", "suspended", "retired"] },
+        "source": { "$ref": "#/$defs/provenance" }
+      }
+    }
+  }
+}

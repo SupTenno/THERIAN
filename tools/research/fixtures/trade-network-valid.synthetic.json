@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "coordinate_system_id": "LOCAL_XZ_1200",
+  "status": "draft",
+  "nodes": [
+    {"id":"SET-ALPHA","type":"settlement","status":"approved","source":{"ref":"synthetic:test-node-alpha","confidence":"high"},"local_position":{"x":100,"z":200}},
+    {"id":"SET-BETA","type":"settlement","status":"approved","source":{"ref":"synthetic:test-node-beta","confidence":"high"},"local_position":{"x":800,"z":700}}
+  ],
+  "routes": [
+    {"id":"ROUTE-TEST-01","status":"approved","source":{"ref":"synthetic:test-route","confidence":"high"},"travel_route_ref":"TRAVEL-TEST-01"}
+  ],
+  "edges": [
+    {"id":"TRADE-TEST-01","from_node_id":"SET-ALPHA","to_node_id":"SET-BETA","route_refs":["ROUTE-TEST-01"],"status":"active","source":{"ref":"synthetic:test-edge","confidence":"high"}}
+  ]
+}
