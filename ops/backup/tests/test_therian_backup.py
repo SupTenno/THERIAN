@@ -519,6 +519,75 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(len(leftovers), 1)
         original_unlink(leftovers[0])
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory-relative source I/O is required")
+    def test_backup_does_not_open_file_through_nested_symlink_swapped_after_walk(self):
+        import therian_backup
+
+        world = self.source / "world"
+        external = self.root / "external-source-world"
+        external.mkdir()
+        outside_file = external / "outside.dat"
+        outside_file.write_bytes(b"outside source data")
+        moved_world = self.root / "original-source-world"
+        original_open = os.open
+        replaced = False
+
+        def replace_world_before_open(path, flags, *args, **kwargs):
+            nonlocal replaced
+            if path == "world" and kwargs.get("dir_fd") is not None and not replaced:
+                replaced = True
+                world.rename(moved_world)
+                world.symlink_to(external, target_is_directory=True)
+            return original_open(path, flags, *args, **kwargs)
+
+        with patch("therian_backup.os.open", side_effect=replace_world_before_open):
+            with self.assertRaisesRegex(BackupError, "Не удалось безопасно пройти исходный путь"):
+                self.make_backup()
+
+        self.assertTrue(replaced)
+        self.assertFalse(self.archive.exists())
+        self.assertEqual(outside_file.read_bytes(), b"outside source data")
+        self.assertTrue((moved_world / "level.dat").is_file())
+        self.assertFalse(any(
+            path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp"
+            for path in self.archive.parent.iterdir()
+        ))
+        world.unlink()
+        shutil.rmtree(moved_world)
+        shutil.rmtree(external)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory-relative source I/O is required")
+    def test_backup_rejects_file_replaced_after_source_tree_walk(self):
+        original_open = os.open
+        target = self.source / "world" / "level.dat"
+        displaced = self.root / "original-level.dat"
+        replacement_payload = b"replacement after tree walk"
+        replaced = False
+
+        def replace_file_before_open(path, flags, *args, **kwargs):
+            nonlocal replaced
+            if path == "level.dat" and kwargs.get("dir_fd") is not None and not replaced:
+                replaced = True
+                target.rename(displaced)
+                target.write_bytes(replacement_payload)
+            return original_open(path, flags, *args, **kwargs)
+
+        with patch("therian_backup.os.open", side_effect=replace_file_before_open):
+            with self.assertRaisesRegex(BackupError, "Исходный файл был заменён после обхода дерева"):
+                self.make_backup()
+
+        self.assertTrue(replaced)
+        self.assertFalse(self.archive.exists())
+        self.assertEqual(target.read_bytes(), replacement_payload)
+        self.assertTrue(displaced.is_file())
+        self.assertEqual(displaced.read_bytes(), b"world-state")
+        self.assertFalse(any(
+            path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp"
+            for path in self.archive.parent.iterdir()
+        ))
+        target.unlink()
+        displaced.unlink()
+
     def test_backup_detects_nested_directory_replacement_during_tree_walk(self):
         import therian_backup
 
