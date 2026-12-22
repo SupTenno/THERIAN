@@ -80,6 +80,7 @@ public final class TrainingTransactionJournal {
         if (playerId == null || transactionId == null) {
             throw new IllegalArgumentException("playerId and transactionId are required");
         }
+        if (!validateRootDirectory()) return Optional.empty();
         Path playerDirectory = playerDirectory(playerId);
         if (Files.notExists(playerDirectory, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
         if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
@@ -104,6 +105,7 @@ public final class TrainingTransactionJournal {
      */
     public synchronized List<TrainingTransactionRecord> findUnresolved(UUID playerId) throws IOException {
         if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
+        if (!validateRootDirectory()) return List.of();
         Path playerDirectory = playerDirectory(playerId);
         if (Files.notExists(playerDirectory, LinkOption.NOFOLLOW_LINKS)) return List.of();
         if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
@@ -173,6 +175,14 @@ public final class TrainingTransactionJournal {
                 // solely because best-effort temporary-file cleanup failed.
             }
         }
+    }
+
+    private boolean validateRootDirectory() throws IOException {
+        if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) return false;
+        if (Files.isSymbolicLink(directory) || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Training journal directory must be a non-symlink directory: " + directory);
+        }
+        return true;
     }
 
     private void ensureDirectory(Path targetDirectory) throws IOException {
