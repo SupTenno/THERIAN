@@ -311,6 +311,27 @@ class TherianBackupTests(unittest.TestCase):
             [],
         )
 
+    def test_backup_reports_published_archive_if_interrupted_after_link(self):
+        original_link = os.link
+
+        def link_then_interrupt(source, destination):
+            original_link(source, destination)
+            raise KeyboardInterrupt("simulated interruption after publication")
+
+        with patch("therian_backup.os.link", side_effect=link_then_interrupt):
+            with self.assertRaisesRegex(
+                BackupError, "Резервная копия создана и проверена"
+            ) as raised:
+                self.make_backup()
+
+        self.assertIn("simulated interruption after publication", str(raised.exception))
+        self.assertTrue(self.archive.is_file())
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+        self.assertEqual(
+            list(self.archive.parent.glob(f".{self.archive.name}.*.tmp")),
+            [],
+        )
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
