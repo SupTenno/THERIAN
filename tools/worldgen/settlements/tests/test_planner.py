@@ -1,6 +1,8 @@
 import unittest
 
-from tools.worldgen.settlements.planner import (\n    plan_settlement, select_site_center, validate_site_bounds,\n)
+from tools.worldgen.settlements.planner import (
+    plan_settlement, select_site_center, validate_site_bounds,
+)
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
