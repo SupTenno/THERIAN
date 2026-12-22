@@ -85,8 +85,11 @@ final class StructuresCommand implements CommandExecutor {
         final File schematicDirectory;
         final File file;
         try {
+            if (Files.isSymbolicLink(plugin.getSchematicsDirectory().toPath())) {
+                throw new IOException("Schematic directory must not be a symbolic link.");
+            }
             schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
-            File candidate = new File(plugin.getSchematicsDirectory(), id + ".schem");
+            File candidate = new File(schematicDirectory, id + ".schem");
             file = SchematicFiles.resolve(schematicDirectory, candidate);
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
@@ -113,6 +116,9 @@ final class StructuresCommand implements CommandExecutor {
             return;
         }
         try {
+            if (Files.isSymbolicLink(plugin.getPlansDirectory().toPath())) {
+                throw new IOException("Settlement plans directory must not be a symbolic link.");
+            }
             File directory = plugin.getPlansDirectory().getCanonicalFile();
             File candidate = new File(directory, planName);
             if (Files.isSymbolicLink(candidate.toPath())) {
@@ -164,6 +170,9 @@ final class StructuresCommand implements CommandExecutor {
 
         final File schematicDirectory;
         try {
+            if (Files.isSymbolicLink(plugin.getSchematicsDirectory().toPath())) {
+                throw new IOException("Schematic directory must not be a symbolic link.");
+            }
             schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
         } catch (IOException exception) {
             plugin.getLogger().warning("Could not resolve schematic directory: " + exception.getMessage());
