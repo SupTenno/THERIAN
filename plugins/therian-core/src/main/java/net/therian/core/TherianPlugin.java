@@ -11,6 +11,7 @@ import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillScrollListener;
 import net.therian.core.skills.TrainingTransactionJournal;
 import net.therian.core.skills.TrainingTransactionService;
+import net.therian.core.skills.TrainingTransactionCoordinator;
 import net.therian.core.ui.MainMenuListener;
 import net.therian.core.ui.MainMenuService;
 import net.therian.core.ui.ProfileMenuListener;
@@ -28,6 +29,7 @@ import java.util.logging.Level;
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
     private TrainingTransactionService trainingTransactions;
+    private TrainingTransactionCoordinator trainingCoordinator;
     private SkillCombatService combat;
 
     @Override
@@ -64,11 +66,13 @@ public final class TherianPlugin extends JavaPlugin {
                 storageShutdownTimeout
         );
 
+        trainingCoordinator = new TrainingTransactionCoordinator(this, profiles, trainingTransactions);
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
-        MentorListener mentors = new MentorListener(this, profiles, skills);
+        MentorListener mentors = new MentorListener(this, profiles, skills, trainingCoordinator);
         combat = new SkillCombatService(this, profiles);
-        SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
+        SkillScrollListener scrollListener = new SkillScrollListener(
+                this, profiles, skills, scrolls, trainingCoordinator);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
 
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
@@ -80,6 +84,7 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
         getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills, skillMenus), this);
         getServer().getPluginManager().registerEvents(mentors, this);
+        getServer().getPluginManager().registerEvents(trainingCoordinator, this);
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
