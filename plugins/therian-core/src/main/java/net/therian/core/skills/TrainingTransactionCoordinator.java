@@ -137,7 +137,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                     TrainingTransactionRecord reserved = prepared.transitionTo(
                             TrainingTransactionState.RESERVED, "inventory reservation confirmed");
                     return journal.update(reserved)
-                            .thenCompose(ignored -> learnOrRecover(reserved, playerName));
+                            .thenCompose(ignored -> learnOrRecover(reserved, player, playerName));
                 });
 
         flow.whenComplete((outcome, error) -> {
@@ -156,6 +156,7 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Outcome> learnOrRecover(
             TrainingTransactionRecord reserved,
+            Player expectedPlayer,
             String playerName
     ) {
         return profiles.learnSkill(reserved.playerId(), playerName, reserved.skillId())
@@ -179,7 +180,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                             TrainingTransactionState.REFUND_PENDING,
                             "persisted profile confirms skill was not learned");
                     return journal.update(refundPending)
-                            .thenCompose(ignored -> restoreReservation(refundPending));
+                            .thenCompose(ignored -> restoreReservation(refundPending, expectedPlayer));
                 });
     }
 
@@ -196,10 +197,11 @@ public final class TrainingTransactionCoordinator implements Listener {
     }
 
     private CompletableFuture<Outcome> restoreReservation(
-            TrainingTransactionRecord refundPending
+            TrainingTransactionRecord refundPending,
+            Player expectedPlayer
     ) {
         UUID playerId = refundPending.playerId();
-        return onServer(playerId, current -> {
+        return onServer(playerId, expectedPlayer, current -> {
             if (TrainingInventoryReservation.matchesEncoded(
                     refundPending.beforeSnapshot(), current.getInventory().getStorageContents())) {
                 return RestoreResult.ALREADY_RESTORED;
@@ -282,7 +284,7 @@ public final class TrainingTransactionCoordinator implements Listener {
             TrainingTransactionRecord record
     ) {
         return switch (record.state()) {
-            case PREPARED -> onServer(record.playerId(), current -> {
+            case PREPARED -> onServer(record.playerId(), player, current -> {
                 if (TrainingTransactionReservationMatches.before(record, current)) {
                     return ReservationResult.NOT_RESERVED;
                 }
@@ -301,7 +303,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                 }
                 TrainingTransactionRecord reserved = record.transitionTo(
                         TrainingTransactionState.RESERVED, "recovery confirmed resource reservation");
-                return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, playerName));
+                return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, player, playerName));
             }).exceptionallyCompose(error -> {
                 Throwable cause = unwrap(error);
                 if (cause instanceof PlayerUnavailableException) {
@@ -309,8 +311,8 @@ public final class TrainingTransactionCoordinator implements Listener {
                 }
                 return CompletableFuture.failedFuture(error);
             });
-            case RESERVED -> resolveReserved(record, playerName);
-            case REFUND_PENDING -> resolveRefundPending(record, playerName);
+            case RESERVED -> resolveReserved(record, player, playerName);
+            case REFUND_PENDING -> resolveRefundPending(record, player, playerName);
             case PROFILE_COMMITTED -> profiles.readPersisted(record.playerId(), playerName)
                     .thenCompose(profile -> profile.learnedSkills().contains(record.skillId())
                             ? transition(record, TrainingTransactionState.SETTLED,
@@ -328,6 +330,7 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Boolean> resolveReserved(
             TrainingTransactionRecord record,
+            Player expectedPlayer,
             String playerName
     ) {
         return profiles.readPersisted(record.playerId(), playerName)
@@ -339,7 +342,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                             TrainingTransactionState.REFUND_PENDING,
                             "recovery verified profile does not contain learned skill");
                     return journal.update(refundPending)
-                            .thenCompose(ignored -> restoreReservation(refundPending))
+                            .thenCompose(ignored -> restoreReservation(refundPending, expectedPlayer))
                             .thenApply(outcome -> outcome != Outcome.RECOVERY_REQUIRED);
                 })
                 .exceptionallyCompose(error -> {
@@ -356,6 +359,7 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Boolean> resolveRefundPending(
             TrainingTransactionRecord record,
+            Player expectedPlayer,
             String playerName
     ) {
         return profiles.readPersisted(record.playerId(), playerName)
@@ -365,7 +369,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                                 "profile contains skill while transaction is awaiting refund")
                                 .thenApply(ignored -> false);
                     }
-                    return restoreReservation(record)
+                    return restoreReservation(record, expectedPlayer)
                             .thenApply(outcome -> outcome != Outcome.RECOVERY_REQUIRED);
                 })
                 .exceptionallyCompose(error -> {
@@ -390,13 +394,14 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private <T> CompletableFuture<T> onServer(
             UUID playerId,
+            Player expectedPlayer,
             java.util.function.Function<Player, T> operation
     ) {
         CompletableFuture<T> future = new CompletableFuture<>();
         try {
             scheduler.runTask(plugin, () -> {
                 Player current = Bukkit.getPlayer(playerId);
-                if (current == null) {
+                if (current == null || (expectedPlayer != null && current != expectedPlayer)) {
                     future.completeExceptionally(new PlayerUnavailableException());
                     return;
                 }
