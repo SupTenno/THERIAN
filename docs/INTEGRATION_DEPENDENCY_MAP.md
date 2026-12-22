@@ -1,4 +1,6 @@
 # THERIAN — карта зависимостей интеграции
+| #93 | `integration/settlement-runtime-v2` → `docs/current-settlement-runtime-compatibility` | Документация отдельной runtime candidate ветки; runtime safeguards выборочно портированы в integration |
+
 
 **Срез GitHub:** 22.12.2026, после последней сверки GitHub refs.  
 **Интеграционная ветка:** `integration/repository-stabilization`.  
@@ -7,8 +9,8 @@
 
 ## Снимок состояния
 
-- 107 веток; все возвращённые refs имеют `protected: false`.
-- 81 открытый Pull Request; все 81 находятся в Draft.
+- 110 веток; все возвращённые refs имеют `protected: false`.
+- 84 открытых Pull Request; все 84 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
 - Новая интеграционная ветка создана от наиболее полной на момент снимка ветки `integration/settlement-planner`, где уже присутствуют Core, WorldGen, Structures и terrain-aware planner. Это рабочая база для последовательной приёмки, а не утверждение, что все подсистемы уже согласованы.
@@ -61,6 +63,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #81 | `fix/settlement-road-contract-runtime-stack` → `fix/schematic-list-valid-paths` | Выдавать только пригодные schematic assets |
 | #84 | `fix/schematic-list-valid-paths` → `feat/settlement-alternate-plaza-entries-v2` | Альтернативные входы площади в v2 planner |
 | #87 | `feat/settlement-alternate-plaza-entries-v2` → `fix/strict-settlement-planner-v2-inputs` | Строгая валидация входных данных planner v2; портировано в integration |
+| #94 | `fix/strict-settlement-planner-v2-inputs` → `fix/plaza-route-approach-v2` | Не пропускать дороги через внутреннюю площадь; портировано в integration |
 | #90 | `fix/strict-settlement-planner-v2-inputs` → `docs/current-settlement-runtime-compatibility` | Документация синхронизации planner v2 с Paper runtime
 | #77 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-sidecar-bounded-read` | Ограничение sidecar, атомарный pin digest мира; портировано в integration |
 | #88 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-bundle-descriptor-size-check` | Проверять размер bundle по открытому file descriptor; портировано в integration |
@@ -100,6 +103,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #89 | `fix/shared-path-symlink-policy` → `fix/skill-bukkit-thread-guards` | Запрет асинхронного доступа к Bukkit из skill handlers |
 | #91 | `fix/skill-bukkit-thread-guards` → `fix/profile-menu-click-safety` | Защита действий в меню профиля от некорректных inventory clicks |
 | #92 | `fix/profile-menu-click-safety` → `fix/mentor-menu-click-filter` | Запрет случайных покупок навыков от нестандартных кликов
+| #95 | `fix/mentor-menu-click-filter` → `fix/shared-bukkit-thread-guard` | Единый main-thread guard для skill, scroll, mentor и profile UI API; отложено до интеграции Core цепочки |
 | #66 | `fix/custom-weapon-family-integrated-chain` → `fix/summon-persistence-and-expiry` | Временные summons и cleanup при restart/scheduler failure |
 | #63 | `fix/equipment-safety-on-skill-chain` → `fix/custom-weapon-family-integrated-chain` | Custom weapon families и equipment safety в боевой цепочке |
 | #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
@@ -142,7 +146,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/worldgen-pin-atomic-publish-current`
 - `integration/core-progression-ui`
 - `integration/repository-stabilization`
-- `integration/settlement-runtime-v2`
 - `main`
 - `ops/backup-stream-ownership-fix`
 - `ops/backup-stream-ownership-fix-v2`
@@ -156,7 +159,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 
 ## Очередь интеграции
 
-1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 107 веток и 81 открытый Draft PR.
+1. Обновить карту SHA/PR по GitHub API; сверка 22.12.2026: 110 веток и 84 открытых Draft PR.
 2. Интегрировать корневую сборку и quality gates в `integration/repository-stabilization`.
 3. Принимать Core/WorldGen только через отдельные PR с привязкой к конкретному head SHA.
 4. Для каждого PR выполнять compare, review diff, тесты и проверку файлов-владельцев.
