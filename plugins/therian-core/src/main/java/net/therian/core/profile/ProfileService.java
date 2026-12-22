@@ -133,6 +133,84 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
+    /** Reads a profile snapshot through the serialized storage executor. */
+    public CompletableFuture<PlayerProfile> snapshot(UUID playerId, String playerName) {
+        if (playerId == null || playerName == null || playerName.isBlank()) {
+            return failed(new IllegalArgumentException("playerId and playerName are required"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile profile = currentProfile(playerId, playerName);
+                    if (!cache.containsKey(playerId) || !profile.playerName().equals(playerName)) {
+                        storage.save(profile);
+                    }
+                    cache.put(playerId, profile);
+                    return profile;
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not read profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            });
+        }
+    }
+
+    public CompletableFuture<PlayerProfile> learnSkill(UUID playerId, String playerName, String skillId) {
+        if (playerId == null || playerName == null || playerName.isBlank()
+                || skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
+            return failed(new IllegalArgumentException("playerId, playerName and a namespaced skillId are required"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile updated = currentProfile(playerId, playerName).learnSkill(skillId);
+                    storage.save(updated);
+                    cache.put(playerId, updated);
+                    return updated;
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not learn skill for profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            });
+        }
+    }
+
+    public CompletableFuture<PlayerProfile> addWeaponMastery(
+            UUID playerId, String playerName, String weaponId, int amount) {
+        if (playerId == null || playerName == null || playerName.isBlank()
+                || weaponId == null || !weaponId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+") || amount < 0) {
+            return failed(new IllegalArgumentException("Invalid weapon mastery update"));
+        }
+        synchronized (lifecycleLock) {
+            if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
+            registerOperation(playerId);
+            return supplyAsync(() -> {
+                try {
+                    PlayerProfile updated = currentProfile(playerId, playerName).addWeaponMastery(weaponId, amount);
+                    storage.save(updated);
+                    cache.put(playerId, updated);
+                    return updated;
+                } catch (IOException | RuntimeException exception) {
+                    throw failure("Could not update weapon mastery for profile " + playerId, exception);
+                } finally {
+                    completeOperation(playerId, ProfileState.FAILED);
+                }
+            });
+        }
+    }
+
+    private PlayerProfile currentProfile(UUID playerId, String playerName) throws IOException {
+        PlayerProfile current = cache.get(playerId);
+        if (current == null) return storage.load(playerId, playerName);
+        return current.playerName().equals(playerName) ? current : current.withName(playerName);
+    }
+
     /**
      * Persists and removes a player's cached profile after their quit event.
      * Because all operations share one executor, this runs after earlier
