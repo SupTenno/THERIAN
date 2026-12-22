@@ -4,6 +4,9 @@ import hashlib
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import validate_platform_build
 
 from validate_platform_build import validate
 
@@ -13,17 +16,11 @@ class PlatformBuildValidationTest(unittest.TestCase):
         (root / "gradle").mkdir()
         wrapper_dir = root / "gradle" / "wrapper"
         wrapper_dir.mkdir()
-        wrapper_jar = b"test-wrapper-jar"
-        (wrapper_dir / "gradle-wrapper.jar").write_bytes(wrapper_jar)
-        wrapper_sha = hashlib.sha256(wrapper_jar).hexdigest()
+        (wrapper_dir / "gradle-wrapper.jar").write_bytes(b"test-wrapper-jar")
         (wrapper_dir / "gradle-wrapper.properties").write_text(
             "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\\n"
             "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531\\n",
             encoding="utf-8",
-        )
-        # The fixture hash is patched to the expected value for this isolated validator test.
-        (wrapper_dir / "gradle-wrapper.jar").write_bytes(
-            bytes.fromhex("7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172")
         )
         (root / "gradlew").write_text("#!/bin/sh\\n", encoding="utf-8")
         (root / "gradlew.bat").write_text("@echo off\\r\\n", encoding="utf-8")
@@ -67,11 +64,17 @@ class PlatformBuildValidationTest(unittest.TestCase):
             encoding="utf-8",
         )
 
+    def validate_fixture(self, root: Path) -> list[str]:
+        jar = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+        with patch.object(validate_platform_build, "EXPECTED_WRAPPER_SHA256",
+                          hashlib.sha256(jar.read_bytes()).hexdigest()):
+            return validate(root)
+
     def test_accepts_shared_catalog_and_exact_module_graph(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             self.make_repository(root)
-            self.assertEqual([], validate(root))
+            self.assertEqual([], self.validate_fixture(root))
 
     def test_rejects_unpinned_gradle_distribution(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -80,7 +83,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
             path = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
             path.write_text(path.read_text(encoding="utf-8").replace("gradle-8.14.3-bin.zip", "gradle-8.14.2-bin.zip"),
                             encoding="utf-8")
-            self.assertTrue(any("pinned Gradle 8.14.3" in error for error in validate(root)))
+            self.assertTrue(any("pinned Gradle 8.14.3" in error for error in self.validate_fixture(root)))
 
     def test_rejects_modified_wrapper_jar(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
