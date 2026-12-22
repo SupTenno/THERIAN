@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
 
 public final class WeaponMasteryListener implements Listener {
+    private final Plugin plugin;
     private final ProfileService profiles;
     private final NamespacedKey projectileFamilyKey;
     private final BukkitScheduler scheduler;
@@ -33,6 +34,7 @@ public final class WeaponMasteryListener implements Listener {
     private final AtomicLong sessionSequence = new AtomicLong();
 
     public WeaponMasteryListener(Plugin plugin, ProfileService profiles) {
+        this.plugin = plugin;
         this.profiles = profiles;
         this.projectileFamilyKey = new NamespacedKey(plugin, "projectile_weapon_family");
         this.scheduler = plugin.getServer().getScheduler();
