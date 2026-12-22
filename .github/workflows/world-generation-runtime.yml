@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - world/generation-pipeline-hardening
+      - feature/settlement-runtime-placement
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
@@ -68,10 +69,12 @@ jobs:
           test "$(find build/structures -name '*.schem' | wc -l)" -eq 15
           python - <<'PY'
           import json
+          import math
           from pathlib import Path
           manifest = json.loads(Path("build/structures/manifest.json").read_text())
           plan = json.loads(Path("build/structures/riverside-village-plan.json").read_text())
           assert len(manifest["assets"]) == 15
+          assert all(math.prod(asset["dimensions"]) <= 8000 for asset in manifest["assets"]), "schematic exceeds the Paper tick-work volume cap"
           assert plan["plans"][0]["qa"]["all_non_overlapping"] is True
           assert plan["plans"][0]["qa"]["roads_avoid_other_buildings"] is True
           assert plan["plans"][0]["qa"]["roads_avoid_own_buildings"] is True
@@ -123,10 +126,23 @@ jobs:
           python - <<'PY'
           import json
           from pathlib import Path
-          plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
+          plan_path = Path("build/settlements/riverside-village-plan.json")
+          assert 0 < plan_path.stat().st_size <= 2 * 1024 * 1024, "settlement plan exceeds the runtime JSON size limit"
+          plan = json.loads(plan_path.read_text())
           qa = plan["qa"]
+          road_cells = {
+              (point[0], point[1])
+              for placement in plan["placements"]
+              for point in placement["road_connection"]
+          }
+          assert len(road_cells) <= 25_000, "settlement road network exceeds the runtime cell limit"
+          assert plan["schema_version"] == 2
+          assert all(len(item["road_connection"]) == len(item["road_elevations"]) for item in plan["placements"])
+          assert all(not item["bridge_cells"] for item in plan["placements"]), "unsupported bridge route was exported"
+          assert all(item["terrain"]["min_height"] == item["terrain"]["max_height"] == item["y"]
+                     for item in plan["placements"]), "non-flat building foundation was exported"
           assert qa["requested"] == 8
-          assert qa["placed"] <= qa["requested"]
+          assert 0 < qa["placed"] <= qa["requested"], "settlement planner produced no buildable structures"
           assert qa["all_footprints_inside_terrain"] is True
           assert qa["all_footprints_inside_site_radius"] is True
           assert qa["all_placements_non_overlapping"] is True
@@ -204,8 +220,9 @@ jobs:
           (root / "worldedit-bukkit.jar").write_bytes(we_jar)
           print(f"Prepared WorldEdit {we_version.get('version_number')} ({we_sha})")
           PY
-          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics
+          mkdir -p plugins/THERIANWorldGen plugins/THERIANStructures/schematics plugins/THERIANStructures/plans
           cp "${{ github.workspace }}"/build/structures/*.schem plugins/THERIANStructures/schematics/
+          cp "${{ github.workspace }}"/build/settlements/riverside-village-plan.json plugins/THERIANStructures/plans/
           cp worldedit-bukkit.jar plugins/worldedit-bukkit.jar
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
@@ -244,6 +261,28 @@ jobs:
             sleep 2
           done
           if [ "$verified" != true ]; then cat paper-worldgen.log; echo "Worldgen verification timeout"; exit 1; fi
+          printf 'therianstructures build therian riverside-village-plan.json\n' >&3
+          settlement_built=false
+          for attempt in $(seq 1 120); do
+            if grep -Fq "Settlement build complete: site=ci_riverside_village" paper-worldgen.log; then settlement_built=true; break; fi
+            if grep -Fq "Settlement build stopped" paper-worldgen.log || grep -Fq "Settlement plan rejected" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
+            sleep 2
+          done
+          if [ "$settlement_built" != true ]; then cat paper-worldgen.log; echo "Settlement build timeout"; exit 1; fi
+          expected_buildings=$(python - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path("${{ github.workspace }}/build/settlements/riverside-village-plan.json").read_text())
+          print(len(plan["placements"]))
+          PY
+          )
+          actual_buildings=$(grep -c "Placed and verified" paper-worldgen.log || true)
+          if [ "$actual_buildings" -ne "$expected_buildings" ]; then
+            cat paper-worldgen.log
+            echo "Expected $expected_buildings verified buildings, got $actual_buildings"
+            exit 1
+          fi
+          grep -E "Settlement build complete: site=ci_riverside_village.*verified_non_air_blocks=[1-9][0-9]*"
           printf 'stop\n' >&3
           exec 3>&-
           wait "$server_pid"

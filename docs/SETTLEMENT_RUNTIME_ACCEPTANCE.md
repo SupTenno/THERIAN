@@ -1,0 +1,68 @@
+# THERIAN settlement runtime — acceptance record
+
+**Implementation branch:** `feature/settlement-runtime-placement`  
+**Draft PR:** [#22 — Execute terrain-aware settlement plans in Paper](https://github.com/SupTenno/THERIAN/pull/22)  
+**Plan contract:** schema version 2  
+**Target runtime:** Paper 1.21.11, Java 21, WorldEdit Bukkit 7.3.19
+
+## Runtime path
+
+1. The canonical terrain pipeline exports the natural-layer NPZ.
+2. `tools.worldgen.settlements.planner` is the sole canonical plan producer for this runtime; it evaluates footprints and roads against canonical terrain cells. The older `tools/worldgen/structures/plan_settlement.py` is retained for compatibility tests and supplies shared archetype/footprint constants only.
+3. The planner writes schema version 2 JSON. Every building contains a schematic ID, center coordinates, base Y, footprint dimensions, a road path, road surface elevations and bridge cells.
+4. `build_library.py` creates the Sponge v2 `.schem` files referenced by building IDs.
+5. The operator places the plan JSON under `plugins/THERIANStructures/plans/` and the matching schematics under `plugins/THERIANStructures/schematics/`.
+6. `therianstructures build <world> <plan.json>` validates the full plan and then executes the placements.
+
+## Runtime safeguards
+
+- Rejects plan versions other than 2 and plans that fail planner QA. JSON input is limited to 2 MiB, with at most 25,000 unique road cells.
+- Rejects overlapping building footprints and road paths that intersect building footprints.
+- Requires one connected road route and a terrain elevation for each road point. Road coordinates must be exact integers within the Minecraft `int` range; adjacency checks use `long` arithmetic.
+- Rejects missing schematics, oversized files, unsupported formats, mismatched footprint dimensions and oversized clipboard regions.
+- Computes paste bounds relative to the clipboard origin, using long arithmetic before conversion to Minecraft coordinates.
+- Checks world height and WorldBorder before the first edit, then verifies the actual target-world surface Y and solid ground under every not-yet-started building footprint. Every road cell is also preflighted against live surface height, solid support and target-block obstruction; an already placed coarse-dirt cell is accepted only at the planned elevation.
+- Places one building per tick and road cells in batches of 128 per tick. Each synchronous schematic paste is capped at 8,000 block positions; the current largest generated asset is 5,814 positions.
+- Verifies the block ID at every clipboard coordinate after paste, including air, and checks the non-air block count.
+- Persists the plan hash, world UUID, next building/road indexes and the in-progress building marker using atomic file replacement. The marker is preserved during preflight and an interrupted building is re-pasted and block-verified on resume; completed buildings are not treated as untouched terrain. Another incomplete plan is rejected. Empty, malformed or structurally invalid progress files fail closed instead of being treated as a fresh build.
+
+## Planner-to-world coordinate contract
+
+- Building `x,z` are footprint centers. Schematic region minimum is aligned to the centered footprint; clipboard origin offsets are accounted for separately.
+- Building `y` is the planned ground base elevation. The complete footprint must have `min_height == max_height == y`; the planner and runtime reject uneven fixed-height foundations until controlled terraforming exists.
+- Road elevation is the canonical ground block Y. The runtime places the road block one block above that surface. Water-crossing routes are disabled; plans containing bridge cells are rejected until bridge decks and supports are implemented.
+- Tree candidate cells and the surrounding 5x5 canopy-clearance window are not considered buildable for footprints or roads.
+- Roads are land-only in the current runtime; no unsupported floating bridge planks are placed.
+- Road grade is limited to a maximum one-block change between adjacent dry cells; the planner rejects configuration values outside 0 or 1 to match the Paper runtime.
+
+## Static verification snapshot — 2026-12-22
+
+- All 15 structure IDs and footprint dimensions match across the structure catalog, `build_library.py`, and `FOOTPRINTS`; no mismatch was found.
+- Checked the planner's flat-footprint and land-only-road rules, tree-canopy clearance adapter, runtime's terrain/WorldBorder/clipboard checks, progress-resume fields, fail-closed checkpoint parsing, live-world preflight for every road cell, matching one-block road-grade limits in planner and runtime, 2 MiB plan cap, 25,000-road-cell cap, and 8,000-position schematic cap.
+- Checked relative Markdown links in the settlement and Structures documentation; no missing targets were found.
+- These are source-level checks only. They do not replace Python tests, Gradle compilation, or a Paper runtime.
+
+## Acceptance checklist
+
+The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
+
+- generate the structure library and a terrain-aware settlement plan;
+- assert the plan is schema version 2 and contains at least one accepted building;
+- start an isolated Paper 1.21.11 server with THERIANWorldGen, THERIANStructures and WorldEdit;
+- validate all generated schematics and verify the generated world surface/water samples;
+- execute the settlement plan in the generated world;
+- wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
+
+A successful workflow run is required before runtime acceptance can be claimed. The latest code-bearing runs for head `da819cc5712107f3c8578680c9e977debe929c0f` (PR runs `51069966195` and `51069966247`) terminate before runner allocation: both jobs report `runner_id=0`, empty runner names and no steps. The job-log endpoint returns `404 BlobNotFound`. Therefore the build, Python tests and Paper runtime have **not yet been confirmed**.
+
+## Remaining manual acceptance
+
+Even after CI passes, inspect the generated settlement in-game for:
+
+- foundation contact with actual terrain and absence of floating/buried floors;
+- roof shape, doors, stairs/ladders and interior clearance;
+- lighting, block-state orientation and visual consistency;
+- road joins and transitions;
+- player navigation and chunk/tick impact.
+
+The first runtime does not terraform uneven plots, rotate schematics, build bridges, or roll back a partially pasted building. Use a disposable world and take a backup before production placement.

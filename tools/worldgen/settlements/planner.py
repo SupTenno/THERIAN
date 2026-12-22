@@ -96,8 +96,11 @@ def plan_settlement(
     seed = int(site.get("seed", 0))
     radius = int(site.get("radius", 48))
     requested = int(site.get("building_count", len(ARCHETYPES[kind])))
+    road_max_height_delta = int(site.get("road_max_height_delta", 1))
     if requested < 1 or radius < 12:
         raise ValueError("building_count must be positive and radius must be at least 12")
+    if road_max_height_delta not in (0, 1):
+        raise ValueError("road_max_height_delta must be 0 or 1 for the current Paper road runtime")
 
     rng = random.Random(seed)
     building_ids = list(ARCHETYPES[kind])
@@ -134,7 +137,10 @@ def plan_settlement(
 
             mill = building_id == "watermill_riverside_a"
             rules = SiteRules(
-                max_height_delta=int(site.get("max_height_delta", 2)),
+                # The current Paper runtime places a fixed-height schematic and
+                # does not terraform. Every block under its foundation must share
+                # one Y level; a mean-height compromise would float or bury it.
+                max_height_delta=0,
                 max_adjacent_height_delta=int(site.get("max_adjacent_height_delta", 1)),
                 min_water_clearance=1 if mill else int(site.get("min_water_clearance", 5)),
                 max_water_distance=(
@@ -156,9 +162,11 @@ def plan_settlement(
                 road_start, road_goal, terrain,
                 blocked_cells=occupied | cells,
                 rules=RoadRules(
-                    max_adjacent_height_delta=int(site.get("road_max_height_delta", 2)),
-                    allow_bridges=bool(site.get("allow_bridges", True)),
-                    max_bridge_span=int(site.get("max_bridge_span", 5)),
+                    max_adjacent_height_delta=road_max_height_delta,
+                    # The current Paper runtime has no bridge supports or
+                    # deck engineering. Reject water crossings instead of
+                    # emitting a visually plausible but unsupported plank strip.
+                    allow_bridges=False,
                 ),
             )
             if route is None:
@@ -170,6 +178,15 @@ def plan_settlement(
                 if len(rejected) < 500:
                     rejected.append({"building_id": building_id, "x": x, "z": z,
                                      "reasons": ["road_route_outside_site_radius"]})
+                continue
+            if any(
+                (terrain[(px, pz)].water or terrain[(px, pz)].river)
+                and terrain[(px, pz)].water_surface is None
+                for px, pz in route.points
+            ):
+                if len(rejected) < 500:
+                    rejected.append({"building_id": building_id, "x": x, "z": z,
+                                     "reasons": ["bridge_surface_missing"]})
                 continue
             if set(route.points) & (occupied | cells):
                 continue
@@ -188,6 +205,12 @@ def plan_settlement(
                     "water_distance": assessment.water_distance,
                 },
                 "road_connection": [list(p) for p in route.points],
+                "road_elevations": [
+                    [px, pz, terrain[(px, pz)].water_surface
+                     if terrain[(px, pz)].water or terrain[(px, pz)].river
+                     else terrain[(px, pz)].height]
+                    for px, pz in route.points
+                ],
                 "bridge_cells": [list(p) for p in route.bridge_cells],
             }
             occupied.update(cells)
@@ -198,7 +221,7 @@ def plan_settlement(
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
         "site_id": str(site["id"]),
         "type": kind,

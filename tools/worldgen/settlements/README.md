@@ -1,6 +1,6 @@
 # THERIAN Settlements Generation — foundation
 
-Status: isolated settlement-generation prototype. It evaluates terrain, plans building footprints and A* road corridors, and emits JSON coordinates. Paper structure placement and in-client acceptance are not implemented.
+Status: terrain-aware settlement planner with a Paper/WorldEdit placement runtime in Draft integration. It evaluates terrain, plans building footprints and A* road corridors, and emits version-2 JSON plans. Automated Paper runtime acceptance and in-client visual acceptance remain pending.
 
 ## Ownership boundary
 
@@ -17,9 +17,9 @@ must be coordinated with its owner.
 ## First implemented component
 
 `site_evaluator.py` evaluates every terrain cell under a rectangular building
-footprint. It rejects missing cells, excessive height variation, excessive
+footprint. It rejects missing cells, any height variation across fixed-height building foundations, excessive
 adjacent-cell height steps, water/river intersections, flood-risk cells,
-non-buildable cells, and disallowed biomes. It reports reasons instead of
+non-buildable cells (including tree candidates and their two-block canopy clearance), and disallowed biomes. It reports reasons instead of
 silently moving a building or inventing terrain values.
 
 Water-clearance checks require the supplied terrain window to include the
@@ -37,9 +37,10 @@ python -m unittest tools.worldgen.settlements.tests.test_site_evaluator -v
 
 `road_router.py` adds deterministic four-neighbour A* routing over the same
 in-memory `TerrainCell` values. Missing terrain and blocked building footprints
-are impassable; steep adjacent height steps are rejected; short water/river runs
-can be returned as bridge cells when bridge policy allows them. The output is a
-coordinate path and bridge-cell list, not a Minecraft road or bridge schematic.
+are impassable and steep adjacent height steps are rejected. The generic router
+can mark short water/river runs as bridge cells, but the settlement planner now
+disables bridges because the Paper runtime has no supported deck/support system.
+Routes that require crossing water are rejected rather than exported as floating planks.
 
 Run tests:
 
@@ -51,8 +52,8 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
-- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck elevation, bridge structures, road block palettes, and controlled terraforming are not implemented.
-- No automatic schematic placement in Paper.
+- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck engineering, bridge supports/railings, road block palettes, and controlled terraforming are not implemented. Settlement plans therefore use land-only roads. Until terraforming exists, fixed-height building footprints must be perfectly level.
+- The Paper placement runtime consumes schema version 2 and places schematics/roads; it additionally rejects any plan whose building base Y differs from the footprint's minimum or maximum terrain Y. See `plugins/therian-structures/README.md` for the command and operational limits.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
 
@@ -77,7 +78,7 @@ Important limits of bundle v1:
   guarantee of flood safety and still needs regional review.
 - Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
   is not yet published as a Python contract.
-- Buildability here means land and not water only. Slope and footprint checks
+- Buildability here means land, not water, and outside the 5x5 clearance window around every generated tree candidate. Slope and footprint checks
   remain the evaluator's responsibility; richer buildability annotations are
   not silently inferred.
 - The adapter depends on the current `build_cells` helper in the core exporter.
@@ -96,12 +97,19 @@ python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter 
 
 ## Integrated terrain-aware settlement planner
 
+The canonical plan producer consumed by THERIANStructures is
+`tools/worldgen/settlements/planner.py`. The older
+`tools/worldgen/structures/plan_settlement.py` remains in place for its
+existing compatibility tests and supplies the shared `ARCHETYPES` and
+`FOOTPRINTS` constants; its JSON output is not consumed by the Paper runtime.
+Do not generate one settlement through both planners and combine their plans.
+
 `planner.py` composes the Core adapter, footprint evaluator and A* road router.
 It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
-It returns a JSON placement plan, including terrain QA and bridge-cell markers.
+It returns a version-2 JSON placement plan, including terrain QA, bridge-cell markers, and a surface Y value for every road point. Road points use canonical ground elevations. Water-crossing routes are rejected until a supported bridge design exists.
 It does not instantiate schematics or modify a Minecraft world.
 
 The checked-in bounded example is

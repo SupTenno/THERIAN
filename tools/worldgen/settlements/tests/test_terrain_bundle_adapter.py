@@ -56,6 +56,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         self.assertEqual(cells[(1208, -392)].height, 71)
         self.assertEqual(cells[(1208, -392)].river, True)
         self.assertEqual(cells[(1208, -392)].water, True)
+        self.assertEqual(cells[(1208, -392)].water_surface, 73)
         self.assertFalse(cells[(1208, -392)].buildable)
         self.assertEqual(cells[(1207, -392)].biome, "code:1")
 
@@ -88,6 +89,23 @@ class TerrainBundleAdapterTests(unittest.TestCase):
                 bounds=(1204, -396, 1212, -388), sea_level=63
             )
         self.assertTrue(cells[(1206, -392)].flood_risk)
+
+    def test_tree_candidates_are_not_buildable_for_structures_or_roads(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "layers.npz"
+            self.make_layers(path)
+            with np.load(path) as source:
+                layers = {name: source[name].copy() for name in source.files}
+            layers["tree_mask"][6, 6] = True
+            layers["tree_species"][6, 6] = 1
+            np.savez_compressed(path, **layers)
+            cells = load_canonical_terrain_cells(
+                path, origin_x=1200, origin_z=-400,
+                bounds=(1204, -396, 1212, -388), sea_level=63
+            )
+        self.assertFalse(cells[(1206, -394)].buildable)
+        self.assertFalse(cells[(1208, -394)].buildable)
+        self.assertTrue(cells[(1209, -394)].buildable)
 
     def test_rejects_bounds_clipped_by_raster_edge(self):
         with tempfile.TemporaryDirectory() as temp:

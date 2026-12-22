@@ -13,6 +13,7 @@ from typing import Mapping
 
 @dataclass(frozen=True)
 class TerrainCell:
+    """One canonical terrain cell; wet cells keep their water surface separate from bed height."""
     x: int
     z: int
     height: int
@@ -21,11 +22,12 @@ class TerrainCell:
     river: bool = False
     flood_risk: bool = False
     buildable: bool = True
+    water_surface: int | None = None
 
 
 @dataclass(frozen=True)
 class SiteRules:
-    max_height_delta: int = 2
+    max_height_delta: int = 0
     max_adjacent_height_delta: int = 1
     min_water_clearance: int = 4
     max_water_distance: int | None = None

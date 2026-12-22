@@ -30,6 +30,13 @@ class SiteEvaluatorTests(unittest.TestCase):
         result = assess_footprint(0, 0, 5, 5, terrain)
         self.assertIn("height_variation_exceeded", result.reasons)
 
+    def test_rejects_one_block_height_variation_for_fixed_foundation(self):
+        terrain = flat_terrain()
+        terrain[(2, 0)] = TerrainCell(2, 0, 65, "plains")
+        result = assess_footprint(0, 0, 5, 5, terrain)
+        self.assertFalse(result.accepted)
+        self.assertIn("height_variation_exceeded", result.reasons)
+
     def test_rejects_river_crossing_inside_footprint(self):
         terrain = flat_terrain()
         terrain[(0, 0)] = TerrainCell(0, 0, 64, "plains", river=True)
