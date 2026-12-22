@@ -44,6 +44,8 @@ def main() -> int:
         errors.append("Buildability output must not claim terrain modification")
 
     features = document.get("features", [])
+    if not features:
+        errors.append("No buildability footprint candidates were generated")
     ids: set[str] = set()
     occupied: list[tuple[int, int, int, int, str]] = []
     for feature in features:
