@@ -217,5 +217,27 @@ class BuildPackTests(unittest.TestCase):
                 collect_pack_files(pack_link)
 
 
+    def test_rejects_non_integer_pack_format_components(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            pack_root = self.create_pack(Path(temporary))
+            metadata_path = pack_root / "pack.mcmeta"
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            metadata["pack"]["min_format"] = [75.0, 0]
+            metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "pack format"):
+                collect_pack_files(pack_root)
+
+    def test_rejects_duplicate_keys_in_json_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            pack_root = self.create_pack(Path(temporary))
+            invalid_json = pack_root / "assets" / "therian" / "items" / "duplicate.json"
+            invalid_json.parent.mkdir(parents=True)
+            invalid_json.write_text('{"model":"first","model":"second"}', encoding="utf-8")
+
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON key"):
+                collect_pack_files(pack_root)
+
+
 if __name__ == "__main__":
     unittest.main()
