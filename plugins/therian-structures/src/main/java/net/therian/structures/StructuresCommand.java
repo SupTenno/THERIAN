@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 
 final class StructuresCommand implements CommandExecutor {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
-    private static final long MAX_VOLUME = 40_000L;
+    private static final long MAX_VOLUME = 8_000L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
     private final TherianStructuresPlugin plugin;
 
