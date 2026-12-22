@@ -7,6 +7,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -140,7 +141,10 @@ public final class SkillCombatService implements Listener {
 
         RayTraceResult trace = player.getWorld().rayTraceEntities(
                 player.getEyeLocation(), player.getEyeLocation().getDirection(),
-                20.0, 0.6, entity -> entity instanceof LivingEntity && entity != player);
+                20.0, 0.6, entity -> entity instanceof LivingEntity && entity != player
+                        && !(entity instanceof Tameable tameable
+                        && tameable.getOwner() instanceof Player owner
+                        && owner.getUniqueId().equals(player.getUniqueId())));
         Entity hit = trace == null ? null : trace.getHitEntity();
         if (!(hit instanceof LivingEntity target)) {
             player.sendMessage(Component.text("Нет цели перед вами."));
