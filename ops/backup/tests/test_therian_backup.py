@@ -2498,6 +2498,16 @@ class TherianBackupTests(unittest.TestCase):
             verify_archive(bad_archive)
 
 
+    def test_rejects_casefolded_reserved_manifest_filename(self):
+        for path in (
+            "therian_backup_manifest.json",
+            "Therian_Backup_Manifest.JSON",
+        ):
+            with self.subTest(path=path), self.assertRaisesRegex(
+                BackupError, "Имя manifest зарезервировано"
+            ):
+                _safe_relative_path(path)
+
     def test_rejects_windows_invalid_characters_and_extended_device_names(self):
         invalid_paths = (
             "plugins/bad?name.yml",
