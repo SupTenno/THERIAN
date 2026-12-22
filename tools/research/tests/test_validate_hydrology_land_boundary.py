@@ -51,6 +51,24 @@ class HydrologyLandBoundaryTests(unittest.TestCase):
         result=analyze(layer(river("R1",[[2,2],[8,8]])),outline([[0,0],[10,0],[10,10],[0,10],[0,0]],"draft"))
         self.assertTrue(any("not approved" in w for w in result["warnings"]))
 
+
+    def test_repository_atlas_rivers_against_continent_outline_v03(self):
+        with (ROOT/"world/maps/world-atlas-v0.2.geojson").open(encoding="utf-8") as f:
+            atlas=json.load(f)
+        with (ROOT/"world/maps/continent-outline-v0.3.geojson").open(encoding="utf-8") as f:
+            land=json.load(f)
+        result=analyze(atlas,land)
+        self.assertEqual([],result["errors"])
+        self.assertEqual(4,result["summary"]["rivers"])
+        self.assertEqual(2,result["summary"]["fully_inside"])
+        self.assertEqual(2,result["summary"]["boundary_crossing"])
+        self.assertEqual(2,result["summary"]["outside_endpoints"])
+        by_id={x["id"]:x for x in result["rivers"]}
+        self.assertEqual("fully_inside",by_id["RIVER-01"]["classification"])
+        self.assertEqual("fully_inside",by_id["RIVER-02"]["classification"])
+        self.assertEqual("boundary_crossing",by_id["RIVER-03"]["classification"])
+        self.assertEqual("boundary_crossing",by_id["RIVER-04"]["classification"])
+
     def test_repository_candidates_against_continent_outline_v03(self):
         with (ROOT/"world/maps/hydrology-candidates-v0.1.geojson").open(encoding="utf-8") as f:
             rivers=json.load(f)
