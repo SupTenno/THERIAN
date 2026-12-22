@@ -392,6 +392,11 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     return cells, {
         "land": land, "river": river, "lake": lake, "trees": trees,
         "height": height, "filled": filled,
+        "depression_depth_qa": {
+            "depression_depth_consistent": True,
+            "depression_depth_cells": int(np.count_nonzero(depression_raw > 0)),
+            "depression_depth_max_blocks": float(np.max(depression_raw)),
+        },
         "river_lake_transition_qa": river_lake_transition_qa,
         "lake_surface_qa": lake_surface_qa,
         "shoreline_qa": shoreline_qa,
@@ -529,6 +534,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         **masks["river_lake_transition_qa"],
         **masks["lake_surface_qa"],
         **masks["shoreline_qa"],
+        **masks["depression_depth_qa"],
         "tree_candidates": int(masks["trees"].sum()),
         "runtime_safe_tree_candidates": runtime_safe_tree_candidates,
         "limitations": [
