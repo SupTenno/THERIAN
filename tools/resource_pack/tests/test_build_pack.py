@@ -1,5 +1,7 @@
 import hashlib
 import json
+import os
+import stat
 import tempfile
 import unittest
 import zipfile
@@ -237,6 +239,20 @@ class BuildPackTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "Duplicate JSON key"):
                 collect_pack_files(pack_root)
+
+
+    def test_pack_and_checksum_are_readable_by_web_server_user(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = self.create_pack(root)
+            output = root / "build" / "therian.zip"
+
+            build_pack(pack_root, output)
+
+            if os.name != "nt":
+                self.assertEqual(0o644, stat.S_IMODE(output.stat().st_mode))
+                checksum = output.with_suffix(output.suffix + ".sha1")
+                self.assertEqual(0o644, stat.S_IMODE(checksum.stat().st_mode))
 
 
 if __name__ == "__main__":
