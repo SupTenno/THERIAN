@@ -160,6 +160,28 @@ class NaturalLayerRegionTests(unittest.TestCase):
             blend_region_ids(np.ones((2, 3, 3), dtype=np.float32), land.astype(np.uint8))
 
 class NaturalLayerHydrologyTests(unittest.TestCase):
+    def test_coastal_land_mask_rejects_non_boolean_and_non_2d_inputs(self):
+        with self.assertRaisesRegex(ValueError, "boolean dtype"):
+            coastal_land_mask(np.ones((4, 4), dtype=np.uint8))
+        with self.assertRaisesRegex(ValueError, "two-dimensional"):
+            coastal_land_mask(np.ones(4, dtype=bool))
+
+    def test_priority_flood_rejects_non_finite_elevation(self):
+        land = np.zeros((5, 5), dtype=bool)
+        land[1:4, 1:4] = True
+        elevation = np.zeros(land.shape, dtype=np.float32)
+        elevation[2, 2] = np.nan
+
+        with self.assertRaisesRegex(ValueError, "NaN or infinite"):
+            priority_flood(elevation, land)
+
+    def test_priority_flood_rejects_mismatched_and_non_boolean_masks(self):
+        land = np.ones((5, 5), dtype=bool)
+        with self.assertRaisesRegex(ValueError, "matching non-empty 2D arrays"):
+            priority_flood(np.zeros((4, 5), dtype=np.float32), land)
+        with self.assertRaisesRegex(ValueError, "boolean dtype"):
+            priority_flood(np.zeros((5, 5), dtype=np.float32), land.astype(np.uint8))
+
     def test_coastal_land_mask_does_not_wrap_across_raster_edges(self):
         land = np.ones((5, 5), dtype=bool)
         land[0, 0] = False
