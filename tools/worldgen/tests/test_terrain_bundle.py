@@ -247,6 +247,12 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Terrain elevations.*int16"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_lake_without_positive_depression_depth(self):
+        layers = sample_layers()
+        layers["filled_height"][layers["lake_mask"]] = layers["height"][layers["lake_mask"]]
+        with self.assertRaisesRegex(ValueError, "Lake cells must have positive depression fill depth"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_filled_elevation_below_original_terrain(self):
         layers = sample_layers()
         layers["filled_height"][10, 10] = layers["height"][10, 10] - 0.5
