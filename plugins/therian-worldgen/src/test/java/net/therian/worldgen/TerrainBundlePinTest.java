@@ -7,9 +7,21 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,6 +43,89 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void concurrentFirstUsePublishesOneCompletePinForTheSameBundle() throws Exception {
+        byte[] digest = digest("bundle-concurrent");
+        int workers = 12;
+        ExecutorService executor = Executors.newFixedThreadPool(workers);
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<?>> futures = new ArrayList<>();
+
+        try {
+            for (int index = 0; index < workers; index++) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IOException("timed out waiting for concurrent start");
+                    }
+                    TerrainBundlePin.verifyOrCreate(directory, digest);
+                    return null;
+                }));
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(10, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+
+        Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+        assertEquals(java.util.HexFormat.of().formatHex(digest) + "\n",
+                Files.readString(pin, StandardCharsets.US_ASCII));
+        try (Stream<Path> children = Files.list(directory)) {
+            assertFalse(children.anyMatch(path -> path.getFileName().toString()
+                    .startsWith(".therian-worldgen-pin-")));
+        }
+    }
+
+    @Test
+    void concurrentDifferentBundlesCannotReplaceTheFirstPublishedPin() throws Exception {
+        byte[] firstDigest = digest("bundle-a");
+        byte[] secondDigest = digest("bundle-b");
+        int workers = 2;
+        ExecutorService executor = Executors.newFixedThreadPool(workers);
+        CountDownLatch ready = new CountDownLatch(workers);
+        CountDownLatch start = new CountDownLatch(1);
+        AtomicInteger accepted = new AtomicInteger();
+        List<Future<?>> futures = new ArrayList<>();
+
+        try {
+            for (byte[] candidate : List.of(firstDigest, secondDigest)) {
+                futures.add(executor.submit(() -> {
+                    ready.countDown();
+                    if (!start.await(5, TimeUnit.SECONDS)) {
+                        throw new IOException("timed out waiting for concurrent start");
+                    }
+                    try {
+                        TerrainBundlePin.verifyOrCreate(directory, candidate);
+                        accepted.incrementAndGet();
+                    } catch (IOException expectedForLosingDigest) {
+                        // Exactly one distinct digest may claim a new world's pin.
+                    }
+                    return null;
+                }));
+            }
+            assertTrue(ready.await(5, TimeUnit.SECONDS));
+            start.countDown();
+            for (Future<?> future : futures) {
+                future.get(10, TimeUnit.SECONDS);
+            }
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS));
+        }
+
+        assertEquals(1, accepted.get());
+        Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+        String stored = Files.readString(pin, StandardCharsets.US_ASCII);
+        assertTrue(stored.equals(java.util.HexFormat.of().formatHex(firstDigest) + "\n")
+                || stored.equals(java.util.HexFormat.of().formatHex(secondDigest) + "\n"));
+    }
+
+    @Test
     void rejectsChangedBundleForAnExistingWorld() throws Exception {
         TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
 
@@ -46,6 +141,57 @@ class TerrainBundlePinTest {
         Files.writeString(pin, "invalid", StandardCharsets.US_ASCII);
         assertThrows(IOException.class,
                 () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
+    }
+
+    @Test
+    void rejectsWorldFolderInsideSymlinkedParentDirectory() throws Exception {
+        Path realParent = Files.createDirectory(directory.resolve("real-world-parent"));
+        Path realWorld = Files.createDirectory(realParent.resolve("world"));
+        Path linkedParent = directory.resolve("linked-world-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, realParent);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Directory symbolic links are unavailable in this environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(linkedParent.resolve("world"), digest("bundle-v1")));
+        assertFalse(Files.exists(realWorld.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
+    void usesCreationTimeWhenDirectoryFileKeysAreUnavailable() {
+        FileTime created = FileTime.fromMillis(1234L);
+        BasicFileAttributes same = new StubDirectoryAttributes(null, created);
+        BasicFileAttributes sameAgain = new StubDirectoryAttributes(null, created);
+        BasicFileAttributes replaced = new StubDirectoryAttributes(null, FileTime.fromMillis(5678L));
+        BasicFileAttributes differentKey = new StubDirectoryAttributes("directory-b", created);
+        BasicFileAttributes expectedKey = new StubDirectoryAttributes("directory-a", created);
+
+        assertTrue(TerrainBundlePin.sameDirectoryIdentity(same, sameAgain));
+        assertFalse(TerrainBundlePin.sameDirectoryIdentity(same, replaced));
+        assertFalse(TerrainBundlePin.sameDirectoryIdentity(expectedKey, differentKey));
+    }
+
+    private static final class StubDirectoryAttributes implements BasicFileAttributes {
+        private final Object key;
+        private final FileTime creationTime;
+
+        private StubDirectoryAttributes(Object key, FileTime creationTime) {
+            this.key = key;
+            this.creationTime = creationTime;
+        }
+
+        @Override public FileTime lastModifiedTime() { return creationTime; }
+        @Override public FileTime lastAccessTime() { return creationTime; }
+        @Override public FileTime creationTime() { return creationTime; }
+        @Override public boolean isRegularFile() { return false; }
+        @Override public boolean isDirectory() { return true; }
+        @Override public boolean isSymbolicLink() { return false; }
+        @Override public boolean isOther() { return false; }
+        @Override public long size() { return 0L; }
+        @Override public Object fileKey() { return key; }
     }
 
     private static byte[] digest(String value) throws Exception {
