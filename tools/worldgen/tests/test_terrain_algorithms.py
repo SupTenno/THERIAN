@@ -489,5 +489,32 @@ class SpatialAnnotationCoordinateParsingTests(unittest.TestCase):
 
 
 
+class NaturalLayerThresholdValidationTests(unittest.TestCase):
+    def test_positive_ordered_thresholds_are_accepted(self):
+        from build_natural_layers import validate_thresholds
+        validate_thresholds(2600, 18000)
+
+    def test_zero_or_negative_river_threshold_is_rejected(self):
+        from build_natural_layers import validate_thresholds
+        for value in (0, -1):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "positive integer"):
+                    validate_thresholds(value, 18000)
+
+    def test_major_threshold_below_river_threshold_is_rejected(self):
+        from build_natural_layers import validate_thresholds
+        with self.assertRaisesRegex(ValueError, "greater than or equal"):
+            validate_thresholds(2600, 2599)
+
+    def test_boolean_thresholds_are_rejected(self):
+        from build_natural_layers import validate_thresholds
+        with self.assertRaises(ValueError):
+            validate_thresholds(True, 18000)
+        with self.assertRaises(ValueError):
+            validate_thresholds(2600, False)
+
+
+
+
 if __name__ == "__main__":
     unittest.main()
