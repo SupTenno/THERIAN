@@ -87,15 +87,15 @@ class ProfileStorageTest {
 
     private static String legacyProfile(UUID playerId, int level, long experience,
                                         int strength, int vitality, int agility, int intelligence) {
-        return "schema=1\\n"
-                + "uuid=" + playerId + "\\n"
-                + "name=LegacyPlayer\\n"
-                + "level=" + level + "\\n"
-                + "experience=" + experience + "\\n"
-                + "strength=" + strength + "\\n"
-                + "vitality=" + vitality + "\\n"
-                + "agility=" + agility + "\\n"
-                + "intelligence=" + intelligence + "\\n";
+        return "schema=1\n"
+                + "uuid=" + playerId + "\n"
+                + "name=LegacyPlayer\n"
+                + "level=" + level + "\n"
+                + "experience=" + experience + "\n"
+                + "strength=" + strength + "\n"
+                + "vitality=" + vitality + "\n"
+                + "agility=" + agility + "\n"
+                + "intelligence=" + intelligence + "\n";
     }
 
     @Test
