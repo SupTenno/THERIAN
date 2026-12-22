@@ -243,6 +243,16 @@ class TerrainBundleTests(unittest.TestCase):
                 export_bundle(layers_path, output_path, origin_x=10, origin_z=10)
             self.assertFalse(output_path.exists())
 
+    def test_export_bundle_uses_floor_mod_for_negative_tree_coordinates(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "No tree candidate fits Paper chunk-local"):
+                export_bundle(layers_path, output_path, origin_x=-6, origin_z=-6)
+            self.assertFalse(output_path.exists())
+
     def test_export_bundle_rejects_tree_candidates_too_close_to_world_ceiling(self):
         layers = sample_layers()
         with TemporaryDirectory() as temp:
