@@ -123,6 +123,9 @@ assert bundle["shoreline_ocean_submerged_banks"] == 0
 assert bundle["shoreline_river_submerged_banks"] == 0
 assert bundle["shoreline_lake_submerged_banks"] == 0
 assert bundle["shoreline_boundary_pairs"] > 0
+assert bundle["lake_surfaces_level"]
+assert bundle["lake_surface_nonflat_components"] == 0
+assert bundle["lake_surface_components"] > 0
 checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii").strip()
 digest, filename = checksum.split("  ", 1)
 assert digest == bundle["sha256"] and filename == "terrain.bundle"
