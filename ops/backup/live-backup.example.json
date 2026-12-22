@@ -1,0 +1,33 @@
+{
+  "server_root": "/srv/therian",
+  "snapshot_root": "/srv/therian-snapshots",
+  "local_backup_dir": "/srv/therian-backups",
+  "remote_destination": "s3-therian:therian-backups/production",
+  "rclone_binary": "rclone",
+  "rcon": {
+    "host": "127.0.0.1",
+    "port": 25575,
+    "password_env": "THERIAN_RCON_PASSWORD",
+    "timeout_seconds": 5
+  },
+  "snapshot": {
+    "create_command": [
+      "btrfs", "subvolume", "snapshot", "-r",
+      "{server_root}", "{snapshot_path}"
+    ],
+    "remove_command": [
+      "btrfs", "subvolume", "delete", "{snapshot_path}"
+    ],
+    "timeout_seconds": 180
+  },
+  "profile_barrier_begin_command": "therian backup begin",
+  "profile_barrier_status_command": "therian backup status",
+  "profile_barrier_end_command": "therian backup end",
+  "profile_barrier_ready_marker": "BACKUP_BARRIER_READY",
+  "profile_barrier_timeout_seconds": 30,
+  "upload_timeout_seconds": 1800,
+  "retention": {
+    "local_keep": 7,
+    "remote_keep": 30
+  }
+}
