@@ -37,6 +37,12 @@ public final class TherianPlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
 
+        // Validate plugin.yml before creating services or registering listeners.
+        PluginCommand command = getCommand("therian");
+        if (command == null) {
+            throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
+        }
+
         Path dataDirectory = getDataFolder().toPath().toAbsolutePath().normalize();
         String storageDirectory = getConfig().getString("profiles.directory", "players");
         Path storagePath;
@@ -97,10 +103,6 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(combat, this);
         getServer().getPluginManager().registerEvents(scrollListener, this);
 
-        PluginCommand command = getCommand("therian");
-        if (command == null) {
-            throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
-        }
         TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls,
                 profileMenus, mainMenus, skillMenus, trainingTransactions);
         command.setExecutor(handler);
