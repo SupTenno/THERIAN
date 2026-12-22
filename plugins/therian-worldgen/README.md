@@ -64,6 +64,12 @@ world folder for a different terrain bundle; do not delete or rewrite the pin
 for a world that already contains generated chunks. Include the pin file in
 world backups.
 
+Bundle pin validation also rejects an unsafe `region` storage path on
+every generator selection, including worlds that already have a matching pin.
+A symlink or non-directory at `region` is refused before the generator is
+returned; this prevents an already-pinned world's chunk storage from being
+redirected after initial setup.
+
 The Java tests also simulate a restart between the surface and bedrock stages:
 they preserve the intermediate chunk blocks in an in-memory test fixture,
 recreate the generator from the same bundle, resume bedrock generation, and
