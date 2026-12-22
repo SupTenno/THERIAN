@@ -301,13 +301,44 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
     )
     if not getattr(os, "O_DIRECTORY", 0) or not getattr(os, "O_NOFOLLOW", 0):
         return
+    relative_nofollow_chmod = (
+        os.stat in os.supports_dir_fd
+        and os.stat in os.supports_follow_symlinks
+        and os.chmod in os.supports_dir_fd
+        and os.chmod in os.supports_follow_symlinks
+    )
     for name in child_names:
         try:
             child_fd = os.open(name, open_flags, dir_fd=directory_fd)
         except OSError:
-            continue
+            # Restored metadata may have made a nested directory unreadable
+            # (for example mode 000). Its parent is still open and writable,
+            # so relax that one entry relative to the parent descriptor without
+            # following a replacement symlink, then verify the identity before
+            # descending into it.
+            if not relative_nofollow_chmod:
+                continue
+            try:
+                before = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                if _is_link_or_reparse_point(before) or not stat.S_ISDIR(before.st_mode):
+                    continue
+                expected_identity = (before.st_dev, before.st_ino)
+                os.chmod(
+                    name, 0o700, dir_fd=directory_fd, follow_symlinks=False
+                )
+                after = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+                if (
+                    _is_link_or_reparse_point(after)
+                    or not stat.S_ISDIR(after.st_mode)
+                    or (after.st_dev, after.st_ino) != expected_identity
+                ):
+                    continue
+                child_fd = os.open(name, open_flags, dir_fd=directory_fd)
+            except (OSError, NotImplementedError):
+                continue
         try:
-            if stat.S_ISDIR(os.fstat(child_fd).st_mode):
+            opened_info = os.fstat(child_fd)
+            if stat.S_ISDIR(opened_info.st_mode):
                 _make_staging_tree_writable(child_fd)
         except OSError:
             continue
