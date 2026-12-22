@@ -611,6 +611,46 @@ class TherianBackupTests(unittest.TestCase):
             b"persistent-plugin-state",
         )
 
+    def test_restore_applies_timestamp_before_restrictive_permissions(self):
+        import therian_backup
+
+        target = self.root / "metadata-order-target"
+        metadata = {"mode": 0o400, "mtime_ns": 1_700_000_000_123_456_700}
+        calls = []
+
+        def record_utime(path, *, ns):
+            calls.append(("utime", path, ns))
+
+        def record_chmod(path, mode):
+            calls.append(("chmod", path, mode))
+
+        with patch.object(therian_backup.os, "utime", side_effect=record_utime):
+            with patch.object(therian_backup.os, "chmod", side_effect=record_chmod):
+                therian_backup._apply_metadata(target, metadata)
+
+        self.assertEqual(calls[0], ("utime", target, (metadata["mtime_ns"], metadata["mtime_ns"])))
+        if os.name == "posix":
+            self.assertEqual(calls[1], ("chmod", target, metadata["mode"]))
+            self.assertEqual(len(calls), 2)
+        else:
+            self.assertEqual(len(calls), 1)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
+    def test_restore_does_not_apply_permissions_if_timestamp_update_fails(self):
+        import therian_backup
+
+        target = self.root / "metadata-failure-target"
+        metadata = {"mode": 0o400, "mtime_ns": 1_700_000_000_123_456_700}
+        with patch.object(
+            therian_backup.os,
+            "utime",
+            side_effect=PermissionError("simulated timestamp update failure"),
+        ):
+            with patch.object(therian_backup.os, "chmod") as chmod:
+                with self.assertRaisesRegex(PermissionError, "timestamp update failure"):
+                    therian_backup._apply_metadata(target, metadata)
+        chmod.assert_not_called()
+
     def test_metadata_accepts_signed_64_bit_timestamps(self):
         _validate_metadata({"mode": 0o644, "mtime_ns": -1}, "world/old-file.dat")
         _validate_metadata({"mode": 0o644, "mtime_ns": -(2**63)}, "world/old-file.dat")
