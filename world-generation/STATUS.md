@@ -18,7 +18,7 @@
 
 **Что проверено:** файлы, коммиты и актуальное состояние PR сверены через GitHub API. Тестовые сценарии и ожидаемые ошибки просмотрены статически. Это не запуск unit tests.
 
-**Что не проверено:** Python unit tests, Java build/tests, Paper 1.21.11 runtime и Windows PowerShell runner. На предыдущем кодовом HEAD `8c0c59b` WorldGen run `51065981029`, PR run `51065995822` и Repository Quality run `51065995967` завершились до выполнения шагов; Jobs API вернул `steps=null`, логов job нет. Для HEAD `444a29c` при проверке отдельные workflow runs не обнаружены. Не считать CI успешным.
+**Что не проверено:** Python unit tests, Java build/tests, Paper 1.21.11 runtime и Windows PowerShell runner. На предыдущем кодовом HEAD `8c0c59b` WorldGen run `51065981029`, PR run `51065995822` и Repository Quality run `51065995967` завершились до выполнения шагов; Jobs API вернул `steps=null`, логов job нет. На кодовом HEAD `444a29c` после проверки появился WorldGen push run `51066189075` (#515); он завершился `failure` до первого шага: Jobs API вернул `steps=null`, `logs_url=null`. Это не результат тестов или сборки. Не считать CI успешным.
 
 PR #17 остаётся Draft. Визуальная приёмка клиента Minecraft, полный pre-generation 5625 чанков и нагрузочная проверка не выполнены.
 
