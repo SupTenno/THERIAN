@@ -42,3 +42,13 @@ tasks.processResources {
         expand("version" to project.version)
     }
 }
+
+// Resolves every resolvable configuration so --write-locks captures the full
+// dependency graph for this standalone plugin build.
+tasks.register("resolveAllDependenciesForLocking") {
+    doLast {
+        configurations
+            .filter { it.isCanBeResolved }
+            .forEach { it.resolve() }
+    }
+}
