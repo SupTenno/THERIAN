@@ -47,14 +47,15 @@ final class SettlementPlacementLedger {
     }
 
     private final Path directory;
-    private final Object directoryFileKey;
+    private final BasicFileAttributes directoryAttributes;
 
     SettlementPlacementLedger(Path directory) throws IOException {
         this.directory = Objects.requireNonNull(directory, "directory")
                 .toAbsolutePath().normalize();
+        rejectSymbolicLinksInPath(this.directory);
         Files.createDirectories(this.directory);
-        BasicFileAttributes attributes = readDirectoryAttributes();
-        this.directoryFileKey = attributes.fileKey();
+        rejectSymbolicLinksInPath(this.directory);
+        this.directoryAttributes = readDirectoryAttributes();
     }
 
     synchronized Entry find(UUID worldId, String siteId) throws IOException {
@@ -154,7 +155,7 @@ final class SettlementPlacementLedger {
                 throw new IOException("Журнал размещения изменился во время чтения.");
             }
         }
-        List<String> lines = new String(bytes, StandardCharsets.UTF_8).lines().toList();
+        List<String> lines = PlacementPlanFiles.decodeUtf8(bytes).lines().toList();
         if (lines.size() != 5 || !"THERIAN_PLACEMENT_LEDGER=1".equals(lines.get(0))
                 || !lines.get(1).startsWith("world_uuid=")
                 || !lines.get(2).startsWith("site_id=")
@@ -257,6 +258,20 @@ final class SettlementPlacementLedger {
         }
     }
 
+    private static void rejectSymbolicLinksInPath(Path path) throws IOException {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path cursor = absolute.getRoot();
+        if (cursor == null) {
+            throw new IOException("Каталог журнала должен иметь абсолютный путь.");
+        }
+        for (Path segment : absolute) {
+            cursor = cursor.resolve(segment);
+            if (Files.isSymbolicLink(cursor)) {
+                throw new IOException("Символические ссылки в пути журнала размещения запрещены: " + cursor);
+            }
+        }
+    }
+
     private BasicFileAttributes readDirectoryAttributes() throws IOException {
         BasicFileAttributes attributes = Files.readAttributes(
                 directory, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
@@ -267,9 +282,25 @@ final class SettlementPlacementLedger {
     }
 
     private void verifyDirectory() throws IOException {
-        BasicFileAttributes attributes = readDirectoryAttributes();
-        if (directoryFileKey != null && !directoryFileKey.equals(attributes.fileKey())) {
+        rejectSymbolicLinksInPath(directory);
+        BasicFileAttributes actual = readDirectoryAttributes();
+        if (!sameDirectoryIdentity(directoryAttributes, actual)) {
             throw new IOException("Каталог журнала размещения был заменён во время работы.");
         }
+    }
+
+    static boolean sameDirectoryIdentity(
+            BasicFileAttributes expected,
+            BasicFileAttributes actual
+    ) {
+        if (!expected.isDirectory() || !actual.isDirectory() || actual.isSymbolicLink()) {
+            return false;
+        }
+        Object expectedKey = expected.fileKey();
+        Object actualKey = actual.fileKey();
+        if (expectedKey != null || actualKey != null) {
+            return Objects.equals(expectedKey, actualKey);
+        }
+        return expected.creationTime().equals(actual.creationTime());
     }
 }
