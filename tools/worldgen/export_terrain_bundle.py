@@ -24,6 +24,7 @@ FLAG_RIVER = 4
 FLAG_LAKE = 8
 FLAG_TREE = 16
 BIOME_COUNT = 9
+MAX_CELLS = 16_000_000  # Must match WorldGenData.MAX_CELLS in the Paper plugin.
 HEADER = struct.Struct(">8sIIiiiiiii")
 CELL = np.dtype([
     ("ground", ">i2"),
@@ -86,6 +87,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     land = np.asarray(data["land"], dtype=bool)
     if land.ndim != 2 or min(land.shape) < 16:
         raise ValueError("land mask must be a two-dimensional raster of at least 16x16")
+    if land.size > MAX_CELLS:
+        raise ValueError(f"Terrain raster exceeds the {MAX_CELLS}-cell THERIAN1 bundle limit")
     shape = land.shape
     height_raw = _require_array(data, "height", shape, "fiu")
     filled_raw = _require_array(data, "filled_height", shape, "fiu")
@@ -184,6 +187,9 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         spawn_x, spawn_z, spawn_slope, spawn_water_distance = choose_spawn(
             masks["height"], masks["land"], masks["river"], masks["lake"], masks["trees"]
         )
+        spawn_ground_y = sea_level + int(np.rint(masks["height"][spawn_z, spawn_x]))
+        if spawn_ground_y + 2 >= max_y:
+            raise ValueError("Spawn candidate does not leave two blocks of player clearance")
 
     height, width = cells.shape
     int32 = np.iinfo(np.int32)
