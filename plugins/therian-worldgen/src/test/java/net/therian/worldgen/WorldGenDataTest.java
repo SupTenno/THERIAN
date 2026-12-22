@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 class WorldGenDataTest {
     @TempDir Path directory;
@@ -148,6 +149,21 @@ class WorldGenDataTest {
             assertEquals(0, data.treeSpeciesAt(x, z));
             assertEquals(-10, data.groundAt(x, z));
         }
+    }
+
+
+    @Test
+    void rejectsSymbolicLinkBundlePath() throws IOException {
+        Path bundle = writeBundle(true, true);
+        Path link = directory.resolve("linked-terrain.bundle");
+        try {
+            Files.createSymbolicLink(link, bundle);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            abort("Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+
+        assertTrue(Files.isSymbolicLink(link));
+        assertThrows(IOException.class, () -> WorldGenData.load(link));
     }
 
     @Test
