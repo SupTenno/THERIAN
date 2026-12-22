@@ -23,6 +23,7 @@ import java.util.UUID;
  */
 public final class ProfileStorage implements ProfileRepository {
     private static final int SCHEMA_VERSION = 2;
+    private static final long MAX_PROFILE_FILE_BYTES = 1024L * 1024L;
     private static final System.Logger LOGGER = System.getLogger(ProfileStorage.class.getName());
     private final Path directory;
 
@@ -72,6 +73,10 @@ public final class ProfileStorage implements ProfileRepository {
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
         validateRegularFileIfPresent(file);
+        long fileSize = Files.size(file);
+        if (fileSize <= 0 || fileSize > MAX_PROFILE_FILE_BYTES) {
+            throw new IOException("Profile file has an invalid size: " + file);
+        }
         Properties data = new Properties();
         try (InputStream input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
             data.load(input);
