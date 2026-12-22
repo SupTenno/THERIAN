@@ -38,7 +38,14 @@ def collect_pack_files(pack_root: Path) -> list[tuple[Path, str]]:
         raise ValueError("supported_formats must not be set for this single-version pack")
 
     assets_root = pack_root / "assets"
-    if not (assets_root / "therian").is_dir():
+    namespace_root = assets_root / "therian"
+    # Check these roots explicitly: pathlib.rglob does not reliably descend into
+    # a symlinked directory, so checking only its yielded children is insufficient.
+    if assets_root.is_symlink():
+        raise ValueError("Symbolic links are not allowed for resource-pack/assets")
+    if namespace_root.is_symlink():
+        raise ValueError("Symbolic links are not allowed for resource-pack/assets/therian")
+    if not namespace_root.is_dir():
         raise ValueError("Missing assets/therian namespace directory")
 
     files: list[tuple[Path, str]] = [(metadata_path, "pack.mcmeta")]
