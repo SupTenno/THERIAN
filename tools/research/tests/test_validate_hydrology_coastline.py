@@ -75,6 +75,23 @@ class HydrologyCoastlineTests(unittest.TestCase):
                          outline(status="draft"))
         self.assertTrue(any("not approved" in warning for warning in result["warnings"]))
 
+
+    def test_continent_outline_v03_svg_matches_geojson_ring(self):
+        import re
+        geo_path = ROOT / "world" / "maps" / "continent-outline-v0.3.geojson"
+        svg_path = ROOT / "world" / "maps" / "continent-outline-v0.3.svg"
+        with geo_path.open(encoding="utf-8") as source:
+            geo = json.load(source)
+        svg = svg_path.read_text(encoding="utf-8")
+        match = re.search(r'<polygon points="([^"]+)"', svg)
+        self.assertIsNotNone(match)
+        svg_points = [
+            [float(value) for value in pair.split(",")]
+            for pair in match.group(1).split()
+        ]
+        geo_ring = geo["geometry"]["coordinates"][0]
+        self.assertEqual(geo_ring, svg_points + [svg_points[0]])
+
     def test_repository_hydrology_candidates_against_continent_outline_v03(self):
         hydro_path = ROOT / "world" / "maps" / "hydrology-candidates-v0.1.geojson"
         outline_path = ROOT / "world" / "maps" / "continent-outline-v0.3.geojson"
