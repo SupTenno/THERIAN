@@ -145,6 +145,7 @@ class TherianChunkGeneratorTest {
                 (proxy, method, args) -> switch (method.getName()) {
                     case "getMinHeight" -> minHeight;
                     case "getMaxHeight" -> maxHeight;
+                    case "getEnvironment" -> World.Environment.NORMAL;
                     default -> null;
                 });
     }
@@ -195,8 +196,8 @@ class TherianChunkGeneratorTest {
         Material[][][] firstPass = vanillaBedrockBlocks();
         Material[][][] secondPass = vanillaBedrockBlocks();
 
-        generator.generateBedrock(null, new Random(7123), 0, 0, bedrockChunk(firstPass));
-        generator.generateBedrock(null, new Random(7123), 0, 0, bedrockChunk(secondPass));
+        generator.generateBedrock(testWorldInfo(-64, 320), new Random(7123), 0, 0, bedrockChunk(firstPass));
+        generator.generateBedrock(testWorldInfo(-64, 320), new Random(7123), 0, 0, bedrockChunk(secondPass));
 
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
@@ -221,8 +222,8 @@ class TherianChunkGeneratorTest {
         java.util.Map<String, Material> first = new java.util.HashMap<>();
         java.util.Map<String, Material> second = new java.util.HashMap<>();
 
-        generator.generateSurface(null, new Random(7123), 0, 0, surfaceChunk(first));
-        generator.generateSurface(null, new Random(7123), 0, 0, surfaceChunk(second));
+        generator.generateSurface(testWorldInfo(-64, 320), new Random(7123), 0, 0, surfaceChunk(first));
+        generator.generateSurface(testWorldInfo(-64, 320), new Random(7123), 0, 0, surfaceChunk(second));
 
         assertEquals(first, second);
         assertTrue(first.values().stream().anyMatch(Material.SPRUCE_LOG::equals));
@@ -245,9 +246,9 @@ class TherianChunkGeneratorTest {
             for (int worker = 0; worker < 4; worker++) {
                 tasks.add(workers.submit(() -> {
                     java.util.Map<String, Material> blocks = new java.util.HashMap<>();
-                    generator.generateNoise(null, new Random(101), 0, 0, surfaceChunk(blocks));
-                    generator.generateSurface(null, new Random(202), 0, 0, surfaceChunk(blocks));
-                    generator.generateBedrock(null, new Random(303), 0, 0, surfaceChunk(blocks));
+                    generator.generateNoise(testWorldInfo(-64, 320), new Random(101), 0, 0, surfaceChunk(blocks));
+                    generator.generateSurface(testWorldInfo(-64, 320), new Random(202), 0, 0, surfaceChunk(blocks));
+                    generator.generateBedrock(testWorldInfo(-64, 320), new Random(303), 0, 0, surfaceChunk(blocks));
                     return blocks;
                 }));
             }
@@ -265,18 +266,18 @@ class TherianChunkGeneratorTest {
         Path bundle = writeTerrainBundle(false, true);
         TherianChunkGenerator uninterrupted = new TherianChunkGenerator(WorldGenData.load(bundle));
         java.util.Map<String, Material> uninterruptedBlocks = new java.util.HashMap<>();
-        uninterrupted.generateNoise(null, new Random(101), 0, 0, surfaceChunk(uninterruptedBlocks));
-        uninterrupted.generateSurface(null, new Random(202), 0, 0, surfaceChunk(uninterruptedBlocks));
-        uninterrupted.generateBedrock(null, new Random(303), 0, 0, surfaceChunk(uninterruptedBlocks));
+        uninterrupted.generateNoise(testWorldInfo(-64, 320), new Random(101), 0, 0, surfaceChunk(uninterruptedBlocks));
+        uninterrupted.generateSurface(testWorldInfo(-64, 320), new Random(202), 0, 0, surfaceChunk(uninterruptedBlocks));
+        uninterrupted.generateBedrock(testWorldInfo(-64, 320), new Random(303), 0, 0, surfaceChunk(uninterruptedBlocks));
 
         // Simulate a server restart after the surface stage: persisted blocks remain,
         // but the generator instance and the later-stage execution are recreated.
         TherianChunkGenerator resumed = new TherianChunkGenerator(WorldGenData.load(bundle));
         java.util.Map<String, Material> resumedBlocks = new java.util.HashMap<>();
-        resumed.generateNoise(null, new Random(101), 0, 0, surfaceChunk(resumedBlocks));
-        resumed.generateSurface(null, new Random(202), 0, 0, surfaceChunk(resumedBlocks));
+        resumed.generateNoise(testWorldInfo(-64, 320), new Random(101), 0, 0, surfaceChunk(resumedBlocks));
+        resumed.generateSurface(testWorldInfo(-64, 320), new Random(202), 0, 0, surfaceChunk(resumedBlocks));
         resumed = new TherianChunkGenerator(WorldGenData.load(bundle));
-        resumed.generateBedrock(null, new Random(303), 0, 0, surfaceChunk(resumedBlocks));
+        resumed.generateBedrock(testWorldInfo(-64, 320), new Random(303), 0, 0, surfaceChunk(resumedBlocks));
 
         assertEquals(uninterruptedBlocks, resumedBlocks);
         assertEquals(Material.GRASS_BLOCK, uninterruptedBlocks.get("8,83,8"));
@@ -400,7 +401,7 @@ class TherianChunkGeneratorTest {
                     return null;
                 });
 
-        generator.generateNoise(null, new Random(1), 0, 0, chunkData);
+        generator.generateNoise(testWorldInfo(-64, 320), new Random(1), 0, 0, chunkData);
 
         assertTrue(regions.stream().anyMatch(region ->
                 region[0] == 5 && region[2] == 5
@@ -430,7 +431,7 @@ class TherianChunkGeneratorTest {
                     return null;
                 });
 
-        generator.generateNoise(null, new Random(1), 0, 0, chunkData);
+        generator.generateNoise(testWorldInfo(-64, 320), new Random(1), 0, 0, chunkData);
 
         assertTrue(regions.stream().allMatch(region -> region[4] <= 100));
         assertTrue(regions.stream().anyMatch(region ->
