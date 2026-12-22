@@ -69,3 +69,7 @@ gradle --no-daemon clean build
 
 ## Дополнение: запуск surface-first CI для PR #9
 - Добавлен `54-surface-first-workflow-pr-target-gate.md`: workflow раньше фильтровал только PR в `world/surface-first-rebuild`, поэтому PR в `docs/project-start-readiness` не запускал проверки worldgen. Целевая ветка добавлена без удаления прежней.
+
+
+## Дополнение: граничные случаи surface-first heightmap QA
+- Добавлен `55-surface-first-heightmap-validator-edge-cases.md`: ранний отказ на неверном bit depth, пустой маске суши и отсутствии океана; добавлены три synthetic tests.
