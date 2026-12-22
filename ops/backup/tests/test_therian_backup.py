@@ -256,6 +256,17 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(self.archive.exists())
         original_unlink(leftovers[0])
 
+    def test_backup_cleans_temporary_archive_when_interrupted(self):
+        with patch("therian_backup.verify_archive", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+        self.assertEqual(
+            list(self.archive.parent.glob(f".{self.archive.name}.*.tmp")),
+            [],
+        )
+
     def test_backup_does_not_publish_if_zip_finalization_fails(self):
         original_close = zipfile.ZipFile.close
         failed = False
