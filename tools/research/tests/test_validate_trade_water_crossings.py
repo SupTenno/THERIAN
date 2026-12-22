@@ -168,5 +168,48 @@ class TradeWaterCrossingTests(unittest.TestCase):
             [None, None, "BRIDGE-04", None],
         )
 
+    def test_bridge_span_line_matches_crossing_when_intersection_lies_on_span(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[[4,5],[6,5]],"approved","LineString")
+        ]}
+        report=audit_trade_water_crossings(atlas,0.01)
+        self.assertEqual(1, report["summary"]["crossings"])
+        self.assertEqual("BRIDGE-A", report["crossings"][0]["bridge_id"])
+        self.assertEqual(0, report["summary"]["unbridged"])
+
+    def test_bridge_span_nearby_but_not_covering_crossing_does_not_match(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[[6,5],[8,5]],"approved","LineString")
+        ]}
+        report=audit_trade_water_crossings(atlas,0.5)
+        self.assertIsNone(report["crossings"][0]["bridge_id"])
+        self.assertEqual(1, report["summary"]["unbridged"])
+
+    def test_bridge_span_geometry_respects_route_and_river_references(self):
+        bridge=feature("BRIDGE-A","bridge",[[4,5],[6,5]],"approved","LineString")
+        bridge["properties"].update({"route_id":"ROUTE-OTHER","river_id":"RIVER-A"})
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            bridge
+        ]}
+        report=audit_trade_water_crossings(atlas,1)
+        self.assertIsNone(report["crossings"][0]["bridge_id"])
+        self.assertEqual(["BRIDGE-A"],report["crossings"][0]["nearby_bridge_ref_mismatches"])
+
+    def test_legacy_bridge_point_remains_supported(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[5,5],"approved","Point")
+        ]}
+        report=audit_trade_water_crossings(atlas,0)
+        self.assertEqual("BRIDGE-A",report["crossings"][0]["bridge_id"])
+
+
 if __name__ == "__main__":
     unittest.main()
