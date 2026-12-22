@@ -118,6 +118,19 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported terrain coordinate contract"):
             plan_settlement(site, flat_window(), source_metadata=source)
 
+    def test_rejects_center_outside_source_window(self):
+        source = {
+            "sha256": "a" * 64, "coordinate_contract_version": 1,
+            "raster_coordinate_system": "LOCAL_XZ",
+            "world_coordinate_system": "MINECRAFT_BLOCK_XZ",
+            "origin_status": "local_generation_origin_only",
+            "origin_x": 0, "origin_z": 0, "resolution": [141, 141],
+            "requested_world_bounds": [10, 10, 20, 20],
+        }
+        site = {"id": "test", "type": "hamlet", "center": {"x": 0, "z": 0}}
+        with self.assertRaisesRegex(ValueError, "outside the requested terrain window"):
+            plan_settlement(site, flat_window(), source_metadata=source)
+
     def test_rejects_partial_footprint_when_one_cell_is_missing(self):
         terrain = flat_window()
         del terrain[(0, 0)]
