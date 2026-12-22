@@ -281,7 +281,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
         with stream:
             json.dump(report, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
-    except Exception:
+    except BaseException:
         if fd >= 0:
             try:
                 os.close(fd)
