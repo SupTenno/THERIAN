@@ -18,7 +18,7 @@ final class TerrainBundleIntegrity {
 
     private TerrainBundleIntegrity() {}
 
-    static void verify(Path bundle) throws IOException {
+    static byte[] readExpectedDigest(Path bundle) throws IOException {
         if (Files.isSymbolicLink(bundle)
                 || !Files.isRegularFile(bundle, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Terrain bundle must be a regular non-symlink file");
@@ -39,7 +39,11 @@ final class TerrainBundleIntegrity {
         if (!matcher.matches() || !matcher.group(2).equals(bundle.getFileName().toString())) {
             throw new IOException("Terrain bundle SHA-256 sidecar has an invalid format or filename");
         }
+        return HexFormat.of().parseHex(matcher.group(1));
+    }
 
+    static void verify(Path bundle) throws IOException {
+        byte[] expected = readExpectedDigest(bundle);
         final MessageDigest digest;
         try {
             digest = MessageDigest.getInstance("SHA-256");
@@ -53,7 +57,6 @@ final class TerrainBundleIntegrity {
                 digest.update(buffer, 0, read);
             }
         }
-        byte[] expected = HexFormat.of().parseHex(matcher.group(1));
         if (!MessageDigest.isEqual(expected, digest.digest())) {
             throw new IOException("Terrain bundle SHA-256 does not match its sidecar");
         }
