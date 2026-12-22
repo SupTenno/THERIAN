@@ -1,0 +1,122 @@
+package net.therian.structures;
+
+import com.sk89q.worldedit.EditSession;
+import com.sk89q.worldedit.WorldEdit;
+import com.sk89q.worldedit.bukkit.BukkitAdapter;
+import com.sk89q.worldedit.extent.clipboard.Clipboard;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
+import com.sk89q.worldedit.function.operation.Operation;
+import com.sk89q.worldedit.function.operation.Operations;
+import com.sk89q.worldedit.math.BlockVector3;
+import com.sk89q.worldedit.session.ClipboardHolder;
+import org.bukkit.ChatColor;
+import org.bukkit.World;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+final class StructuresCommand implements CommandExecutor {
+    private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
+    private static final long MAX_VOLUME = 40_000L;
+    private final TherianStructuresPlugin plugin;
+
+    StructuresCommand(TherianStructuresPlugin plugin) { this.plugin = plugin; }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("therian.structures.admin")) {
+            sender.sendMessage(ChatColor.RED + "Недостаточно прав.");
+            return true;
+        }
+        if (args.length == 1 && args[0].equalsIgnoreCase("list")) {
+            list(sender);
+            return true;
+        }
+        if (args.length != 5 || !args[0].equalsIgnoreCase("paste")) {
+            sender.sendMessage(ChatColor.YELLOW + "Использование: /therianstructures list | paste <id> <x> <y> <z>");
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(ChatColor.RED + "Команду paste нужно выполнять игроком в целевом мире.");
+            return true;
+        }
+        if (!plugin.getServer().getPluginManager().isPluginEnabled("WorldEdit")) {
+            sender.sendMessage(ChatColor.RED + "Для вставки требуется серверный плагин WorldEdit 7.4.6 или новее.");
+            return true;
+        }
+        String id = args[1].toLowerCase(Locale.ROOT);
+        if (!SAFE_ID.matcher(id).matches()) {
+            sender.sendMessage(ChatColor.RED + "Недопустимый ID схемы.");
+            return true;
+        }
+        final int x, y, z;
+        try {
+            x = Integer.parseInt(args[2]); y = Integer.parseInt(args[3]); z = Integer.parseInt(args[4]);
+        } catch (NumberFormatException ex) {
+            sender.sendMessage(ChatColor.RED + "Координаты должны быть целыми числами.");
+            return true;
+        }
+        World world = player.getWorld();
+        if (y < world.getMinHeight() || y >= world.getMaxHeight()) {
+            sender.sendMessage(ChatColor.RED + "Y выходит за границы мира.");
+            return true;
+        }
+        File file = new File(plugin.getSchematicsDirectory(), id + ".schem").getAbsoluteFile();
+        if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getAbsoluteFile()) || !file.isFile()) {
+            sender.sendMessage(ChatColor.RED + "Схема не найдена: " + id);
+            return true;
+        }
+        paste(player, world, file, x, y, z);
+        return true;
+    }
+
+    private void list(CommandSender sender) {
+        File[] files = plugin.getSchematicsDirectory().listFiles((dir, name) -> name.endsWith(".schem"));
+        if (files == null || files.length == 0) {
+            sender.sendMessage(ChatColor.YELLOW + "Схем пока нет. Поместите .schem в plugins/THERIANStructures/schematics.");
+            return;
+        }
+        List<String> ids = Arrays.stream(files).map(f -> f.getName().substring(0, f.getName().length() - 6))
+                .sorted(Comparator.naturalOrder()).collect(Collectors.toList());
+        sender.sendMessage(ChatColor.GREEN + "Доступные схемы (" + ids.size() + "): " + String.join(", ", ids));
+    }
+
+    private void paste(Player player, World world, File file, int x, int y, int z) {
+        ClipboardFormat format = ClipboardFormats.findByFile(file);
+        if (format == null) {
+            player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
+            return;
+        }
+        try (FileInputStream input = new FileInputStream(file); ClipboardReader reader = format.getReader(input)) {
+            Clipboard clipboard = reader.read();
+            long volume = clipboard.getRegion().getVolume();
+            if (volume <= 0 || volume > MAX_VOLUME) {
+                player.sendMessage(ChatColor.RED + "Размер схемы превышает лимит " + MAX_VOLUME + " блоков.");
+                return;
+            }
+            // WorldEdit mutations are deliberately synchronous; the strict volume cap bounds admin edits.
+            try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
+                Operation operation = new ClipboardHolder(clipboard).createPaste(session)
+                        .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).build();
+                Operations.complete(operation);
+            }
+            player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
+        } catch (IOException | RuntimeException ex) {
+            plugin.getLogger().severe("Could not paste schematic " + file.getName() + ": " + ex.getMessage());
+            player.sendMessage(ChatColor.RED + "Не удалось разместить схему. Подробности записаны в журнал сервера.");
+        }
+    }
+}
