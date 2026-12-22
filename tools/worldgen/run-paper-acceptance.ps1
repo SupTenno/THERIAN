@@ -101,7 +101,9 @@ from pathlib import Path
 qa = json.loads(Path("build/natural-layers/natural-layers-qa.json").read_text(encoding="utf-8"))
 bundle = json.loads(Path("build/worldgen/terrain.bundle.json").read_text(encoding="utf-8"))
 assert qa["all_land_cells_have_drainage"] and qa["uphill_flow_violations"] == 0
-assert qa["river_mouths_reach_coast"] and qa["river_cells"] > 0 and qa["lake_cells"] > 0
+assert qa["river_mouths_reach_coast"] and qa["river_segments_well_formed"]
+assert qa["river_segments"] == qa["river_outlet_segments"] + qa["river_confluence_segments"]
+assert qa["river_cells"] > 0 and qa["lake_cells"] > 0
 assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0 and bundle["tree_candidates"] > 0
 assert bundle["runtime_safe_tree_candidates"] > 0
 assert bundle["spawn"]["status"] == "algorithmic_safe_spawn_candidate_not_lore_approved"
