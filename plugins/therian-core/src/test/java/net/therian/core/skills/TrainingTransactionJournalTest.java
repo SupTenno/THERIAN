@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.abort;
 
 class TrainingTransactionJournalTest {
     @TempDir
@@ -142,6 +143,54 @@ class TrainingTransactionJournalTest {
 
     private static String snapshot(byte[] bytes) {
         return TrainingInventorySnapshot.of(List.of(0), bytes).encode();
+    }
+
+
+    @Test
+    void rejectsSymlinkJournalFilesDuringLoadAndRecoveryScan() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        UUID playerId = UUID.randomUUID();
+        TrainingTransactionRecord original = record(UUID.randomUUID(), playerId, 100L);
+        journal.create(original);
+
+        UUID aliasId = UUID.randomUUID();
+        Path originalPath = directory.resolve(original.transactionId() + ".training.properties");
+        Path aliasPath = directory.resolve(aliasId + ".training.properties");
+        createSymlinkOrAbort(aliasPath, originalPath);
+
+        assertThrows(IOException.class, () -> journal.load(aliasId));
+        assertThrows(IOException.class, () -> journal.findUnresolved(playerId));
+    }
+
+    @Test
+    void rejectsDanglingSymlinkWhenCreatingTransaction() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        TrainingTransactionRecord record = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
+        Path target = directory.resolve(record.transactionId() + ".training.properties");
+        createSymlinkOrAbort(target, directory.resolve("missing-target.properties"));
+
+        assertThrows(IOException.class, () -> journal.create(record));
+    }
+
+    @Test
+    void rejectsSymlinkJournalDirectory() throws IOException {
+        Path realDirectory = directory.resolve("real-journal");
+        Files.createDirectories(realDirectory);
+        Path linkedDirectory = directory.resolve("linked-journal");
+        createSymlinkOrAbort(linkedDirectory, realDirectory);
+
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(linkedDirectory);
+        assertThrows(IOException.class,
+                () -> journal.create(record(UUID.randomUUID(), UUID.randomUUID(), 100L)));
+    }
+
+    private static void createSymlinkOrAbort(Path link, Path target) throws IOException {
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            abort("Symbolic links are unavailable in this test environment: " + exception.getMessage());
+        }
+        assertTrue(Files.isSymbolicLink(link));
     }
 
     private static TrainingTransactionRecord record(UUID transactionId, UUID playerId, long createdAt) {
