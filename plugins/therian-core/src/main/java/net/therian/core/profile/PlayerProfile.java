@@ -136,8 +136,16 @@ public record PlayerProfile(
         if (weaponId == null || !isNamespacedId(weaponId) || amount < 0) {
             throw new IllegalArgumentException("Invalid weapon mastery update");
         }
+        int current = weaponMastery.getOrDefault(weaponId, 0);
+        if (amount == 0 || current == 100) {
+            return this;
+        }
+        int next = (int) Math.min(100L, (long) current + amount);
+        if (next == current) {
+            return this;
+        }
         Map<String, Integer> updated = new HashMap<>(weaponMastery);
-        updated.put(weaponId, (int) Math.min(100L, (long) updated.getOrDefault(weaponId, 0) + amount));
+        updated.put(weaponId, next);
         return copy(playerName, level, experience, strength, vitality, agility, intelligence,
                 unspentAttributePoints, learnedSkills, updated);
     }
