@@ -24,7 +24,7 @@ public final class MainMenuService {
     }
 
     public void open(Player player) {
-        navigation.begin(player);
+        navigation.begin(player.getUniqueId());
         MainMenuHolder holder = new MainMenuHolder();
         Inventory inventory = Bukkit.createInventory(holder, MENU_SIZE,
                 Component.text("THERIAN | Путешествие"));
