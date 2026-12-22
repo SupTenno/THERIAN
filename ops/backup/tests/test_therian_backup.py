@@ -81,6 +81,24 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(BackupError):
             _open_source_file(link)
 
+    def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
+        original_unlink = Path.unlink
+
+        def fail_temp_cleanup(path, *args, **kwargs):
+            if path.parent == self.archive.parent and path.name.startswith(f".{self.archive.name}.") and path.suffix == ".tmp":
+                raise PermissionError("simulated temporary link cleanup failure")
+            return original_unlink(path, *args, **kwargs)
+
+        with patch.object(Path, "unlink", autospec=True, side_effect=fail_temp_cleanup):
+            with self.assertRaisesRegex(BackupError, "Резервная копия создана и проверена"):
+                self.make_backup()
+
+        self.assertTrue(self.archive.is_file())
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        original_unlink(leftovers[0])
+
     def test_backup_aborts_if_source_file_changes_during_read(self):
         target = self.source / "world" / "level.dat"
         target.write_bytes(b"before-change")
