@@ -37,9 +37,10 @@ python -m unittest tools.worldgen.settlements.tests.test_site_evaluator -v
 
 `road_router.py` adds deterministic four-neighbour A* routing over the same
 in-memory `TerrainCell` values. Missing terrain and blocked building footprints
-are impassable; steep adjacent height steps are rejected; short water/river runs
-can be returned as bridge cells when bridge policy allows them. The output is a
-coordinate path and bridge-cell list, not a Minecraft road or bridge schematic.
+are impassable and steep adjacent height steps are rejected. The generic router
+can mark short water/river runs as bridge cells, but the settlement planner now
+disables bridges because the Paper runtime has no supported deck/support system.
+Routes that require crossing water are rejected rather than exported as floating planks.
 
 Run tests:
 
@@ -51,7 +52,7 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
-- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck engineering, bridge supports/railings, road block palettes, and controlled terraforming are not implemented. Until terraforming exists, fixed-height building footprints must be perfectly level.
+- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck engineering, bridge supports/railings, road block palettes, and controlled terraforming are not implemented. Settlement plans therefore use land-only roads. Until terraforming exists, fixed-height building footprints must be perfectly level.
 - The Paper placement runtime consumes schema version 2 and places schematics/roads; it additionally rejects any plan whose building base Y differs from the footprint's minimum or maximum terrain Y. See `plugins/therian-structures/README.md` for the command and operational limits.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
@@ -101,7 +102,7 @@ It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
-It returns a version-2 JSON placement plan, including terrain QA, bridge-cell markers, and a surface Y value for every road point. Wet cells use the canonical water-surface elevation; dry cells use the canonical ground elevation.
+It returns a version-2 JSON placement plan, including terrain QA, bridge-cell markers, and a surface Y value for every road point. Road points use canonical ground elevations. Water-crossing routes are rejected until a supported bridge design exists.
 It does not instantiate schematics or modify a Minecraft world.
 
 The checked-in bounded example is
