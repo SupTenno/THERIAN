@@ -91,8 +91,8 @@ public final class NpcService {
                     exception);
         }
 
-        // The binding marker is removed last so a failed flag restoration never
-        // leaves an entity looking unbound while it is still in NPC mode.
+        // Remove the binding marker only after successful flag restoration.
+        // Backup-key cleanup is secondary: leftover backup values are inert.
         clearBindingData(data);
         return true;
     }
@@ -150,11 +150,11 @@ public final class NpcService {
     }
 
     private void clearBindingData(org.bukkit.persistence.PersistentDataContainer data) {
+        data.remove(npcIdKey);
         data.remove(previousPersistenceKey);
         data.remove(previousDespawnKey);
         data.remove(previousAiKey);
         data.remove(previousInvulnerabilityKey);
-        data.remove(npcIdKey);
     }
 
     private record EntityState(boolean persistent, boolean removeWhenFarAway, boolean ai,
