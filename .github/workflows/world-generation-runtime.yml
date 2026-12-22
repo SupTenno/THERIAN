@@ -115,7 +115,7 @@ jobs:
           PY
       - name: Plan settlement against canonical terrain
         run: |
-          python tools/worldgen/settlements/planner.py \
+          python -m tools.worldgen.settlements.planner \
             --input world-generation/settlements/examples/riverside-village-site.json \
             --layers build/natural-layers/therian-natural-layers.npz \
             --output build/settlements/riverside-village-plan.json \
