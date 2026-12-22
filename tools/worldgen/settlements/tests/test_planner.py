@@ -106,6 +106,13 @@ class SettlementPlannerTests(unittest.TestCase):
         for placement in result["placements"]:
             self.assertEqual(placement["world_x"], placement["x"] + origin_x)
             self.assertEqual(placement["world_z"], placement["z"] + origin_z)
+        converted_rejections = [
+            rejection for rejection in result["rejected_candidates"] if "world_x" in rejection
+        ]
+        self.assertTrue(converted_rejections)
+        for rejection in converted_rejections:
+            self.assertEqual(rejection["world_x"], rejection["x"] + origin_x)
+            self.assertEqual(rejection["world_z"], rejection["z"] + origin_z)
 
     def test_rejects_wrong_coordinate_contract_version(self):
         source = {
@@ -116,6 +123,19 @@ class SettlementPlannerTests(unittest.TestCase):
         }
         site = {"id": "test", "type": "hamlet", "center": {"x": 0, "z": 0}}
         with self.assertRaisesRegex(ValueError, "unsupported terrain coordinate contract"):
+            plan_settlement(site, flat_window(), source_metadata=source)
+
+    def test_rejects_invalid_source_fingerprint(self):
+        source = {
+            "sha256": "not-a-sha", "coordinate_contract_version": 1,
+            "raster_coordinate_system": "LOCAL_XZ",
+            "world_coordinate_system": "MINECRAFT_BLOCK_XZ",
+            "origin_status": "local_generation_origin_only",
+            "origin_x": 0, "origin_z": 0, "resolution": [141, 141],
+            "requested_world_bounds": [-70, -70, 71, 71],
+        }
+        site = {"id": "test", "type": "hamlet", "center": {"x": 0, "z": 0}}
+        with self.assertRaisesRegex(ValueError, "lowercase SHA-256"):
             plan_settlement(site, flat_window(), source_metadata=source)
 
     def test_rejects_center_outside_source_window(self):
