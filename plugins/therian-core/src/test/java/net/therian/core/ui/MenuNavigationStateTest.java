@@ -39,6 +39,22 @@ class MenuNavigationStateTest {
     }
 
     @Test
+    void newerNavigationInvalidatesInFlightAttributeRefresh() {
+        MenuNavigationState state = new MenuNavigationState();
+        UUID playerId = UUID.randomUUID();
+
+        long profileRequest = state.begin(playerId);
+        long allocationRequest = state.begin(playerId);
+
+        assertFalse(state.isCurrent(playerId, profileRequest));
+        assertTrue(state.isCurrent(playerId, allocationRequest));
+
+        long laterNavigation = state.begin(playerId);
+        assertFalse(state.isCurrent(playerId, allocationRequest));
+        assertTrue(state.isCurrent(playerId, laterNavigation));
+    }
+
+    @Test
     void rejectsNullPlayerId() {
         MenuNavigationState state = new MenuNavigationState();
         org.junit.jupiter.api.Assertions.assertThrows(
