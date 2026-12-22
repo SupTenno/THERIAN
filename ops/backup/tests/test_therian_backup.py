@@ -266,6 +266,7 @@ class TherianBackupTests(unittest.TestCase):
         shutil.rmtree(staging)
         shutil.rmtree(moved)
 
+    @unittest.skipIf(os.name == "posix", "POSIX cleanup uses descriptor-relative traversal")
     def test_cleanup_staging_refuses_recursive_delete_without_symlink_attack_protection(self):
         staging = self.root / "staging-unsafe-rmtree"
         (staging / "nested").mkdir(parents=True)
