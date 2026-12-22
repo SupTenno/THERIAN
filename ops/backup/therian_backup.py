@@ -373,35 +373,58 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
         raise BackupError(f"Некорректная временная метка: {key}")
 
 
-def verify_archive(archive_path: Path) -> dict[str, Any]:
+def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
+    """Open one regular archive file without following a final-component symlink."""
     archive_path = archive_path.expanduser()
     if archive_path.is_symlink():
         raise BackupError("Архив не должен быть символической ссылкой.")
-    archive_path = archive_path.resolve(strict=True)
-    if not archive_path.is_file():
-        raise BackupError(f"Архив не найден: {archive_path}")
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        with zipfile.ZipFile(archive_path, "r") as archive:
-            corrupt = archive.testzip()
-            if corrupt is not None:
-                raise BackupError(f"ZIP CRC не пройден для файла: {corrupt}")
-            manifest, expected, _ = _read_manifest(archive)
-            manifest_items = {item["path"]: item for item in manifest["files"]}
-            for relative, info in expected.items():
-                item = manifest_items[relative]
-                with archive.open(info, "r") as stream:
-                    size, digest = _hash_stream(stream)
-                if size != item["size"]:
-                    raise BackupError(f"Размер не совпадает: {relative}")
-                if digest != item["sha256"]:
-                    raise BackupError(f"SHA-256 не совпадает: {relative}")
-            return manifest
+        descriptor = os.open(archive_path, flags)
+    except OSError as exc:
+        raise BackupError(f"Не удалось безопасно открыть архив: {exc}") from exc
+
+    try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            raise BackupError("Путь архива должен указывать на обычный файл.")
+        stream = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        try:
+            return zipfile.ZipFile(stream, "r")
+        except Exception:
+            stream.close()
+            raise
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
+    try:
+        corrupt = archive.testzip()
+        if corrupt is not None:
+            raise BackupError(f"ZIP CRC не пройден для файла: {corrupt}")
+        manifest, expected, _ = _read_manifest(archive)
+        manifest_items = {item["path"]: item for item in manifest["files"]}
+        for relative, info in expected.items():
+            item = manifest_items[relative]
+            with archive.open(info, "r") as stream:
+                size, digest = _hash_stream(stream)
+            if size != item["size"]:
+                raise BackupError(f"Размер не совпадает: {relative}")
+            if digest != item["sha256"]:
+                raise BackupError(f"SHA-256 не совпадает: {relative}")
+        return manifest
     except zipfile.BadZipFile as exc:
         raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
 
 
+def verify_archive(archive_path: Path) -> dict[str, Any]:
+    with _open_zip_archive(archive_path) as archive:
+        return _verify_open_archive(archive)
+
+
 def restore_backup(archive_path: Path, destination: Path) -> Path:
-    manifest = verify_archive(archive_path)
     raw_destination = destination.expanduser()
     if raw_destination.name in ("", ".", ".."):
         raise BackupError("Укажите имя нового каталога для восстановления.")
@@ -414,7 +437,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
     try:
-        with zipfile.ZipFile(archive_path, "r") as archive:
+        # Verification and extraction share one open file descriptor. Replacing
+        # the archive path after validation cannot substitute different bytes.
+        with _open_zip_archive(archive_path) as archive:
+            manifest = _verify_open_archive(archive)
             _, expected_files, expected_directories = _read_manifest(archive)
             directory_items = {item["path"]: item for item in manifest["directories"]}
             file_items = {item["path"]: item for item in manifest["files"]}
@@ -446,6 +472,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                     _apply_metadata(target, item)
             if "root_metadata" in manifest:
                 _apply_metadata(staging, manifest["root_metadata"])
+
         # Recheck immediately before publishing the restored directory.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
@@ -455,7 +482,6 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         _cleanup_staging(staging)
         raise
     return destination
-
 
 
 def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, Any]:
