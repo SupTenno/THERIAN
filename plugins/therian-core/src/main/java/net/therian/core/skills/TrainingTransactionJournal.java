@@ -75,7 +75,7 @@ public final class TrainingTransactionJournal {
     public synchronized Optional<TrainingTransactionRecord> load(UUID transactionId) throws IOException {
         if (transactionId == null) throw new IllegalArgumentException("transactionId cannot be null");
         Path target = path(transactionId);
-        if (!Files.exists(target)) return Optional.empty();
+        if (Files.notExists(target)) return Optional.empty();
         if (!Files.isRegularFile(target)) {
             throw new IOException("Training transaction path is not a regular file: " + transactionId);
         }
@@ -92,12 +92,17 @@ public final class TrainingTransactionJournal {
      */
     public synchronized List<TrainingTransactionRecord> findUnresolved(UUID playerId) throws IOException {
         if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
-        if (!Files.exists(directory)) return List.of();
+        if (Files.notExists(directory)) return List.of();
+        if (!Files.isDirectory(directory)) {
+            throw new IOException("Training journal path is not a directory: " + directory);
+        }
 
         List<TrainingTransactionRecord> result = new ArrayList<>();
         try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, "*" + FILE_SUFFIX)) {
             for (Path file : files) {
-                if (!Files.isRegularFile(file)) continue;
+                if (!Files.isRegularFile(file)) {
+                    throw new IOException("Training transaction path is not a regular file: " + file);
+                }
                 TrainingTransactionRecord record = readFile(file);
                 if (!file.getFileName().toString().equals(record.transactionId() + FILE_SUFFIX)) {
                     throw new IOException("Training transaction ID does not match its file name: " + file);
