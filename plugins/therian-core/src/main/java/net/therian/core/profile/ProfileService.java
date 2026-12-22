@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -31,6 +32,7 @@ public final class ProfileService implements AutoCloseable {
     private final Map<UUID, Integer> pendingOperations = new HashMap<>();
     private final Object lifecycleLock = new Object();
     private boolean closing;
+    private Future<?> shutdownTask;
 
     public ProfileService(ProfileRepository storage) {
         this(storage, Duration.ofSeconds(30));
@@ -349,6 +351,9 @@ public final class ProfileService implements AutoCloseable {
         } catch (ExecutionException exception) {
             stopNowAndRejectQueuedTasks();
             throw new IllegalStateException("Failed to save profiles during shutdown", exception.getCause());
+        } catch (CancellationException exception) {
+            stopNowAndRejectQueuedTasks();
+            throw new IllegalStateException("Final profile save was cancelled during shutdown", exception);
         } catch (TimeoutException exception) {
             stopNowAndRejectQueuedTasks();
             throw new IllegalStateException("Timed out while saving profiles during shutdown", exception);
@@ -363,10 +368,10 @@ public final class ProfileService implements AutoCloseable {
     private Future<?> beginShutdown() {
         synchronized (lifecycleLock) {
             if (closing) {
-                return null;
+                return shutdownTask;
             }
             closing = true;
-            var finalSave = executor.submit(() -> {
+            shutdownTask = executor.submit(() -> {
                 RuntimeException saveFailure = null;
                 for (PlayerProfile profile : cache.values()) {
                     try {
@@ -386,7 +391,7 @@ public final class ProfileService implements AutoCloseable {
                 }
             });
             executor.shutdown();
-            return finalSave;
+            return shutdownTask;
         }
     }
 
@@ -397,6 +402,8 @@ public final class ProfileService implements AutoCloseable {
         for (Runnable task : neverStarted) {
             if (task instanceof ProfileTask<?> profileTask) {
                 profileTask.rejectBeforeStart(rejection);
+            } else if (task instanceof Future<?> future) {
+                future.cancel(false);
             }
         }
     }
