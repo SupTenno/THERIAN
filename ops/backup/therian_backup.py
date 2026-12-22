@@ -156,12 +156,27 @@ def _safe_relative_path(value: str) -> PurePosixPath:
     return path
 
 
-def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path, str]], list[tuple[Path, str]]]:
+def _iter_source_tree(
+    source: Path, exclude: list[str]
+) -> tuple[
+    list[tuple[Path, str]],
+    list[tuple[Path, str]],
+    dict[str, tuple[int, int]],
+]:
     files: list[tuple[Path, str]] = []
     directories: list[tuple[Path, str]] = []
+    directory_identities: dict[str, tuple[int, int]] = {}
 
     def on_walk_error(error: OSError) -> None:
         raise BackupError(f"Не удалось прочитать каталог при резервном копировании: {error}") from error
+
+    try:
+        root_info = source.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить корневой каталог сервера: {exc}") from exc
+    if not stat.S_ISDIR(root_info.st_mode):
+        raise BackupError("Корневой путь сервера должен быть обычным каталогом.")
+    directory_identities[""] = (root_info.st_dev, root_info.st_ino)
 
     for root, dirs, filenames in os.walk(source, topdown=True, onerror=on_walk_error, followlinks=False):
         root_path = Path(root)
@@ -171,10 +186,13 @@ def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path
             relative = candidate.relative_to(source).as_posix()
             if _is_excluded(relative, exclude):
                 continue
-            if candidate.is_symlink():
-                raise BackupError(f"Символическая ссылка запрещена: {relative}")
-            if not candidate.is_dir():
-                raise BackupError(f"Ожидался обычный каталог: {relative}")
+            try:
+                info = candidate.lstat()
+            except OSError as exc:
+                raise BackupError(f"Не удалось проверить каталог {relative}: {exc}") from exc
+            if not stat.S_ISDIR(info.st_mode):
+                raise BackupError(f"Ожидался обычный каталог, символические ссылки запрещены: {relative}")
+            directory_identities[relative] = (info.st_dev, info.st_ino)
             directories.append((candidate, relative))
             kept_dirs.append(name)
         dirs[:] = kept_dirs
@@ -183,12 +201,35 @@ def _iter_source_tree(source: Path, exclude: list[str]) -> tuple[list[tuple[Path
             relative = candidate.relative_to(source).as_posix()
             if _is_excluded(relative, exclude):
                 continue
-            if candidate.is_symlink() or not candidate.is_file():
+            try:
+                info = candidate.lstat()
+            except OSError as exc:
+                raise BackupError(f"Не удалось проверить исходный файл {relative}: {exc}") from exc
+            if not stat.S_ISREG(info.st_mode):
                 raise BackupError(f"Поддерживаются только обычные файлы: {relative}")
             if relative == MANIFEST_NAME:
                 raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
             files.append((candidate, relative))
-    return sorted(files, key=lambda item: item[1]), sorted(directories, key=lambda item: item[1])
+
+    # Verify that every directory visited during traversal is still the same
+    # ordinary directory. This detects replacements observed during os.walk.
+    for relative, expected_identity in directory_identities.items():
+        directory_path = source if not relative else source.joinpath(*Path(relative).parts)
+        try:
+            current_info = directory_path.lstat()
+        except OSError as exc:
+            raise BackupError(f"Каталог изменился во время обхода: {relative or '.'}: {exc}") from exc
+        if (
+            not stat.S_ISDIR(current_info.st_mode)
+            or (current_info.st_dev, current_info.st_ino) != expected_identity
+        ):
+            raise BackupError(f"Каталог был заменён во время обхода: {relative or '.'}")
+
+    return (
+        sorted(files, key=lambda item: item[1]),
+        sorted(directories, key=lambda item: item[1]),
+        directory_identities,
+    )
 
 
 def _metadata(path: Path) -> dict[str, int]:
