@@ -239,6 +239,14 @@ class SettlementPlannerTests(unittest.TestCase):
                     plan_settlement(site, flat_window())
 
 
+    def test_rejects_requested_bridges_until_runtime_support_exists(self):
+        site = {
+            "id": "unsupported_bridge", "type": "village",
+            "center": {"x": 0, "z": 0}, "allow_bridges": True,
+        }
+        with self.assertRaisesRegex(ValueError, "allow_bridges cannot be true"):
+            plan_settlement(site, flat_window())
+
     def test_rejects_site_radius_above_runtime_limit(self):
         site = {
             "id": "too_large_radius", "type": "village",
