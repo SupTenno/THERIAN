@@ -1,6 +1,6 @@
 # THERIAN — технический аудит и состояние интеграции
 
-**Срез GitHub:** 22.12.2026, 16:15 UTC.  
+**Срез GitHub:** 22.12.2026, 17:00 UTC.  
 **Рабочая ветка:** integration/repository-stabilization.  
 **База ветки:** integration/settlement-planner — 2620490038a6b901f6370f4d97f9955421fb6f30.  
 **Целевая платформа:** Minecraft Java 1.21.11 / Paper 1.21.11 / Java 21.
@@ -13,9 +13,9 @@
 
 ## Состояние GitHub
 
-- 100 веток.
-- 88 открытых PR; все 88 находятся в Draft.
-- Все возвращённые GitHub refs имеют protected: false.
+- 116 веток.
+- 89 открытых PR; все 89 находятся в Draft.
+- Branch search подтвердил 116 refs; ранее проверенные refs имели `protected: false`, но текущий search endpoint не возвращает статус защиты. Отдельное чтение rulesets по-прежнему закрыто правами API.
 - main остаётся минимальным каркасом: .gitignore, README.md, ops/STAGING_RUNBOOK.md, ops/TEST_ENVIRONMENT.md.
 - Документационный PR #83 предлагает привести README в main к фактическому дереву. Он открыт как Draft и не объединён.
 - Полная карта всех открытых PR на момент снимка находится в INTEGRATION_DEPENDENCY_MAP.md.
@@ -150,3 +150,28 @@ Acceptance workflow теперь проверяет:
 В `integration/repository-stabilization` перенесены bounded schematic reader, no-follow plan/checkpoint reads, atomic checkpoint helper, fail-closed progress validation, per-build clipboard cache, decompressed-size limits и полная Bukkit BlockData verification из цепочки settlement runtime v2. Planner дополнен резервированием внутренней площади: дороги идут снаружи и заканчиваются только в выбранной точке периметра. Paper runtime независимо перепроверяет `schema_id`, `site_radius`, footprint и road geometry.
 
 Исходная ветка `integration/settlement-runtime-v2` и PR #93 не переписывались. PR #95 (общий Bukkit thread guard) отложен до переноса полной Core/skills/profile UI цепочки. Автоматическая и Paper runtime-проверка всё ещё pending из-за отсутствия GitHub Actions runner.
+
+## Дополнительный аудит — 22.12.2026, 17:00 UTC
+
+### Schematic path safety
+
+- Повторная проверка показала, что прежний `SchematicFiles` запрещал symlink на самом каталоге/файле, но не проверял каждый родительский компонент абсолютного пути.
+- `canonicalDirectory()` и `open()` теперь проходят абсолютную цепочку пути и отклоняют symlink на любом уровне. `resolve()` дополнительно требует, чтобы файл был прямым дочерним элементом канонического каталога.
+- Добавлен регрессионный тест для symlink-parent через `resolve()` и `open()`. Изменённые файлы перечитаны с GitHub; наличие helper и теста подтверждено.
+
+### Settlement planner contract
+
+- В канонический `planner.py` портирована строгая проверка `site.id` по runtime-правилу `[a-z0-9_]{3,80}`.
+- `allowed_biomes` теперь принимает только list/tuple непустых строк; проверка выполняется и в `validate_site_bounds()`, и при прямом вызове `plan_settlement()`.
+- Ответ A* проверяется независимо от router: endpoint, наличие клеток в terrain, blocked cells, 4-neighbour continuity, отсутствие повторов и bridge policy.
+- Добавлены регрессионные тесты для неверного site metadata, некорректных biome values и fallback после некорректного ответа router. README обновлён.
+- PR #96 не объединялся; перенесены только проверенные по diff изменения, исходная ветка не менялась.
+- PR #101 не переносился: запрет промежуточных точек дороги внутри public square уже реализован в Paper `SettlementRoadContract` интеграционной ветки.
+- PR #100 оставлен в Core/UI цепочке после #98; отдельно guard не переносился.
+
+### CI после изменений
+
+- Planner push: runs `51118245318` и `51118245236` завершились `failure`; все четыре integration jobs и Paper `generate-and-run` имеют `steps=[]`.
+- Последний documentation push: run `51118624860` завершился `failure`; jobs `worldgen-python`, `operations-tests`, `repository-quality` и `gradle-build` также имеют `steps=[]`.
+- Gradle, Python tests и Paper 1.21.11 runtime не исполнялись. Нельзя считать эти изменения протестированными до появления runner и реальных логов.
+
