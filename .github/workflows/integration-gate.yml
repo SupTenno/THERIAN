@@ -6,6 +6,9 @@ on:
       - integration/repository-stabilization
     paths:
       - "plugins/**"
+      - "ops/**"
+      - "docs/**"
+      - "README.md"
       - "tools/worldgen/**"
       - "tools/ci/**"
       - "world-generation/structures/**"
