@@ -26,6 +26,15 @@ def _require_int(value, label: str) -> int:
     return value
 
 
+def _allowed_biomes(site: Mapping) -> tuple[str, ...]:
+    value = site.get("allowed_biomes", ())
+    if not isinstance(value, (list, tuple)):
+        raise ValueError("allowed_biomes must be an array of biome strings")
+    if any(not isinstance(biome, str) or not biome.strip() for biome in value):
+        raise ValueError("allowed_biomes must contain only non-empty strings")
+    return tuple(value)
+
+
 
 def _footprint_cells(x: int, z: int, width: int, depth: int) -> set[tuple[int, int]]:
     x0 = x - (width - 1) // 2
@@ -197,6 +206,7 @@ def plan_settlement(
         raise ValueError("water clearance and adjacent height delta must be non-negative")
     if max_water_distance is not None and max_water_distance < 0:
         raise ValueError("max_water_distance must be non-negative")
+    allowed_biomes = _allowed_biomes(site)
     if road_max_height_delta not in (0, 1):
         raise ValueError("road_max_height_delta must be 0 or 1 for the current Paper road runtime")
 
@@ -242,7 +252,7 @@ def plan_settlement(
                 max_adjacent_height_delta=max_adjacent_height_delta,
                 min_water_clearance=1 if mill else min_water_clearance,
                 max_water_distance=max_mill_water_distance if mill else max_water_distance,
-                allowed_biomes=tuple(site.get("allowed_biomes", ())),
+                allowed_biomes=allowed_biomes,
             )
             assessment = assess_footprint(x, z, width, depth, terrain, rules)
             if not assessment.accepted:
