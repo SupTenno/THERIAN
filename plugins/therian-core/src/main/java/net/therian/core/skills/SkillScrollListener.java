@@ -76,18 +76,37 @@ public final class SkillScrollListener implements Listener {
                 return;
             }
             Location refundLocation = online.getLocation().clone();
-            profiles.learnSkill(playerId, online.getName(), id).whenComplete((updated, saveError) ->
-                    runOnServer(playerId, () -> {
-                        Player current = Bukkit.getPlayer(playerId);
-                        if (saveError != null) {
-                            refundScroll(current == player ? current : null, refundLocation, reserved);
-                            logger.severe("Scroll learning save failed for " + playerId + ": " + saveError.getMessage());
-                            if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
-                        } else if (current == player) {
-                            current.sendMessage(Component.text("Вы изучили: " + id));
-                        }
-                        pending.remove(playerId);
-                    }));
+            profiles.learnSkill(playerId, online.getName(), id).whenComplete((updated, saveError) -> {
+                if (saveError != null) {
+                    profiles.readPersisted(playerId, player.getName()).whenComplete((persisted, verifyError) ->
+                            runOnServer(playerId, () -> {
+                                Player current = Bukkit.getPlayer(playerId);
+                                if (verifyError != null) {
+                                    logger.severe("Could not verify scroll training outcome for " + playerId
+                                            + "; scroll reservation requires recovery: " + verifyError.getMessage());
+                                    if (current != null) current.sendMessage(Component.text(
+                                            "Не удалось проверить результат обучения. Обратитесь к администрации; свиток не возвращён автоматически."));
+                                } else if (persisted.learnedSkills().contains(id)) {
+                                    logger.warning("Scroll training was persisted despite a save error for "
+                                            + playerId + "; scroll refund was skipped.");
+                                    if (current == player) current.sendMessage(Component.text("Вы изучили: " + id));
+                                } else {
+                                    refundScroll(current == player ? current : null, refundLocation, reserved);
+                                    logger.severe("Scroll learning was not persisted for " + playerId
+                                            + "; scroll was refunded: " + saveError.getMessage());
+                                    if (current != null) current.sendMessage(Component.text("Ошибка сохранения. Свиток возвращён."));
+                                }
+                                pending.remove(playerId);
+                            }));
+                    return;
+                }
+
+                runOnServer(playerId, () -> {
+                    Player current = Bukkit.getPlayer(playerId);
+                    if (current == player) current.sendMessage(Component.text("Вы изучили: " + id));
+                    pending.remove(playerId);
+                });
+            });
         }));
     }
 
