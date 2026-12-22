@@ -739,15 +739,40 @@ def _open_staging_directory_fd(
                 child_info = os.fstat(child_fd)
                 if _is_link_or_reparse_point(child_info) or not stat.S_ISDIR(child_info.st_mode):
                     raise BackupError(f"Компонент staging не является обычным каталогом: {part}")
-                os.close(current_fd)
+                previous_fd = current_fd
                 current_fd = child_fd
                 child_fd = -1
+                # The root descriptor is no longer needed after the first
+                # verified child has been opened. Transfer ownership before
+                # closing so a failed close is never retried by cleanup.
+                try:
+                    os.close(previous_fd)
+                except OSError as exc:
+                    raise BackupError(
+                        f"Не удалось закрыть предыдущий каталог staging: {exc}"
+                    ) from exc
             finally:
                 if child_fd >= 0:
-                    os.close(child_fd)
-        return current_fd
+                    closing_child_fd = child_fd
+                    child_fd = -1
+                    try:
+                        os.close(closing_child_fd)
+                    except OSError:
+                        if sys.exc_info()[0] is None:
+                            raise
+        result_fd = current_fd
+        current_fd = -1
+        return result_fd
     except BaseException:
-        os.close(current_fd)
+        if current_fd >= 0:
+            closing_fd = current_fd
+            current_fd = -1
+            try:
+                os.close(closing_fd)
+            except OSError:
+                # close() may have released the fd before reporting failure.
+                # Do not retry or mask the primary staging error.
+                pass
         raise
 
 
