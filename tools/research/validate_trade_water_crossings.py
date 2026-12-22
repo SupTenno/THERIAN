@@ -87,7 +87,8 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0, settl
         if not isinstance(feature, dict):
             continue
         props, geom = feature.get("properties") or {}, feature.get("geometry") or {}
-        item = {"id": props.get("id","<missing>"), "status": props.get("status"), "geometry": geom}
+        item = {"id": props.get("id","<missing>"), "status": props.get("status"), "geometry": geom,
+                "route_id": props.get("route_id"), "river_id": props.get("river_id")}
         if props.get("type") in ROUTE_TYPES:
             routes.append(item)
         elif props.get("type") in RIVER_TYPES:
