@@ -9,6 +9,7 @@ from scipy.special import expit
 
 from region_contract import REGION_IDS, region_features_by_id
 from atomic_output import atomic_write_text
+from provenance import file_sha256
 
 SIZE=1200
 
@@ -45,6 +46,26 @@ def validate_spatial_inputs(heightmap: np.ndarray, layers: dict, size: int = SIZ
         "height": -100.0 + heightmap.astype(np.float32) / 65535.0 * 250.0,
         **validated,
     }
+
+
+def validate_spatial_provenance(layers: dict, heightmap_path: Path, atlas_path: Path) -> None:
+    """Reject natural layers produced from different heightmap or atlas inputs."""
+    required = ("source_heightmap_sha256", "source_atlas_sha256")
+    missing = [key for key in required if key not in layers]
+    if missing:
+        raise ValueError(
+            f"Natural layers lack source provenance {missing}; regenerate natural layers"
+        )
+    expected = {
+        "source_heightmap_sha256": file_sha256(heightmap_path),
+        "source_atlas_sha256": file_sha256(atlas_path),
+    }
+    for key, actual in expected.items():
+        value = layers[key]
+        if not isinstance(value, np.ndarray) or value.shape != ():
+            raise ValueError(f"Natural layer provenance {key} must be a scalar string")
+        if value.dtype.kind != "U" or str(value.item()) != actual:
+            raise ValueError(f"Natural layers do not match current input: {key}")
 
 
 def polygon_centroid(ring):
@@ -120,6 +141,7 @@ def main():
     encoded=np.asarray(Image.open(args.heightmap))
     with np.load(args.layers, allow_pickle=False) as archive:
         data = {key: archive[key] for key in archive.files}
+    validate_spatial_provenance(data, args.heightmap, args.atlas)
     validated = validate_spatial_inputs(encoded, data)
     height = validated["height"]
     land = validated["land"]
