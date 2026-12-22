@@ -59,6 +59,19 @@ class ItemRegistryTest {
     }
 
     @Test
+    void rejectsNonItemMaterialsAndInvalidBonusMaps() {
+        assertThrows(IllegalArgumentException.class, () -> new ItemDefinition(
+                "therian:invalid", "Бедрок", Material.BEDROCK, EquipmentSlot.MAIN_HAND));
+        assertThrows(IllegalArgumentException.class, () -> new ItemDefinition(
+                "therian:invalid", "Предмет", Material.STONE, EquipmentSlot.MAIN_HAND, null));
+
+        var bonuses = new java.util.HashMap<net.therian.core.profile.CharacterAttribute, Integer>();
+        bonuses.put(net.therian.core.profile.CharacterAttribute.STRENGTH, null);
+        assertThrows(IllegalArgumentException.class, () -> new ItemDefinition(
+                "therian:invalid", "Предмет", Material.STONE, EquipmentSlot.MAIN_HAND, bonuses));
+    }
+
+    @Test
     void registrySnapshotCannotMutateCatalogue() {
         ItemRegistry registry = new ItemRegistry();
         registry.register(new ItemDefinition(
