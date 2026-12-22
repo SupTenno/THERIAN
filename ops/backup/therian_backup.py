@@ -37,6 +37,10 @@ class BackupError(Exception):
     """Expected operational error safe to show to an operator."""
 
 
+class BackupQuarantineError(BackupError):
+    """A prune entry could not be restored from its private quarantine name."""
+
+
 def _require_path_identity(info: os.stat_result, description: str) -> tuple[int, int]:
     """Require a usable inode/file index before path-based identity comparisons."""
     inode = getattr(info, "st_ino", 0)
@@ -2438,7 +2442,7 @@ def _unlink_verified_archive_at(
         try:
             _rename_entry_noreplace_at(quarantine_name, name, directory_fd)
         except OSError as restore_error:
-            raise BackupError(
+            raise BackupQuarantineError(
                 f"{reason}; объект оставлен в карантине {quarantine_name}, "
                 f"автоматический возврат не удался: {restore_error}"
             ) from restore_error
@@ -2691,6 +2695,10 @@ def _prune_backups_in_directory(
                 else:
                     candidate.unlink()
                 removed.append(candidate.name)
+            except BackupQuarantineError:
+                # The quarantine filename is operationally important; do not
+                # hide it inside the ordinary skipped list.
+                raise
             except (BackupError, OSError):
                 skipped.append(candidate.name)
 
