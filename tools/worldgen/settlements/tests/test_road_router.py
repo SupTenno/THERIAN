@@ -56,6 +56,18 @@ class RoadRouterTests(unittest.TestCase):
         self.assertIsNotNone(route)
         self.assertNotIn((4, 2), route.points)
 
+    def test_rejects_water_endpoint(self):
+        terrain = grid()
+        terrain[(8, 2)] = TerrainCell(8, 2, 63, "river", water=True, buildable=False)
+        self.assertIsNone(find_road_route((0, 2), (8, 2), terrain))
+
+    def test_does_not_cross_unbuildable_dry_cell(self):
+        terrain = grid()
+        terrain[(4, 2)] = TerrainCell(4, 2, 64, "cliff", buildable=False)
+        route = find_road_route((0, 2), (8, 2), terrain)
+        self.assertIsNotNone(route)
+        self.assertNotIn((4, 2), route.points)
+
     def test_rejects_steep_height_step(self):
         terrain = grid()
         terrain[(4, 1)] = TerrainCell(4, 1, 80, "plains")
