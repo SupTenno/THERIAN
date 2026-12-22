@@ -114,8 +114,15 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public boolean canSpawn(@NotNull World world, int x, int z) {
         int flags = data.flagsAt(x, z);
-        return (flags & WorldGenData.FLAG_LAND) != 0
-                && (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) == 0;
+        if ((flags & WorldGenData.FLAG_LAND) == 0
+                || (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) != 0) {
+            return false;
+        }
+        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int minY = Math.max(world.getMinHeight(), data.minY());
+        int maxY = Math.min(world.getMaxHeight(), data.maxY());
+        // The spawn floor and both player-clearance blocks must fit inside the world.
+        return groundY >= minY && (long) groundY + 2L < maxY;
     }
 
     @Override
