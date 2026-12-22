@@ -162,7 +162,7 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #96: `51117587067`, `51117587070`.
 - PR #101: `51117796992`.
 - PR #102: `51131516671`, `51131516761`.
-- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Head `924f5eea` added clear entrance-approach checks and moved the chapel candle; run `51142859500`, job `157942906627`, stopped before the first step. Current head `ef1445cf` extends the check across porch, both door halves and interior approach; no workflow run yet.
+- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Head `924f5eea` added entrance-approach checks and moved the chapel candle; run `51142859500`, job `157942906627`, stopped before the first step. Head `ef1445cf` extended checks across porch, both door halves and interior approach. Current head `a36529e0` also prevents the `tavern_village_a` facade window from overwriting the upper door half; run `51143857250`, job `157946336670`, stopped before the first step.
 - PR #106: `51142980293` (current docs head; job `157943326966` завершился до первого шага).
 - PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
 - PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
