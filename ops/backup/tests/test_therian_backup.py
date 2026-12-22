@@ -2669,6 +2669,21 @@ class TherianBackupTests(unittest.TestCase):
         self.assertIn(archives[0].name, result["skipped"])
         self.assertEqual(archives[0].read_bytes(), b"do not delete replacement")
 
+    def test_prune_apply_fails_closed_on_windows_without_handle_relative_unlink(self):
+        backup_dir = self.root / "windows-retention"
+        backup_dir.mkdir()
+        archive = backup_dir / "backup.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+
+        with patch("therian_backup.sys.platform", "win32"):
+            with self.assertRaisesRegex(
+                BackupError, "handle-relative удаление файлов ещё не реализовано"
+            ):
+                prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(archive.is_file())
+        self.assertEqual(verify_archive(archive)["schema_version"], 2)
+
     def test_prune_requires_at_least_one_backup_to_keep(self):
         backup_dir = self.root / "retention"
         backup_dir.mkdir()
