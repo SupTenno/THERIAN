@@ -72,7 +72,9 @@ def _valid_line(feature):
             if not (0 <= point[0] <= 1200 and 0 <= point[1] <= 1200):
                 errors.append(f"part {pi} vertex {vi} is outside LOCAL_XZ_1200")
         for si, (a, b) in enumerate(zip(part, part[1:])):
-            if len(a) >= 2 and len(b) >= 2 and a[:2] == b[:2]:
+            valid_a = isinstance(a, list) and len(a) >= 2 and all(type(v) in (int, float) and math.isfinite(v) for v in a[:2])
+            valid_b = isinstance(b, list) and len(b) >= 2 and all(type(v) in (int, float) and math.isfinite(v) for v in b[:2])
+            if valid_a and valid_b and a[:2] == b[:2]:
                 errors.append(f"part {pi} segment {si} has zero length")
     return parts, errors
 
@@ -98,8 +100,12 @@ def _outline_ring(outline):
     if geometry.get("type") != "Polygon":
         raise ValueError("outline geometry must be Polygon")
     rings = geometry.get("coordinates") or []
-    if not rings or len(rings[0]) < 4 or rings[0][0] != rings[0][-1]:
+    if not rings or not isinstance(rings[0], list) or len(rings[0]) < 4 or rings[0][0] != rings[0][-1]:
         raise ValueError("outline exterior ring must be closed and contain at least four positions")
+    for index, point in enumerate(rings[0]):
+        if (not isinstance(point, list) or len(point) < 2 or
+                any(type(value) not in (int, float) or not math.isfinite(value) for value in point[:2])):
+            raise ValueError(f"outline exterior ring position {index} is not a finite numeric coordinate pair")
     return rings[0]
 
 
