@@ -414,8 +414,6 @@ class TherianBackupTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "Descriptor-relative publication requires POSIX")
     def test_backup_publication_stays_in_open_parent_when_path_is_replaced(self):
-        import therian_backup
-
         original_link = os.link
         displaced_parent = self.root / "displaced-backup-parent"
         replacement_parent = self.archive.parent
