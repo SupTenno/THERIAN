@@ -12,6 +12,7 @@
 
 ## Сначала изучить
 
+0. `world-generation/GENERATION_READER.md` — обязательная техническая памятка: документация Paper 1.21.11, устройство генерации, ограничения API, запреты, тесты и порядок реализации.
 1. `world/00-world-foundation.md` — основа мира.
 2. `world/20-glossary-and-decision-register.md` — зафиксированные решения и терминология.
 3. `world/21-world-documentation-master-index.md` — индекс документации.
