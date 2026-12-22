@@ -152,6 +152,34 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         result = analyze(atlas)
         self.assertTrue(any("duplicate id 'ROUTE-1'" in error for error in result["errors"]))
 
+
+    def test_repository_atlas_v02_has_four_unique_route_river_crossings(self):
+        import json
+        from pathlib import Path
+
+        repository_root = Path(__file__).resolve().parents[3]
+        atlas_path = repository_root / "world" / "maps" / "world-atlas-v0.2.geojson"
+        with atlas_path.open(encoding="utf-8") as source:
+            atlas = json.load(source)
+
+        result = analyze(atlas)
+        self.assertTrue(result["evaluated"])
+        self.assertEqual([], result["errors"])
+        self.assertEqual(3, result["summary"]["route_segments"])
+        self.assertEqual(4, result["summary"]["rivers"])
+        self.assertEqual(4, result["summary"]["crossing_count"])
+        self.assertEqual(3, result["summary"]["unmatched_crossings"])
+
+        crossing = next(
+            item for item in result["crossings"]
+            if item["route_segment_id"] == "ROUTE-03" and item["river_id"] == "RIVER-03"
+        )
+        self.assertEqual([600.0, 800.0], crossing["intersection"])
+        self.assertEqual(["BRIDGE-04"], [
+            item["id"] for item in crossing["nearby_bridge_candidates"]
+        ])
+        self.assertFalse(crossing["approved_bridge_candidate_nearby"])
+
     def test_missing_rivers_is_warning_not_success_claim(self):
         result = analyze(payload(
             [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}], []))
