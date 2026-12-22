@@ -259,6 +259,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
     os.close(fd)
     temp_path = Path(temp_name)
+    published = False
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for directory_path, relative in directories:
@@ -303,9 +304,17 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             os.link(temp_path, output)
         except FileExistsError:
             raise BackupError(f"Файл уже существует, перезапись запрещена: {output}")
-        temp_path.unlink()
+        published = True
+        try:
+            temp_path.unlink()
+        except OSError as exc:
+            raise BackupError(
+                f"Резервная копия создана и проверена: {output}. "
+                f"Не удалось удалить временный файл {temp_path.name}: {exc}"
+            ) from exc
     except Exception:
-        temp_path.unlink(missing_ok=True)
+        if not published:
+            temp_path.unlink(missing_ok=True)
         raise
     return manifest
 
