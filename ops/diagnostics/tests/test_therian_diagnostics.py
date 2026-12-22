@@ -107,6 +107,35 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn("readme.txt", json.dumps(report))
 
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative inventory is required")
+    def test_plugin_inventory_detects_plugins_created_after_missing_descriptor_lookup(self):
+        server = self.root / "server"
+        server.mkdir()
+        plugins = server / "plugins"
+        original_stat = os.stat
+        created = False
+
+        def create_plugins_after_missing_descriptor_lookup(path, *args, **kwargs):
+            nonlocal created
+            if path == "plugins" and kwargs.get("dir_fd") is not None and not created:
+                created = True
+                plugins.mkdir()
+                (plugins / "THERIAN-Core.jar").write_bytes(b"plugin")
+                raise FileNotFoundError("simulated missing result before directory creation")
+            return original_stat(path, *args, **kwargs)
+
+        with patch(
+            "therian_diagnostics.os.stat",
+            side_effect=create_plugins_after_missing_descriptor_lookup,
+        ):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "Каталог plugins появился во время инвентаризации"
+            ):
+                collect_report(server)
+
+        self.assertTrue(created)
+        self.assertTrue((plugins / "THERIAN-Core.jar").is_file())
+
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor-relative inventory is required")
     def test_plugin_inventory_rejects_plugins_symlink_swapped_before_open(self):
         server = self.root / "server"
         plugins = server / "plugins"
