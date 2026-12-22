@@ -19,6 +19,13 @@ from tools.worldgen.settlements.site_evaluator import (
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
 
 
+def _require_int(value, label: str) -> int:
+    """Require an actual JSON integer; never truncate floats or accept booleans."""
+    if type(value) is not int:
+        raise ValueError(f"{label} must be an integer")
+    return value
+
+
 def _footprint_cells(x: int, z: int, width: int, depth: int) -> set[tuple[int, int]]:
     x0 = x - (width - 1) // 2
     z0 = z - (depth - 1) // 2
@@ -52,9 +59,11 @@ def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9
 
 def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> None:
     """Reject windows that cannot cover the site, its roads, and water-search halo."""
-    if len(bounds) != 4:
+    if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
         raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
-    min_x, min_z, max_x, max_z = (int(value) for value in bounds)
+    min_x, min_z, max_x, max_z = (
+        _require_int(value, f"bounds[{index}]") for index, value in enumerate(bounds)
+    )
     if min_x >= max_x or min_z >= max_z:
         raise ValueError("terrain bounds must have positive width and depth")
 
@@ -62,7 +71,11 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
     if kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
 
-    cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
+    center = site.get("center")
+    if not isinstance(center, Mapping):
+        raise ValueError("center must be an object with integer x and z")
+    cx = _require_int(center.get("x"), "center.x")
+    cz = _require_int(center.get("z"), "center.z")
     radius = int(site.get("radius", 48))
     min_clearance = int(site.get("min_water_clearance", 5))
     max_water_distance = int(site.get("max_water_distance", 0))
