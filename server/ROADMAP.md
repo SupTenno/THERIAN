@@ -18,7 +18,8 @@
 - [ ] Проверить остановку сервера при активных операциях сохранения.
 - [ ] Подготовить процедуру обновления и отката плагина.
 
-Текущая работа над Core находится в ветке `server/core-foundation-hardening`. Базовая переработка прошла CI и Paper smoke test; после добавления API состояний требуется повторная проверка последних изменений. Подробный статус: `docs/SERVER_CORE_FOUNDATION.md`.
+Текущий интеграционный срез находится в ветке `integration/platform-unified-baseline`: Core RPG исходники выборочно сведены с WorldGen и Structures; включены fixes lifecycle, storage locks и callback error handling. Общая сборка и Paper runtime на этом срезе ещё должны пройти CI. Подробные требования Core: `docs/SERVER_CORE_FOUNDATION.md`.
+
 
 ## Этап 1. Игровой мир
 
