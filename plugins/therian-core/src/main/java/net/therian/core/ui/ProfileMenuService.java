@@ -33,6 +33,7 @@ public final class ProfileMenuService {
     public void open(Player player) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
+        long requestId = navigation.begin(playerId);
 
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) ->
             runOnMainThread(playerId, online -> {
