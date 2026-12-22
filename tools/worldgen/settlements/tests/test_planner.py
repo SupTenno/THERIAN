@@ -69,6 +69,7 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertEqual(attempted[:2], list(goals[:2]))
         self.assertIn((0, 0), observed_blocked[0])
         self.assertIn((1, 1), observed_blocked[0])
+        self.assertIn((30, 30), observed_blocked[0])
         self.assertNotIn(goals[0], observed_blocked[0])
         self.assertNotIn(goals[1], observed_blocked[1])
         self.assertIsNotNone(route)
