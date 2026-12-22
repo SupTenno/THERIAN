@@ -118,6 +118,7 @@ def _write_atomic_text(path: Path, content: str) -> None:
             stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
+        os.chmod(temporary_path, 0o644)
         os.replace(temporary_path, path)
     finally:
         if temporary_path.exists():
@@ -170,6 +171,7 @@ def build_pack(pack_root: Path, output_path: Path) -> tuple[Path, str, int]:
                             info, mode="w", force_zip64=info.file_size > zipfile.ZIP64_LIMIT
                         ) as archive_stream:
                             shutil.copyfileobj(source_stream, archive_stream, length=1024 * 1024)
+        os.chmod(temporary_path, 0o644)
         os.replace(temporary_path, output_path)
     finally:
         if temporary_path.exists():
