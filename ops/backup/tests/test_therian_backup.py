@@ -394,6 +394,87 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(entry["sha256"], hashlib.sha256(b"original-payload").hexdigest())
         self.assertEqual(entry["size"], len(b"original-payload"))
 
+    def test_backup_rejects_reparse_point_directory(self):
+        import therian_backup
+
+        reparse_dir = self.source / "world" / "junction-like-directory"
+        reparse_dir.mkdir()
+        (reparse_dir / "outside.dat").write_bytes(b"must-not-be-walked")
+        info = reparse_dir.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_only_target_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_only_target_as_reparse):
+            with self.assertRaisesRegex(BackupError, "reparse points"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+
+    def test_backup_rejects_reparse_point_file(self):
+        import therian_backup
+
+        reparse_file = self.source / "plugins" / "junction-like-file.jar"
+        reparse_file.write_bytes(b"must-not-be-archived")
+        info = reparse_file.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_only_target_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_only_target_as_reparse):
+            with self.assertRaisesRegex(BackupError, "reparse points"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+
+    def test_cleanup_staging_does_not_recurse_into_reparse_directory(self):
+        import therian_backup
+
+        staging = self.root / "junction-like-staging"
+        staging.mkdir()
+        sentinel = staging / "outside.dat"
+        sentinel.write_bytes(b"must-remain")
+        info = staging.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_staging_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_staging_as_reparse):
+            self.assertFalse(_cleanup_staging(staging))
+
+        self.assertTrue(staging.is_dir())
+        self.assertEqual(sentinel.read_bytes(), b"must-remain")
+
+    def test_prune_rejects_reparse_backup_directory(self):
+        import therian_backup
+
+        backup_dir = self.root / "reparse-retention"
+        backup_dir.mkdir()
+        archive = backup_dir / "old.zip"
+        create_backup(self.source, archive, [], server_stopped=True)
+        info = backup_dir.lstat()
+        original_check = therian_backup._is_link_or_reparse_point
+
+        def mark_backup_dir_as_reparse(candidate_info):
+            if (candidate_info.st_dev, candidate_info.st_ino) == (info.st_dev, info.st_ino):
+                return True
+            return original_check(candidate_info)
+
+        with patch("therian_backup._is_link_or_reparse_point", side_effect=mark_backup_dir_as_reparse):
+            with self.assertRaisesRegex(BackupError, "reparse point"):
+                prune_backups(backup_dir, keep=1, apply=True)
+
+        self.assertTrue(archive.is_file())
+
     def test_backup_rejects_symlink_file_and_directory(self):
         file_link = self.source / "plugins" / "linked-config.yml"
         try:
