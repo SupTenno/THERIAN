@@ -90,6 +90,49 @@ class ItemCatalogLoaderTest {
     }
 
     @Test
+    void loadsCustomWeaponFamily() throws IOException {
+        Path file = write("""
+                items:
+                  oak_staff:
+                    id: therian:weapons/oak_staff
+                    name: Oak Staff
+                    material: STICK
+                    slot: MAIN_HAND
+                    weapon-family: therian:staff
+                """);
+
+        ItemDefinition staff = ItemCatalogLoader.load(file).get("therian:weapons/oak_staff");
+
+        assertNotNull(staff);
+        assertEquals("therian:staff", staff.weaponFamilyId());
+    }
+
+    @Test
+    void rejectsUnknownWeaponFamilyAndFamilyOnNonHandSlot() throws IOException {
+        Path unknownFamily = write("""
+                items:
+                  unknown:
+                    id: therian:weapons/unknown
+                    name: Unknown
+                    material: STICK
+                    slot: MAIN_HAND
+                    weapon-family: therian:wand
+                """);
+        assertThrows(IOException.class, () -> ItemCatalogLoader.load(unknownFamily));
+
+        Path armorFamily = write("""
+                items:
+                  helmet:
+                    id: therian:armor/helmet
+                    name: Helmet
+                    material: IRON_HELMET
+                    slot: HEAD
+                    weapon-family: therian:staff
+                """);
+        assertThrows(IOException.class, () -> ItemCatalogLoader.load(armorFamily));
+    }
+
+    @Test
     void rejectsSymbolicLinksAndPathsOutsideAllowedRoot() throws IOException {
         Path target = write("items: {}\n");
         Path link = temporaryDirectory.resolve("linked-items.yml");
