@@ -16,7 +16,7 @@ from tools.worldgen.settlements.road_router import RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
-from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
+from tools.worldgen.structures.building_catalog import ARCHETYPES, FOOTPRINTS
 
 
 def _footprint_cells(x: int, z: int, width: int, depth: int) -> set[tuple[int, int]]:
@@ -198,7 +198,8 @@ def plan_settlement(
             rejected.append({"building_id": building_id, "reasons": ["no_valid_candidate"]})
 
     return {
-        "schema_version": 1,
+        "schema_id": "therian:settlement-plan",
+        "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
         "site_id": str(site["id"]),
         "type": kind,
