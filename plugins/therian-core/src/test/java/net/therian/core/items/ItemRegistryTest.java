@@ -33,6 +33,22 @@ class ItemRegistryTest {
     }
 
     @Test
+    void itemDefinitionsKeepImmutableAttributeBonuses() {
+        var bonuses = new java.util.HashMap<net.therian.core.profile.CharacterAttribute, Integer>();
+        bonuses.put(net.therian.core.profile.CharacterAttribute.STRENGTH, 4);
+        ItemDefinition definition = new ItemDefinition(
+                "therian:weapons/iron_sword", "Железный меч", Material.IRON_SWORD,
+                EquipmentSlot.MAIN_HAND, bonuses);
+        bonuses.put(net.therian.core.profile.CharacterAttribute.STRENGTH, 99);
+
+        assertEquals(4, definition.attributeBonuses().get(
+                net.therian.core.profile.CharacterAttribute.STRENGTH));
+        assertThrows(UnsupportedOperationException.class, () ->
+                definition.attributeBonuses().put(
+                        net.therian.core.profile.CharacterAttribute.AGILITY, 2));
+    }
+
+    @Test
     void invalidDefinitionsAreRejected() {
         assertThrows(IllegalArgumentException.class, () -> new ItemDefinition(
                 "IRON_SWORD", "Железный меч", Material.IRON_SWORD, EquipmentSlot.MAIN_HAND));
