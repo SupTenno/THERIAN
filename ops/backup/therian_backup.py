@@ -758,7 +758,10 @@ def _verify_open_archive(archive: zipfile.ZipFile) -> dict[str, Any]:
             if digest != item["sha256"].lower():
                 raise BackupError(f"SHA-256 не совпадает: {relative}")
         return manifest
-    except (zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError, zlib.error) as exc:
+    except (
+        zipfile.BadZipFile, RuntimeError, NotImplementedError, EOFError,
+        OSError, zlib.error,
+    ) as exc:
         raise BackupError(f"Не удалось проверить содержимое ZIP-архива: {exc}") from exc
 
 
