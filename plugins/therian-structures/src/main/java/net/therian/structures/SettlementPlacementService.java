@@ -173,8 +173,10 @@ final class SettlementPlacementService {
                 throw new IllegalArgumentException("для безопасной посадки пока принимаются только ровные footprint-ы: "
                         + placementId);
             }
-            if (width < 1 || width > 64 || length < 1 || length > 64) {
-                throw new IllegalArgumentException("недопустимый footprint у " + placementId);
+            if (width < 1 || width > 64 || length < 1 || length > 64
+                    || width % 2 == 0 || length % 2 == 0) {
+                throw new IllegalArgumentException("footprint должен иметь нечётные размеры от 1 до 63: "
+                        + placementId);
             }
             if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
                 throw new IllegalArgumentException("rotation должен быть 0, 90, 180 или 270: " + placementId);
