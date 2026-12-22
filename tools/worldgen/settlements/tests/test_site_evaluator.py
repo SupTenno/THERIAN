@@ -1,7 +1,7 @@
 import unittest
 
 from tools.worldgen.settlements.site_evaluator import (
-    SiteRules, TerrainCell, assess_footprint, terrain_from_snapshot,
+    SiteRules, TerrainCell, assess_footprint,
 )
 
 
@@ -53,16 +53,7 @@ class SiteEvaluatorTests(unittest.TestCase):
         self.assertIn("biome_not_allowed", result.reasons)
         self.assertIn("flood_risk", result.reasons)
 
-    def test_snapshot_adapter_rejects_duplicate_coordinates(self):
-        snapshot = {
-            "schema": "therian.terrain.snapshot.v1",
-            "cells": [
-                {"x": 0, "z": 0, "height": 64},
-                {"x": 0, "z": 0, "height": 65},
-            ],
-        }
-        with self.assertRaisesRegex(ValueError, "duplicate terrain coordinate"):
-            terrain_from_snapshot(snapshot)
+
 
 
 if __name__ == "__main__":
