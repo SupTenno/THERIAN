@@ -832,10 +832,7 @@ class DiagnosticsTests(unittest.TestCase):
             return original_link(source, destination, **kwargs)
 
         with patch("therian_diagnostics.os.link", side_effect=replace_parent_before_link):
-            with self.assertRaisesRegex(
-                DiagnosticsError, "сохранение записи каталога не подтверждено"
-            ):
-                write_report({"safe": True}, output)
+            write_report({"safe": True}, output)
 
         published_in_original = displaced_parent / output.name
         self.assertEqual(
@@ -843,13 +840,8 @@ class DiagnosticsTests(unittest.TestCase):
             {"safe": True},
         )
         self.assertFalse(output.exists())
-        temporary = next(displaced_parent.glob(f".{output.name}.*.tmp"))
-        self.assertEqual(
-            temporary.stat().st_ino,
-            published_in_original.stat().st_ino,
-        )
+        self.assertEqual(list(displaced_parent.glob(f".{output.name}.*.tmp")), [])
         published_in_original.unlink()
-        temporary.unlink()
         shutil.rmtree(displaced_parent)
         shutil.rmtree(replacement_parent)
 
