@@ -1903,7 +1903,9 @@ def verify_archive(
         return _verify_open_archive(archive)
 
 
-def _publish_directory_noreplace(staging: Path, destination: Path) -> None:
+def _publish_directory_noreplace(
+    staging: Path, destination: Path, *, parent_fd: int | None = None
+) -> None:
     """Atomically publish a directory only if the destination does not exist.
 
     Windows os.rename has no-replace semantics. Linux uses renameat2 with
@@ -1925,8 +1927,25 @@ def _publish_directory_noreplace(staging: Path, destination: Path) -> None:
             ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint
         ]
         renameat2.restype = ctypes.c_int
+        if parent_fd is not None:
+            if staging.parent != destination.parent:
+                raise BackupError(
+                    "Staging и каталог назначения должны находиться в одном родителе."
+                )
+            old_directory_fd = parent_fd
+            new_directory_fd = parent_fd
+            old_name = staging.name
+            new_name = destination.name
+            if old_name in ("", ".", "..") or new_name in ("", ".", ".."):
+                raise BackupError("Для публикации требуются имена каталогов без пути.")
+        else:
+            old_directory_fd = -100
+            new_directory_fd = -100
+            old_name = os.fspath(staging)
+            new_name = os.fspath(destination)
         result = renameat2(
-            -100, os.fsencode(staging), -100, os.fsencode(destination), 1
+            old_directory_fd, os.fsencode(old_name),
+            new_directory_fd, os.fsencode(new_name), 1
         )
         if result != 0:
             error_number = ctypes.get_errno() or errno.EIO
@@ -1968,6 +1987,8 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         raise BackupError(f"Каталог назначения уже существует или является ссылкой: {destination}")
     staging: Path | None = None
     staging_identity: tuple[int, int] | None = None
+    destination_parent_fd = -1
+    destination_parent_identity: tuple[int, int] | None = None
     try:
         # Verification and extraction share one open descriptor, so replacing
         # the archive path after validation cannot substitute different bytes.
@@ -1993,6 +2014,28 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 )
             # Delay filesystem changes until the archive, manifest and required I/O capabilities pass validation.
             parent.mkdir(parents=True, exist_ok=True)
+            if sys.platform.startswith("linux"):
+                parent_info = parent.lstat()
+                if _is_link_or_reparse_point(parent_info) or not stat.S_ISDIR(parent_info.st_mode):
+                    raise BackupError("Родительский каталог восстановления должен быть обычным каталогом.")
+                destination_parent_identity = _require_path_identity(
+                    parent_info, "родительский каталог восстановления"
+                )
+                parent_flags = (
+                    os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+                    | getattr(os, "O_CLOEXEC", 0)
+                )
+                destination_parent_fd = os.open(parent, parent_flags)
+                opened_parent_info = os.fstat(destination_parent_fd)
+                if (
+                    _is_link_or_reparse_point(opened_parent_info)
+                    or not stat.S_ISDIR(opened_parent_info.st_mode)
+                    or (opened_parent_info.st_dev, opened_parent_info.st_ino)
+                    != destination_parent_identity
+                ):
+                    raise BackupError(
+                        "Родительский каталог восстановления был заменён при открытии."
+                    )
             directory_items = {item["path"]: item for item in manifest["directories"]}
             file_items = {item["path"]: item for item in manifest["files"]}
             required_bytes = sum(item["size"] for item in file_items.values())
@@ -2008,6 +2051,18 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             if _is_link_or_reparse_point(staging_info) or not stat.S_ISDIR(staging_info.st_mode):
                 raise BackupError("Временный каталог восстановления имеет неподдерживаемый тип.")
             staging_identity = _require_path_identity(staging_info, "временный каталог восстановления")
+            if destination_parent_fd >= 0:
+                staged_entry = os.stat(
+                    staging.name, dir_fd=destination_parent_fd, follow_symlinks=False
+                )
+                if (
+                    _is_link_or_reparse_point(staged_entry)
+                    or not stat.S_ISDIR(staged_entry.st_mode)
+                    or (staged_entry.st_dev, staged_entry.st_ino) != staging_identity
+                ):
+                    raise BackupError(
+                        "Временный каталог восстановления создан не в проверенном родителе."
+                    )
             # Recheck the owned root and every existing parent component before path operations.
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value)):
                 _verify_staging_path(staging, staging_identity, relative)
@@ -2133,7 +2188,44 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         # and publishing staging. A plain POSIX rename could replace an empty
         # directory created by another process in that interval.
         try:
-            _publish_directory_noreplace(staging, destination)
+            if destination_parent_fd >= 0:
+                current_staging = os.stat(
+                    staging.name, dir_fd=destination_parent_fd, follow_symlinks=False
+                )
+                if (
+                    _is_link_or_reparse_point(current_staging)
+                    or not stat.S_ISDIR(current_staging.st_mode)
+                    or (current_staging.st_dev, current_staging.st_ino) != staging_identity
+                ):
+                    raise BackupError(
+                        "Временный каталог восстановления был заменён в открытом родителе."
+                    )
+            _publish_directory_noreplace(
+                staging, destination,
+                parent_fd=destination_parent_fd if destination_parent_fd >= 0 else None,
+            )
+            if destination_parent_fd >= 0:
+                published_entry = os.stat(
+                    destination.name, dir_fd=destination_parent_fd, follow_symlinks=False
+                )
+                if (
+                    _is_link_or_reparse_point(published_entry)
+                    or not stat.S_ISDIR(published_entry.st_mode)
+                    or (published_entry.st_dev, published_entry.st_ino) != staging_identity
+                ):
+                    raise BackupError(
+                        "Каталог назначения опубликован, но не соответствует проверенному staging."
+                    )
+                current_parent = parent.lstat()
+                if (
+                    _is_link_or_reparse_point(current_parent)
+                    or not stat.S_ISDIR(current_parent.st_mode)
+                    or (current_parent.st_dev, current_parent.st_ino) != destination_parent_identity
+                ):
+                    raise BackupError(
+                        "Восстановление опубликовано в исходном открытом каталоге, "
+                        "но путь родительского каталога был заменён; требуется ручная проверка."
+                    )
         except FileExistsError as exc:
             raise BackupError(
                 f"Каталог назначения появился во время восстановления: {destination}"
@@ -2144,7 +2236,10 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         # so the operator is not told that a completed restore is missing.
         if staging_identity is not None:
             try:
-                published_info = destination.lstat()
+                published_info = (
+                    os.stat(destination.name, dir_fd=destination_parent_fd, follow_symlinks=False)
+                    if destination_parent_fd >= 0 else destination.lstat()
+                )
             except OSError:
                 published_info = None
             if (
@@ -2167,6 +2262,15 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 f"{staging}. Исходная ошибка: {original_error}"
             ) from original_error
         raise
+    finally:
+        if destination_parent_fd >= 0:
+            closing_parent_fd = destination_parent_fd
+            destination_parent_fd = -1
+            close_error = _close_descriptors_once((closing_parent_fd,))
+            if close_error is not None and sys.exc_info()[0] is None:
+                raise BackupError(
+                    f"Не удалось закрыть дескриптор родителя восстановления: {close_error}"
+                ) from close_error
     return destination
 
 
