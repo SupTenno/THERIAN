@@ -33,12 +33,20 @@ python -m compileall -q tools
 python -m unittest discover -s tools/worldgen/tests -v
 ```
 
-Для плагина:
+Для серверного ядра:
 
 ```bash
 cd plugins/therian-core
 gradle --no-daemon clean test build
 ```
+
+Для генератора чанков:
+
+```bash
+gradle --no-daemon -p plugins/therian-worldgen clean test build
+```
+
+Полный процесс генерации и проверки Paper-мира описан в [инструкции WorldGen](../plugins/therian-worldgen/README.md).
 
 CI дополнительно проверяет запуск собранного JAR на отдельном Paper 1.21.11. Локальная сборка сама по себе не заменяет этот runtime-тест. После изменений повторяйте проверки, относящиеся к затронутой подсистеме.
 
