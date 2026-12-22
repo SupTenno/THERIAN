@@ -132,6 +132,7 @@ Implemented:
 Locally verified with Java 21:
 - source compilation for the state, record and journal classes;
 - standalone journal harness covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records;
+- four snapshot-codec test scenarios executed with a local JUnit-compatible assertion runner;
 - snapshot codec and adapter contract harness using a local ItemStack stub. This verifies the codec and slot mapping, not Paper's actual NBT implementation.
 
 Not yet implemented or verified:
