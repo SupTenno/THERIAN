@@ -13,6 +13,7 @@ on:
       - "COMPATIBILITY.md"
       - "docs/PROJECT_START.md"
       - "world-generation/STATUS.md"
+      - "world-generation/WORLDGEN_ACCEPTANCE.md"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/world-generation-runtime.yml"
@@ -186,7 +187,7 @@ jobs:
           cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/therian-worldgen.jar
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
-      - name: Start Paper and verify generated spawn, ocean, rivers and lakes
+      - name: Start Paper and verify terrain grid, chunk edges, biomes, water and trees
         working-directory: ${{ runner.temp }}
         run: |
           set -euo pipefail
