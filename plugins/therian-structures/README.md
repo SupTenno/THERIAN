@@ -32,22 +32,44 @@ gradle --no-daemon -p plugins/therian-structures clean test build
 
 - `/therianstructures list` — list available schematic IDs.
 - `/therianstructures validate` — read every `.schem` through WorldEdit and check that its region is non-empty and within the configured volume limit.
-- `/therianstructures paste <id> <x> <y> <z>` — paste into the player's current world.
+- `/therianstructures paste <id> <x> <y> <z>` — controlled paste into the player's current world.
+- `/therianstructures build <world> <plan-file>` — execute a canonical settlement plan from the plugin's `plans/` folder in bounded scheduled batches.
 
 The commands are operator-only. `validate` checks the actual WorldEdit clipboard parser against every installed schematic. The paste command validates IDs and world height, and limits a
 single operation to 40,000 clipboard blocks. It executes on the main server thread
 because WorldEdit world mutations are not assumed to be thread-safe. Do not use it
 for mass placement or while players are active. Use it for controlled admin QA and
-small batches during offline/pre-generation. A production-scale settlement builder
-must schedule bounded work and persist progress separately.
+small batches during offline/pre-generation. The settlement builder schedules bounded work, verifies placed block states,
+and stores a SHA-256-bound checkpoint in `settlement-progress.yml` so an
+interrupted build can be resumed without treating an unrelated plan as the
+same run.
 
 Air is included in the paste: the selected volume is cleared so interior spaces do
 not retain terrain blocks. Always test in a disposable world or take a backup.
 
-## Limitations
+## Canonical settlement runtime
 
-This is a controlled schematic loader, not the final automatic settlement runtime.
-The Python planner emits coordinates and road connection paths; it does not yet
-invoke this command automatically. The first in-game acceptance pass must check
-block states, roof silhouettes, doors, vertical circulation, interior collision,
-lighting and terrain fit before these assets are approved for mass use.
+The `build` command accepts only `schema_id=therian:settlement-plan`,
+`schema_version=2`. It rejects plans whose terrain bundle SHA-256 differs from
+the bundle loaded by THERIANWorldGen, malformed coordinates, invalid site radius,
+overlapping/out-of-radius footprints, discontinuous roads, routes that do not
+start at the building entrance or end on the public-square perimeter, and
+bridge cells (bridge supports/decks are not implemented).
+
+The builder rechecks actual world terrain and schematic dimensions, pastes and
+verifies blocks, lays supported road cells, and persists progress. It does not
+terraform terrain or create bridge supports. Keep the matching WorldGen
+`terrain.bundle`, sidecar and per-world bundle pin together.
+
+Example:
+
+```text
+/therianstructures build therian riverside-village-plan.json
+```
+
+The first in-game acceptance pass must still check roof silhouettes, doors,
+vertical circulation, interior collision, lighting, road appearance and terrain
+fit. The CI workflow is designed to run the same plan on a disposable Paper
+1.21.11 server, save the world, stop Paper and verify the checkpoint and region
+files. Until a successful Actions run and human visual review exist, do not
+approve the generated assets for mass use.
