@@ -83,7 +83,7 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             verifyTreeSample(world);
             GridResult grid = verifyGrid(world, 9);
             String summary = String.format(java.util.Locale.ROOT,
-                    "Worldgen grid verification passed: points=%d, chunks=%d, elapsed_ms=%.1f, avg_chunk_ms=%.1f, max_chunk_ms=%.1f",
+                    "Worldgen grid verification passed: points=%d, chunks=%d, elapsed_ms=%.1f, avg_chunk_access_ms=%.1f, max_chunk_access_ms=%.1f",
                     grid.points(), grid.chunks(), grid.elapsedNanos() / 1_000_000.0,
                     grid.chunks() == 0 ? 0.0 : grid.totalChunkNanos() / grid.chunks() / 1_000_000.0,
                     grid.maxChunkNanos() / 1_000_000.0);
