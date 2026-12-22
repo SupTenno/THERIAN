@@ -143,5 +143,79 @@ class BuildPackTests(unittest.TestCase):
                 collect_pack_files(pack_root)
 
 
+    def test_rejects_symlink_output_without_touching_target(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = self.create_pack(root)
+            target = root / "protected.bin"
+            target.write_bytes(b"do not overwrite")
+            output = root / "build" / "therian.zip"
+            output.parent.mkdir()
+            output.symlink_to(target)
+
+            with self.assertRaisesRegex(ValueError, "Output path"):
+                build_pack(pack_root, output)
+
+            self.assertEqual(b"do not overwrite", target.read_bytes())
+            self.assertTrue(output.is_symlink())
+
+    def test_does_not_follow_predictable_archive_temp_symlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = self.create_pack(root)
+            target = root / "protected.bin"
+            target.write_bytes(b"do not overwrite")
+            output = root / "build" / "therian.zip"
+            output.parent.mkdir()
+            temporary_link = output.with_name(output.name + ".tmp")
+            temporary_link.symlink_to(target)
+
+            build_pack(pack_root, output)
+
+            self.assertEqual(b"do not overwrite", target.read_bytes())
+            self.assertTrue(temporary_link.is_symlink())
+            self.assertTrue(output.is_file())
+
+    def test_does_not_follow_predictable_checksum_temp_symlink(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = self.create_pack(root)
+            target = root / "protected.bin"
+            target.write_bytes(b"do not overwrite")
+            output = root / "build" / "therian.zip"
+            output.parent.mkdir()
+            checksum_temp = output.with_suffix(output.suffix + ".sha1").with_name(
+                output.name + ".sha1.tmp"
+            )
+            checksum_temp.symlink_to(target)
+
+            build_pack(pack_root, output)
+
+            self.assertEqual(b"do not overwrite", target.read_bytes())
+            self.assertTrue(checksum_temp.is_symlink())
+            self.assertTrue(output.with_suffix(output.suffix + ".sha1").is_file())
+
+    def test_rejects_symlinked_build_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            pack_root = self.create_pack(root)
+            external_build = root / "external-build"
+            external_build.mkdir()
+            (pack_root / "build").symlink_to(external_build, target_is_directory=True)
+
+            with self.assertRaisesRegex(ValueError, "build must not be a symbolic link"):
+                build_pack(pack_root, pack_root / "build" / "therian.zip")
+
+    def test_rejects_symlinked_resource_pack_root(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            real_pack = self.create_pack(root)
+            pack_link = root / "resource-pack-link"
+            pack_link.symlink_to(real_pack, target_is_directory=True)
+
+            with self.assertRaisesRegex(ValueError, "Resource-pack root"):
+                collect_pack_files(pack_link)
+
+
 if __name__ == "__main__":
     unittest.main()
