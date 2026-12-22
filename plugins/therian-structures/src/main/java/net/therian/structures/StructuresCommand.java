@@ -205,14 +205,15 @@ final class StructuresCommand implements CommandExecutor {
                 continue;
             }
             try {
-                SchematicFiles.validateGzipSize(file, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
-                ClipboardFormat format = SchematicFiles.findFormat(file);
+                SchematicFiles.ValidatedData schematicData = SchematicFiles.readValidated(
+                        file, MAX_FILE_BYTES, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
+                ClipboardFormat format = SchematicFiles.findFormat(schematicData.compressedBytes());
                 if (format == null) {
                     sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
                     failed = true;
                     continue;
                 }
-                try (var input = SchematicFiles.open(file);
+                try (var input = new ByteArrayInputStream(schematicData.compressedBytes());
                      ClipboardReader reader = format.getReader(input)) {
                     Clipboard clipboard = reader.read();
                     long volume = clipboard.getRegion().getVolume();
