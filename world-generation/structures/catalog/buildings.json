@@ -14,9 +14,16 @@
       "category": "house",
       "status": "generated_prototype",
       "origin": "original",
-      "format": null,
-      "dimensions": null,
-      "footprint": null,
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        9,
+        10,
+        11
+      ],
+      "footprint": [
+        9,
+        11
+      ],
       "floors": 1,
       "region_tags": [
         "temperate",
@@ -28,20 +35,20 @@
       ],
       "placement": {
         "terrain": [
-          "gentle_slope",
-          "flat"
+          "flat",
+          "gentle_slope"
         ],
         "nearby": [
-          "path",
-          "farm_or_garden"
+          "street",
+          "path"
         ],
-        "clearance_blocks": null
+        "clearance_blocks": 3,
+        "max_slope": 0.12
       },
       "features": [
-        "sleeping_area",
-        "hearth",
+        "shelter",
         "storage",
-        "small_yard"
+        "functional_interior"
       ],
       "license": {
         "kind": "original",
@@ -50,10 +57,126 @@
         "redistribution": "project_owned"
       },
       "validation": {
-        "format_checked": false,
+        "format_checked": true,
         "paper_1_21_11_tested": false,
+        "visual_review": false,
         "interior_checked": false,
-        "navigation_checked": false
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "house_rural_small_b",
+      "name": "Сельский дом из светлой древесины",
+      "category": "house",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        9,
+        10,
+        13
+      ],
+      "footprint": [
+        9,
+        13
+      ],
+      "floors": 1,
+      "region_tags": [
+        "temperate",
+        "rural"
+      ],
+      "settlement_tags": [
+        "hamlet",
+        "village"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "street",
+          "path"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "shelter",
+        "storage",
+        "functional_interior"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "house_rural_small_c",
+      "name": "Лесной сельский дом",
+      "category": "house",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        11,
+        11,
+        11
+      ],
+      "footprint": [
+        11,
+        11
+      ],
+      "floors": 1,
+      "region_tags": [
+        "temperate",
+        "forest"
+      ],
+      "settlement_tags": [
+        "hamlet",
+        "village"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "street",
+          "path"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "shelter",
+        "storage",
+        "functional_interior"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
       }
     },
     {
@@ -62,9 +185,16 @@
       "category": "house",
       "status": "generated_prototype",
       "origin": "original",
-      "format": null,
-      "dimensions": null,
-      "footprint": null,
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        11,
+        13,
+        13
+      ],
+      "footprint": [
+        11,
+        13
+      ],
       "floors": 2,
       "region_tags": [
         "temperate",
@@ -77,18 +207,19 @@
       "placement": {
         "terrain": [
           "flat",
-          "terrace"
+          "gentle_slope"
         ],
         "nearby": [
           "street",
-          "workshop_or_market"
+          "path"
         ],
-        "clearance_blocks": null
+        "clearance_blocks": 3,
+        "max_slope": 0.12
       },
       "features": [
-        "shop_or_workshop",
-        "living_quarters",
-        "storage"
+        "shelter",
+        "storage",
+        "functional_interior"
       ],
       "license": {
         "kind": "original",
@@ -97,10 +228,12 @@
         "redistribution": "project_owned"
       },
       "validation": {
-        "format_checked": false,
+        "format_checked": true,
         "paper_1_21_11_tested": false,
+        "visual_review": false,
         "interior_checked": false,
-        "navigation_checked": false
+        "navigation_checked": false,
+        "terrain_fit_checked": false
       }
     },
     {
@@ -109,9 +242,16 @@
       "category": "public",
       "status": "generated_prototype",
       "origin": "original",
-      "format": null,
-      "dimensions": null,
-      "footprint": null,
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        13,
+        13,
+        15
+      ],
+      "footprint": [
+        13,
+        15
+      ],
       "floors": 2,
       "region_tags": [
         "temperate"
@@ -129,13 +269,12 @@
           "main_path",
           "square"
         ],
-        "clearance_blocks": null
+        "clearance_blocks": 3,
+        "max_slope": 0.12
       },
       "features": [
-        "common_room",
-        "kitchen",
-        "guest_rooms",
-        "stable_optional"
+        "public_function",
+        "functional_interior"
       ],
       "license": {
         "kind": "original",
@@ -144,10 +283,68 @@
         "redistribution": "project_owned"
       },
       "validation": {
-        "format_checked": false,
+        "format_checked": true,
         "paper_1_21_11_tested": false,
+        "visual_review": false,
         "interior_checked": false,
-        "navigation_checked": false
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "tavern_village_b",
+      "name": "Большая городская таверна",
+      "category": "public",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        15,
+        15,
+        15
+      ],
+      "footprint": [
+        15,
+        15
+      ],
+      "floors": 2,
+      "region_tags": [
+        "temperate",
+        "urban"
+      ],
+      "settlement_tags": [
+        "town",
+        "city"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "main_path",
+          "square"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "public_function",
+        "functional_interior"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
       }
     },
     {
@@ -156,9 +353,16 @@
       "category": "public",
       "status": "generated_prototype",
       "origin": "original",
-      "format": null,
-      "dimensions": null,
-      "footprint": null,
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        11,
+        11,
+        13
+      ],
+      "footprint": [
+        11,
+        13
+      ],
       "floors": 1,
       "region_tags": [
         "temperate",
@@ -171,19 +375,19 @@
       ],
       "placement": {
         "terrain": [
-          "flat"
+          "flat",
+          "gentle_slope"
         ],
         "nearby": [
-          "road",
-          "service_yard"
+          "main_path",
+          "square"
         ],
-        "clearance_blocks": null
+        "clearance_blocks": 3,
+        "max_slope": 0.12
       },
       "features": [
-        "forge",
-        "workbench_area",
-        "fuel_storage",
-        "loading_yard"
+        "public_function",
+        "functional_interior"
       ],
       "license": {
         "kind": "original",
@@ -192,10 +396,291 @@
         "redistribution": "project_owned"
       },
       "validation": {
-        "format_checked": false,
+        "format_checked": true,
         "paper_1_21_11_tested": false,
+        "visual_review": false,
         "interior_checked": false,
-        "navigation_checked": false
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "watermill_riverside_a",
+      "name": "Прибрежная водяная мельница",
+      "category": "production",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        13,
+        13,
+        15
+      ],
+      "footprint": [
+        13,
+        15
+      ],
+      "floors": 1,
+      "region_tags": [
+        "river",
+        "temperate"
+      ],
+      "settlement_tags": [
+        "village",
+        "town"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "riverbank"
+        ],
+        "nearby": [
+          "service_yard",
+          "resource_source"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "work_area",
+        "storage"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "granary_village_a",
+      "name": "Деревенская зерновая кладовая",
+      "category": "production",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        9,
+        10,
+        11
+      ],
+      "footprint": [
+        9,
+        11
+      ],
+      "floors": 1,
+      "region_tags": [
+        "temperate",
+        "rural"
+      ],
+      "settlement_tags": [
+        "hamlet",
+        "village"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "service_yard",
+          "resource_source"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "work_area",
+        "storage"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "farmstead_outbuilding_a",
+      "name": "Хозяйственная постройка",
+      "category": "production",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        9,
+        10,
+        13
+      ],
+      "footprint": [
+        9,
+        13
+      ],
+      "floors": 1,
+      "region_tags": [
+        "temperate",
+        "rural"
+      ],
+      "settlement_tags": [
+        "hamlet",
+        "village"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "service_yard",
+          "resource_source"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "work_area",
+        "storage"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "chapel_village_a",
+      "name": "Деревенская часовня",
+      "category": "religious",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        11,
+        13,
+        15
+      ],
+      "footprint": [
+        11,
+        15
+      ],
+      "floors": 1,
+      "region_tags": [
+        "temperate"
+      ],
+      "settlement_tags": [
+        "village",
+        "town"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "street",
+          "path"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "regional_landmark",
+        "functional_interior"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "townhall_regional_a",
+      "name": "Региональная ратуша",
+      "category": "civic",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        15,
+        16,
+        17
+      ],
+      "footprint": [
+        15,
+        17
+      ],
+      "floors": 2,
+      "region_tags": [
+        "temperate",
+        "urban"
+      ],
+      "settlement_tags": [
+        "town",
+        "city"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "street",
+          "path"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "regional_landmark",
+        "functional_interior"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
       }
     },
     {
@@ -204,9 +689,16 @@
       "category": "military",
       "status": "generated_prototype",
       "origin": "original",
-      "format": null,
-      "dimensions": null,
-      "footprint": null,
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        7,
+        14,
+        7
+      ],
+      "footprint": [
+        7,
+        7
+      ],
       "floors": 3,
       "region_tags": [
         "border",
@@ -220,18 +712,17 @@
         "terrain": [
           "hill",
           "ridge",
-          "roadside"
+          "terrace"
         ],
         "nearby": [
           "road_or_pass"
         ],
-        "clearance_blocks": null
+        "clearance_blocks": 3,
+        "max_slope": 0.12
       },
       "features": [
-        "lookout",
-        "guard_room",
-        "supply_storage",
-        "signal_fire"
+        "defensive_position",
+        "access"
       ],
       "license": {
         "kind": "original",
@@ -240,10 +731,69 @@
         "redistribution": "project_owned"
       },
       "validation": {
-        "format_checked": false,
+        "format_checked": true,
         "paper_1_21_11_tested": false,
+        "visual_review": false,
         "interior_checked": false,
-        "navigation_checked": false
+        "navigation_checked": false,
+        "terrain_fit_checked": false
+      }
+    },
+    {
+      "id": "mage_tower_academy_a",
+      "name": "Башня магической академии",
+      "category": "special",
+      "status": "generated_prototype",
+      "origin": "original",
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        9,
+        16,
+        9
+      ],
+      "footprint": [
+        9,
+        9
+      ],
+      "floors": 3,
+      "region_tags": [
+        "urban",
+        "arcane"
+      ],
+      "settlement_tags": [
+        "town",
+        "city",
+        "academy"
+      ],
+      "placement": {
+        "terrain": [
+          "flat",
+          "gentle_slope"
+        ],
+        "nearby": [
+          "street",
+          "path"
+        ],
+        "clearance_blocks": 3,
+        "max_slope": 0.12
+      },
+      "features": [
+        "regional_landmark",
+        "functional_interior"
+      ],
+      "license": {
+        "kind": "original",
+        "author": "THERIAN",
+        "source_url": null,
+        "redistribution": "project_owned"
+      },
+      "validation": {
+        "format_checked": true,
+        "paper_1_21_11_tested": false,
+        "visual_review": false,
+        "interior_checked": false,
+        "navigation_checked": false,
+        "terrain_fit_checked": false
       }
     },
     {
@@ -252,10 +802,17 @@
       "category": "castle",
       "status": "generated_prototype",
       "origin": "original",
-      "format": null,
-      "dimensions": null,
-      "footprint": null,
-      "floors": null,
+      "format": "sponge_schematic_v2",
+      "dimensions": [
+        17,
+        17,
+        19
+      ],
+      "footprint": [
+        17,
+        19
+      ],
+      "floors": 2,
       "region_tags": [
         "temperate",
         "mountain",
@@ -270,21 +827,18 @@
         "terrain": [
           "hill",
           "ridge",
-          "river_bend"
+          "terrace"
         ],
         "nearby": [
-          "road",
-          "water_optional"
+          "street",
+          "path"
         ],
-        "clearance_blocks": null
+        "clearance_blocks": 3,
+        "max_slope": 0.12
       },
       "features": [
-        "gatehouse",
-        "curtain_wall",
-        "inner_courtyard",
-        "keep",
-        "storage",
-        "barracks"
+        "fortified_core",
+        "courtyard_candidate"
       ],
       "license": {
         "kind": "original",
@@ -293,19 +847,21 @@
         "redistribution": "project_owned"
       },
       "validation": {
-        "format_checked": false,
+        "format_checked": true,
         "paper_1_21_11_tested": false,
+        "visual_review": false,
         "interior_checked": false,
-        "navigation_checked": false
+        "navigation_checked": false,
+        "terrain_fit_checked": false
       }
     }
   ],
   "generator": "tools/worldgen/structures/build_library.py",
   "generated_assets": {
-    "count": 5,
+    "count": 15,
     "format": "sponge_schematic_v2",
     "output": "world-generation/structures/schematics/",
     "ci_output": "build/structures/",
-    "note": "Original vanilla-block prototypes; Paper runtime placement validation remains pending."
+    "note": "Original vanilla-block prototypes. Sponge NBT/VarInt validated by tests; in-game import and visual QA remain pending."
   }
 }
