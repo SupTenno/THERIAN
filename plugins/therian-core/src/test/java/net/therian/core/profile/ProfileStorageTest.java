@@ -179,4 +179,55 @@ class ProfileStorageTest {
         assertThrows(IOException.class,
                 () -> new ProfileStorage(directory).load(playerId, "Player"));
     }
+
+    @Test
+    void rejectsSymlinkStorageDirectoryForLoadAndSave() throws IOException {
+        Path realDirectory = directory.resolve("real-profiles");
+        Files.createDirectories(realDirectory);
+        Path linkedDirectory = directory.resolve("linked-profiles");
+        createSymlinkOrAbort(linkedDirectory, realDirectory);
+
+        ProfileStorage storage = new ProfileStorage(linkedDirectory);
+        assertThrows(IOException.class, () -> storage.load(UUID.randomUUID(), "Player"));
+        assertThrows(IOException.class,
+                () -> storage.save(PlayerProfile.create(UUID.randomUUID(), "Player")));
+    }
+
+    @Test
+    void rejectsSymlinkPrimaryAndBackupWithoutReadingOrReplacingTargets() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        Path externalProfile = directory.resolve("external-profile.properties");
+        Path externalBackup = directory.resolve("external-backup.properties");
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile profile = PlayerProfile.create(playerId, "Player");
+        storage.save(profile);
+        Files.writeString(externalProfile, Files.readString(directory.resolve(playerId + ".properties")));
+        Files.writeString(externalBackup, "external data must stay untouched");
+
+        Path primary = directory.resolve(playerId + ".properties");
+        Files.delete(primary);
+        createSymlinkOrAbort(primary, externalProfile);
+
+        assertThrows(IOException.class, () -> storage.load(playerId, "Player"));
+        assertThrows(IOException.class, () -> storage.save(profile.addExperience(10)));
+        assertEquals("external data must stay untouched", Files.readString(externalBackup));
+
+        Files.delete(primary);
+        Path backup = directory.resolve(playerId + ".properties.bak");
+        createSymlinkOrAbort(backup, externalBackup);
+        assertThrows(IOException.class, () -> storage.load(playerId, "Player"));
+        assertThrows(IOException.class, () -> storage.save(profile.addExperience(10)));
+        assertEquals("external data must stay untouched", Files.readString(externalBackup));
+    }
+
+    private static void createSymlinkOrAbort(Path link, Path target) throws IOException {
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | SecurityException | IOException exception) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Symbolic links are unavailable in this test environment: " + exception.getMessage());
+            return;
+        }
+        assertTrue(Files.isSymbolicLink(link));
+    }
 }
