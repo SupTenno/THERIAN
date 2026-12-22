@@ -540,12 +540,14 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     }
 
     fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
-    temp_info = os.fstat(fd)
-    temp_identity = (temp_info.st_dev, temp_info.st_ino)
-    os.close(fd)
     temp_path = Path(temp_name)
+    temp_identity: tuple[int, int] | None = None
     published = False
     try:
+        temp_info = os.fstat(fd)
+        temp_identity = (temp_info.st_dev, temp_info.st_ino)
+        os.close(fd)
+        fd = -1
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for directory_path, relative in directories:
                 verify_source_directories(relative)
@@ -616,6 +618,19 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 f"Не удалось безопасно удалить временный файл {temp_path.name}: {exc}"
             ) from exc
     except BaseException as original_error:
+        if fd >= 0:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        if temp_identity is None:
+            # Without a successful fstat we cannot prove that the temporary
+            # pathname still refers to the file returned by mkstemp. Preserve
+            # it for inspection rather than risk deleting a replacement.
+            raise BackupError(
+                f"Не удалось определить владельца временного архива; файл оставлен: "
+                f"{temp_path}. Исходная ошибка: {original_error}"
+            ) from original_error
         # The hard link may already have published the final archive even if a
         # signal arrived before the in-memory published flag was updated.
         try:
