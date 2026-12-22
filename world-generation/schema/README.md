@@ -1,17 +1,34 @@
 # World-generation schema
 
-This directory contains the versioned exchange contract used to join terrain and
-planning outputs without conflating geographic candidates with generated blocks.
+The schema directory contains versioned exchange contracts for THERIAN world
+generation. Schema versions are immutable: breaking changes require a new
+version and an explicit migration policy.
 
-## Current contract
+## Manifest 1.0.0
 
-- `world-manifest-1.0.0.schema.json` — JSON Schema Draft 2020-12 for the
-  deterministic manifest produced by `tools/worldgen/build_world_manifest.py`.
-- The manifest records `world_id`, `continent_id`, generation seed, the
-  local-raster to Minecraft X/Z transform, the vertical reference, region IDs,
-  QA results, and SHA-256 digests for all required source and derived artifacts.
-- `tools/worldgen/validate_world_manifest.py` validates the manifest and
-  verifies that every referenced artifact exists and still matches its digest.
+`world-manifest-1.0.0.schema.json` describes the deterministic index produced
+by `tools/worldgen/build_world_manifest.py`. It joins the existing outputs:
+
+- source heightmap and its seed/encoding metadata;
+- natural-layer archive and hydrology QA report;
+- derived rivers;
+- spatial annotations and candidate settlement/route data;
+- buildability footprints;
+- Paper terrain bundle and its metadata sidecar.
+
+The manifest records stable world/continent identifiers, the raster-to-world
+coordinate transform, Minecraft vertical reference, region identifiers,
+quality flags, and SHA-256 digests for all referenced artifacts.
+
+Run:
+
+```bash
+python tools/worldgen/build_world_manifest.py
+python tools/worldgen/validate_world_manifest.py
+```
+
+The validator checks the manifest contract, rejects unsafe artifact paths,
+checks that all required artifacts exist, and verifies their digests.
 
 ## Coordinate contract
 
@@ -19,18 +36,19 @@ planning outputs without conflating geographic candidates with generated blocks.
 - Raster row index maps to local +Z.
 - A local cell `(x, z)` maps to Minecraft block coordinates
   `(origin_x + x, origin_z + z)`.
-- Y is always a Minecraft vertical block coordinate. Heightmap values remain
-  relative to the manifest's `sea_level_y` until converted by the exporter.
-- Current origin and continent identifiers are explicitly provisional. They
-  must not be interpreted as approved global lore geography or as a final
-  seven-continent placement.
+- Y is a Minecraft vertical block coordinate. Heightmap values remain relative
+  to the manifest's `sea_level_y` until converted by the exporter.
+- The current origin and continent identifiers are provisional. They are not
+  approved global lore geography or the final placement of the seven
+  continents.
 
-## Compatibility
+## Scope and limitations
 
-Schema versions are immutable contracts. A breaking field or semantic change
-requires a new schema version and an explicit migration/compatibility policy.
-Unknown versions must be rejected rather than silently interpreted.
-
-The manifest is an index and provenance contract; it does not replace the
+The manifest is an index and provenance contract. It does not replace the
 binary Paper terrain bundle, GeoJSON geometry, or NPZ natural-layer arrays.
-Planning outputs retain `candidate_only` status and are not build instructions.
+Planning outputs remain `candidate_only`; they are not instructions to build
+structures or modify terrain.
+
+The current manifest unifies references and coordinate metadata, but the
+individual raster and planning layers are not yet packed into one binary
+runtime format. Consumers must read the artifact appropriate to their task.
