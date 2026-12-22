@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any
 import math
+import hashlib
+from pathlib import Path
 
 GRID_ID = "LOCAL_XZ_1200"
 GRID_WIDTH = 1200
@@ -112,3 +114,28 @@ def validate_heightmap_array(array: Any, name: str = "heightmap") -> list[str]:
     if dtype is None or str(dtype) != "uint16":
         errors.append(f"{name} dtype must be uint16")
     return errors
+
+
+def sha256_file(path: str | Path) -> str:
+    """Return the SHA-256 digest of a source file's exact bytes."""
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def validate_source_fingerprint(metadata: Any, expected_sha256: str) -> list[str]:
+    """Require the archive's recorded source heightmap hash to match the reader input."""
+    if not isinstance(metadata, dict):
+        return ["raster metadata must be an object"]
+    actual = metadata.get("source_heightmap_sha256")
+    if not isinstance(actual, str) or len(actual) != 64:
+        return ["missing or invalid source_heightmap_sha256"]
+    try:
+        int(actual, 16)
+    except ValueError:
+        return ["source_heightmap_sha256 must be a hexadecimal SHA-256 digest"]
+    if actual.lower() != expected_sha256.lower():
+        return ["source heightmap fingerprint does not match natural-layer archive"]
+    return []
