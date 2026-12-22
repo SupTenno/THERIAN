@@ -50,10 +50,25 @@ class TherianChunkGeneratorTest {
     @Test
     void surfaceAndBiomeMappingsMatchTerrainCodes() {
         assertEquals(Material.GRAVEL, TherianChunkGenerator.surfaceMaterial(0, true));
+        assertEquals(Material.GRAVEL, TherianChunkGenerator.surfaceMaterial(1, true));
+        assertEquals(Material.GRAVEL, TherianChunkGenerator.surfaceMaterial(8, true));
         assertEquals(Material.SAND, TherianChunkGenerator.surfaceMaterial(7, true));
+        assertEquals(Material.GRASS_BLOCK, TherianChunkGenerator.surfaceMaterial(1, false));
+        assertEquals(Material.GRASS_BLOCK, TherianChunkGenerator.surfaceMaterial(2, false));
+        assertEquals(Material.GRASS_BLOCK, TherianChunkGenerator.surfaceMaterial(3, false));
         assertEquals(Material.GRASS_BLOCK, TherianChunkGenerator.surfaceMaterial(4, false));
+        assertEquals(Material.GRASS_BLOCK, TherianChunkGenerator.surfaceMaterial(5, false));
         assertEquals(Material.STONE, TherianChunkGenerator.surfaceMaterial(6, false));
+        assertEquals(Material.SAND, TherianChunkGenerator.surfaceMaterial(7, false));
+
         assertEquals(Biome.OCEAN, TherianBiomeProvider.biomeForCode(0));
+        assertEquals(Biome.TAIGA, TherianBiomeProvider.biomeForCode(1));
+        assertEquals(Biome.WINDSWEPT_HILLS, TherianBiomeProvider.biomeForCode(2));
+        assertEquals(Biome.FOREST, TherianBiomeProvider.biomeForCode(3));
+        assertEquals(Biome.PLAINS, TherianBiomeProvider.biomeForCode(4));
+        assertEquals(Biome.BIRCH_FOREST, TherianBiomeProvider.biomeForCode(5));
+        assertEquals(Biome.WINDSWEPT_HILLS, TherianBiomeProvider.biomeForCode(6));
+        assertEquals(Biome.BEACH, TherianBiomeProvider.biomeForCode(7));
         assertEquals(Biome.RIVER, TherianBiomeProvider.biomeForCode(8));
         assertEquals(Biome.OCEAN, TherianBiomeProvider.biomeForCode(99));
     }
