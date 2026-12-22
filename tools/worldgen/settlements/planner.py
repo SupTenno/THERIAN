@@ -90,6 +90,74 @@ def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9
     return _plaza_goals(center, start, radius=radius, limit=1)[0]
 
 
+_SAFE_SITE_ID = re.compile(r"[a-z0-9_]{3,80}")
+
+
+def _require_site_id(site: Mapping) -> str:
+    """Match the identifier contract enforced by the Paper runtime."""
+    value = site.get("id")
+    if not isinstance(value, str) or _SAFE_SITE_ID.fullmatch(value) is None:
+        raise ValueError("site.id must contain 3–80 lowercase letters, digits or underscores")
+    return value
+
+
+def _require_allowed_biomes(site: Mapping) -> tuple[str, ...]:
+    """Accept only an array of non-empty biome identifiers."""
+    value = site.get("allowed_biomes", ())
+    if not isinstance(value, (list, tuple)) or any(
+        not isinstance(biome, str) or not biome.strip() for biome in value
+    ):
+        raise ValueError("allowed_biomes must be an array of non-empty strings")
+    return tuple(value)
+
+
+def _route_matches_contract(
+    route: RoadRoute,
+    start: tuple[int, int],
+    goal: tuple[int, int],
+    terrain: Mapping[tuple[int, int], TerrainCell],
+    blocked_cells: set[tuple[int, int]],
+    rules: RoadRules,
+) -> bool:
+    """Reject malformed router output before exporting it to the Paper runtime."""
+    points = getattr(route, "points", None)
+    if not isinstance(points, (tuple, list)) or len(points) < 2:
+        return False
+
+    normalized = []
+    for point in points:
+        if not isinstance(point, (tuple, list)) or len(point) != 2:
+            return False
+        x, z = point
+        if type(x) is not int or type(z) is not int:
+            return False
+        cell = (x, z)
+        if cell not in terrain or cell in blocked_cells:
+            return False
+        if normalized and abs(cell[0] - normalized[-1][0]) + abs(cell[1] - normalized[-1][1]) != 1:
+            return False
+        normalized.append(cell)
+
+    if normalized[0] != start or normalized[-1] != goal:
+        return False
+    if len(normalized) != len(set(normalized)):
+        return False
+
+    bridge_cells = getattr(route, "bridge_cells", ())
+    if not isinstance(bridge_cells, (tuple, list)):
+        return False
+    if not rules.allow_bridges and bridge_cells:
+        return False
+    for point in bridge_cells:
+        if not isinstance(point, (tuple, list)) or len(point) != 2:
+            return False
+        if type(point[0]) is not int or type(point[1]) is not int:
+            return False
+        if (point[0], point[1]) not in normalized:
+            return False
+    return True
+
+
 def _route_to_public_square(
     start: tuple[int, int],
     center: tuple[int, int],
@@ -120,13 +188,15 @@ def _route_to_public_square(
         if route is None:
             continue
         route_found = True
+        # The router is a separate component. Validate its complete result
+        # before exporting it to the Paper runtime.
+        if not _route_matches_contract(
+            route, start, goal, terrain, route_blocked, rules,
+        ):
+            continue
         if any(math.hypot(px - center[0], pz - center[1]) > site_radius
                for px, pz in route.points):
             outside_radius = True
-            continue
-        # Independently enforce the blocked-cell contract in case a future
-        # router implementation accidentally ignores its blocked_cells input.
-        if set(route.points) & route_blocked:
             continue
         return route, None
 
@@ -141,6 +211,8 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
     """Reject malformed site input and windows that omit terrain needed by planning."""
     if not isinstance(site, Mapping):
         raise ValueError("settlement site must be an object")
+    _require_site_id(site)
+    _require_allowed_biomes(site)
     if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
         raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
     min_x, min_z, max_x, max_z = (
@@ -189,6 +261,8 @@ def plan_settlement(
     """Plan a settlement against the full supplied terrain window."""
     if not isinstance(site, Mapping):
         raise ValueError("settlement site must be an object")
+    site_id = _require_site_id(site)
+    allowed_biomes = _require_allowed_biomes(site)
     kind = site.get("type")
     if not isinstance(kind, str) or kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
@@ -197,9 +271,6 @@ def plan_settlement(
         raise ValueError("center must be an object with integer x and z")
     cx = _require_int(center.get("x"), "center.x")
     cz = _require_int(center.get("z"), "center.z")
-    site_id = site.get("id")
-    if not isinstance(site_id, str) or not re.fullmatch(r"[a-z0-9_]{3,80}", site_id):
-        raise ValueError("site id must match [a-z0-9_]{3,80}")
     seed = _require_int(site.get("seed", 0), "seed")
     radius = _require_int(site.get("radius", 48), "radius")
     requested = _require_int(site.get("building_count", len(ARCHETYPES[kind])), "building_count")
@@ -217,10 +288,6 @@ def plan_settlement(
         raise ValueError("allow_bridges must be a boolean")
     if allow_bridges:
         raise ValueError("allow_bridges cannot be true until Paper bridge placement is implemented")
-    allowed_biomes = site.get("allowed_biomes", ())
-    if not isinstance(allowed_biomes, (list, tuple)) or any(
-            not isinstance(value, str) for value in allowed_biomes):
-        raise ValueError("allowed_biomes must be an array of strings")
     if requested < 1 or requested > 40 or radius < 12 or radius > 512:
         raise ValueError("building_count must be from 1 to 40 and radius must be from 12 to 512")
     if min_water_clearance < 0 or max_adjacent_height_delta < 0 or max_mill_water_distance < 0:
