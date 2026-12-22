@@ -332,6 +332,8 @@ def main():
     config = json.loads(args.input.read_text(encoding="utf-8"))
     site = config["site"]
     bounds = tuple(config["bounds"])
+    if not args.auto_center:
+        validate_site_bounds(site, bounds)
     terrain = load_canonical_terrain_cells(
         args.layers, bounds=bounds, origin_x=args.origin_x,
         origin_z=args.origin_z, sea_level=args.sea_level,
@@ -343,7 +345,7 @@ def main():
             min_spacing=args.min_center_spacing)
         site = dict(site)
         site["center"] = {"x": selection["x"], "z": selection["z"]}
-    validate_site_bounds(site, bounds)
+        validate_site_bounds(site, bounds)
     result = plan_settlement(site, terrain)
     if selection is not None:
         result["site_selection"] = selection
