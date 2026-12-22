@@ -104,22 +104,9 @@ north-facing entrance to the public-square perimeter using terrain-aware routes.
 It returns a JSON placement plan, including terrain QA and bridge-cell markers.
 It does not instantiate schematics or modify a Minecraft world.
 
-Example input format:
-
-```json
-{
-  "site": {
-    "id": "riverside_village_01",
-    "type": "village",
-    "center": {"x": 600, "z": 600},
-    "seed": 20261222,
-    "building_count": 8,
-    "radius": 48,
-    "min_water_clearance": 5
-  },
-  "bounds": [520, 520, 680, 680]
-}
-```
+The checked-in bounded example is
+`world-generation/settlements/examples/riverside-village-site.json`. It is a
+planning input, not an approved lore settlement location.
 
 Run all settlement tests from the repository root:
 
@@ -127,9 +114,9 @@ Run all settlement tests from the repository root:
 python -m unittest discover -s tools/worldgen/settlements/tests -v
 ```
 
-The dedicated GitHub Actions workflow `.github/workflows/settlements-generation.yml`
-installs the pinned project requirements, compiles the settlement/Core modules,
-and runs this complete test directory on pull requests and pushes to the feature branch.
+The main WorldGen runtime workflow installs the pinned project requirements,
+runs this test directory, and executes the planner against the generated canonical
+natural-layer raster before building and starting the Paper test server.
 
 The bounds must cover the full settlement radius, every building footprint,
 road corridors and the configured water-distance halo. Do not treat a cropped
