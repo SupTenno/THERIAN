@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +15,7 @@ from therian_diagnostics import (
     DiagnosticsError,
     collect_report,
     write_report,
+    _java_version,
 )
 
 
@@ -24,6 +26,21 @@ class DiagnosticsTests(unittest.TestCase):
 
     def tearDown(self):
         self.temp.cleanup()
+
+    @patch("therian_diagnostics.subprocess.run", side_effect=FileNotFoundError("java not found"))
+    def test_java_version_reports_missing_runtime(self, _run):
+        self.assertEqual(_java_version(), {"available": False, "version_lines": []})
+
+    @patch("therian_diagnostics.subprocess.run", side_effect=PermissionError("java execution denied"))
+    def test_java_version_reports_execution_error_without_aborting(self, _run):
+        self.assertEqual(_java_version(), {"available": None, "version_lines": []})
+
+    @patch(
+        "therian_diagnostics.subprocess.run",
+        side_effect=subprocess.TimeoutExpired(["java", "-version"], 5),
+    )
+    def test_java_version_reports_timeout_without_aborting(self, _run):
+        self.assertEqual(_java_version(), {"available": None, "version_lines": []})
 
     @patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []})
     def test_report_contains_minimal_host_data(self, _java):
