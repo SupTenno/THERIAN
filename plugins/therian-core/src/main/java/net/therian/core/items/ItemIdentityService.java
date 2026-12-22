@@ -1,6 +1,7 @@
 package net.therian.core.items;
 
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -24,6 +25,7 @@ public final class ItemIdentityService {
     }
 
     public ItemStack create(String id) {
+        requirePrimaryThread();
         ItemDefinition definition = registry.get(id);
         if (definition == null) {
             throw new IllegalArgumentException("Unknown THERIAN item ID: " + id);
@@ -54,6 +56,7 @@ public final class ItemIdentityService {
 
     /** Returns a registered definition only when the persistent ID is known. */
     public ItemDefinition resolve(ItemStack item) {
+        requirePrimaryThread();
         if (item == null || item.getType().isAir() || item.getAmount() != 1 || !item.hasItemMeta()) {
             return null;
         }
@@ -63,6 +66,12 @@ public final class ItemIdentityService {
         ItemDefinition definition = registry.get(id);
         if (definition == null || item.getType() != definition.material()) return null;
         return definition;
+    }
+
+    private static void requirePrimaryThread() {
+        if (!Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("THERIAN item operations must run on the server thread");
+        }
     }
 
     private static org.bukkit.inventory.EquipmentSlot toBukkitSlot(EquipmentSlot slot) {

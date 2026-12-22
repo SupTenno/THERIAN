@@ -21,10 +21,26 @@ class EquipmentStatsTest {
     }
 
     @Test
-    void usesExactArithmeticToRejectOverflow() {
+    void accumulatesBonusesBeyondTheIntegerRange() {
         EquipmentStats current = new EquipmentStats(Integer.MAX_VALUE, 0, 0, 0);
-        assertThrows(ArithmeticException.class,
-                () -> current.plus(Map.of(CharacterAttribute.STRENGTH, 1)));
+        EquipmentStats updated = current.plus(Map.of(CharacterAttribute.STRENGTH, 1));
+
+        assertEquals((long) Integer.MAX_VALUE + 1L, updated.strength());
+    }
+
+    @Test
+    void sumsMaximumIntegerBonusesAcrossAllSixEquipmentSlots() {
+        Map<EquipmentSlot, ItemDefinition> equipped = new java.util.EnumMap<>(EquipmentSlot.class);
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            String id = "therian:test/" + slot.name().toLowerCase(java.util.Locale.ROOT);
+            equipped.put(slot, new ItemDefinition(
+                    id, "Test", org.bukkit.Material.STONE, slot,
+                    Map.of(CharacterAttribute.STRENGTH, Integer.MAX_VALUE)));
+        }
+
+        EquipmentStats result = EquipmentStats.from(equipped);
+
+        assertEquals(6L * Integer.MAX_VALUE, result.strength());
     }
 
     @Test
