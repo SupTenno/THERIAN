@@ -32,7 +32,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.logging.Level;
-import java.util.UUID;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
