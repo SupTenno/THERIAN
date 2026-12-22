@@ -3,6 +3,7 @@ package net.therian.worldgen;
 import org.bukkit.HeightMap;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
 import org.bukkit.block.Biome;
 import org.junit.jupiter.api.Test;
@@ -136,6 +137,30 @@ class TherianChunkGeneratorTest {
 
         assertEquals(84.0, generator.getFixedSpawnLocation(testWorld(-64, 320), new Random(1)).getY());
         assertNull(generator.getFixedSpawnLocation(testWorld(-64, 80), new Random(1)));
+    }
+
+    @Test
+    void rejectsWorldWithInsufficientOverlappingVerticalRange() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+        WorldInfo narrowWorld = testWorldInfo(-64, -62);
+        World narrowWorldInstance = testWorld(-64, -62);
+        ChunkGenerator.ChunkData narrowChunk = (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
+                ChunkGenerator.ChunkData.class.getClassLoader(),
+                new Class<?>[] {ChunkGenerator.ChunkData.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getMinHeight" -> -64;
+                    case "getMaxHeight" -> -62;
+                    default -> null;
+                });
+
+        assertThrows(IllegalStateException.class,
+                () -> generator.generateNoise(narrowWorld, new Random(1), 0, 0, narrowChunk));
+        assertThrows(IllegalStateException.class,
+                () -> generator.generateSurface(narrowWorld, new Random(1), 0, 0, narrowChunk));
+        assertThrows(IllegalStateException.class,
+                () -> generator.getBaseHeight(narrowWorld, new Random(1), 5, 5, HeightMap.WORLD_SURFACE));
+        assertFalse(generator.canSpawn(narrowWorldInstance, 5, 5));
+        assertNull(generator.getFixedSpawnLocation(narrowWorldInstance, new Random(1)));
     }
 
     @Test
