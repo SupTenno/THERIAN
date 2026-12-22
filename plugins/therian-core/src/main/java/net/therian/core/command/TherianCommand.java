@@ -229,13 +229,14 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         profiles.grantAttributePoints(id, name, amount).whenComplete((profile, error) -> {
             if (error != null) {
                 logger.severe("Ошибка начисления очков характеристик " + id + ": " + rootMessage(error));
-                sender.sendMessage(Component.text("Не удалось начислить очки характеристик."));
+                runForSender(sender, () ->
+                        sender.sendMessage(Component.text("Не удалось начислить очки характеристик.")));
                 runForOnlinePlayer(id, online ->
                         online.sendMessage(Component.text("Не удалось обновить профиль.")));
                 return;
             }
-            sender.sendMessage(Component.text(
-                    "Игроку " + name + " начислено " + amount + " очков характеристик."));
+            runForSender(sender, () -> sender.sendMessage(Component.text(
+                    "Игроку " + name + " начислено " + amount + " очков характеристик.")));
             runForOnlinePlayer(id, online -> {
                 online.sendMessage(Component.text("Получено очков характеристик: " + amount + "."));
                 profileMenus.open(online);
@@ -254,6 +255,14 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                     online.sendMessage(Component.text("Начислено " + amount + " опыта."));
                     profileMenus.open(online);
                 }));
+    }
+
+    private void runForSender(CommandSender sender, Runnable action) {
+        try {
+            scheduler.runTask(plugin, action);
+        } catch (RuntimeException exception) {
+            logger.warning("Не удалось отправить ответ отправителю команды: " + rootMessage(exception));
+        }
     }
 
     private void runForOnlinePlayer(UUID id, java.util.function.Consumer<Player> action) {
