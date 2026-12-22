@@ -493,6 +493,8 @@ class TerrainBundleTests(unittest.TestCase):
         layers = sample_layers()
         layers["height"] = np.full(layers["land"].shape, 318.0, dtype=np.float32)
         layers["filled_height"] = layers["height"].copy()
+        layers["height"][layers["lake_mask"]] = 315.0
+        layers["filled_height"][layers["lake_mask"]] = 317.5
         layers["tree_mask"] = np.zeros_like(layers["land"])
         layers["tree_species"] = np.zeros_like(layers["land"], dtype=np.uint8)
         sync_depression_depth(layers)
