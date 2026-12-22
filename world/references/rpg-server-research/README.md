@@ -159,3 +159,5 @@
 - `43-route-segmentation-and-junction-contract.md` — стабильные RouteDefinition/RouteJunction/RouteSegment IDs, разрезание линий в подтверждённых поселениях и граница с TradeNetwork.
 
 - `44-trade-edge-vs-physical-route-resilience.md` — уточнение: edge-disjoint paths считаются по TradeEdge IDs и не доказывают независимость физических дорог/сегментов.
+
+- `45-route-segment-failure-diagnostic.md` — draft validator for single RouteSegment failures, shared dependencies and directed reachability.
