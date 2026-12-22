@@ -1,0 +1,25 @@
+package net.therian.core.skills;
+
+import org.bukkit.Material;
+
+/** Weapon proficiency families. No family is locked behind a class or mentor. */
+public enum WeaponFamily {
+    SWORD("therian:sword"), AXE("therian:axe"), BOW("therian:bow"),
+    CROSSBOW("therian:crossbow"), TRIDENT("therian:trident"), STAFF("therian:staff");
+
+    private final String id;
+    WeaponFamily(String id) { this.id = id; }
+    public String id() { return id; }
+
+    public static WeaponFamily from(Material material) {
+        String name = material.name();
+        if (name.endsWith("_SWORD")) return SWORD;
+        if (name.endsWith("_AXE")) return AXE;
+        if (material == Material.BOW) return BOW;
+        if (material == Material.CROSSBOW) return CROSSBOW;
+        if (material == Material.TRIDENT) return TRIDENT;
+        // Fishing rods and utility rods are not combat staves.
+        // Custom staves need an explicit PDC weapon-family marker.
+        return null;
+    }
+}
