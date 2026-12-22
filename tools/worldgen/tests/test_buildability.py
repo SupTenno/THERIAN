@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from buildability import SITE_SPECS, analyze_buildability
+from buildability import SITE_SPECS, _footprint_metrics, analyze_buildability
 
 
 def sample_layers(size: int = 192) -> dict[str, np.ndarray]:
@@ -60,6 +60,35 @@ class BuildabilityTests(unittest.TestCase):
                 (layers["river_mask"] | layers["lake_mask"])[z0:z1, x0:x1]
             ))
             self.assertEqual(feature["geometry"]["type"], "Polygon")
+
+    def test_rejects_even_one_non_land_cell_inside_footprint(self) -> None:
+        shape = (96, 96)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        land[48, 48] = False
+        water = np.zeros(shape, dtype=bool)
+        distance = np.full(shape, 10.0, dtype=np.float32)
+        slope = np.zeros(shape, dtype=np.float32)
+        spec = SITE_SPECS["village"]
+        self.assertIsNone(_footprint_metrics(
+            height, slope, land, water, distance, distance, spec, 48, 48
+        ))
+
+    def test_rejects_footprint_outside_raster_and_excessive_slope(self) -> None:
+        shape = (96, 96)
+        height = np.full(shape, 20.0, dtype=np.float32)
+        land = np.ones(shape, dtype=bool)
+        water = np.zeros(shape, dtype=bool)
+        distance = np.full(shape, 10.0, dtype=np.float32)
+        slope = np.zeros(shape, dtype=np.float32)
+        spec = SITE_SPECS["village"]
+        self.assertIsNone(_footprint_metrics(
+            height, slope, land, water, distance, distance, spec, 0, 0
+        ))
+        slope[48, 48] = spec.max_slope + 0.01
+        self.assertIsNone(_footprint_metrics(
+            height, slope, land, water, distance, distance, spec, 48, 48
+        ))
 
     def test_candidate_types_have_explicit_footprint_specs(self) -> None:
         expected = {
