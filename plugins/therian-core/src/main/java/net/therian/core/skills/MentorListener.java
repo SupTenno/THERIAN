@@ -102,7 +102,7 @@ public final class MentorListener implements Listener {
 
         profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
             Player online = Bukkit.getPlayer(playerId);
-            if (online == null) {
+            if (online == null || online != player) {
                 pending.remove(playerId);
                 return;
             }
@@ -124,10 +124,10 @@ public final class MentorListener implements Listener {
                     runOnServer(() -> {
                         Player current = Bukkit.getPlayer(playerId);
                         if (saveError != null) {
-                            refundEmeralds(current, refundLocation);
+                            refundEmeralds(current == player ? current : null, refundLocation);
                             logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
                             if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
-                        } else if (current != null) {
+                        } else if (current == player) {
                             current.sendMessage(Component.text("Изучено умение: " + skillId));
                         }
                         pending.remove(playerId);
