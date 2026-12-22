@@ -56,6 +56,7 @@ class TerrainBundleAdapterTests(unittest.TestCase):
         self.assertEqual(cells[(1208, -392)].height, 71)
         self.assertEqual(cells[(1208, -392)].river, True)
         self.assertEqual(cells[(1208, -392)].water, True)
+        self.assertIsNotNone(cells[(1208, -392)].water_surface_height)
         self.assertFalse(cells[(1208, -392)].buildable)
         self.assertEqual(cells[(1207, -392)].biome, "code:1")
 
