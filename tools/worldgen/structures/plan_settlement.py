@@ -74,7 +74,7 @@ def validate_site(site):
     if not isinstance(site.get("id"),str) or not site["id"].strip():
         raise ValueError("settlement site requires a non-empty id")
     kind=site.get("type")
-    if kind not in ARCHETYPES:
+    if not isinstance(kind,str) or kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind!r}")
     center=site.get("center")
     if not isinstance(center,dict) or not all(
@@ -91,14 +91,16 @@ def validate_site(site):
             for key in ("x","z","height","slope")
         ):
             raise ValueError(f"terrain_samples[{index}] lacks finite x/z/height/slope values")
+        if sample["slope"]<0:
+            raise ValueError(f"terrain_samples[{index}].slope must be non-negative")
         water=sample.get("water_distance",999)
-        if not isinstance(water,(int,float)) or not math.isfinite(water) or water<0:
+        if not isinstance(water,(int,float)) or isinstance(water,bool) or not math.isfinite(water) or water<0:
             raise ValueError(f"terrain_samples[{index}].water_distance must be finite and non-negative")
     count=site.get("building_count",len(ARCHETYPES[kind]))
     if not isinstance(count,int) or isinstance(count,bool) or not 1<=count<=40:
         raise ValueError("building_count must be an integer from 1 to 40")
     radius=site.get("radius",42)
-    if not isinstance(radius,(int,float)) or not math.isfinite(radius) or radius<=0:
+    if not isinstance(radius,(int,float)) or isinstance(radius,bool) or not math.isfinite(radius) or radius<=0:
         raise ValueError("radius must be a positive finite number")
     for key,default in (("max_slope",0.12),("max_road_slope",0.18),
                         ("min_water_clearance",5),("min_road_water_clearance",2),
