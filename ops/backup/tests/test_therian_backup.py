@@ -30,10 +30,26 @@ from therian_backup import (
     _open_zip_archive,
     _read_manifest,
     _require_path_identity,
+    _close_descriptors_once,
 )
 
 
 class TherianBackupTests(unittest.TestCase):
+    def test_close_descriptors_once_attempts_all_unique_descriptors(self):
+        attempts = []
+
+        def close_with_one_error(descriptor):
+            attempts.append(descriptor)
+            if descriptor == 10:
+                raise OSError("simulated ambiguous close failure")
+
+        with patch("therian_backup.os.close", side_effect=close_with_one_error):
+            error = _close_descriptors_once((10, 11, 10, -1))
+
+        self.assertIsInstance(error, OSError)
+        self.assertEqual(attempts, [10, 11])
+
+
     def test_backup_preserves_temp_when_file_identity_is_unavailable(self):
         output = self.root / "backup.zip"
         original_mkstemp = tempfile.mkstemp
