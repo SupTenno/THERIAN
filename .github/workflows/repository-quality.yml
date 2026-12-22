@@ -10,6 +10,7 @@ on:
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "tools/resource_pack/**"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
   pull_request:
@@ -46,3 +47,5 @@ jobs:
         run: python tools/ci/validate_repository.py
       - name: Validate Minecraft 1.21.11 resource pack metadata and paths
         run: python tools/ci/validate_resource_pack.py
+      - name: Test deterministic resource pack builder
+        run: python -m unittest tools.resource_pack.tests.test_build_pack -v
