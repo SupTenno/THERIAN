@@ -631,7 +631,10 @@ def _remove_owned_report_temp_at(
 
 
 def _fsync_report_parent_directory(
-    directory: Path, expected_identity: tuple[int, int]
+    directory: Path,
+    expected_identity: tuple[int, int],
+    *,
+    directory_fd: int | None = None,
 ) -> None:
     """Persist the published entry and newly created parent directories on POSIX."""
     if os.name != "posix":
@@ -652,7 +655,7 @@ def _fsync_report_parent_directory(
     )
     current_fd = -1
     try:
-        current_fd = os.open(directory, flags)
+        current_fd = os.dup(directory_fd) if directory_fd is not None else os.open(directory, flags)
         current_info = os.fstat(current_fd)
         if (
             _is_link_or_reparse_point(current_info)
@@ -826,7 +829,10 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
             )
         published_verified = True
         if os.name == "posix":
-            _fsync_report_parent_directory(output.parent, output_parent_identity)
+            _fsync_report_parent_directory(
+                output.parent, output_parent_identity,
+                directory_fd=output_parent_fd if output_parent_fd >= 0 else None,
+            )
         publication_durable = True
         if output_parent_fd >= 0:
             _remove_owned_report_temp_at(temp_path.name, output_parent_fd, temp_identity)
