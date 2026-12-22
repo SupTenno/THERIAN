@@ -3226,7 +3226,6 @@ class TherianBackupTests(unittest.TestCase):
             token for token in str(caught.exception).split()
             if token.startswith(".therian-prune-")
         ).rstrip(",.;")
-        )
         quarantine = backup_dir / quarantine_name
         self.assertEqual(quarantine.read_bytes(), expected)
         self.assertFalse(older.exists())
