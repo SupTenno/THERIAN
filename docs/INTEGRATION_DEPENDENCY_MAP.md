@@ -65,7 +65,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #85 | `fix/item-catalog-root-symlink-check` → `fix/shared-path-symlink-policy` | Единая проверка symlink в абсолютных путях Core |
 | #82 | `fix/mentor-requirement-preview` → `fix/item-catalog-root-symlink-check` | Запрет symlink в корне item catalogue |
 | #78 | `fix/weapon-mastery-profile-ready-gate` → `fix/mentor-requirement-preview` | Полные требования навыков в mentor UI |
-| #75 | `fix/skill-cast-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до weapon mastery
+| #75 | `fix/skill-cooldown-after-accepted-damage` → `fix/weapon-mastery-profile-ready-gate` | Дождаться READY профиля до weapon mastery
 | #77 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-sidecar-bounded-read` | Ограничение размера checksum sidecar |
 | #86 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-generator-id-validation-order` | Проверять generator ID до загрузки terrain bundle |
 | #88 | `world/worldgen-acceptance-and-runtime` → `fix/worldgen-bundle-descriptor-size-check` | Проверять размер bundle по открытому file descriptor; портировано в integration |
