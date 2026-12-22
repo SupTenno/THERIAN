@@ -1139,8 +1139,8 @@ class TherianBackupTests(unittest.TestCase):
         original_open = os.open
         denied_child_open = False
 
-        def apply_restrictive_metadata_then_fail(path, metadata):
-            original_apply_metadata(path, metadata)
+        def apply_restrictive_metadata_then_fail(path, metadata, **kwargs):
+            original_apply_metadata(path, metadata, **kwargs)
             if path.name == "world" and path.is_dir():
                 os.chmod(path, 0)
                 raise BackupError("simulated failure after restrictive directory mode")
@@ -1259,6 +1259,47 @@ class TherianBackupTests(unittest.TestCase):
         shutil.rmtree(displaced)
 
     @unittest.skipUnless(os.name == "posix", "POSIX symlink replacement behavior is required")
+    @unittest.skipUnless(os.name == "posix", "POSIX directory-relative I/O is required")
+    def test_restore_does_not_write_through_nested_symlink_swapped_after_path_check(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "nested-staging-swap-after-check"
+        outside = self.root / "outside-after-check"
+        outside.mkdir()
+        displaced = self.root / "displaced-world-after-check"
+        original_verify = therian_backup._verify_staging_path
+        replaced = False
+
+        def swap_nested_after_successful_path_check(staging, expected_identity, relative, *, leaf_type=None):
+            nonlocal replaced
+            result = original_verify(
+                staging, expected_identity, relative, leaf_type=leaf_type
+            )
+            if relative == "world/level.dat" and not replaced:
+                replaced = True
+                nested = staging / "world"
+                nested.rename(displaced)
+                nested.symlink_to(outside, target_is_directory=True)
+            return result
+
+        with patch(
+            "therian_backup._verify_staging_path",
+            side_effect=swap_nested_after_successful_path_check,
+        ):
+            with self.assertRaisesRegex(BackupError, "Компонент пути staging был заменён"):
+                restore_backup(self.archive, target)
+
+        self.assertTrue(replaced)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertTrue(displaced.is_dir())
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+        shutil.rmtree(displaced)
+
     def test_restore_refuses_replaced_nested_staging_directory(self):
         import therian_backup
 
@@ -1307,9 +1348,9 @@ class TherianBackupTests(unittest.TestCase):
         original_apply = therian_backup._apply_metadata
         replaced = False
 
-        def apply_metadata_then_replace_root(path, metadata):
+        def apply_metadata_then_replace_root(path, metadata, **kwargs):
             nonlocal replaced
-            original_apply(path, metadata)
+            original_apply(path, metadata, **kwargs)
             if (
                 not replaced
                 and path.parent == self.root
