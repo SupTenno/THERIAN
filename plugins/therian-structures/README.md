@@ -26,7 +26,7 @@ Gson is bundled into the plugin JAR for settlement-plan JSON parsing. Every sche
 4. Copy generated `.schem` files into `plugins/THERIANStructures/schematics/`.
 5. Restart Paper and run `/therianstructures validate`.
 
-The validator and both paste paths accept only regular `.schem` files located directly in the schematics directory. Symbolic links are rejected, reads do not follow links, the opened channel is checked against the 1-byte–32-MiB limit, and the stream refuses growth beyond that limit. Before WorldEdit parses a Sponge schematic, its GZIP stream is counted without buffering; decompressed NBT is limited to 8 MiB per file.
+The list, validator and both paste paths accept only regular `.schem` files located directly in the schematics directory. `/therianstructures list` omits symlinks, directories, empty files and files over the compressed-size limit. Symbolic links are rejected, reads do not follow links, the opened channel is checked against the 1-byte–32-MiB limit, and the stream refuses growth beyond that limit. Before WorldEdit parses a Sponge schematic, its GZIP stream is counted without buffering; decompressed NBT is limited to 8 MiB per file.
 
 ## Generate and place a settlement
 
