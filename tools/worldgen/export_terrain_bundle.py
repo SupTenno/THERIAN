@@ -303,7 +303,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
     _atomic_write_bundle(output_path, header, cells)
 
     digest = _sha256_file(output_path)
-    _atomic_write_text(checksum_path, f"{digest}  {output_path.name}\n", "ascii")
+    _atomic_write_text(checksum_path, f"{digest}  {output_path.name}\n", "utf-8")
     metadata = {
         "format": "THERIAN terrain bundle",
         "format_version": FORMAT_VERSION,
