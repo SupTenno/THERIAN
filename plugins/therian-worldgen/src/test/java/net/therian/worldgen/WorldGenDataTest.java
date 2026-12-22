@@ -1,5 +1,6 @@
 package net.therian.worldgen;
 
+import org.bukkit.HeightMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -55,6 +56,32 @@ class WorldGenDataTest {
         assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(14, 8));
         assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(8, 1));
         assertFalse(TherianChunkGenerator.isTreeFootprintInsideChunk(8, 14));
+    }
+
+    @Test
+    void baseHeightUsesRequestedHeightMapForLandAndWater() {
+        int seaLevel = 63;
+        int groundOffset = 20;
+        int waterOffset = 0;
+        int landFlags = WorldGenData.FLAG_LAND;
+        int waterFlags = WorldGenData.FLAG_WATER;
+
+        int solidTop = seaLevel + groundOffset - 1;
+        int waterTop = seaLevel + waterOffset;
+
+        for (HeightMap map : HeightMap.values()) {
+            assertEquals(solidTop, TherianChunkGenerator.baseHeight(
+                    seaLevel, groundOffset, waterOffset, landFlags, map));
+        }
+        for (HeightMap map : new HeightMap[]{HeightMap.WORLD_SURFACE, HeightMap.WORLD_SURFACE_WG,
+                HeightMap.MOTION_BLOCKING, HeightMap.MOTION_BLOCKING_NO_LEAVES}) {
+            assertEquals(waterTop, TherianChunkGenerator.baseHeight(
+                    seaLevel, groundOffset, waterOffset, waterFlags, map));
+        }
+        assertEquals(solidTop, TherianChunkGenerator.baseHeight(
+                seaLevel, groundOffset, waterOffset, waterFlags, HeightMap.OCEAN_FLOOR));
+        assertEquals(solidTop, TherianChunkGenerator.baseHeight(
+                seaLevel, groundOffset, waterOffset, waterFlags, HeightMap.OCEAN_FLOOR_WG));
     }
 
     @Test
