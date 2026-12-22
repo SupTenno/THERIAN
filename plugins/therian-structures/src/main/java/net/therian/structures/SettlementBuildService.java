@@ -22,6 +22,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.block.Block;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -449,12 +450,33 @@ final class SettlementBuildService {
         return new SettlementPlan(siteId, type, List.copyOf(buildings), List.copyOf(roads.values()));
     }
 
-    private Progress loadProgress(String hash, UUID worldId) {
+    private Progress loadProgress(String hash, UUID worldId)
+            throws IOException, InvalidConfigurationException {
         File file = progressFile();
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        YamlConfiguration yaml = new YamlConfiguration();
+        if (file.exists()) {
+            if (!file.isFile() || file.length() == 0) {
+                throw new IllegalStateException("Файл settlement-progress.yml пуст или не является обычным файлом; автоматическое продолжение небезопасно.");
+            }
+            yaml.load(file);
+        }
         String storedHash = yaml.getString("plan_sha256", "");
         String storedWorld = yaml.getString("world_uuid", "");
         boolean complete = yaml.getBoolean("complete", false);
+        if (storedHash.isEmpty()) {
+            if (!yaml.getKeys(false).isEmpty()) {
+                throw new IllegalStateException("Файл settlement-progress.yml не содержит plan_sha256; проверьте его вручную.");
+            }
+            return new Progress(0, 0, false, false, false);
+        }
+        if (!storedHash.matches("[0-9a-f]{64}")) {
+            throw new IllegalStateException("Некорректный SHA-256 в settlement-progress.yml.");
+        }
+        try {
+            UUID.fromString(storedWorld);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalStateException("Некорректный world_uuid в settlement-progress.yml.", exception);
+        }
         if (!storedHash.isEmpty() && !complete
                 && (!storedHash.equals(hash) || !storedWorld.equals(worldId.toString()))) {
             throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml.");
