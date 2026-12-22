@@ -1,109 +1,133 @@
-# THERIAN — актуальный технический аудит
+# THERIAN — технический аудит и состояние интеграции
 
-**Срез GitHub:** 22.12.2026.  
-**Рабочая ветка стабилизации:** `integration/repository-stabilization`.  
-**База интеграционной ветки:** `integration/settlement-planner` — `2620490038a6b901f6370f4d97f9955421fb6f30`.  
+**Срез GitHub:** 22.12.2026, 16:10 UTC.  
+**Рабочая ветка:** integration/repository-stabilization.  
+**База ветки:** integration/settlement-planner — 2620490038a6b901f6370f4d97f9955421fb6f30.  
 **Целевая платформа:** Minecraft Java 1.21.11 / Paper 1.21.11 / Java 21.
 
 ## Краткий вывод
 
-Репозиторий содержит работающие прототипы Core, WorldGen, планировщика поселений, Structures, интерфейсов и операций. Основная проблема — изменения развиваются в большом количестве несогласованных веток, а `main` не является собранной основой продукта.
+В THERIAN уже есть содержательные прототипы Core, WorldGen, settlements, Structures, GUI, resource pack и operations. Создана отдельная интеграционная ветка, добавлены единая карта зависимостей, корневая Gradle-сборка, канонический settlement plan schema, Paper runtime acceptance workflow и расширенный operations слой.
 
-На срезе:
-- 99 веток;
-- 72 открытых PR;
-- все 72 открытых PR — Draft;
-- все ветки возвращают `protected: false`;
-- последние запуски WorldGen, Core и Operations содержат failures; причины нельзя объявлять установленными без логов конкретных jobs.
+Репозиторий всё ещё **не готов к релизу**. Основные блокеры — GitHub Actions не получает runner, branch protection не включена, а end-to-end Paper runtime и operations acceptance ещё не выполнялись на реальном целевом хосте.
 
-## Что уже есть
+## Состояние GitHub
 
-### Серверная часть
-- THERIAN Core и ProfileService/ProfileStorage;
-- уровни, опыт и четыре базовые характеристики;
-- навыки, наставники, свитки и мастерство оружия;
-- предметный каталог и экипировка;
-- базовые NPC definitions/dialogue;
-- начальные GUI экраны.
+- 99 веток.
+- 72 открытых PR; все 72 находятся в Draft.
+- Все возвращённые GitHub refs имеют protected: false.
+- main остаётся минимальным каркасом: .gitignore, README.md, ops/STAGING_RUNBOOK.md, ops/TEST_ENVIRONMENT.md.
+- Документационный PR #83 предлагает привести README в main к фактическому дереву. Он открыт как Draft и не объединён.
+- Полная карта всех открытых PR на момент снимка находится в INTEGRATION_DEPENDENCY_MAP.md.
 
-### Генерация мира
-- heightmap и природные слои;
-- гидрология, биомы и spatial annotations;
-- экспортёр canonical terrain bundle и Paper WorldGen plugin;
-- TerrainCell adapter, Site Evaluator и A* Road Router;
-- settlement planner и отдельный Structures placement plugin.
+## Что добавлено в integration/repository-stabilization
 
-### Операции
-- offline backup, verify, restore и ротация в dry-run/apply режиме;
-- diagnostics и инструкции staging/restore drill;
-- отдельные тесты backup/restore.
+### Репозиторий и сборка
 
-Наличие кода не означает production-ready. Для многих компонентов нет полного end-to-end доказательства на Paper 1.21.11.
+- Создана корневая Gradle multi-project сборка для:
+  - :plugins:therian-core;
+  - :plugins:therian-worldgen;
+  - :plugins:therian-structures.
+- Добавлены агрегирующие задачи buildAll и verifyAll.
+- Корневой README перечисляет каталоги интеграционной ветки и прямо сообщает, что они ещё не входят в main.
+- Добавлены integration, operations и Paper runtime workflows.
+- Созданы карта зависимостей, reconciliation guide и инструкция по branch protection.
 
-## Найденные архитектурные проблемы
+### WorldGen и поселения
 
-1. `main` остаётся минимальным корнем, не содержащим интегрированную серверную систему.
-2. До этой ветки у проекта не было корневой Gradle multi-project сборки: три Paper-плагина собирались отдельно. В текущей интеграционной ветке корневая сборка добавлена.
-3. PR graph разветвлён: WorldGen, settlements, Core, UI и operations зависят друг от друга через Draft PR.
-4. Два settlement planner ранее сериализовали несовместимые документы с одинаковым `schema_version: 1`.
-5. Каталог построек уже существовал, но archetypes/footprints были продублированы в Python constants.
-6. Workflow запускались на отдельных ветках, а не на одной интеграционной цели.
-7. Backup умеет делать безопасный offline archive, но сам документирует, что live snapshot, расписание и remote storage не реализованы.
-8. Monitoring TPS/MSPT, памяти и plugin errors не собран в единый production monitoring pipeline.
-9. Защита main и обязательные checks не включены.
+- Выбран один канонический planner: tools/worldgen/settlements/planner.py.
+- Старый sampled planner оставлен как legacy и получил отдельный schema_id; он не используется runtime acceptance workflow.
+- Archetypes, footprints и размеры зданий вынесены в единый JSON building catalog.
+- Генератор .schem использует те же размеры из каталога.
+- Settlement plan имеет schema_id=therian:settlement-plan, schema_version=2.
+- План содержит road elevations и SHA-256 исходного NPZ и точного THERIAN1 bundle.
+- Terrain adapter исключает деревья и clearance вокруг них из buildable cells.
+- В Paper WorldGen добавлено логирование SHA-256 реально загруженного bundle.
+- В Structures портирован runtime placement candidate из PR #22. Parser требует canonical schema ID/version.
+- Runtime workflow подготовлен для последовательности NPZ → bundle → planner → Paper chunk generation → Structures placement → saved progress/region verification.
 
-## Изменения, начатые в integration/repository-stabilization
+**Важно:** workflow подготовлен, но успешного запуска и реального Paper evidence пока нет.
 
-- создана корневая Gradle multi-project сборка для `therian-core`, `therian-worldgen` и `therian-structures`;
-- добавлен агрегирующий `buildAll` и `verifyAll`;
-- добавлен workflow `THERIAN integration` с repository quality, Gradle и WorldGen Python jobs;
-- добавлена карта зависимостей всех 50 открытых PR;
-- добавлена инструкция для GitHub rulesets;
-- archetypes и footprint dimensions вынесены в единый JSON building catalog;
-- оба planner теперь читают общие определения из одного loader; генератор схем также получает размеры из каталога;
-- канонический terrain-aware planner получил `schema_id: therian:settlement-plan`, `schema_version: 2`;
-- старый sampled planner помечает документ `schema_id: therian:settlement-plan.sampled-legacy`, `schema_version: 1`;
-- добавлен тест каталога и различимости форматов.
+### Core / live backup barrier
 
-Эти изменения находятся в отдельной ветке и не меняют `main`.
+- В ProfileService добавлен serialized backup barrier: он временно запрещает новые profile operations, дожидается очереди storage executor, сохраняет cache и возвращает AutoCloseable token.
+- Добавлены команды /therian backup begin|status|end для RCON orchestrator.
+- Добавлен unit test для flush barrier и блокировки изменений во время snapshot.
+
+Это изменение находится в интеграционной ветке; его необходимо повторно включить и проверить при интеграции более новых Core/RPG веток, чтобы все будущие операции профиля также соблюдали barrier.
+
+### Operations
+
+Добавлены кодовые компоненты:
+
+- live backup orchestrator: RCON save-off / save-all flush, Core profile barrier, filesystem snapshot, архивирование и проверка ZIP/manifest;
+- проверка read-only snapshot через настроенную provider-команду (в примере — Btrfs ro=true);
+- remote upload и обратное скачивание архива через rclone с SHA-256 comparison;
+- локальная и удалённая ротация;
+- ежедневный systemd timer;
+- restore drill: восстановление последнего проверенного архива в staging, запуск Paper jar, проверка startup и обязательных плагинов;
+- ежемесячный systemd restore-drill timer;
+- monitoring TPS/MSPT через RCON, RSS процесса, новые plugin/server error lines;
+- webhook alerts и systemd OnFailure notifier.
+
+Btrfs и systemd — пример Linux deployment. Реальный snapshot backend зависит от ОС и файловой системы сервера. Скрипты и unit templates не равны доказанной production эксплуатации.
+
+## CI: фактическое состояние
+
+Workflow THERIAN integration содержит jobs:
+- repository-quality;
+- worldgen-python;
+- gradle-build;
+- operations-tests.
+
+Последние запуски завершились failure до выполнения шагов. GitHub Jobs API возвращает для каждого job:
+- runner_id: 0;
+- пустой runner_name;
+- steps: [].
+
+Следовательно, тесты не стартовали. Это не позволяет утверждать ни что код прошёл CI, ни что конкретный тест упал. Причина отсутствия runner не установлена. Нужен рабочий GitHub-hosted/self-hosted runner; после этого следует получить реальные логи и исправлять уже обнаруженные ошибки.
 
 ## Что пока не подтверждено
 
-- успешный запуск нового интеграционного workflow;
-- полный Paper 1.21.11 smoke test из корневой Gradle сборки;
-- совместная генерация terrain → settlement plan → structure placement в одном настоящем тестовом мире;
-- визуальная приёмка размещённых зданий;
-- live backup через snapshot работающей системы хранения;
-- remote backup storage и автоматическая ротация;
-- автоматический restore drill на выделенном Paper staging;
-- мониторинг TPS/MSPT/heap/plugin errors и уведомления;
-- фактическая защита веток через GitHub rulesets.
+- Корневая Gradle сборка и Java tests не прошли фактический CI run.
+- Python unit/contract tests не прошли фактический CI run.
+- Paper 1.21.11 runtime acceptance не завершился.
+- Не доказано, что settlement plan успешно разместит все запланированные здания и дороги на одном реальном мире.
+- Не выполнена визуальная приёмка мира обычным Minecraft Java 1.21.11 клиентом.
+- Live backup не запускался на целевом работающем сервере.
+- Btrfs snapshot, RCON и Core barrier не проверялись на реальном host.
+- Remote storage не настроено; rclone upload/download verification и rotation не выполнялись на настоящем remote.
+- Restore drill не запускался на выделенном Paper staging.
+- Monitoring и webhook alert не проверялись на реальных TPS/MSPT/RSS/log событиях.
+- GitHub branch protection/rulesets не включены.
 
-## Ограничения доступа
+## Доступы и ограничения
 
-Доступная GitHub-интеграция в этой сессии разрешает чтение branch protection/rulesets, но не предоставляет административную запись этих настроек. Поэтому защита описана в `docs/GITHUB_BRANCH_PROTECTION.md`, но не объявляется включённой.
+Доступная GitHub-интеграция позволяет читать branch protection/rulesets, но не имеет административной записи этих настроек. Поэтому main и integration branch остаются unprotected. Требуется действие владельца с admin permission в GitHub Settings → Rules → Rulesets. Рекомендуемые обязательные checks перечислены в GITHUB_BRANCH_PROTECTION.md.
 
-Для live backup необходимо знать ОС, тип файловой системы/хостинга и доступный snapshot механизм. Без этого нельзя честно гарантировать консистентную копию работающего мира Paper. Команда `save-all flush` сама по себе не является атомарным файловым snapshot.
+Для live backup необходимо выбрать ОС, filesystem и snapshot provider. Без этого нельзя гарантировать консистентный snapshot работающего Paper. save-all flush сам по себе не заменяет атомарный filesystem snapshot.
 
 ## Приоритет следующего цикла
 
-1. Получить успешный результат трёх новых integration CI jobs и устранить реальные ошибки по логам.
-2. Расширить runtime workflow так, чтобы один и тот же сгенерированный terrain bundle и settlement plan проходили Paper generation и Structures placement.
-3. Сравнить две runtime placement ветки и выбрать одну.
-4. Интегрировать Core fixes в установленном порядке зависимостей.
-5. Реализовать operations только с выбранным snapshot/remote storage backend и проверить восстановление на изолированном staging.
-6. Включить GitHub rulesets административным владельцем репозитория.
+1. Восстановить назначение GitHub Actions runner и получить фактические логи всех четырёх integration jobs.
+2. Исправить ошибки сборки/тестов по логам, не по предположениям.
+3. Успешно выполнить Paper 1.21.11 workflow с bundle SHA match, settlement placement и saved progress evidence.
+4. Повторно интегрировать новые Core/RPG fixes так, чтобы все profile mutations соблюдали backup barrier.
+5. Выбрать snapshot backend под реальный server host, настроить rclone remote и выполнить live backup.
+6. Выполнить изолированный restore drill и подтвердить загрузку Paper/плагинов.
+7. Включить branch protection/rulesets административным владельцем репозитория.
 
+---
 
+## End-to-end доказательство WorldGen → Settlements → Paper
 
-## Новая end-to-end проверка WorldGen → Settlements → Paper
+Acceptance workflow теперь проверяет:
 
-В интеграционной ветке добавлен runtime путь для одного и того же набора данных:
-- NPZ → canonical exporter → THERIAN1 bundle;
-- тот же NPZ → canonical terrain adapter → settlement planner;
-- plan хранит SHA-256 исходных NPZ и exact bundle;
-- Paper WorldGen логирует SHA-256 загруженного файла;
-- Structures принимает только canonical schema ID/version и проверяет размеры schematics, terrain heights, roads, world border и каждый вставленный блок;
-- после размещения workflow проверяет checkpoint SHA, количество зданий/дорог и сохранённые region files.
+1. один NPZ используется canonical exporter и settlement planner;
+2. plan содержит SHA-256 NPZ и точного bundle;
+3. Paper WorldGen логирует SHA-256 загруженного bundle;
+4. workflow сравнивает hash из plan и runtime log;
+5. Structures получает canonical plan и schematics, проверяет footprint, terrain, roads и вставленные блоки;
+6. после остановки Paper проверяются plan hash, progress checkpoint, количество зданий/дорог и region files.
 
-Это делает проверку воспроизводимой и привязывает план к бинарному bundle. Фактический результат ещё не подтверждён: последние workflow runs не дали доступного runner/step log, поэтому реальный Paper запуск и визуальная проверка остаются pending.
+Это воспроизводимый тестовый сценарий. До успешного workflow run и артефакта с Paper log он остаётся **критерием приёмки, а не доказанным успешным результатом**.
