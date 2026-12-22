@@ -810,7 +810,6 @@ def _open_staging_directory_fd(
 def _remove_directory_contents_fd(directory_fd: int) -> bool:
     """Remove entries below an already-open directory without path traversal."""
     try:
-        os.fchmod(directory_fd, 0o700)
         with os.scandir(directory_fd) as entries:
             names = [entry.name for entry in entries]
     except OSError:
@@ -968,6 +967,11 @@ def _cleanup_staging(
                 or (opened.st_dev, opened.st_ino) != expected
             ):
                 return False
+            # Complete a non-destructive descriptor walk first. If any child
+            # cannot be opened or any descriptor cannot be closed, preserve the
+            # entire tree before deleting its first entry.
+            if not _make_staging_tree_writable(directory_fd):
+                return False
             if not _remove_directory_contents_fd(directory_fd):
                 return False
             closing_fd = directory_fd
@@ -987,6 +991,10 @@ def _cleanup_staging(
             # rmdir is descriptor-relative and non-recursive: a concurrent
             # replacement containing data is preserved rather than traversed.
             os.rmdir(path.name, dir_fd=parent_fd)
+            closing_parent_fd = parent_fd
+            parent_fd = -1
+            if _close_descriptors_once((closing_parent_fd,)) is not None:
+                return False
             return True
         except (OSError, NotImplementedError):
             return False
