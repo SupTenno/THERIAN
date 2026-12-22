@@ -291,7 +291,7 @@ class TherianBackupTests(unittest.TestCase):
         displaced.unlink()
 
     @unittest.skipUnless(os.name == "posix", "POSIX mode assertions are not available")
-    def test_backup_does_not_chmod_replacement_of_temporary_archive(self):
+    def test_backup_rejects_temp_replacement_before_hard_link_without_chmod(self):
         import therian_backup
 
         original_identity_check = therian_backup._verify_temporary_archive_identity
@@ -313,7 +313,7 @@ class TherianBackupTests(unittest.TestCase):
             side_effect=replace_after_last_prepublication_identity_check,
         ):
             with self.assertRaisesRegex(
-                BackupError, "посторонний объект оставлен без изменений"
+                BackupError, "не ссылается на проверенный временный ZIP"
             ):
                 self.make_backup()
 
