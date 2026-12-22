@@ -21,6 +21,29 @@ class SkillCallbackSessionGuardTest {
     }
 
     @Test
+    void acceptsOnlyTheOriginalViewInTheOriginalSession() {
+        Object session = new Object();
+        Object view = new Object();
+        Object replacementView = new Object();
+
+        assertTrue(SkillCallbackSessionGuard.isCurrentSessionAndView(session, session, view, view));
+        assertFalse(SkillCallbackSessionGuard.isCurrentSessionAndView(
+                session, session, view, replacementView));
+        assertFalse(SkillCallbackSessionGuard.isCurrentSessionAndView(
+                session, new Object(), view, view));
+    }
+
+    @Test
+    void rejectsMissingSessionsOrViews() {
+        Object session = new Object();
+        Object view = new Object();
+
+        assertFalse(SkillCallbackSessionGuard.isCurrentSessionAndView(null, session, view, view));
+        assertFalse(SkillCallbackSessionGuard.isCurrentSessionAndView(session, session, null, view));
+        assertFalse(SkillCallbackSessionGuard.isCurrentSessionAndView(session, session, view, null));
+    }
+
+    @Test
     void rejectsMissingSessions() {
         Object session = new Object();
 
