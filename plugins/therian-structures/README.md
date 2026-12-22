@@ -21,7 +21,7 @@ gradle --no-daemon -p plugins/therian-structures clean test build
 
 ## Install
 
-1. Install a WorldEdit Bukkit build compatible with Minecraft 1.21.11.
+1. Install WorldEdit Bukkit 7.3.19 for Minecraft 1.21.11 (Java 21).
 2. Copy the built plugin JAR to the server plugins folder.
 3. Generate assets with `python tools/worldgen/structures/build_library.py`.
 4. Copy generated `.schem` files from `world-generation/structures/schematics/`
