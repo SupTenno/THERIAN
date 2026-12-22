@@ -68,7 +68,47 @@ def route_to_square(building,cx,cz,half,obstacles,terrain_samples,max_slope,min_
         point=previous[point]
     return list(reversed(path))
 
+def validate_site(site):
+    if not isinstance(site,dict):
+        raise ValueError("settlement site must be a JSON object")
+    if not isinstance(site.get("id"),str) or not site["id"].strip():
+        raise ValueError("settlement site requires a non-empty id")
+    kind=site.get("type")
+    if kind not in ARCHETYPES:
+        raise ValueError(f"unsupported settlement type: {kind!r}")
+    center=site.get("center")
+    if not isinstance(center,dict) or not all(
+        isinstance(center.get(axis),(int,float)) and math.isfinite(center[axis])
+        for axis in ("x","z")
+    ):
+        raise ValueError("center must contain finite numeric x and z")
+    samples=site.get("terrain_samples")
+    if not isinstance(samples,list) or not samples:
+        raise ValueError("terrain_samples must be a non-empty array")
+    for index,sample in enumerate(samples):
+        if not isinstance(sample,dict) or not all(
+            isinstance(sample.get(key),(int,float)) and math.isfinite(sample[key])
+            for key in ("x","z","height","slope")
+        ):
+            raise ValueError(f"terrain_samples[{index}] lacks finite x/z/height/slope values")
+        water=sample.get("water_distance",999)
+        if not isinstance(water,(int,float)) or not math.isfinite(water) or water<0:
+            raise ValueError(f"terrain_samples[{index}].water_distance must be finite and non-negative")
+    count=site.get("building_count",len(ARCHETYPES[kind]))
+    if not isinstance(count,int) or isinstance(count,bool) or not 1<=count<=40:
+        raise ValueError("building_count must be an integer from 1 to 40")
+    radius=site.get("radius",42)
+    if not isinstance(radius,(int,float)) or not math.isfinite(radius) or radius<=0:
+        raise ValueError("radius must be a positive finite number")
+    for key,default in (("max_slope",0.12),("max_road_slope",0.18),
+                        ("min_water_clearance",5),("min_road_water_clearance",2),
+                        ("max_mill_water_distance",20)):
+        value=site.get(key,default)
+        if not isinstance(value,(int,float)) or not math.isfinite(value) or value<0:
+            raise ValueError(f"{key} must be a finite non-negative number")
+
 def plan(site):
+    validate_site(site)
     kind=site["type"]; cx=site["center"]["x"]; cz=site["center"]["z"]
     samples=site["terrain_samples"]; rng=random.Random(site.get("seed",0))
     ids=list(ARCHETYPES[kind]); rng.shuffle(ids)
