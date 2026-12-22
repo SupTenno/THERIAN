@@ -209,17 +209,17 @@ class WorldGenDataTest {
     }
 
     @Test
-    void rejectsVerticalRangeTooShortForBedrockFoundation() throws IOException {
+    void rejectsVerticalRangeTooShortForBedrockAndWaterClearance() throws IOException {
         Path file = writeBundle(true, true);
         try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
             random.seek(16L);
             random.writeInt(-62);
             random.seek(24L);
-            random.writeInt(-60);
+            random.writeInt(-58);
         }
 
         IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
-        assertTrue(error.getMessage().contains("at least five blocks"));
+        assertTrue(error.getMessage().contains("at least seven blocks"));
     }
 
     @Test
