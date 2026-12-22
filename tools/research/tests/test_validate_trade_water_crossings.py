@@ -326,5 +326,26 @@ class TradeWaterCrossingTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertEqual(1,len(result["approaches"]))
 
+
+    def test_duplicate_route_ids_block_approach_validation(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        routes.append(dict(routes[0]))
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("duplicate route IDs" in x for x in result["errors"]))
+
+    def test_duplicate_approach_ids_are_reported(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        approaches[1]["properties"]["id"]="APPROACH-A"
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("duplicate approach id" in x for x in result["errors"]))
+
+    def test_non_finite_bridge_endpoint_is_rejected(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        bridge["geometry"]["coordinates"][0][0]=float("nan")
+        with self.assertRaisesRegex(ValueError,"finite numeric pairs"):
+            validate_bridge_approaches(bridge,approaches,routes,walkable)
+
 if __name__ == "__main__":
     unittest.main()
