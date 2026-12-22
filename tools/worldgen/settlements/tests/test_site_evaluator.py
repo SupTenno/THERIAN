@@ -98,6 +98,22 @@ class SiteEvaluatorTests(unittest.TestCase):
         )
         self.assertIn("water_clearance_too_small", result.reasons)
 
+    def test_water_distance_uses_euclidean_gap_from_footprint_corner(self):
+        terrain = {
+            (x, z): TerrainCell(x, z, 64, "plains")
+            for x in range(-4, 5)
+            for z in range(-3, 5)
+        }
+        terrain[(4, 3)] = TerrainCell(4, 3, 63, "river", water=True)
+
+        result = assess_footprint(
+            0, 0, 5, 3, terrain,
+            SiteRules(min_water_clearance=0),
+        )
+
+        self.assertTrue(result.accepted)
+        self.assertAlmostEqual(result.water_distance, 2 ** 0.5 * 2)
+
     def test_rejects_disallowed_biome_and_flood_risk(self):
         terrain = flat_terrain()
         terrain[(0, 0)] = TerrainCell(0, 0, 64, "swamp", flood_risk=True)
