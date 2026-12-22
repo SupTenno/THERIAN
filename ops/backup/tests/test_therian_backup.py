@@ -149,6 +149,28 @@ class TherianBackupTests(unittest.TestCase):
             b"persistent-plugin-state",
         )
 
+    def test_metadata_accepts_signed_64_bit_timestamps(self):
+        _validate_metadata({"mode": 0o644, "mtime_ns": -1}, "world/old-file.dat")
+        _validate_metadata({"mode": 0o644, "mtime_ns": -(2**63)}, "world/old-file.dat")
+        _validate_metadata({"mode": 0o644, "mtime_ns": 2**63 - 1}, "world/old-file.dat")
+        for value in (-(2**63) - 1, 2**63, True, 1.5, "1"):
+            with self.subTest(mtime_ns=value), self.assertRaises(BackupError):
+                _validate_metadata({"mode": 0o644, "mtime_ns": value}, "world/old-file.dat")
+
+    @unittest.skipUnless(os.name == "posix", "Pre-epoch timestamp behavior is tested on POSIX")
+    def test_backup_and_restore_preserve_pre_epoch_file_timestamp(self):
+        target = self.source / "world" / "pre-epoch.dat"
+        target.write_bytes(b"historical data")
+        timestamp_ns = -1_000_000_000
+        try:
+            os.utime(target, ns=(timestamp_ns, timestamp_ns))
+        except (OSError, OverflowError) as exc:
+            self.skipTest(f"Filesystem does not support pre-epoch timestamps: {exc}")
+        self.make_backup()
+        restored = self.root / "pre-epoch-restored"
+        restore_backup(self.archive, restored)
+        self.assertEqual((restored / "world" / "pre-epoch.dat").stat().st_mtime_ns, timestamp_ns)
+
     def test_metadata_rejects_setuid_and_setgid_bits(self):
         for mode in (0o4755, 0o2755, 0o1755, 0o7777):
             with self.subTest(mode=oct(mode)), self.assertRaises(BackupError):
