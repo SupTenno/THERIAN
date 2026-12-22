@@ -13,6 +13,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Wolf;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -21,11 +22,13 @@ import org.bukkit.util.RayTraceResult;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /** Executes the first server-side skill effects and owns per-player cooldowns. */
 public final class SkillCombatService implements Listener {
     private static final long COOLDOWN_NANOS = 5_000_000_000L;
+    private static final long SUMMON_DURATION_TICKS = 20L * 30L;
     private final Plugin plugin;
     private final ProfileService profiles;
     private final EquipmentService equipment;
@@ -99,6 +102,13 @@ public final class SkillCombatService implements Listener {
         removeSummon(playerId);
     }
 
+    @EventHandler
+    public void onSummonDeath(EntityDeathEvent event) {
+        UUID deadEntityId = event.getEntity().getUniqueId();
+        activeSummons.entrySet().removeIf(
+                entry -> entry.getValue().getUniqueId().equals(deadEntityId));
+    }
+
     /** Removes temporary summons while the plugin is being disabled or reloaded. */
     public void close() {
         for (UUID playerId : java.util.List.copyOf(activeSummons.keySet())) {
@@ -111,6 +121,13 @@ public final class SkillCombatService implements Listener {
     private void removeSummon(UUID playerId) {
         Wolf wolf = activeSummons.remove(playerId);
         if (wolf != null && wolf.isValid()) {
+            wolf.remove();
+        }
+    }
+
+    private void expireSummon(UUID playerId, Wolf wolf) {
+        activeSummons.remove(playerId, wolf);
+        if (wolf.isValid()) {
             wolf.remove();
         }
     }
@@ -130,17 +147,36 @@ public final class SkillCombatService implements Listener {
             }
             activeSummons.remove(player.getUniqueId());
 
-            Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
-            wolf.setOwner(player);
-            wolf.customName(Component.text("Призванный волк"));
-            wolf.setCustomNameVisible(true);
-            activeSummons.put(player.getUniqueId(), wolf);
+            UUID playerId = player.getUniqueId();
+            Wolf wolf;
+            try {
+                wolf = TemporaryEntityLifecycle.spawnAndSchedule(
+                        () -> player.getWorld().spawn(player.getLocation(), Wolf.class),
+                        summonedWolf -> {
+                            summonedWolf.setOwner(player);
+                            // Temporary skill summons must not be written into world chunk data.
+                            summonedWolf.setPersistent(false);
+                            summonedWolf.customName(Component.text("Призванный волк"));
+                            summonedWolf.setCustomNameVisible(true);
+                            scheduler.runTaskLater(
+                                    plugin,
+                                    () -> expireSummon(playerId, summonedWolf),
+                                    SUMMON_DURATION_TICKS);
+                        },
+                        summonedWolf -> {
+                            if (summonedWolf.isValid()) {
+                                summonedWolf.remove();
+                            }
+                        });
+            } catch (RuntimeException exception) {
+                logger.log(Level.WARNING, "Could not create or schedule temporary wolf summon cleanup", exception);
+                player.sendMessage(Component.text("Не удалось призвать спутника. Попробуйте позже."));
+                return;
+            }
+
+            activeSummons.put(playerId, wolf);
             cooldowns.put(key, now + COOLDOWN_NANOS);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
-            Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (wolf.isValid()) wolf.remove();
-                activeSummons.remove(player.getUniqueId(), wolf);
-            }, 20L * 30L);
             return;
         }
 
