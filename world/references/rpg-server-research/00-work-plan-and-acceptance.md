@@ -679,3 +679,16 @@ Biome code mapping 0..8 согласован между producer/exporter; biome
 Дополнительно: exporter проверяет outline только по version 0.3 и heightmap по размеру/dtype; нет content fingerprint linkage между heightmap, outline и NPZ. Версия GeoJSON не гарантирует идентичность содержимого. Требуется unified metadata contract и hard-fail preflight.
 
 Исходники не менялись; raster generation/export не запускались.
+
+
+## 56. Аудит фактического surface-first CI run и route QA gates (22.12.2026)
+
+Получены job steps и полные логи run `49020727929` на commit PR #2 `f5289bc4d04dcd3250f98551c2509ceea9e8959b`. Оба job success: terrain-data и java-world-export. Добавлен `38-surface-first-ci-run-and-route-gates-audit.md`.
+
+Run реально сгенерировал карту, natural layers, annotations, экспортировал и повторно открыл Java Edition 26.3 мир через Amulet; readback report: 9 801 chunks, sample land grass, ocean/river/lake water, taiga biome, spruce log. `first_person_verified=false`.
+
+CI route report: ROUTE-01 land sample 100%, slope 0.139; ROUTE-02 100%, slope 0.300; ROUTE-03 76.47%, slope 0.138. Workflow не gate-ит land share/slope маршрутов. ROUTE-03 требует геометрической проверки; причина выхода samples за land не установлена. Порог уклона не утверждён.
+
+Readback проверяет единичные samples, не всю карту. Run относится к Java 26.3, не Paper 1.21.11. Никакие исходники/карты не менялись.
+
+Также исправлен аудит 37: фактический surface-first producer найден, его [-100,150] encoding согласован с consumers; legacy [-150,220] — отдельный профиль и другой output path.
