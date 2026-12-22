@@ -15,11 +15,64 @@ from pathlib import Path
 from typing import Any
 
 
+def _edge_disjoint_resilience(nodes, edges, source, target):
+    """Unit-capacity directed max-flow; independence is by trade-edge ID only."""
+    residual = {node: [] for node in nodes}
+    originals = []
+    for start, end, edge_id, refs in edges:
+        fi, ri = len(residual[start]), len(residual[end])
+        residual[start].append([end, ri, 1, edge_id, True])
+        residual[end].append([start, fi, 0, edge_id, False])
+        originals.append((start, end, edge_id, refs))
+    flow = 0
+    while True:
+        parent = {source: None}
+        queue = [source]
+        for current in queue:
+            for index, arc in enumerate(residual[current]):
+                neighbor, reverse, capacity, edge_id, original = arc
+                if capacity > 0 and neighbor not in parent:
+                    parent[neighbor] = (current, index)
+                    queue.append(neighbor)
+                    if neighbor == target:
+                        break
+            if target in parent:
+                break
+        if target not in parent:
+            break
+        cursor = target
+        while parent[cursor] is not None:
+            previous, index = parent[cursor]
+            arc = residual[previous][index]
+            arc[2] -= 1
+            residual[cursor][arc[1]][2] += 1
+            cursor = previous
+        flow += 1
+    reachable = {source}
+    queue = [source]
+    for current in queue:
+        for neighbor, reverse, capacity, edge_id, original in residual[current]:
+            if capacity > 0 and neighbor not in reachable:
+                reachable.add(neighbor)
+                queue.append(neighbor)
+    cut = [item for item in originals if item[0] in reachable and item[1] not in reachable]
+    usage = {}
+    for start, end, edge_id, refs in cut:
+        for ref in set(refs):
+            usage[ref] = usage.get(ref, 0) + 1
+    return {
+        "edge_disjoint_path_count": flow,
+        "minimum_cut_edge_ids": sorted(item[2] for item in cut),
+        "shared_route_refs_in_minimum_cut": sorted(ref for ref, count in usage.items() if count > 1),
+    }
+
 def analyze(data: Any = None, source_id: str | None = None,
             target_id: str | None = None) -> dict[str, Any]:
     result: dict[str, Any] = {
         "errors": [], "warnings": [], "active_directed_edge_count": 0,
         "reachable_from_source": [], "path": None, "target_reachable": None,
+        "edge_disjoint_path_count": None, "minimum_cut_edge_ids": [],
+        "shared_route_refs_in_minimum_cut": [],
     }
     if data is None:
         result["warnings"].append("trade network not supplied; directed flow was not evaluated")
@@ -48,6 +101,7 @@ def analyze(data: Any = None, source_id: str | None = None,
 
     adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     seen_edges: set[str] = set()
+    accepted_edges: list[tuple[str, str, str, list[str]]] = []
     edges = edges_raw if isinstance(edges_raw, list) else []
     allowed_statuses = {"proposed", "active", "restricted", "suspended", "retired"}
     for i, edge in enumerate(edges):
@@ -100,6 +154,7 @@ def analyze(data: Any = None, source_id: str | None = None,
             result["errors"].append(f"edge {edge_id}: active route(s) not approved: {', '.join(unapproved)}")
             continue
         adjacency[start].append((end, edge_id))
+        accepted_edges.append((start, end, edge_id, list(refs)))
         result["active_directed_edge_count"] += 1
 
     for values in adjacency.values():
@@ -139,6 +194,7 @@ def analyze(data: Any = None, source_id: str | None = None,
                             cursor = previous
                         result["path"] = {"nodes": list(reversed(path_nodes)),
                                           "edges": list(reversed(path_edges))}
+                    result.update(_edge_disjoint_resilience(sorted(nodes), accepted_edges, source_id, target_id))
     elif target_id is not None:
         result["errors"].append("target_id requires source_id")
     else:
