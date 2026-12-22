@@ -105,6 +105,9 @@ assert qa["flow_parent_links_valid"] and qa["flow_parent_accumulation_violations
 assert qa["flow_accumulation_conserved"] and qa["flow_accumulation_cells_valid"]
 assert qa["flow_outlet_accumulation_cells"] == qa["land_cells"]
 assert qa["river_mouths_reach_coast"] and qa["river_segments_well_formed"]
+assert qa["river_channel_masks_valid"] and qa["river_parent_links_valid"]
+assert qa["river_channel_edges_face_connected"] and qa["river_channel_edges_checked"] > 0
+assert qa["river_channel_edge_violations"] == 0
 assert qa["river_segments"] == qa["river_outlet_segments"] + qa["river_confluence_segments"]
 assert qa["river_cells"] > 0 and qa["lake_cells"] > 0
 assert qa["accepted_lakes"] > 0

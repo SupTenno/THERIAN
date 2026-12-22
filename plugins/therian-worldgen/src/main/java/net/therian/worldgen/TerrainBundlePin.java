@@ -41,7 +41,7 @@ final class TerrainBundlePin {
             return;
         }
 
-        publishPin(worldFolder, pin, expected, directoryKey);
+        publishPin(worldFolder, pin, expected, directoryAttributes);
         verifyExistingPin(pin, expected);
         verifyWorldFolderUnchanged(worldFolder, directoryAttributes);
     }
@@ -70,7 +70,7 @@ final class TerrainBundlePin {
                 channel.force(true);
             }
 
-            verifyWorldFolderUnchanged(worldFolder, directoryKey);
+            verifyWorldFolderUnchanged(worldFolder, directoryAttributes);
             try {
                 Files.createLink(pin, temporary);
                 published = true;
