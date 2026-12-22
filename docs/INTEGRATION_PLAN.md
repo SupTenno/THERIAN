@@ -70,7 +70,7 @@ PR #11 построен поверх ветки PR #6. PR #13 построен �
 
 ## 6. Дополнительные условия приёмки Skills / Combat
 
-Статический аудит актуального skill prototype находится в `server/RPG_SYSTEMS_IMPLEMENTATION_AUDIT.md`, §8. До расширения каталога навыков интеграционная ветка должна учитывать следующие блокирующие решения:
+Актуальные контракты prototype описаны в `docs/SKILL_TARGET_POLICY.md` и `docs/SUMMON_LIFECYCLE.md`. Аудит транзакций обучения и план восстановления после сбоя находятся в `docs/TRAINING_TRANSACTION_RECOVERY.md`. До расширения каталога навыков интеграционная ветка должна учитывать следующие блокирующие решения:
 
 - **Target policy:** явно определить, какие цели разрешены для каждого типа умения: hostile mobs, neutral mobs, players, NPC, pets, summons, protected entities и safe zones. Текущий общий ray trace по `LivingEntity` недостаточен как игровая политика.
 - **Summon lifecycle:** определить максимум активных спутников на владельца, поведение при повторном призыве, смерти владельца, logout, смене мира, смерти существа и plugin disable.
