@@ -2,6 +2,8 @@ package net.therian.core.ui;
 
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import java.util.HashMap;
@@ -29,6 +31,16 @@ public final class MenuNavigationTracker implements Listener {
 
     public void forget(UUID playerId) {
         if (playerId != null) revisions.remove(playerId);
+    }
+
+    @EventHandler
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        begin(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        begin(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
