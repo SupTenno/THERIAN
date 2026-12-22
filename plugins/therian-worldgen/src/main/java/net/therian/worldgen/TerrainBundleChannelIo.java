@@ -31,6 +31,7 @@ final class TerrainBundleChannelIo {
             ByteBuffer buffer,
             String description
     ) throws IOException {
+        int startPosition = buffer.position();
         while (buffer.hasRemaining()) {
             int read = channel.read(buffer);
             if (read < 0) {
@@ -40,7 +41,7 @@ final class TerrainBundleChannelIo {
                 throw new IOException(description + " made no read progress");
             }
         }
-        return buffer.position();
+        return buffer.position() - startPosition;
     }
 
     static void writeFully(WritableByteChannel channel, ByteBuffer buffer, String description)

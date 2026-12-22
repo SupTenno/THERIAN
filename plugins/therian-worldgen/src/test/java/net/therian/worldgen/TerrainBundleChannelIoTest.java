@@ -29,6 +29,19 @@ class TerrainBundleChannelIoTest {
     }
 
     @Test
+    void reportsBytesReadRelativeToInitialBufferPosition() throws Exception {
+        ByteBuffer input = ByteBuffer.allocate(5);
+        input.position(2);
+
+        int bytesRead = TerrainBundleChannelIo.readUntilEofOrFull(
+                new StubReadableChannel(new byte[] {3, 4, 5}, 2, false), input, "test input");
+
+        assertEquals(3, bytesRead);
+        assertEquals(5, input.position());
+        assertArrayEquals(new byte[] {0, 0, 3, 4, 5}, input.array());
+    }
+
+    @Test
     void rejectsWritableChannelThatMakesNoProgress() {
         ByteBuffer buffer = ByteBuffer.wrap(new byte[] {1});
         assertThrows(IOException.class, () -> TerrainBundleChannelIo.writeFully(
