@@ -488,6 +488,7 @@ class TerrainBundleTests(unittest.TestCase):
         layers["filled_height"] = layers["height"].copy()
         layers["tree_mask"] = np.zeros_like(layers["land"])
         layers["tree_species"] = np.zeros_like(layers["land"], dtype=np.uint8)
+        sync_depression_depth(layers)
         with TemporaryDirectory() as temp:
             layers_path = Path(temp) / "layers.npz"
             output_path = Path(temp) / "terrain.bundle"
