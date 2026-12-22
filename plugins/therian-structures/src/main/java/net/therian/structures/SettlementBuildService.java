@@ -170,16 +170,23 @@ final class SettlementBuildService {
             BlockVector3 min = region.getMinimumPoint();
             BlockVector3 max = region.getMaximumPoint();
             BlockVector3 clipboardOrigin = clipboard.getOrigin();
-            int targetMinX = building.x - (building.width - 1) / 2;
-            int targetMinY = building.y;
-            int targetMinZ = building.z - (building.length - 1) / 2;
-            BlockVector3 targetOrigin = BlockVector3.at(
-                    targetMinX - (min.getX() - clipboardOrigin.getX()),
-                    targetMinY - (min.getY() - clipboardOrigin.getY()),
-                    targetMinZ - (min.getZ() - clipboardOrigin.getZ())
-            );
-            BlockVector3 targetMin = min.subtract(clipboardOrigin).add(targetOrigin);
-            BlockVector3 targetMax = max.subtract(clipboardOrigin).add(targetOrigin);
+            long targetMinX = (long) building.x - (building.width - 1L) / 2L;
+            long targetMinY = building.y;
+            long targetMinZ = (long) building.z - (building.length - 1L) / 2L;
+            long targetOriginX = targetMinX - ((long) min.getX() - clipboardOrigin.getX());
+            long targetOriginY = targetMinY - ((long) min.getY() - clipboardOrigin.getY());
+            long targetOriginZ = targetMinZ - ((long) min.getZ() - clipboardOrigin.getZ());
+            long targetMaxX = targetOriginX + ((long) max.getX() - clipboardOrigin.getX());
+            long targetMaxY = targetOriginY + ((long) max.getY() - clipboardOrigin.getY());
+            long targetMaxZ = targetOriginZ + ((long) max.getZ() - clipboardOrigin.getZ());
+            if (!fitsInt(targetOriginX) || !fitsInt(targetOriginY) || !fitsInt(targetOriginZ)
+                    || !fitsInt(targetMinX) || !fitsInt(targetMinY) || !fitsInt(targetMinZ)
+                    || !fitsInt(targetMaxX) || !fitsInt(targetMaxY) || !fitsInt(targetMaxZ)) {
+                throw new IllegalArgumentException("Координаты схемы выходят за диапазон Minecraft int: " + file.getName());
+            }
+            BlockVector3 targetOrigin = BlockVector3.at((int) targetOriginX, (int) targetOriginY, (int) targetOriginZ);
+            BlockVector3 targetMin = BlockVector3.at((int) targetMinX, (int) targetMinY, (int) targetMinZ);
+            BlockVector3 targetMax = BlockVector3.at((int) targetMaxX, (int) targetMaxY, (int) targetMaxZ);
             validateBounds(world, targetMin, targetMax, file.getName());
 
             long nonAir = 0;
@@ -200,8 +207,8 @@ final class SettlementBuildService {
         double half = border.getSize() / 2.0;
         double centerX = border.getCenter().getX();
         double centerZ = border.getCenter().getZ();
-        if (min.getX() < centerX - half || max.getX() + 1 > centerX + half
-                || min.getZ() < centerZ - half || max.getZ() + 1 > centerZ + half) {
+        if (min.getX() < centerX - half || (long) max.getX() + 1L > centerX + half
+                || min.getZ() < centerZ - half || (long) max.getZ() + 1L > centerZ + half) {
             throw new IllegalArgumentException(label + " выходит за WorldBorder.");
         }
     }
@@ -223,8 +230,8 @@ final class SettlementBuildService {
             if (footprint.contains(key(road.x, road.z))) {
                 throw new IllegalArgumentException("Дорожный маршрут пересекает footprint постройки: " + road.x + "," + road.z);
             }
-            if (road.x < centerX - half || road.x + 1 > centerX + half
-                    || road.z < centerZ - half || road.z + 1 > centerZ + half) {
+            if (road.x < centerX - half || (long) road.x + 1L > centerX + half
+                    || road.z < centerZ - half || (long) road.z + 1L > centerZ + half) {
                 throw new IllegalArgumentException("Дорога выходит за WorldBorder.");
             }
             if (road.surfaceY < world.getMinHeight() || road.surfaceY + 1 >= world.getMaxHeight()) {
@@ -306,10 +313,10 @@ final class SettlementBuildService {
             );
             if (building.width < 1 || building.length < 1) throw new IllegalArgumentException("Некорректный footprint.");
             for (Building existing : buildings) {
-                int aMinX = building.x - (building.width - 1) / 2;
-                int aMinZ = building.z - (building.length - 1) / 2;
-                int bMinX = existing.x - (existing.width - 1) / 2;
-                int bMinZ = existing.z - (existing.length - 1) / 2;
+                long aMinX = (long) building.x - (building.width - 1L) / 2L;
+                long aMinZ = (long) building.z - (building.length - 1L) / 2L;
+                long bMinX = (long) existing.x - (existing.width - 1L) / 2L;
+                long bMinZ = (long) existing.z - (existing.length - 1L) / 2L;
                 boolean overlap = aMinX < bMinX + existing.width && aMinX + building.width > bMinX
                         && aMinZ < bMinZ + existing.length && aMinZ + building.length > bMinZ;
                 if (overlap) throw new IllegalArgumentException("Footprints пересекаются: " + building.schematicId);
@@ -404,6 +411,10 @@ final class SettlementBuildService {
         StringBuilder out = new StringBuilder();
         for (byte value : digest) out.append(String.format(Locale.ROOT, "%02x", value));
         return out.toString();
+    }
+
+    private static boolean fitsInt(long value) {
+        return value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
     }
 
     private static String key(int x, int z) { return x + ":" + z; }
