@@ -106,14 +106,15 @@ public final class MentorListener implements Listener {
                         pending.remove(player.getUniqueId());
                         return;
                     }
-                    removeEmeralds(player, PRICE_EMERALDS);
                     profiles.learnSkill(player.getUniqueId(), player.getName(), skillId).whenComplete((updated, saveError) ->
                             Bukkit.getScheduler().runTask(plugin, () -> {
                                 if (saveError != null) {
-                                    player.getInventory().addItem(new ItemStack(Material.EMERALD, PRICE_EMERALDS));
-                                    player.sendMessage(Component.text("Не удалось сохранить обучение. Оплата возвращена."));
+                                    player.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды не списаны."));
                                     plugin.getLogger().severe("Skill learning save failed: " + saveError.getMessage());
-                                } else player.sendMessage(Component.text("Изучено умение: " + skillId));
+                                } else {
+                                    removeEmeralds(player, PRICE_EMERALDS);
+                                    player.sendMessage(Component.text("Изучено умение: " + skillId));
+                                }
                                 pending.remove(player.getUniqueId());
                                 player.closeInventory();
                             }));
