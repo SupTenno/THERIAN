@@ -27,14 +27,15 @@ public record TrainingInventorySnapshot(List<Integer> slots, String serializedIt
         if (slots == null || slots.isEmpty() || slots.size() > MAX_SLOTS) {
             throw new IllegalArgumentException("Snapshot must contain between 1 and " + MAX_SLOTS + " slots");
         }
-        slots = List.copyOf(slots);
+        List<Integer> copiedSlots = new ArrayList<>(slots);
         int previous = -1;
-        for (Integer slot : slots) {
+        for (Integer slot : copiedSlots) {
             if (slot == null || slot < 0 || slot <= previous) {
                 throw new IllegalArgumentException("Snapshot slots must be unique, non-negative and sorted");
             }
             previous = slot;
         }
+        slots = List.copyOf(copiedSlots);
         if (serializedItemsBase64 == null || serializedItemsBase64.isBlank()) {
             throw new IllegalArgumentException("Serialized item data is required");
         }
