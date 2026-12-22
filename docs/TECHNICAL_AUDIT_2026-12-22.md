@@ -542,3 +542,25 @@ PR #160 основан на `integration/core-progression-ui-current` (точн�
 В PR #160 добавлен `TrainingTransactionCoordinator.inspect(UUID)`, возвращающий unresolved journal records без изменения состояния. В `TherianCommand` подключена административная команда `/therian recovery <player-uuid>`: проверяет `therian.admin`, валидирует UUID, асинхронно читает журнал и выводит transaction ID, state, source, skill, timestamp и last reason. Это только диагностика; force-refund/state transition не реализованы и не должны добавляться без отдельного audit trail и процедур подтверждения.
 
 Последний PR #160 HEAD: `e6b3030793a1a7ca7952e529063d182811e116fd`. Compare с PR #36 base: 29 commits ahead, 0 behind; 20 файлов, 2,555 additions, 127 deletions. GitHub metadata: mergeable=true, Draft. Для текущего HEAD workflow run `51150293548` завершился failure; job `157968710112` вернул `steps=null`, logs снова недоступны (`BlobNotFound`). Это не доказывает ошибку компиляции и не подтверждает запуск Gradle/JUnit.
+
+
+## Follow-up: recovery command pagination and CI recheck — 22.12.2026, 19:46 UTC
+
+Проверен актуальный PR #160 после изменений recovery command. Текущий HEAD: `93bb9d58d57cb8a9d49070114d4941b54cec0ab2`; base остаётся `fe6ead2d93997b4270d90e534885ee81077a6dde`. Compare: 33 commits ahead, 0 behind, 21 files, 2,588 additions, 131 deletions. PR открыт, Draft, GitHub сообщает mergeable=true.
+
+В команде реализована пагинация unresolved records по 10 записей, проверка номера страницы и подсказка следующей страницы. Автодополнение предлагает номера страниц 1, 2, 3, 4, 5, 10, 20, 50 и 100. В `plugin.yml` синхронизированы usage и описание `therian.admin`; последний отдельный commit этого изменения — `93bb9d58d57cb8a9d49070114d4941b54cec0ab2`.
+
+Повторно проверены текущие версии `TrainingTransactionCoordinator`, `TrainingTransactionOwnership`, `TrainingTransactionService`, `TherianCommand`, `TherianPlugin`, `SkillScrollListener` и `plugin.yml`. Баланс фигурных скобок равен нулю в coordinator, command и plugin. В ownership tests уже есть сценарии взаимного исключения live transaction/recovery, блокировки при unresolved recovery и повторного запуска после смены сессии.
+
+### Актуальный CI
+
+Для HEAD `93bb9d58d57cb8a9d49070114d4941b54cec0ab2` обнаружен workflow run `51151923442` (run 824), conclusion `failure`. Job `157974428238` также завершился failure с `steps=null`; получение логов вернуло `BlobNotFound`. Предыдущий run `51151719597` дал тот же результат. Причина отказа не установлена; нет доказательства, что runner дошёл до Gradle, компиляции или тестов. Не менять исходники или workflow наугад по этому сигналу.
+
+### Следующий технический этап и ограничения
+
+1. Добавить тестируемую Bukkit-free модель/политику переходов coordinator и покрыть окна PREPARED → inventory reserve → RESERVED → profile save → PROFILE_COMMITTED → SETTLED, а также REFUND_PENDING → restore → ABORTED.
+2. Добавить тесты на отказ scheduler, исключение callback, disconnect/reconnect replacement Player, повторный recovery и ошибку записи журнала. Не добавлять MockBukkit/Mockito, пока не подтверждена необходимость и совместимость.
+3. Отдельно проверить startup readiness: игрок не должен начать обучение до того, как завершено чтение unresolved journal.
+4. Проверить Paper 1.21.11 runtime semantics inventory snapshots, PDC, empty slots, сложные ItemStack и restore.
+5. Исправить/эскалировать CI runner provisioning только после получения диагностического события уровня workflow/job initialization; текущие job logs не содержат шагов.
+6. PR #160 остаётся Draft и не объединяется в main. Compile, JUnit и Paper runtime по-прежнему не подтверждены.
