@@ -111,7 +111,7 @@ class HydrologyTests(unittest.TestCase):
 
         self.assertEqual(int(lakes.sum()), 0)
         self.assertEqual(features, [])
-        self.assertEqual(float(depression[3, 3]), 2.49)
+        self.assertAlmostEqual(float(depression[3, 3]), 2.49, places=5)
 
     def test_lake_detection_rejects_components_below_minimum_area(self) -> None:
         elevation = np.zeros((12, 12), dtype=np.float32)
