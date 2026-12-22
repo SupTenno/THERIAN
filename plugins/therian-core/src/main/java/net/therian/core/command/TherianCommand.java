@@ -152,8 +152,8 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Недостаточно прав."));
                 return true;
             }
-            if (args.length != 2) {
-                sender.sendMessage(Component.text("Использование: /therian recovery <player-uuid>"));
+            if (args.length < 2 || args.length > 3) {
+                sender.sendMessage(Component.text("Использование: /therian recovery <player-uuid> [страница]"));
                 return true;
             }
             UUID playerId;
@@ -163,6 +163,17 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 sender.sendMessage(Component.text("Укажите корректный UUID игрока."));
                 return true;
             }
+            int page = 1;
+            if (args.length == 3) {
+                try {
+                    page = Integer.parseInt(args[2]);
+                    if (page < 1) throw new NumberFormatException();
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage(Component.text("Номер страницы должен быть положительным целым числом."));
+                    return true;
+                }
+            }
+            final int requestedPage = page;
             sender.sendMessage(Component.text("Читаю незавершённые операции обучения для " + playerId + "..."));
             trainingTransactions.inspect(playerId).whenComplete((records, error) -> runForSender(sender, () -> {
                 if (error != null) {
@@ -174,13 +185,26 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                     sender.sendMessage(Component.text("Незавершённых операций обучения не найдено."));
                     return;
                 }
-                sender.sendMessage(Component.text("Незавершённые операции: " + records.size()));
-                for (TrainingTransactionRecord record : records) {
+                final int pageSize = 10;
+                int pageCount = (records.size() + pageSize - 1) / pageSize;
+                if (requestedPage > pageCount) {
+                    sender.sendMessage(Component.text("Такой страницы нет. Доступно страниц: " + pageCount));
+                    return;
+                }
+                int from = (requestedPage - 1) * pageSize;
+                int to = Math.min(from + pageSize, records.size());
+                sender.sendMessage(Component.text("Незавершённые операции: " + records.size()
+                        + " | страница " + requestedPage + "/" + pageCount));
+                for (TrainingTransactionRecord record : records.subList(from, to)) {
                     String created = DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(
                             Instant.ofEpochMilli(record.createdAtEpochMillis()).atOffset(ZoneOffset.UTC));
                     sender.sendMessage(Component.text(record.transactionId() + " | " + record.state()
                             + " | " + record.source() + " | " + record.skillId()
                             + " | " + created + " | " + record.lastReason()));
+                }
+                if (pageCount > requestedPage) {
+                    sender.sendMessage(Component.text("Следующая страница: /therian recovery "
+                            + playerId + " " + (requestedPage + 1)));
                 }
             }));
             return true;
@@ -246,7 +270,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("menu", "profile", "skills", "xp", "points", "cast", "mentor", "scroll").stream()
+            return List.of("menu", "profile", "skills", "xp", "points", "cast", "mentor", "scroll", "recovery").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .filter(value -> !List.of("xp", "points", "mentor", "scroll").contains(value)
                             || sender.hasPermission("therian.admin"))
@@ -267,6 +291,11 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 && sender.hasPermission("therian.admin")) {
             return Bukkit.getOnlinePlayers().stream().map(player -> player.getUniqueId().toString())
                     .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("recovery")
+                && sender.hasPermission("therian.admin")) {
+            return List.of("1", "2", "3", "4", "5")
+                    .stream().filter(value -> value.startsWith(args[2])).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cast")) {
             return skills.all().stream().map(SkillDefinition::id)
