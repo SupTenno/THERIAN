@@ -22,6 +22,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.block.Block;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.scheduler.BukkitTask;
@@ -31,6 +32,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
@@ -67,15 +69,10 @@ final class SettlementBuildService {
             String hash = sha256(bytes);
             SettlementPlan plan = parsePlan(new String(bytes, StandardCharsets.UTF_8));
             Progress progress = loadProgress(hash, world.getUID());
-            if (progress.nextBuilding < 0 || progress.nextBuilding > plan.buildings.size()
-                    || progress.nextRoad < 0 || progress.nextRoad > plan.roads.size()
-                    || (progress.buildingInProgress
-                        && (progress.nextBuilding >= plan.buildings.size() || progress.nextRoad != 0))
-                    || (progress.nextRoad > 0 && progress.nextBuilding != plan.buildings.size())
-                    || (progress.complete && (progress.nextBuilding != plan.buildings.size()
-                        || progress.nextRoad != plan.roads.size() || progress.buildingInProgress))) {
-                throw new IllegalArgumentException("Файл прогресса не соответствует плану; удалите settlement-progress.yml после ручной проверки мира.");
-            }
+            SettlementProgressRecord.validateForPlan(
+                    progress.nextBuilding, progress.nextRoad, progress.complete, progress.buildingInProgress,
+                    plan.buildings.size(), plan.roads.size()
+            );
             if (progress.complete) {
                 sender.sendMessage(ChatColor.YELLOW + "Этот план уже размещён в данном мире.");
                 return false;
@@ -425,17 +422,48 @@ final class SettlementBuildService {
 
     private Progress loadProgress(String hash, UUID worldId) {
         File file = progressFile();
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-        String storedHash = yaml.getString("plan_sha256", "");
-        String storedWorld = yaml.getString("world_uuid", "");
-        boolean complete = yaml.getBoolean("complete", false);
-        if (!storedHash.isEmpty() && !complete
-                && (!storedHash.equals(hash) || !storedWorld.equals(worldId.toString()))) {
-            throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml.");
+        if (!Files.exists(file.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            return new Progress(0, 0, false, false, false);
         }
-        if (storedHash.equals(hash) && storedWorld.equals(worldId.toString())) {
-            return new Progress(yaml.getInt("next_building", 0), yaml.getInt("next_road", 0), complete, true,
-                    yaml.getBoolean("building_in_progress", false));
+        if (!file.isFile() || Files.isSymbolicLink(file.toPath())
+                || file.length() <= 0 || file.length() > 16 * 1024L) {
+            throw new IllegalStateException("Файл settlement-progress.yml пуст, слишком велик или является символической ссылкой. Автоматическое продолжение запрещено.");
+        }
+
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            yaml.load(file);
+        } catch (IOException | InvalidConfigurationException exception) {
+            throw new IllegalStateException("Не удалось прочитать settlement-progress.yml. Проверьте мир вручную; checkpoint не будет сброшен автоматически.", exception);
+        }
+        if (!yaml.isString("plan_sha256") || !yaml.isString("world_uuid")
+                || !yaml.isInt("next_building") || !yaml.isInt("next_road")
+                || !yaml.isBoolean("complete")) {
+            throw new IllegalStateException("Файл settlement-progress.yml не содержит обязательные поля checkpoint. Автоматическое продолжение запрещено.");
+        }
+        boolean buildingInProgress = false;
+        if (yaml.contains("building_in_progress")) {
+            if (!yaml.isBoolean("building_in_progress")) {
+                throw new IllegalStateException("Поле building_in_progress в checkpoint должно быть boolean.");
+            }
+            buildingInProgress = yaml.getBoolean("building_in_progress");
+        }
+
+        SettlementProgressRecord stored = SettlementProgressRecord.validate(
+                yaml.getString("plan_sha256"),
+                yaml.getString("world_uuid"),
+                yaml.getInt("next_building"),
+                yaml.getInt("next_road"),
+                yaml.getBoolean("complete"),
+                buildingInProgress
+        );
+        boolean samePlanAndWorld = stored.planHash().equals(hash) && stored.worldId().equals(worldId);
+        if (!samePlanAndWorld && !stored.complete()) {
+            throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml вручную.");
+        }
+        if (samePlanAndWorld) {
+            return new Progress(stored.nextBuilding(), stored.nextRoad(), stored.complete(), true,
+                    stored.buildingInProgress());
         }
         return new Progress(0, 0, false, false, false);
     }
