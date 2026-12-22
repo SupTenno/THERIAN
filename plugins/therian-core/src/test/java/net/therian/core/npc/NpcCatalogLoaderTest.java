@@ -91,6 +91,19 @@ class NpcCatalogLoaderTest {
         assertThrows(IOException.class, () -> NpcCatalogLoader.load(target, otherRoot));
     }
 
+
+    @Test
+    void rejectsNonTextDialogueEntries() throws IOException {
+        Path file = write("""
+                npcs:
+                  elder:
+                    id: therian:npc/elder
+                    name: Elder
+                    dialogue: [123]
+                """);
+        assertThrows(IOException.class, () -> NpcCatalogLoader.load(file, temporaryDirectory));
+    }
+
     private Path write(String content) throws IOException {
         Path file = temporaryDirectory.resolve("npcs-" + System.nanoTime() + ".yml");
         Files.writeString(file, content, java.nio.charset.StandardCharsets.UTF_8);
