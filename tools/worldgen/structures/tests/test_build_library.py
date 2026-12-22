@@ -103,7 +103,7 @@ class SchematicTests(unittest.TestCase):
    self.assertEqual(entry["floors"],expected_floors,build.name)
 
  def test_towers_and_keep_have_continuous_ladder_shafts(self):
-  expected={"watchtower":6,"mage_tower":6,"keep":4}
+  expected={"watchtower":8,"mage_tower":8,"keep":5}
   for spec in lib.SPECS:
    if spec[1] in expected:
     build=lib.make_build(spec)
