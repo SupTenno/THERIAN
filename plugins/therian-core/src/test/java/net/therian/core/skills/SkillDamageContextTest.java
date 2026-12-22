@@ -114,6 +114,26 @@ class SkillDamageContextTest {
     }
 
     @Test
+    void onlyTheExactObservedDamageEventIsMarkedAsSkillDamage() {
+        UUID attacker = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        UUID otherTarget = UUID.randomUUID();
+        Object skillEvent = new Object();
+        Object unrelatedEvent = new Object();
+
+        try (SkillDamageContext.Scope ignored = SkillDamageContext.begin(attacker, target)) {
+            SkillDamageContext.observeDamageEvent(attacker, target, skillEvent);
+
+            assertTrue(SkillDamageContext.isSkillDamageEvent(attacker, target, skillEvent));
+            assertFalse(SkillDamageContext.isSkillDamageEvent(attacker, target, unrelatedEvent));
+            assertFalse(SkillDamageContext.isSkillDamageEvent(attacker, otherTarget, skillEvent));
+            assertFalse(SkillDamageContext.isSkillDamageEvent(UUID.randomUUID(), target, skillEvent));
+        }
+
+        assertFalse(SkillDamageContext.isSkillDamageEvent(attacker, target, skillEvent));
+    }
+
+    @Test
     void contextIsIsolatedBetweenAttackers() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
