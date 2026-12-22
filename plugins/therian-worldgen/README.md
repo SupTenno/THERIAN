@@ -75,8 +75,8 @@ generate cities, roads, bridges, dungeons, NPCs or gameplay content.
 ## Verification and limitations
 
 Run `/therianworldgen verify` from the console or as an operator. It checks
-the spawn column, representative ocean/river/lake samples, a safely placed tree,
-and a 9x9 grid distributed across the complete source raster. Around every grid
+the spawn column, representative ocean/river/lake samples, a safely placed tree
+(trunk and matching foliage), and a 9x9 grid distributed across the complete source raster. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
 The command reports the number of checked points/chunks, total elapsed time,
