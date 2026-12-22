@@ -187,19 +187,48 @@ def validate_bridge_approaches(bridge, approaches, routes, walkable,
                         ("route_snap_tolerance", route_snap_tolerance)):
         if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
             raise ValueError(name + " must be a finite non-negative number")
-    bridge_id = bridge.get("id")
-    route_index = {item.get("id"): item for item in routes}
+    if not isinstance(bridge, dict) or not isinstance(bridge.get("id"), str) or not bridge["id"]:
+        raise ValueError("bridge must have a non-empty string id")
+    if not isinstance(approaches, list) or not isinstance(routes, list):
+        raise ValueError("approaches and routes must be lists")
     start, end = _line_endpoints(bridge.get("geometry", {}))
+    for point in (start, end):
+        if (not isinstance(point, (list, tuple)) or len(point) < 2
+                or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in point[:2])):
+            raise ValueError("bridge span endpoints must be finite numeric pairs")
+    route_index = {}
+    duplicate_route_ids = set()
+    for route in routes:
+        if not isinstance(route, dict) or not isinstance(route.get("id"), str) or not route["id"]:
+            raise ValueError("every route must have a non-empty string id")
+        if route["id"] in route_index:
+            duplicate_route_ids.add(route["id"])
+        route_index[route["id"]] = route
     span_ends = {"start": start, "end": end}
     result = {"bridge_id": bridge_id, "approaches": [], "errors": [],
               "valid": False}
+    if duplicate_route_ids:
+        result["errors"].append("duplicate route IDs: " + ", ".join(sorted(duplicate_route_ids)))
     seen_banks = set()
+    seen_approach_ids = set()
     for approach in approaches:
+        if not isinstance(approach, dict):
+            result["errors"].append("approach feature must be an object")
+            continue
         props = approach.get("properties") or {}
+        if not isinstance(props, dict):
+            result["errors"].append("approach properties must be an object")
+            continue
         geometry = approach.get("geometry") or {}
         approach_id = props.get("id", "<missing>")
         if props.get("bridge_id") != bridge_id:
             continue
+        if not isinstance(approach_id, str) or not approach_id:
+            result["errors"].append("approach must have a non-empty string id")
+            approach_id = "<missing>"
+        elif approach_id in seen_approach_ids:
+            result["errors"].append("duplicate approach id: " + approach_id)
+        seen_approach_ids.add(approach_id)
         bank = props.get("bank")
         route_id = props.get("route_id")
         entry = {"approach_id": approach_id, "bank": bank, "route_id": route_id,
@@ -212,6 +241,9 @@ def validate_bridge_approaches(bridge, approaches, routes, walkable,
             seen_banks.add(bank)
         if route_id not in route_index:
             entry["errors"].append("referenced route does not exist")
+            route_geometry = None
+        elif route_id in duplicate_route_ids:
+            entry["errors"].append("referenced route ID is duplicated")
             route_geometry = None
         else:
             route_geometry = route_index[route_id].get("geometry")
