@@ -86,7 +86,8 @@ public final class TherianPlugin extends JavaPlugin {
 
         saveResource("items.yml", false);
         try {
-            itemRegistry = ItemCatalogLoader.load(getDataFolder().toPath().resolve("items.yml"));
+            itemRegistry = ItemCatalogLoader.load(
+                    getDataFolder().toPath().resolve("items.yml"), getDataFolder().toPath());
         } catch (IOException exception) {
             throw new IllegalStateException("Could not load THERIAN item catalogue", exception);
         }
