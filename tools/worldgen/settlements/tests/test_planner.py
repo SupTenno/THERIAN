@@ -66,6 +66,39 @@ class SettlementPlannerTests(unittest.TestCase):
             route, points[0], points[-1], terrain, set(), RoadRules(allow_bridges=True),
         ))
 
+    def test_router_contract_rejects_unbuildable_dry_cells(self):
+        terrain = flat_window()
+        terrain[(20, -1)] = TerrainCell(20, -1, 70, "code:1", buildable=False)
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, (), 15.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(), RoadRules(allow_bridges=False),
+        ))
+
+    def test_router_contract_rejects_excessive_dry_road_grade(self):
+        terrain = flat_window()
+        terrain[(20, -1)] = TerrainCell(20, -1, 73, "code:1")
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, (), 15.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(),
+            RoadRules(allow_bridges=False, max_adjacent_height_delta=1),
+        ))
+
+    def test_router_contract_rejects_bridge_run_above_configured_span(self):
+        terrain = flat_window()
+        wet_cells = ((20, -1), (19, -1))
+        for x, z in wet_cells:
+            terrain[(x, z)] = TerrainCell(
+                x, z, 65, "code:1", water=True, water_surface=70, buildable=False,
+            )
+        points = tuple((x, -1) for x in range(24, 8, -1))
+        route = RoadRoute(points, wet_cells, 17.0)
+        self.assertFalse(_route_matches_contract(
+            route, points[0], points[-1], terrain, set(),
+            RoadRules(allow_bridges=True, max_bridge_span=1),
+        ))
+
     def test_road_planner_tries_another_plaza_entry_when_nearest_is_unavailable(self):
         terrain = flat_window()
         start = (24, 0)
