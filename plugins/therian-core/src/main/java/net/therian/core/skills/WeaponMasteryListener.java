@@ -15,6 +15,7 @@ import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitScheduler;
@@ -73,9 +74,19 @@ public final class WeaponMasteryListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onBowShoot(EntityShootBowEvent event) {
-        if (!(event.getEntity() instanceof Player)
+        if (!(event.getEntity() instanceof Player player)
                 || !(event.getProjectile() instanceof Projectile projectile)) return;
-        markProjectileFamily(projectile, event.getBow());
+        ItemStack handItem = event.getHand() == EquipmentSlot.OFF_HAND
+                ? player.getInventory().getItemInOffHand()
+                : player.getInventory().getItemInMainHand();
+        markProjectileFamily(projectile, resolveBowItem(event.getBow(), handItem));
+    }
+
+    static ItemStack resolveBowItem(ItemStack eventBow, ItemStack handFallback) {
+        if (eventBow != null && !eventBow.getType().isAir()) {
+            return eventBow;
+        }
+        return handFallback == null || handFallback.getType().isAir() ? null : handFallback;
     }
 
     @EventHandler(ignoreCancelled = true)
