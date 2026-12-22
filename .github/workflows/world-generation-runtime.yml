@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - world/generation-pipeline-hardening
+      - world/worldgen-acceptance-and-runtime
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
@@ -214,7 +215,7 @@ jobs:
           printf 'therianworldgen verify\n' >&3
           verified=false
           for attempt in $(seq 1 30); do
-            if grep -Fq "Worldgen verification passed" paper-worldgen.log; then verified=true; break; fi
+            if grep -Fq "Worldgen grid verification passed" paper-worldgen.log; then verified=true; break; fi
             if grep -Fq "Worldgen verification failed" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
             sleep 2
           done
@@ -223,4 +224,13 @@ jobs:
           exec 3>&-
           wait "$server_pid"
           trap - EXIT
-          grep -F "Worldgen verification passed" paper-worldgen.log
+          grep -F "Worldgen grid verification passed" paper-worldgen.log
+      - name: Publish verified Paper 1.21.11 test world
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: therian-paper-1.21.11-worldgen-acceptance
+          path: |
+            ${{ runner.temp }}/therian/
+            ${{ runner.temp }}/paper-worldgen.log
+          if-no-files-found: error
+          retention-days: 7
