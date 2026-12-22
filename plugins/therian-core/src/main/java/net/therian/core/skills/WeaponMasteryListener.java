@@ -160,7 +160,9 @@ public final class WeaponMasteryListener implements Listener {
             runOnServer(() -> {
                 finishFlush(id);
                 if (Long.valueOf(session).equals(sessions.get(id)) && Bukkit.getPlayer(id) != null) {
-                    mastery.put(id, mergePending(updated, pendingGains.get(id)));
+                    Map<String, Integer> current = mastery.computeIfAbsent(id, ignored -> new HashMap<>());
+                    updated.weaponMastery().forEach((weapon, value) ->
+                            current.merge(weapon, value, Math::max));
                 } else if (!pendingGains.containsKey(id) && !inFlightBatches.containsKey(id)) {
                     playerNames.remove(id);
                 }
