@@ -1,0 +1,177 @@
+package net.therian.core.skills;
+
+import net.kyori.adventure.text.Component;
+import net.therian.core.profile.ProfileService;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitScheduler;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
+
+public final class MentorListener implements Listener {
+    private static final int PRICE_EMERALDS = 5;
+    private final Plugin plugin;
+    private final ProfileService profiles;
+    private final SkillRegistry registry;
+    private final NamespacedKey mentorKey;
+    private final BukkitScheduler scheduler;
+    private final Logger logger;
+    private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
+
+    public MentorListener(Plugin plugin, ProfileService profiles, SkillRegistry registry) {
+        this.plugin = plugin;
+        this.profiles = profiles;
+        this.registry = registry;
+        this.mentorKey = new NamespacedKey(plugin, "mentor_discipline");
+        this.scheduler = plugin.getServer().getScheduler();
+        this.logger = plugin.getLogger();
+    }
+
+    public void markMentor(Entity entity, TrainingDiscipline discipline) {
+        entity.getPersistentDataContainer().set(mentorKey, PersistentDataType.STRING, discipline.name());
+        entity.customName(Component.text("Наставник: " + discipline.name()));
+        entity.setCustomNameVisible(true);
+    }
+
+    @EventHandler
+    public void onMentorInteract(PlayerInteractEntityEvent event) {
+        String raw = event.getRightClicked().getPersistentDataContainer().get(mentorKey, PersistentDataType.STRING);
+        if (raw == null) return;
+        TrainingDiscipline discipline;
+        try {
+            discipline = TrainingDiscipline.valueOf(raw);
+        } catch (IllegalArgumentException ignored) {
+            return;
+        }
+        event.setCancelled(true);
+        open(event.getPlayer(), discipline);
+    }
+
+    private void open(Player player, TrainingDiscipline discipline) {
+        MentorMenuHolder holder = new MentorMenuHolder(discipline);
+        var skills = registry.forDiscipline(discipline);
+        int size = Math.max(9, Math.min(54, ((skills.size() + 8) / 9) * 9));
+        var inventory = Bukkit.createInventory(holder, size, Component.text("Обучение: " + discipline.name()));
+        holder.bind(inventory);
+        int slot = 0;
+        for (SkillDefinition skill : skills) {
+            if (slot >= size) break;
+            ItemStack icon = new ItemStack(Material.ENCHANTED_BOOK);
+            var meta = icon.getItemMeta();
+            meta.displayName(Component.text(skill.id()));
+            meta.lore(java.util.List.of(
+                    Component.text("Уровень: " + skill.requiredLevel()),
+                    Component.text("Изумруды: " + PRICE_EMERALDS),
+                    Component.text("Нажмите, чтобы изучить")));
+            icon.setItemMeta(meta);
+            inventory.setItem(slot, icon);
+            holder.add(slot++, skill.id());
+        }
+        player.openInventory(inventory);
+    }
+
+    @EventHandler
+    public void onMenuClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder holder)) return;
+        event.setCancelled(true);
+        if (!(event.getWhoClicked() instanceof Player player) || event.getClickedInventory() == null
+                || event.getClickedInventory() != event.getView().getTopInventory()) return;
+
+        String skillId = holder.skillAt(event.getSlot());
+        UUID playerId = player.getUniqueId();
+        if (skillId == null || !pending.add(playerId)) return;
+        SkillDefinition skill = registry.get(skillId);
+        if (skill == null) {
+            pending.remove(playerId);
+            return;
+        }
+
+        profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
+            Player online = Bukkit.getPlayer(playerId);
+            if (online == null) {
+                pending.remove(playerId);
+                return;
+            }
+            if (error != null || profile == null
+                    || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
+                online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
+                if (error != null) logger.warning("Could not read profile for mentor training: " + error.getMessage());
+                pending.remove(playerId);
+                return;
+            }
+            if (!removeEmeralds(online, PRICE_EMERALDS)) {
+                online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
+                pending.remove(playerId);
+                return;
+            }
+
+            Location refundLocation = online.getLocation().clone();
+            profiles.learnSkill(playerId, online.getName(), skillId).whenComplete((updated, saveError) ->
+                    runOnServer(() -> {
+                        Player current = Bukkit.getPlayer(playerId);
+                        if (saveError != null) {
+                            refundEmeralds(current, refundLocation);
+                            logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
+                            if (current != null) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                        } else if (current != null) {
+                            current.sendMessage(Component.text("Изучено умение: " + skillId));
+                        }
+                        pending.remove(playerId);
+                        if (current != null) current.closeInventory();
+                    }));
+        }));
+    }
+
+    private void runOnServer(Runnable task) {
+        try {
+            scheduler.runTask(plugin, task);
+        } catch (RuntimeException exception) {
+            logger.severe("Could not schedule mentor completion: " + exception.getMessage());
+        }
+    }
+
+    private static boolean removeEmeralds(Player player, int amount) {
+        ItemStack[] contents = player.getInventory().getStorageContents();
+        int total = 0;
+        for (ItemStack item : contents) {
+            if (item != null && item.getType() == Material.EMERALD) total += item.getAmount();
+        }
+        if (total < amount) return false;
+
+        int remaining = amount;
+        for (int slot = 0; slot < contents.length && remaining > 0; slot++) {
+            ItemStack item = contents[slot];
+            if (item == null || item.getType() != Material.EMERALD) continue;
+            int taken = Math.min(remaining, item.getAmount());
+            if (taken == item.getAmount()) contents[slot] = null;
+            else item.setAmount(item.getAmount() - taken);
+            remaining -= taken;
+        }
+        player.getInventory().setStorageContents(contents);
+        return remaining == 0;
+    }
+
+    private static void refundEmeralds(Player player, Location location) {
+        ItemStack refund = new ItemStack(Material.EMERALD, PRICE_EMERALDS);
+        if (player == null) {
+            if (location.getWorld() != null) location.getWorld().dropItemNaturally(location, refund);
+            return;
+        }
+        var overflow = player.getInventory().addItem(refund);
+        overflow.values().forEach(item -> player.getWorld().dropItemNaturally(player.getLocation(), item));
+    }
+}
