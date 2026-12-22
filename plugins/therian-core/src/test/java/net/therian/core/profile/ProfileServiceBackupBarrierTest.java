@@ -30,7 +30,7 @@ class ProfileServiceBackupBarrierTest {
             try (barrier) {
                 assertTrue(profiles.isBackupBarrierActive());
                 assertTrue(Files.isRegularFile(
-                        temporaryDirectory.resolve("players").resolve(playerId + ".yml")
+                        temporaryDirectory.resolve("players").resolve(playerId + ".properties")
                 ));
                 assertThrows(ExecutionException.class, () ->
                         profiles.addExperience(playerId, "BackupTester", 10)
