@@ -47,6 +47,27 @@ class TerrainBundleIntegrityTest {
     }
 
     @Test
+    void rejectsOversizedChecksumSidecarBeforeParsing() throws Exception {
+        Path bundle = writeValidPair();
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        Files.writeString(checksum, "0".repeat(257), StandardCharsets.US_ASCII);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
+    }
+
+    @Test
+    void rejectsChecksumWithAdditionalLinesOrTrailingText() throws Exception {
+        Path bundle = writeValidPair();
+        Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
+        String validLine = sha256(bundle) + "  " + bundle.getFileName() + "\n";
+        Files.writeString(checksum, validLine + "unexpected\n", StandardCharsets.US_ASCII);
+
+        assertThrows(IOException.class,
+                () -> TerrainBundleIntegrity.readExpectedDigest(bundle));
+    }
+
+    @Test
     void rejectsSymbolicLinkBundleAndChecksumPaths() throws Exception {
         Path bundle = writeValidPair();
         Path bundleLink = directory.resolve("linked.bundle");
