@@ -215,3 +215,5 @@
 - `63-water-aware-settlement-and-route-connectivity.md` — land-only доступность площадок и запрет маршрутам пересекать реки/озёра без модели переправ.
 
 - `64-atlas-bridge-crossing-alignment-audit.md` — проверка трёх реальных пересечений trade routes/rivers относительно draft bridge markers.
+
+- `65-bridge-span-geometry-contract.md` — контракт геометрии пролёта, legacy Point и LineString span diagnostics.
