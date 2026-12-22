@@ -1,4 +1,6 @@
 import unittest
+import json
+from pathlib import Path
 from tools.research.validate_trade_water_crossings import audit_trade_water_crossings
 
 def feature(fid, kind, coords, status="proposed", geom="LineString"):
@@ -150,6 +152,18 @@ class TradeWaterCrossingTests(unittest.TestCase):
     def test_invalid_atlas_fails_clearly(self):
         with self.assertRaises(ValueError):
             audit_trade_water_crossings({"features":[]})
+
+
+    def test_current_atlas_bridge_markers_do_not_cover_trade_river_crossings(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        atlas_path = repo_root / "world" / "maps" / "world-atlas-v0.2.geojson"
+        atlas = json.loads(atlas_path.read_text(encoding="utf-8"))
+
+        report = audit_trade_water_crossings(atlas, bridge_tolerance=8.0)
+
+        self.assertEqual(report["summary"]["crossings"], 3)
+        self.assertEqual(report["summary"]["unbridged"], 3)
+        self.assertTrue(all(item["bridge_id"] is None for item in report["crossings"]))
 
 if __name__ == "__main__":
     unittest.main()
