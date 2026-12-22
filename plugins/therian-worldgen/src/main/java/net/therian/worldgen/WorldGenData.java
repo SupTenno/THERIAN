@@ -104,8 +104,9 @@ final class WorldGenData {
             if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
                 throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
             }
-            if (minY >= seaLevel || seaLevel >= maxY || (long) maxY - minY > 1024L) {
-                throw new IOException("Invalid terrain bundle vertical range");
+            if (minY >= seaLevel || seaLevel >= maxY
+                    || (long) maxY - minY < 5L || (long) maxY - minY > 1024L) {
+                throw new IOException("Invalid terrain bundle vertical range; at least five blocks are required");
             }
             if ((long) originX + width - 1L > Integer.MAX_VALUE
                     || (long) originZ + height - 1L > Integer.MAX_VALUE) {
@@ -168,8 +169,8 @@ final class WorldGenData {
                     throw new IOException("Land/ocean biome code mismatch at cell " + i);
                 }
                 long groundY = (long) seaLevel + ground[i];
-                if (groundY <= minY || groundY >= (long) maxY - 1L) {
-                    throw new IOException("Ground outside world height at cell " + i);
+                if (groundY < (long) minY + 5L || groundY >= (long) maxY - 1L) {
+                    throw new IOException("Ground intersects the five-block bedrock foundation or exceeds world height at cell " + i);
                 }
                 if (hasWater) {
                     long waterY = (long) seaLevel + water[i];
