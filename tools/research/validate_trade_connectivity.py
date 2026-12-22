@@ -86,7 +86,8 @@ def analyze(data: Any = None) -> dict[str, Any]:
         if isinstance(start, str) and start == end:
             errors.append(f"edge {edge_id}: self-loop is not a valid trade connection")
             valid = False
-        if edge.get("status") not in {"proposed", "active", "restricted", "suspended", "retired"}:
+        edge_status = edge.get("status")
+        if not isinstance(edge_status, str) or edge_status not in {"proposed", "active", "restricted", "suspended", "retired"}:
             errors.append(f"edge {edge_id}: unknown edge status {edge.get('status')!r}")
             valid = False
         if not isinstance(refs, list) or not refs:
