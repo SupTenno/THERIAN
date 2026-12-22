@@ -483,3 +483,24 @@ PR #21 не является безопасным источником для п
 Проверка GitHub после создания PR: 2 commits ahead, 0 behind, 2 файла (24 additions в ProfileService, 32 additions в тесте), `mergeable=true`, Draft. Для head SHA `9610ae9523f595d85fe770df7c1497591a722a4c` workflow runs пока отсутствуют. Gradle/JUnit не исполнялись.
 
 Это совместимый API seam, а не перенос transaction coordinator. Следующий безопасный шаг после проверки CI — перенести Bukkit-free record/state/journal/service и тесты как отдельную часть; затем адаптировать coordinator к ProfileService API и только после этого менять listener wiring и plugin lifecycle. Не переносить `ProfileStorage`, `ProfileService` или `TherianPlugin` из PR #21 целиком.
+
+
+## Follow-up: Bukkit-free transaction persistence slice — Draft PR #160 — 22.12.2026, 19:28 UTC
+
+Следующим шагом поверх точного HEAD PR #36 создан отдельный slice PR #160:
+https://github.com/SupTenno/THERIAN/pull/160
+
+В PR включены 13 файлов, 1,521 additions, 0 deletions:
+- совместимый `ProfileService.readPersisted(UUID, String)` и тест, подтверждающий обход cache без подмены live cache;
+- Bukkit-free `TrainingTransactionState`, `TrainingTransactionRecord`, `TrainingInventorySnapshot`, `TrainingTransactionJournal`, `TrainingTransactionService`, `TrainingTransactionOwnership`;
+- unit tests state, journal, service, ownership и snapshot codec, перенесённые из transaction prototype PR #21.
+
+PR #160 основан на `integration/core-progression-ui-current` (точный base SHA `fe6ead2d93997b4270d90e534885ee81077a6dde`), compare показывает 13 commits ahead / 0 behind, 13 файлов, `mergeable=true`, Draft. Ни `ProfileStorage`, ни `TherianPlugin`, ни progression schema не заменялись. Paper inventory adapter, coordinator, listener wiring и plugin lifecycle пока не перенесены.
+
+### CI результат
+
+Для head `e8d11641921b452efffff3a5bdf69d50e46bf730` появился Core build/Paper smoke run `51148971345`. Job `157964096335` завершился `failure`, но `steps=null`; попытка получить лог вернула `BlobNotFound`. Следовательно, Gradle/JUnit/Paper smoke не подтверждены как реально запущенные, а причина отказа не установлена. Не исправлять исходники по такому результату и не объявлять тесты прошедшими.
+
+### Следующий технический шаг
+
+Перед переносом coordinator требуется проверить/перенести `PaperInventorySnapshotAdapter` отдельно с Paper 1.21.11 API, добавить adapter tests, затем добавить coordinator с тестируемой абстракцией server-thread bridge. Listener wiring делать только после тестов coordinator и проверки profile readiness/recovery gate. Не переносить `TherianPlugin` из PR #21 целиком.
