@@ -72,7 +72,8 @@ def _edge_disjoint_resilience(nodes, edges, source, target):
         "minimum_cut_edge_ids": sorted(item[2] for item in cut),
         "shared_route_refs_in_minimum_cut": shared_refs,
         "edge_disjoint_path_scope": "trade_edge_ids_only",
-        "physical_route_independence_proven": not shared_refs,
+        "physical_route_independence_proven": False,
+        "shared_route_dependency_detected": bool(shared_refs),
     }
 
 def analyze(data: Any = None, source_id: str | None = None,
