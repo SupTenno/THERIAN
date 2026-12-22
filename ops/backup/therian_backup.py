@@ -100,7 +100,10 @@ def _parse_utc_timestamp(value: Any) -> datetime:
     return parsed.astimezone(timezone.utc)
 
 
-def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
+def _open_source_file(
+    path: Path,
+    expected_identity: tuple[int, int, int, int, int] | None = None,
+) -> tuple[Any, os.stat_result]:
     """Open one regular source file without following a final-component symlink."""
     try:
         path_info = path.lstat()
@@ -108,6 +111,14 @@ def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
         raise BackupError(f"Не удалось проверить исходный файл: {path.name}: {exc}") from exc
     if _is_link_or_reparse_point(path_info) or not stat.S_ISREG(path_info.st_mode):
         raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
+    if expected_identity is not None and (
+        path_info.st_dev,
+        path_info.st_ino,
+        path_info.st_size,
+        path_info.st_mtime_ns,
+        path_info.st_ctime_ns,
+    ) != expected_identity:
+        raise BackupError(f"Исходный файл был заменён после обхода дерева: {path.name}")
 
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
@@ -118,9 +129,17 @@ def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
         opened_info = os.fstat(descriptor)
         if _is_link_or_reparse_point(opened_info) or not stat.S_ISREG(opened_info.st_mode):
             raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
+        opened_identity = (
+            opened_info.st_dev,
+            opened_info.st_ino,
+            opened_info.st_size,
+            opened_info.st_mtime_ns,
+            opened_info.st_ctime_ns,
+        )
         if (
             path_info.st_dev != opened_info.st_dev
             or (path_info.st_ino and opened_info.st_ino and path_info.st_ino != opened_info.st_ino)
+            or (expected_identity is not None and opened_identity != expected_identity)
         ):
             raise BackupError(f"Исходный файл изменился во время открытия: {path.name}")
         stream = os.fdopen(descriptor, "rb")
@@ -195,10 +214,12 @@ def _iter_source_tree(
     list[tuple[Path, str]],
     list[tuple[Path, str]],
     dict[str, tuple[int, int]],
+    dict[str, tuple[int, int, int, int, int]],
 ]:
     files: list[tuple[Path, str]] = []
     directories: list[tuple[Path, str]] = []
     directory_identities: dict[str, tuple[int, int]] = {}
+    file_identities: dict[str, tuple[int, int, int, int, int]] = {}
 
     def on_walk_error(error: OSError) -> None:
         raise BackupError(f"Не удалось прочитать каталог при резервном копировании: {error}") from error
@@ -243,6 +264,13 @@ def _iter_source_tree(
             if relative == MANIFEST_NAME:
                 raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
             files.append((candidate, relative))
+            file_identities[relative] = (
+                info.st_dev,
+                info.st_ino,
+                info.st_size,
+                info.st_mtime_ns,
+                info.st_ctime_ns,
+            )
 
     # Verify that every directory visited during traversal is still the same
     # ordinary directory. This detects replacements observed during os.walk.
@@ -263,6 +291,7 @@ def _iter_source_tree(
         sorted(files, key=lambda item: item[1]),
         sorted(directories, key=lambda item: item[1]),
         directory_identities,
+        file_identities,
     )
 
 
