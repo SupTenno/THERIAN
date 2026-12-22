@@ -38,6 +38,16 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _is_link_or_reparse_point(info: os.stat_result) -> bool:
+    """Reject symbolic links and Windows reparse points, including junctions."""
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    if os.name != "nt":
+        return False
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
+
+
 def _format_utc_timestamp(value: datetime) -> str:
     """Return a canonical UTC ISO timestamp ending in Z."""
     if value.tzinfo is None or value.utcoffset() is None:
@@ -74,7 +84,7 @@ def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
         path_info = path.lstat()
     except OSError as exc:
         raise BackupError(f"Не удалось проверить исходный файл: {path.name}: {exc}") from exc
-    if stat.S_ISLNK(path_info.st_mode) or not stat.S_ISREG(path_info.st_mode):
+    if _is_link_or_reparse_point(path_info) or not stat.S_ISREG(path_info.st_mode):
         raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
 
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
@@ -84,7 +94,7 @@ def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
         raise BackupError(f"Не удалось безопасно открыть исходный файл {path.name}: {exc}") from exc
     try:
         opened_info = os.fstat(descriptor)
-        if not stat.S_ISREG(opened_info.st_mode):
+        if _is_link_or_reparse_point(opened_info) or not stat.S_ISREG(opened_info.st_mode):
             raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
         if (
             path_info.st_dev != opened_info.st_dev
@@ -175,8 +185,8 @@ def _iter_source_tree(
         root_info = source.lstat()
     except OSError as exc:
         raise BackupError(f"Не удалось проверить корневой каталог сервера: {exc}") from exc
-    if not stat.S_ISDIR(root_info.st_mode):
-        raise BackupError("Корневой путь сервера должен быть обычным каталогом.")
+    if _is_link_or_reparse_point(root_info) or not stat.S_ISDIR(root_info.st_mode):
+        raise BackupError("Корневой путь сервера должен быть обычным каталогом, не ссылкой или reparse point.")
     directory_identities[""] = (root_info.st_dev, root_info.st_ino)
 
     for root, dirs, filenames in os.walk(source, topdown=True, onerror=on_walk_error, followlinks=False):
@@ -191,8 +201,8 @@ def _iter_source_tree(
                 info = candidate.lstat()
             except OSError as exc:
                 raise BackupError(f"Не удалось проверить каталог {relative}: {exc}") from exc
-            if not stat.S_ISDIR(info.st_mode):
-                raise BackupError(f"Ожидался обычный каталог, символические ссылки запрещены: {relative}")
+            if _is_link_or_reparse_point(info) or not stat.S_ISDIR(info.st_mode):
+                raise BackupError(f"Ожидался обычный каталог без ссылок и reparse points: {relative}")
             directory_identities[relative] = (info.st_dev, info.st_ino)
             directories.append((candidate, relative))
             kept_dirs.append(name)
@@ -206,8 +216,8 @@ def _iter_source_tree(
                 info = candidate.lstat()
             except OSError as exc:
                 raise BackupError(f"Не удалось проверить исходный файл {relative}: {exc}") from exc
-            if not stat.S_ISREG(info.st_mode):
-                raise BackupError(f"Поддерживаются только обычные файлы: {relative}")
+            if _is_link_or_reparse_point(info) or not stat.S_ISREG(info.st_mode):
+                raise BackupError(f"Поддерживаются только обычные файлы без ссылок и reparse points: {relative}")
             if relative == MANIFEST_NAME:
                 raise BackupError(f"Имя файла зарезервировано для manifest: {relative}")
             files.append((candidate, relative))
@@ -221,7 +231,8 @@ def _iter_source_tree(
         except OSError as exc:
             raise BackupError(f"Каталог изменился во время обхода: {relative or '.'}: {exc}") from exc
         if (
-            not stat.S_ISDIR(current_info.st_mode)
+            _is_link_or_reparse_point(current_info)
+            or not stat.S_ISDIR(current_info.st_mode)
             or (current_info.st_dev, current_info.st_ino) != expected_identity
         ):
             raise BackupError(f"Каталог был заменён во время обхода: {relative or '.'}")
@@ -292,9 +303,12 @@ def _cleanup_staging(path: Path) -> bool:
 
     # A staging path can be replaced between extraction and cleanup. Unlink a
     # symlink itself (including a dangling one) rather than chmod/rmtree its target.
-    if stat.S_ISLNK(initial_info.st_mode):
+    if _is_link_or_reparse_point(initial_info):
         try:
-            path.unlink()
+            if stat.S_ISDIR(initial_info.st_mode):
+                path.rmdir()
+            else:
+                path.unlink()
         except OSError:
             return False
         return not os.path.lexists(path)
@@ -336,9 +350,12 @@ def _cleanup_staging(path: Path) -> bool:
         return True
     except OSError:
         return False
-    if stat.S_ISLNK(current_info.st_mode):
+    if _is_link_or_reparse_point(current_info):
         try:
-            path.unlink()
+            if stat.S_ISDIR(current_info.st_mode):
+                path.rmdir()
+            else:
+                path.unlink()
         except OSError:
             return False
         return not os.path.lexists(path)
@@ -364,8 +381,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         source_info = source.lstat()
     except OSError as exc:
         raise BackupError(f"Не удалось проверить каталог исходного сервера: {exc}") from exc
-    if not stat.S_ISDIR(source_info.st_mode):
-        raise BackupError("Каталог исходного сервера должен быть обычным каталогом, не ссылкой.")
+    if _is_link_or_reparse_point(source_info) or not stat.S_ISDIR(source_info.st_mode):
+        raise BackupError("Каталог исходного сервера должен быть обычным каталогом, не ссылкой или reparse point.")
     source_identity = (source_info.st_dev, source_info.st_ino)
     try:
         source = source.resolve(strict=True)
@@ -373,14 +390,21 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     except OSError as exc:
         raise BackupError(f"Не удалось открыть каталог исходного сервера: {exc}") from exc
     if (
-        not stat.S_ISDIR(resolved_source_info.st_mode)
+        _is_link_or_reparse_point(resolved_source_info)
+        or not stat.S_ISDIR(resolved_source_info.st_mode)
         or (resolved_source_info.st_dev, resolved_source_info.st_ino) != source_identity
     ):
         raise BackupError("Каталог исходного сервера был заменён во время проверки пути.")
     output = output.expanduser()
-    # Reject the final symlink before resolve(), which would otherwise follow it.
-    if output.is_symlink():
-        raise BackupError("Путь выходного архива не должен быть символической ссылкой.")
+    # Reject the final symlink/reparse point before resolve(), which would otherwise follow it.
+    try:
+        output_info = output.lstat()
+    except FileNotFoundError:
+        output_info = None
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить путь выходного архива: {exc}") from exc
+    if output_info is not None and _is_link_or_reparse_point(output_info):
+        raise BackupError("Путь выходного архива не должен быть ссылкой или reparse point.")
     output = output.resolve()
     if output == source or source in output.parents:
         raise BackupError("Архив должен находиться вне каталога исходного сервера.")
@@ -417,7 +441,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                     f"{directory_relative or '.'}: {exc}"
                 ) from exc
             if (
-                not stat.S_ISDIR(current_info.st_mode)
+                _is_link_or_reparse_point(current_info)
+                or not stat.S_ISDIR(current_info.st_mode)
                 or (current_info.st_dev, current_info.st_ino) != expected_identity
             ):
                 raise BackupError(
@@ -489,7 +514,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         except OSError as exc:
             raise BackupError(f"Не удалось повторно проверить каталог исходного сервера: {exc}") from exc
         if (
-            not stat.S_ISDIR(current_source_info.st_mode)
+            _is_link_or_reparse_point(current_source_info)
+            or not stat.S_ISDIR(current_source_info.st_mode)
             or (current_source_info.st_dev, current_source_info.st_ino) != source_identity
         ):
             raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
@@ -730,8 +756,8 @@ def _open_zip_archive(archive_path: Path) -> Iterator[zipfile.ZipFile]:
         path_info = archive_path.lstat()
     except OSError as exc:
         raise BackupError(f"Не удалось проверить путь архива: {exc}") from exc
-    if stat.S_ISLNK(path_info.st_mode):
-        raise BackupError("Архив не должен быть символической ссылкой.")
+    if _is_link_or_reparse_point(path_info):
+        raise BackupError("Архив не должен быть ссылкой или reparse point.")
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
         descriptor = os.open(archive_path, flags)
@@ -866,8 +892,8 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
 
 def _file_identity(path: Path) -> tuple[int, int, int, int, int]:
     info = path.stat(follow_symlinks=False)
-    if not stat.S_ISREG(info.st_mode):
-        raise BackupError(f"Ожидался обычный файл архива: {path.name}")
+    if _is_link_or_reparse_point(info) or not stat.S_ISREG(info.st_mode):
+        raise BackupError(f"Ожидался обычный файл архива без ссылок и reparse points: {path.name}")
     return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
 
@@ -879,8 +905,8 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
         directory_info = directory.lstat()
     except OSError as exc:
         raise BackupError(f"Не удалось проверить каталог резервных копий: {exc}") from exc
-    if not stat.S_ISDIR(directory_info.st_mode):
-        raise BackupError("Каталог резервных копий должен быть обычным каталогом, не ссылкой.")
+    if _is_link_or_reparse_point(directory_info) or not stat.S_ISDIR(directory_info.st_mode):
+        raise BackupError("Каталог резервных копий должен быть обычным каталогом, не ссылкой или reparse point.")
     directory_identity = (directory_info.st_dev, directory_info.st_ino)
     try:
         directory = directory.resolve(strict=True)
@@ -888,7 +914,8 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
     except OSError as exc:
         raise BackupError(f"Не удалось открыть каталог резервных копий: {exc}") from exc
     if (
-        not stat.S_ISDIR(resolved_info.st_mode)
+        _is_link_or_reparse_point(resolved_info)
+        or not stat.S_ISDIR(resolved_info.st_mode)
         or (resolved_info.st_dev, resolved_info.st_ino) != directory_identity
     ):
         raise BackupError("Каталог резервных копий был заменён во время проверки пути.")
@@ -899,7 +926,8 @@ def prune_backups(directory: Path, keep: int, apply: bool = False) -> dict[str, 
         except OSError as exc:
             raise BackupError(f"Каталог резервных копий стал недоступен: {exc}") from exc
         if (
-            not stat.S_ISDIR(current_info.st_mode)
+            _is_link_or_reparse_point(current_info)
+            or not stat.S_ISDIR(current_info.st_mode)
             or (current_info.st_dev, current_info.st_ino) != directory_identity
         ):
             raise BackupError("Каталог резервных копий был заменён во время ротации.")
