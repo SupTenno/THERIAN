@@ -10,8 +10,64 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
 from build_natural_layers import coastal_land_mask, priority_flood, region_mask_metrics
-from build_spatial_annotations import astar_land, sample_line
+from build_spatial_annotations import astar_land, sample_line, validate_spatial_inputs
 from validate_spatial_annotations import validate_route_completeness
+
+
+class SpatialInputValidationTests(unittest.TestCase):
+    def valid_inputs(self):
+        height = np.zeros((3, 3), dtype=np.uint16)
+        land = np.ones((3, 3), dtype=bool)
+        layers = {
+            "land": land,
+            "river_mask": np.zeros((3, 3), dtype=bool),
+            "lake_mask": np.zeros((3, 3), dtype=bool),
+            "region_id": np.zeros((3, 3), dtype=np.uint8),
+        }
+        return height, layers
+
+    def test_valid_raster_inputs_are_converted_without_mask_coercion(self):
+        height, layers = self.valid_inputs()
+        result = validate_spatial_inputs(height, layers, size=3)
+        self.assertEqual(result["height"].shape, (3, 3))
+        self.assertEqual(result["land"].dtype, np.bool_)
+        self.assertEqual(result["region_id"].dtype, np.uint8)
+
+    def test_heightmap_must_be_uint16(self):
+        height, layers = self.valid_inputs()
+        with self.assertRaisesRegex(ValueError, "uint16"):
+            validate_spatial_inputs(height.astype(np.uint8), layers, size=3)
+
+    def test_required_layer_must_exist(self):
+        height, layers = self.valid_inputs()
+        del layers["lake_mask"]
+        with self.assertRaisesRegex(ValueError, "missing arrays"):
+            validate_spatial_inputs(height, layers, size=3)
+
+    def test_layer_shape_must_match_heightmap(self):
+        height, layers = self.valid_inputs()
+        layers["river_mask"] = np.zeros((2, 2), dtype=bool)
+        with self.assertRaisesRegex(ValueError, "shape 3x3"):
+            validate_spatial_inputs(height, layers, size=3)
+
+    def test_masks_must_be_boolean_not_silently_coerced(self):
+        height, layers = self.valid_inputs()
+        layers["land"] = np.ones((3, 3), dtype=np.uint8)
+        with self.assertRaisesRegex(ValueError, "boolean dtype"):
+            validate_spatial_inputs(height, layers, size=3)
+
+    def test_unknown_region_code_fails(self):
+        height, layers = self.valid_inputs()
+        layers["region_id"][0, 0] = 5
+        with self.assertRaisesRegex(ValueError, "unknown code"):
+            validate_spatial_inputs(height, layers, size=3)
+
+    def test_water_masks_must_be_inside_land(self):
+        height, layers = self.valid_inputs()
+        layers["land"][0, 0] = False
+        layers["river_mask"][0, 0] = True
+        with self.assertRaisesRegex(ValueError, "outside land"):
+            validate_spatial_inputs(height, layers, size=3)
 
 
 class HydrologyTests(unittest.TestCase):
