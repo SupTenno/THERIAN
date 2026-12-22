@@ -15,6 +15,7 @@ on:
   pull_request:
     paths:
       - "tools/worldgen/**"
+      - "tools/ci/**"
       - "plugins/therian-worldgen/**"
       - "world/maps/continent-outline-v0.3.geojson"
       - "world/maps/world-atlas-v0.2.geojson"
