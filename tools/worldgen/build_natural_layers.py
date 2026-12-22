@@ -145,39 +145,53 @@ def validate_river_thresholds(threshold: int, major_threshold: int) -> None:
 
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                  threshold: int, major_threshold: int):
-    h,w=acc.shape
-    stream=land & (acc>=threshold)
-    # Heads are stream cells without a stream neighbour flowing into them.
-    incoming=np.zeros((h,w),dtype=bool)
-    for z,x in zip(*np.nonzero(stream)):
-        p=int(parent[z,x])
-        if p>=0:
-            pz,px=divmod(p,w)
-            if stream[pz,px]:
-                incoming[pz,px]=True
-    heads=np.argwhere(stream & ~incoming)
-    features=[]
-    for z0,x0 in heads:
-        coords=[]
-        z,x=int(z0),int(x0)
-        steps=0
-        while z>=0 and steps < h*w:
-            coords.append([x,z])
-            steps+=1
-            p=int(parent[z,x])
-            if p<0: break
-            z,x=divmod(p,w)
-            if not land[z,x]:
-                coords.append([x,z])
+    """Build non-overlapping river segments between heads, confluences and outlets."""
+    h, w = acc.shape
+    stream = land & (acc >= threshold)
+    upstream_count = np.zeros((h, w), dtype=np.uint8)
+
+    for z, x in zip(*np.nonzero(stream)):
+        downstream = int(parent[z, x])
+        if downstream >= 0:
+            pz, px = divmod(downstream, w)
+            if stream[pz, px]:
+                upstream_count[pz, px] += 1
+
+    # A segment begins at every head and every confluence. It stops at the
+    # next confluence, so a downstream reach is emitted once, not once per head.
+    starts = np.argwhere(stream & (upstream_count != 1))
+    features = []
+    for z0, x0 in starts:
+        z, x = int(z0), int(x0)
+        coords = [[x, z]]
+        steps = 0
+        while steps < h * w:
+            steps += 1
+            downstream = int(parent[z, x])
+            if downstream < 0:
                 break
-        if len(coords)>=8:
-            peak=int(max(acc[cz,cx] for cx,cz in coords if 0<=cz<h and 0<=cx<w))
-            features.append({"type":"Feature","properties":{
-                "id":f"FLOW-{len(features)+1:03d}",
-                "class":"major" if peak>=major_threshold else "tributary",
-                "peak_accumulation_cells":peak,
-                "confidence":"derived_from_surface"
-            },"geometry":{"type":"LineString","coordinates":coords}})
+            z, x = divmod(downstream, w)
+            if not land[z, x]:
+                coords.append([x, z])
+                break
+            coords.append([x, z])
+            if not stream[z, x] or upstream_count[z, x] != 1:
+                break
+
+        # GeoJSON LineStrings need at least two coordinates. Keeping short
+        # branches prevents gaps in the derived network near confluences.
+        if len(coords) >= 2:
+            peak = int(max(acc[cz, cx] for cx, cz in coords if 0 <= cz < h and 0 <= cx < w))
+            features.append({
+                "type": "Feature",
+                "properties": {
+                    "id": f"FLOW-{len(features) + 1:03d}",
+                    "class": "major" if peak >= major_threshold else "tributary",
+                    "peak_accumulation_cells": peak,
+                    "confidence": "derived_from_surface",
+                },
+                "geometry": {"type": "LineString", "coordinates": coords},
+            })
     return stream, features
 
 
