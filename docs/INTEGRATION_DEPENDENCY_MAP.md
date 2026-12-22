@@ -26,6 +26,7 @@
 | 5 | #5 | `server/paper-rpg-1.21.11` → `docs/project-start-readiness` | Документация старта и CI |
 | 6 | #6 | `docs/project-start-readiness` → `server/core-foundation-hardening` | Укрепление Core/Profile |
 | 7 | #7 | `docs/project-start-readiness` → `world/generation-pipeline-hardening` | WorldGen и Structures |
+| 8 | #83 | `main` → `docs/main-readme-accuracy` | README main соответствует реальному дереву файлов |
 
 PR #2 и #3 — параллельные ветви от географической основы. Их нельзя сливать друг поверх друга без сравнения общих карт и генераторов. PR #4 зависит от PR #2. PR #6 и #7 развиваются от общей точки старта, но не заменяют друг друга.
 
@@ -41,7 +42,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #16 | `integration/settlement-planner` → `feature/settlement-placement-runtime` | Runtime размещение поселений |
 | #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Выбранный runtime placement candidate, портирован в integration; исходный PR остаётся Draft |
 | #69 | `feature/settlement-placement-runtime` → `fix/settlement-placement-ledger` | Дополнительный ledger для альтернативной реализации PR #16 |
-| #80 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback-current` | Актуальный fallback входа дороги к площади
+| #80 | `fix/settlement-placement-ledger` → `fix/settlement-plaza-route-fallback-current` | Актуальный fallback входа дороги к площади |
 | #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
 | #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика |
 | #40 | `feature/settlement-runtime-placement` → `fix/settlement-progress-validation-current` | Проверка checkpoint/resume |
