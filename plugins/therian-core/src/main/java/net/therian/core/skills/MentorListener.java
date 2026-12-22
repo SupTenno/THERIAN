@@ -131,13 +131,13 @@ public final class MentorListener implements Listener {
                 logger.log(java.util.logging.Level.SEVERE,
                         "Could not capture mentor inventory reservation for " + playerId, exception);
                 online.sendMessage(Component.text("Не удалось проверить инвентарь. Попробуйте позже."));
-                pending.remove(playerId);
+
                 transactions.release(playerId);
                 return;
             }
             if (reservation == null) {
                 online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
-                pending.remove(playerId);
+
                 transactions.release(playerId);
                 return;
             }
@@ -162,7 +162,7 @@ public final class MentorListener implements Listener {
             } catch (RuntimeException exception) {
                 logger.log(java.util.logging.Level.SEVERE,
                         "Could not start mentor training transaction for " + playerId, exception);
-                pending.remove(playerId);
+
                 transactions.release(playerId);
                 online.sendMessage(Component.text("Не удалось начать обучение. Изумруды не списаны."));
             }
@@ -174,15 +174,7 @@ public final class MentorListener implements Listener {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
             logger.severe("Could not schedule mentor completion: " + exception.getMessage());
-            pending.remove(playerId);
             transactions.release(playerId);
         }
     }
-        try {
-            scheduler.runTask(plugin, task);
-        } catch (RuntimeException exception) {
-            logger.severe("Could not schedule mentor completion: " + exception.getMessage());
-        }
-    }
-
 }
