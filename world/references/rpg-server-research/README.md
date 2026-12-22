@@ -107,3 +107,5 @@
 - `17-surface-heightmap-generator-validation-audit.md` — аудит preflight GeoJSON, пустых масок, молчаливого clipping, тривиальных границ кодирования и отсутствующих slope acceptance thresholds.
 
 - `18-spatial-annotations-site-selection-audit.md` — аудит выбора поселений и центров политических регионов, пустых exploration anchors, входных растров, локальной пригодной площади и единиц измерения маршрутов.
+
+- `19-natural-layers-drainage-region-audit.md` — аудит Priority-Flood: циклические края `np.roll`, береговые outlet seeds, семантика концов рек, неиспользуемые biome weights и нормировка региональных весов.
