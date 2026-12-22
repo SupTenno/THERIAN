@@ -16,7 +16,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -220,8 +219,9 @@ public final class TrainingTransactionCoordinator implements Listener {
         if (player == null) return;
         UUID playerId = player.getUniqueId();
         recoveryBlocked.add(playerId);
+        String playerName = player.getName();
         journal.findUnresolved(playerId)
-                .thenCompose(records -> recoverRecords(player, records))
+                .thenCompose(records -> recoverRecords(player, playerName, records))
                 .thenCompose(ignored -> journal.findUnresolved(playerId))
                 .whenComplete((remaining, error) -> {
                     if (error != null) {
@@ -243,16 +243,21 @@ public final class TrainingTransactionCoordinator implements Listener {
 
     private CompletableFuture<Void> recoverRecords(
             Player player,
+            String playerName,
             List<TrainingTransactionRecord> records
     ) {
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (TrainingTransactionRecord record : records) {
-            chain = chain.thenCompose(ignored -> recoverRecord(player, record));
+            chain = chain.thenCompose(ignored -> recoverRecord(player, playerName, record));
         }
         return chain;
     }
 
-    private CompletableFuture<Void> recoverRecord(Player player, TrainingTransactionRecord record) {
+    private CompletableFuture<Void> recoverRecord(
+            Player player,
+            String playerName,
+            TrainingTransactionRecord record
+    ) {
         return switch (record.state()) {
             case PREPARED -> onServer(record.playerId(), player, current -> {
                 if (TrainingTransactionReservationMatches.before(record, current)) {
@@ -273,10 +278,10 @@ public final class TrainingTransactionCoordinator implements Listener {
                 }
                 TrainingTransactionRecord reserved = record.transitionTo(
                         TrainingTransactionState.RESERVED, "recovery confirmed resource reservation");
-                return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, player));
+                return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, playerName, player));
             });
-            case RESERVED -> resolveReserved(record, player);
-            case REFUND_PENDING -> resolveRefundPending(record, player);
+            case RESERVED -> resolveReserved(record, playerName, player);
+            case REFUND_PENDING -> resolveRefundPending(record, playerName, player);
             case PROFILE_COMMITTED -> transition(record, TrainingTransactionState.SETTLED,
                     "recovery completed previously committed profile transaction");
             case RECOVERY_REQUIRED -> CompletableFuture.completedFuture(null);
@@ -284,8 +289,12 @@ public final class TrainingTransactionCoordinator implements Listener {
         };
     }
 
-    private CompletableFuture<Void> resolveReserved(TrainingTransactionRecord record, Player player) {
-        return profiles.readPersisted(record.playerId(), player.getName())
+    private CompletableFuture<Void> resolveReserved(
+            TrainingTransactionRecord record,
+            String playerName,
+            Player player
+    ) {
+        return profiles.readPersisted(record.playerId(), playerName)
                 .thenCompose(profile -> {
                     if (profile.learnedSkills().contains(record.skillId())) {
                         return commitProfile(record).thenApply(ignored -> null);
@@ -301,8 +310,12 @@ public final class TrainingTransactionCoordinator implements Listener {
                         "profile verification failed during recovery: " + unwrap(error).getClass().getSimpleName()));
     }
 
-    private CompletableFuture<Void> resolveRefundPending(TrainingTransactionRecord record, Player player) {
-        return profiles.readPersisted(record.playerId(), player.getName())
+    private CompletableFuture<Void> resolveRefundPending(
+            TrainingTransactionRecord record,
+            String playerName,
+            Player player
+    ) {
+        return profiles.readPersisted(record.playerId(), playerName)
                 .thenCompose(profile -> {
                     if (profile.learnedSkills().contains(record.skillId())) {
                         return transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
