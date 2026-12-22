@@ -16,6 +16,7 @@ import net.therian.core.skills.SkillScrollListener;
 import net.therian.core.skills.WeaponMasteryListener;
 import net.therian.core.ui.MainMenuListener;
 import net.therian.core.ui.MainMenuService;
+import net.therian.core.ui.MenuNavigationState;
 import net.therian.core.ui.ProfileMenuListener;
 import net.therian.core.ui.ProfileMenuService;
 import net.therian.core.ui.SkillMenuListener;
@@ -104,9 +105,10 @@ public final class TherianPlugin extends JavaPlugin {
         combat = new SkillCombatService(this, profiles, equipment);
         SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
-        ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
-        SkillMenuService skillMenus = new SkillMenuService(this, profiles, skills);
-        MainMenuService mainMenus = new MainMenuService(profileMenus, skillMenus);
+        MenuNavigationState menuNavigation = new MenuNavigationState();
+        ProfileMenuService profileMenus = new ProfileMenuService(this, profiles, menuNavigation);
+        SkillMenuService skillMenus = new SkillMenuService(this, profiles, skills, menuNavigation);
+        MainMenuService mainMenus = new MainMenuService(profileMenus, skillMenus, menuNavigation);
 
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         getServer().getPluginManager().registerEvents(mentors, this);
@@ -114,7 +116,7 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(scrollListener, this);
         getServer().getPluginManager().registerEvents(masteryListener, this);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(profileMenus, mainMenus), this);
-        getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
+        getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus, menuNavigation), this);
         getServer().getPluginManager().registerEvents(new SkillMenuListener(mainMenus, skills, skillMenus), this);
 
         PluginCommand command = getCommand("therian");
