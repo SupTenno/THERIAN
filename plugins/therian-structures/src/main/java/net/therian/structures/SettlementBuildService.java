@@ -317,15 +317,17 @@ final class SettlementBuildService {
         long checkedBlocks = 0;
         for (BlockVector3 source : building.clipboard.getRegion()) {
             BlockVector3 target = source.subtract(building.clipboard.getOrigin()).add(building.targetOrigin);
-            String expectedId = building.clipboard.getBlock(source).getBlockType().getId();
-            String actualId = world.getBlockAt(target.getX(), target.getY(), target.getZ())
-                    .getType().getKey().toString();
-            if (!expectedId.equals(actualId)) {
-                throw new IllegalStateException("Блок не совпадает с clipboard " + building.fileName
-                        + " в " + target + ": ожидался " + expectedId + ", получен " + actualId + ".");
+            var expectedData = BukkitAdapter.adapt(building.clipboard.getBlock(source));
+            var actualData = world.getBlockAt(target.getX(), target.getY(), target.getZ()).getBlockData();
+            if (!expectedData.equals(actualData)) {
+                throw new IllegalStateException("Состояние блока не совпадает с clipboard " + building.fileName
+                        + " в " + target + ": ожидалось " + expectedData.getAsString()
+                        + ", получено " + actualData.getAsString() + ".");
             }
             checkedBlocks++;
-            if (!"minecraft:air".equals(expectedId)) actualNonAir++;
+            if (!"minecraft:air".equals(building.clipboard.getBlock(source).getBlockType().getId())) {
+                actualNonAir++;
+            }
         }
         if (actualNonAir != building.expectedNonAir || checkedBlocks != building.clipboard.getRegion().getVolume()) {
             throw new IllegalStateException("Проверка схемы " + building.fileName + " не пройдена: ожидалось "
