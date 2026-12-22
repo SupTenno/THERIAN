@@ -73,7 +73,6 @@ class TherianBackupTests(unittest.TestCase):
             _cleanup_staging(staging)
         self.assertFalse(staging.exists())
 
-    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor cleanup is not available")
     def test_cleanup_staging_preserves_replacement_directory(self):
         import therian_backup
