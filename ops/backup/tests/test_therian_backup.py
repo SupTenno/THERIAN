@@ -1010,6 +1010,61 @@ class TherianBackupTests(unittest.TestCase):
         original_unlink(leftovers[0])
 
     @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
+    def test_source_file_preserves_fstat_error_when_child_close_fails(self):
+        import therian_backup
+
+        source_info = self.source.stat()
+        plugins_info = (self.source / "plugins").stat()
+        file_info = (self.source / "plugins" / "config.yml").stat()
+        original_open = os.open
+        original_fstat = os.fstat
+        original_close = os.close
+        descriptors = {}
+
+        def capture_open(name, flags, *args, **kwargs):
+            descriptor = original_open(name, flags, *args, **kwargs)
+            if Path(name) == self.source and kwargs.get("dir_fd") is None:
+                descriptors["root"] = descriptor
+            elif name == "plugins":
+                descriptors["child"] = descriptor
+            return descriptor
+
+        def fail_child_fstat(descriptor):
+            if descriptor == descriptors.get("child"):
+                raise OSError("primary source-file child fstat failure")
+            return original_fstat(descriptor)
+
+        def close_child_then_fail(descriptor):
+            original_close(descriptor)
+            if descriptor == descriptors.get("child"):
+                raise OSError("secondary source-file child close failure")
+
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            with patch("therian_backup.os.fstat", side_effect=fail_child_fstat):
+                with patch("therian_backup.os.close", side_effect=close_child_then_fail):
+                    with self.assertRaisesRegex(
+                        BackupError, "primary source-file child fstat failure"
+                    ):
+                        therian_backup._open_source_file_from_root(
+                            self.source,
+                            (source_info.st_dev, source_info.st_ino),
+                            "plugins/config.yml",
+                            {"plugins": (plugins_info.st_dev, plugins_info.st_ino)},
+                            (
+                                file_info.st_dev,
+                                file_info.st_ino,
+                                file_info.st_size,
+                                file_info.st_mtime_ns,
+                                file_info.st_ctime_ns,
+                            ),
+                        )
+
+        self.assertEqual(set(descriptors), {"root", "child"})
+        for descriptor in descriptors.values():
+            with self.assertRaises(OSError):
+                original_fstat(descriptor)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
     def test_source_directory_preserves_fstat_error_when_child_close_fails(self):
         import therian_backup
 
