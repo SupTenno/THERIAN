@@ -211,3 +211,5 @@
 - `61-settlement-site-terrain-candidates.md` — исследовательская маска площадок поселений по высоте, уклону, воде и площади пятна.
 
 - `62-settlement-site-access-connectivity.md` — land-only A* доступность площадок-кандидатов до существующих поселений; draft мосты не считаются готовыми.
+
+- `63-water-aware-settlement-and-route-connectivity.md` — land-only доступность площадок и запрет маршрутам пересекать реки/озёра без модели переправ.
