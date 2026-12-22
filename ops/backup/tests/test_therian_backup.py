@@ -38,6 +38,10 @@ class TherianBackupTests(unittest.TestCase):
             os.chmod(self.source / "plugins" / "config.yml", 0o640)
         (self.source / "logs").mkdir()
         (self.source / "logs" / "latest.log").write_text("transient", encoding="utf-8")
+        self.expected_root_mtime = 1_700_000_200_123_456_700
+        os.utime(self.source, ns=(self.expected_root_mtime, self.expected_root_mtime))
+        if os.name == "posix":
+            os.chmod(self.source, 0o750)
         self.archive = self.root / "backups" / "server.zip"
 
     def tearDown(self):
@@ -92,6 +96,9 @@ class TherianBackupTests(unittest.TestCase):
         if os.name == "posix":
             self.assertEqual(stat.S_IMODE(restored_file.stat().st_mode), 0o640)
         self.assertFalse((target / "logs").exists())
+        self.assertEqual(target.stat().st_mtime_ns, self.expected_root_mtime)
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o750)
 
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
@@ -216,6 +223,47 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "без учёта регистра"):
             verify_archive(archive_path)
 
+    def test_rejects_case_insensitive_path_collision(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 2,
+            "directory_count": 0,
+            "directories": [],
+            "files": [
+                {"path": "World.dat", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1},
+                {"path": "world.dat", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1},
+            ],
+        }
+        archive = self.root / "case-collision.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("World.dat", b"a")
+            zf.writestr("world.dat", b"b")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
+            verify_archive(archive)
+
+    def test_rejects_missing_parent_directory_entry(self):
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [
+                {"path": "world/level.dat", "size": 1, "sha256": "0" * 64, "mode": 0o644, "mtime_ns": 1},
+            ],
+        }
+        archive = self.root / "missing-parent.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("world/level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "родительский каталог"):
+            verify_archive(archive)
     def test_rejects_unlisted_archive_entry(self):
         self.make_backup()
         bad_archive = self.root / "extra.zip"
