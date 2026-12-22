@@ -171,3 +171,5 @@
 - `47-route-segment-geometry-integrity.md` — самопересечения, нулевые отрезки и endpoint geometry checks для RouteSegment.
 
 - `47-route-segment-geometry-integrity.md` — самопересечения, нулевые отрезки, межсегментные пересечения и наложения.
+
+- `48-route-hydrology-crossing-audit.md` — геометрические пересечения RouteSegment с реками и поиск близких bridge/ford features без автоматического подтверждения проходимости.
