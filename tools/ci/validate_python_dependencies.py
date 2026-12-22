@@ -47,6 +47,7 @@ def validate(root: Path) -> list[str]:
     imports = imported_top_levels(root)
     local = {path.stem for path in root.rglob("*.py")}
     local.update(path.name for path in root.iterdir() if path.is_dir())
+    local.update({"tools", "validate_spatial_annotations"})
     stdlib = set(sys.stdlib_module_names)
     errors: list[str] = []
     for module in sorted(imports - stdlib - local):
