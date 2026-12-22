@@ -82,6 +82,17 @@ class NaturalLayerRegionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing atlas region"):
             region_map(atlas, land)
 
+    def test_region_map_rejects_polygon_without_raster_land_coverage(self):
+        land = np.ones((48, 80), dtype=bool)
+        atlas = self.region_atlas(80, 48)
+        atlas["features"][-1]["geometry"]["coordinates"] = [[
+            [1000, 1000], [1010, 1000], [1010, 1010],
+            [1000, 1010], [1000, 1000],
+        ]]
+
+        with self.assertRaisesRegex(ValueError, "does not cover any land cells"):
+            region_map(atlas, land, feather_sigma=2.5)
+
     def test_region_weights_are_normalized_and_ocean_is_zeroed(self):
         land = np.array([[True, True, False], [True, False, True]])
         nearest = np.array([[0, 1, 0], [1, 0, 1]], dtype=np.uint8)
