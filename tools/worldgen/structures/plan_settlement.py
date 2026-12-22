@@ -2,6 +2,7 @@
 """Deterministic settlement layout planner. Outputs placement plans, not live block edits."""
 from __future__ import annotations
 import argparse, json, math, random
+from collections import deque
 from pathlib import Path
 
 ARCHETYPES = {
@@ -27,13 +28,33 @@ def intersects(a,b,margin=2):
 def nearest_sample(samples,x,z):
     return min(samples,key=lambda p:(p["x"]-x)**2+(p["z"]-z)**2)
 
-def route_to_square(x,z,cx,cz):
-    path=[]; px,pz=x,z
-    while px!=cx:
-        px += 1 if cx>px else -1; path.append([px,pz])
-    while pz!=cz:
-        pz += 1 if cz>pz else -1; path.append([px,pz])
-    return path
+def route_to_square(building,cx,cz,half,obstacles):
+    # Roads start just outside the building's front door and stop at the public-square edge.
+    sx=building["x"]; sz=building["z"]-building["length"]//2-1
+    tx=max(cx-half,min(cx+half,sx))
+    tz=max(cz-half,min(cz+half,sz))
+    if cx-half <= sx <= cx+half and cz-half <= sz <= cz+half:
+        tx,tz=sx,cz-half
+    start=(sx,sz); target=(tx,tz)
+    blocked=set(obstacles)
+    blocked.discard(start); blocked.discard(target)
+    queue=deque([start]); previous={start:None}
+    directions=((0,-1),(-1,0),(1,0),(0,1))
+    limit=half+80
+    while queue:
+        point=queue.popleft()
+        if point==target: break
+        for dx,dz in directions:
+            nxt=(point[0]+dx,point[1]+dz)
+            if nxt in previous or nxt in blocked: continue
+            if abs(nxt[0]-cx)>limit or abs(nxt[1]-cz)>limit: continue
+            previous[nxt]=point; queue.append(nxt)
+    if target not in previous: return []
+    path=[]; point=target
+    while point is not None:
+        path.append([point[0],point[1]])
+        point=previous[point]
+    return list(reversed(path))
 
 def plan(site):
     kind=site["type"]; cx=site["center"]["x"]; cz=site["center"]["z"]
@@ -63,9 +84,17 @@ def plan(site):
                        "biome":sample.get("biome","unknown")}
             if any(intersects(candidate,other) for other in placements):
                 rejected.append({"building":building,"x":x,"z":z,"reason":"overlap"}); continue
+            obstacles=set()
+            for other in placements:
+                for ox in range(other["x"]-other["width"]//2-1,other["x"]+other["width"]//2+2):
+                    for oz in range(other["z"]-other["length"]//2-1,other["z"]+other["length"]//2+2):
+                        obstacles.add((ox,oz))
+            road=route_to_square(candidate,cx,cz,9,obstacles)
+            if not road:
+                rejected.append({"building":building,"x":x,"z":z,"reason":"road_blocked"}); continue
+            candidate["road_connection"]=road
             chosen=candidate; break
         if chosen:
-            chosen["road_connection"]=route_to_square(chosen["x"],chosen["z"],cx,cz)
             placements.append(chosen)
     return {"schema_version":1,"site_id":site["id"],"type":kind,"center":{"x":cx,"z":cz},
       "public_square":{"x":cx,"z":cz,"clear_radius":9},
