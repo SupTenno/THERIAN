@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - world/generation-pipeline-hardening
+      - feature/settlement-runtime-placement
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
