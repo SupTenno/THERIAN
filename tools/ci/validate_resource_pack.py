@@ -13,15 +13,42 @@ EXPECTED_FORMAT = [75, 0]
 SAFE_PATH = re.compile(r"^[a-z0-9._/-]+$")
 
 
+def strict_json_loads(raw: str):
+    def unique_object(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError(f"Duplicate JSON key: {key}")
+            result[key] = value
+        return result
+
+    def reject_constant(value):
+        raise ValueError(f"Invalid JSON constant: {value}")
+
+    return json.loads(raw, object_pairs_hook=unique_object, parse_constant=reject_constant)
+
+
+def is_expected_format(value) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == 2
+        and all(type(component) is int for component in value)
+        and value == EXPECTED_FORMAT
+    )
+
+
 def main() -> int:
     metadata_path = PACK_ROOT / "pack.mcmeta"
+    if PACK_ROOT.is_symlink() or not PACK_ROOT.is_dir():
+        print("Resource-pack root must be an existing, non-symlink directory")
+        return 1
     if not metadata_path.is_file() or metadata_path.is_symlink():
         print("Missing or unsafe resource-pack/pack.mcmeta")
         return 1
 
     try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        metadata = strict_json_loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError) as exc:
         print(f"Invalid pack.mcmeta JSON: {exc}")
         return 1
 
@@ -39,10 +66,10 @@ def main() -> int:
         print("pack.description must be a non-empty string")
         return 1
 
-    if pack.get("min_format") != EXPECTED_FORMAT:
+    if not is_expected_format(pack.get("min_format")):
         print(f"min_format must be {EXPECTED_FORMAT}, got {pack.get('min_format')!r}")
         return 1
-    if pack.get("max_format") != EXPECTED_FORMAT:
+    if not is_expected_format(pack.get("max_format")):
         print(f"max_format must be {EXPECTED_FORMAT}, got {pack.get('max_format')!r}")
         return 1
     if "supported_formats" in pack:
@@ -74,7 +101,7 @@ def main() -> int:
             invalid_paths.append(relative)
         if path.suffix.lower() in {".json", ".mcmeta"}:
             try:
-                json.loads(path.read_text(encoding="utf-8"))
+                strict_json_loads(path.read_text(encoding="utf-8"))
             except (OSError, UnicodeError, json.JSONDecodeError) as exc:
                 invalid_json.append(f"{relative}: {exc}")
 
