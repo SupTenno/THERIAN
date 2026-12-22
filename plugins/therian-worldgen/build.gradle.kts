@@ -13,6 +13,10 @@ repositories {
     }
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
     compileOnly(libs.paper.api)
     testImplementation(libs.paper.api)
@@ -36,5 +40,15 @@ tasks.processResources {
     filteringCharset = "UTF-8"
     filesMatching("plugin.yml") {
         expand("version" to project.version)
+    }
+}
+
+// Resolves every resolvable configuration so --write-locks captures the full
+// dependency graph for this standalone plugin build.
+tasks.register("resolveAllDependenciesForLocking") {
+    doLast {
+        configurations
+            .filter { it.isCanBeResolved }
+            .forEach { it.resolve() }
     }
 }
