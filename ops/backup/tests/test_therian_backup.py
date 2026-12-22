@@ -395,6 +395,30 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "без учёта регистра"):
             verify_archive(archive)
 
+    def test_rejects_unicode_normalization_collision_in_path_component(self):
+        composed = "caf\u00e9"
+        decomposed = "cafe\u0301"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 0,
+            "directory_count": 2,
+            "directories": [
+                {"path": composed, "mode": 0o755, "mtime_ns": 1},
+                {"path": decomposed, "mode": 0o755, "mtime_ns": 1},
+            ],
+            "files": [],
+        }
+        archive = self.root / "unicode-normalization-collision.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr(composed + "/", b"")
+            zf.writestr(decomposed + "/", b"")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "без учёта регистра"):
+            verify_archive(archive)
+
     def test_rejects_missing_parent_directory_entry(self):
         manifest = {
             "schema_version": 2,
