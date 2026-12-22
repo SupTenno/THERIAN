@@ -65,6 +65,19 @@ class RouteHydrologyCrossingTests(unittest.TestCase):
         result = analyze(data)
         self.assertTrue(any("invalid LOCAL_XZ_1200 LineString" in error for error in result["errors"]))
 
+
+    def test_shared_vertex_intersection_is_deduplicated(self):
+        data = payload(
+            [{"id":"SEG-1","coordinates":[[10,10],[20,20],[30,30]]}],
+            [feature("RIVER-1","river",{"type":"LineString","coordinates":[[10,30],[20,20],[30,10]]})],
+        )
+        result = analyze(data)
+        self.assertEqual(1,result["summary"]["crossing_count"])
+        crossing = result["crossings"][0]
+        self.assertEqual([0,1],crossing["route_part_indices"])
+        self.assertEqual([0,1],crossing["river_part_indices"])
+        self.assertEqual([20.0,20.0],crossing["intersection"])
+
     def test_missing_rivers_is_warning_not_success_claim(self):
         result = analyze(payload(
             [{"id":"SEG-1","coordinates":[[10,10],[30,30]]}], []))
