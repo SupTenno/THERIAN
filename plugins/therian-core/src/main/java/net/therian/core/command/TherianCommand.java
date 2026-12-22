@@ -55,7 +55,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp|cast|mentor|scroll>"));
+            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp|points|cast|mentor|scroll>"));
             return true;
         }
 
@@ -86,6 +86,33 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             grantExperience(player.getUniqueId(), player.getName(), amount);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("points")) {
+            if (!sender.hasPermission("therian.admin")) {
+                sender.sendMessage(Component.text("Недостаточно прав."));
+                return true;
+            }
+            if (args.length != 4 || !args[1].equalsIgnoreCase("give")) {
+                sender.sendMessage(Component.text(
+                        "Использование: /therian points give <игрок> <количество>"));
+                return true;
+            }
+            Player target = Bukkit.getPlayerExact(args[2]);
+            if (target == null) {
+                sender.sendMessage(Component.text("Игрок должен находиться на сервере."));
+                return true;
+            }
+            int amount;
+            try {
+                amount = Integer.parseInt(args[3]);
+                if (amount < 1 || amount > 1000) throw new NumberFormatException();
+            } catch (NumberFormatException exception) {
+                sender.sendMessage(Component.text("Количество очков должно быть от 1 до 1000."));
+                return true;
+            }
+            grantAttributePoints(sender, target, amount);
             return true;
         }
 
@@ -149,11 +176,22 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("profile", "menu", "xp", "cast", "mentor", "scroll").stream()
+            return List.of("profile", "menu", "xp", "points", "cast", "mentor", "scroll").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
-                    .filter(value -> !List.of("xp", "mentor", "scroll").contains(value)
+                    .filter(value -> !List.of("xp", "points", "mentor", "scroll").contains(value)
                             || sender.hasPermission("therian.admin"))
                     .toList();
+        }
+        if (args.length == 2 && args[0].equalsIgnoreCase("points")
+                && sender.hasPermission("therian.admin")) {
+            return List.of("give").stream()
+                    .filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
+        }
+        if (args.length == 3 && args[0].equalsIgnoreCase("points")
+                && args[1].equalsIgnoreCase("give") && sender.hasPermission("therian.admin")) {
+            return Bukkit.getOnlinePlayers().stream().map(Player::getName)
+                    .filter(value -> value.toLowerCase(Locale.ROOT)
+                            .startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("cast")) {
             return skills.all().stream().map(SkillDefinition::id)
@@ -183,6 +221,26 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                     .filter(value -> value.startsWith(args[3].toLowerCase(Locale.ROOT))).toList();
         }
         return List.of();
+    }
+
+    private void grantAttributePoints(CommandSender sender, Player target, int amount) {
+        UUID id = target.getUniqueId();
+        String name = target.getName();
+        profiles.grantAttributePoints(id, name, amount).whenComplete((profile, error) -> {
+            if (error != null) {
+                logger.severe("Ошибка начисления очков характеристик " + id + ": " + rootMessage(error));
+                sender.sendMessage(Component.text("Не удалось начислить очки характеристик."));
+                runForOnlinePlayer(id, online ->
+                        online.sendMessage(Component.text("Не удалось обновить профиль.")));
+                return;
+            }
+            sender.sendMessage(Component.text(
+                    "Игроку " + name + " начислено " + amount + " очков характеристик."));
+            runForOnlinePlayer(id, online -> {
+                online.sendMessage(Component.text("Получено очков характеристик: " + amount + "."));
+                profileMenus.open(online);
+            });
+        });
     }
 
     private void grantExperience(UUID id, String name, long amount) {
