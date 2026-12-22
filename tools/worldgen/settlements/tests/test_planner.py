@@ -80,6 +80,21 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(all(max(abs(x), abs(z)) > 9 for x, z in route.points[:-1]))
         self.assertIsNone(failure)
 
+    def test_road_planner_rejects_router_path_through_reserved_plaza_cells(self):
+        def invalid_route(start, goal, _terrain, *, blocked_cells, rules):
+            # Deliberately ignore blocked_cells and walk through the plaza centre.
+            return direct_route(start, goal)
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=invalid_route):
+            route, failure = _route_to_public_square(
+                (24, 0), (0, 0), flat_window(),
+                blocked_cells=set(), rules=RoadRules(allow_bridges=False),
+                site_radius=48,
+            )
+
+        self.assertIsNone(route)
+        self.assertEqual(failure, "road_route_unavailable")
+
     def test_road_planner_reports_unavailable_when_no_plaza_entry_is_reachable(self):
         with patch("tools.worldgen.settlements.planner.find_road_route", return_value=None):
             route, failure = _route_to_public_square(
