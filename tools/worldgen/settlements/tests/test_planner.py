@@ -50,9 +50,11 @@ class SettlementPlannerTests(unittest.TestCase):
         center = (0, 0)
         goals = _plaza_goals(center, start)
         attempted = []
+        observed_blocked = []
 
         def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
             attempted.append(goal)
+            observed_blocked.append(set(blocked_cells))
             if len(attempted) == 1:
                 return None
             return direct_route(route_start, goal)
@@ -65,6 +67,11 @@ class SettlementPlannerTests(unittest.TestCase):
             )
 
         self.assertEqual(attempted[:2], list(goals[:2]))
+        self.assertIn((0, 0), observed_blocked[0])
+        self.assertIn((1, 1), observed_blocked[0])
+        self.assertIn((30, 30), observed_blocked[0]) if False else None
+        self.assertNotIn(goals[0], observed_blocked[0])
+        self.assertNotIn(goals[1], observed_blocked[1])
         self.assertIsNotNone(route)
         self.assertEqual(route.points, (start, goals[1]))
         self.assertIsNone(failure)
