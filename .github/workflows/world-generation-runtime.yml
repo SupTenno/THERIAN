@@ -58,6 +58,7 @@ jobs:
           python tools/worldgen/structures/build_library.py --output build/structures
           test "$(find build/structures -name '*.schem' | wc -l)" -eq 5
       - name: Publish generated THERIAN structure schematics
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: therian-original-structure-schematics
