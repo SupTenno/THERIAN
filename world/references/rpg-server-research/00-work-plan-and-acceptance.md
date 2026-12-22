@@ -668,3 +668,14 @@ Biome code mapping 0..8 согласован между producer/exporter; biome
 Статически проверено горизонтальное преобразование [z,x]→[x,z], inside mask для 1200×1200, ocean buffer 192 и отказ overwrite destination. Вертикальная индексация `chunk.blocks` для отрицательных Y не подтверждена: требуется Amulet runtime write/save/reopen/readback и затем Paper 1.21.11 load/readback.
 
 Исходник exporter не менялся. Runtime test не выполнялся.
+
+
+## 55. Аудит целостности heightmap и входных данных экспорта (22.12.2026)
+
+Проверены `generate_heightmap.py`, `build_natural_layers.py`, `export_surface_to_java_world.py`. Добавлен `37-heightmap-input-integrity-and-encoding-audit.md`.
+
+Подтверждён mismatch legacy producer/consumers: generator кодирует диапазон [-150,220], а natural layers и exporter декодируют [-100,150]. Но legacy generator пишет другой путь, чем default input natural layers (surface-first heightmap), поэтому нельзя утверждать, что именно legacy producer создаёт текущий surface-first artifact. Его producer/metadata ещё надо обнаружить.
+
+Дополнительно: exporter проверяет outline только по version 0.3 и heightmap по размеру/dtype; нет content fingerprint linkage между heightmap, outline и NPZ. Версия GeoJSON не гарантирует идентичность содержимого. Требуется unified metadata contract и hard-fail preflight.
+
+Исходники не менялись; raster generation/export не запускались.
