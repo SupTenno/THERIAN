@@ -299,6 +299,30 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaisesRegex(DiagnosticsError, "буквальный IPv4- или IPv6-адрес"):
             collect_report(probe_host="localhost", probe_port=25565)
 
+    def test_report_writer_closes_descriptor_when_identity_check_fails(self):
+        output = self.root / "fstat-failure.json"
+        opened_descriptors = []
+
+        def fail_fstat(fd):
+            opened_descriptors.append(fd)
+            raise OSError("simulated fstat failure")
+
+        with patch("therian_diagnostics.os.fstat", side_effect=fail_fstat):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "Не удалось определить владельца временного отчёта"
+            ) as raised:
+                write_report({"safe": True}, output)
+
+        self.assertIn("fstat-failure.json", str(raised.exception))
+        self.assertFalse(output.exists())
+        self.assertEqual(len(opened_descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(opened_descriptors[0])
+        leftovers = list(self.root.glob(f".{output.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        self.assertTrue(leftovers[0].is_file())
+        leftovers[0].unlink()
+
     def test_report_writer_closes_descriptor_when_fdopen_fails(self):
         output = self.root / "fdopen-failure.json"
         opened_descriptors = []
