@@ -37,6 +37,25 @@ def _is_link_or_reparse_point(info: os.stat_result) -> bool:
     return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
 
 
+def _reject_reparse_path_components(path: Path, description: str) -> None:
+    """Reject existing reparse points anywhere in a path, not only at its leaf."""
+    absolute = Path(os.path.abspath(os.fspath(path.expanduser())))
+    current = Path(absolute.anchor)
+    components = absolute.parts[1:] if absolute.anchor else absolute.parts
+    for component in components:
+        current = current / component
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            break
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось проверить {description}: {exc}") from exc
+        if _is_link_or_reparse_point(info):
+            raise DiagnosticsError(
+                f"{description} не должен проходить через ссылку или reparse point: {current}"
+            )
+
+
 def _java_version() -> dict[str, Any]:
     try:
         result = subprocess.run(
@@ -107,6 +126,7 @@ def collect_report(
 
     if server_dir is not None:
         candidate = server_dir.expanduser()
+        _reject_reparse_path_components(candidate, "Путь каталога сервера")
         try:
             candidate_info = candidate.lstat()
         except OSError as exc:
@@ -139,6 +159,7 @@ def collect_report(
         }
 
         plugins_dir = resolved / "plugins"
+        _reject_reparse_path_components(plugins_dir, "Путь каталога plugins")
         plugin_jars: list[dict[str, Any]] = []
         plugin_file_snapshots: list[tuple[Path, tuple[int, int, int, int, int]]] = []
         try:
@@ -238,6 +259,7 @@ def collect_report(
 
 def write_report(report: dict[str, Any], output: Path) -> Path:
     output = output.expanduser()
+    _reject_reparse_path_components(output, "Путь диагностического отчёта")
     try:
         output_info = output.lstat()
     except FileNotFoundError:
