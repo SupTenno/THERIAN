@@ -147,6 +147,7 @@ class TradeWaterCrossingTests(unittest.TestCase):
         ]}
         report=audit_trade_water_crossings(atlas,1)
         self.assertEqual("BRIDGE-A", report["crossings"][0]["bridge_id"])
+        self.assertEqual("LineString", report["crossings"][0]["bridge_geometry_type"])
         self.assertEqual(0, report["summary"]["unbridged"])
 
     def test_invalid_atlas_fails_clearly(self):
@@ -209,6 +210,7 @@ class TradeWaterCrossingTests(unittest.TestCase):
         ]}
         report=audit_trade_water_crossings(atlas,0)
         self.assertEqual("BRIDGE-A",report["crossings"][0]["bridge_id"])
+        self.assertEqual("Point",report["crossings"][0]["bridge_geometry_type"])
 
 
 
