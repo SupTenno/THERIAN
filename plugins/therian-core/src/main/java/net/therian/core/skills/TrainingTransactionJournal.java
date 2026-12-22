@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.channels.FileChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -128,13 +127,10 @@ public final class TrainingTransactionJournal {
             }
 
             if (replace) {
-                moveReplace(temporary, target);
+                Files.move(temporary, target,
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } else {
-                try {
-                    Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
-                } catch (AtomicMoveNotSupportedException exception) {
-                    Files.move(temporary, target);
-                }
+                Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE);
             }
         } finally {
             try {
@@ -143,14 +139,6 @@ public final class TrainingTransactionJournal {
                 // The committed journal record must not be reported as failed
                 // solely because best-effort temporary-file cleanup failed.
             }
-        }
-    }
-
-    private static void moveReplace(Path source, Path target) throws IOException {
-        try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException exception) {
-            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
