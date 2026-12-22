@@ -1817,9 +1817,18 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                         ):
                             raise BackupError(f"Файл staging был заменён во время записи: {relative}")
                     finally:
-                        if file_fd >= 0:
-                            os.close(file_fd)
-                        os.close(parent_fd)
+                        close_error = _close_descriptors_once((file_fd, parent_fd))
+                        if close_error is not None:
+                            active_error = sys.exc_info()[1]
+                            if active_error is not None:
+                                raise BackupError(
+                                    f"Не удалось закрыть дескрипторы staging для файла "
+                                    f"{relative}: {close_error}; исходная ошибка: {active_error}"
+                                ) from active_error
+                            raise BackupError(
+                                f"Не удалось закрыть дескрипторы staging для файла "
+                                f"{relative}: {close_error}"
+                            ) from close_error
                 else:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     _verify_staging_path(staging, staging_identity, relative)
