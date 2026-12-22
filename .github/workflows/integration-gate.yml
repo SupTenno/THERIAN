@@ -62,13 +62,12 @@ jobs:
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
         with:
           distribution: temurin
-          java-version: "21"
+          java-version: "21.0.13"
       - name: Set up Gradle 8.14.3
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
         with:
-          gradle-version: "8.14.3"
       - name: Build and test all Paper modules
-        run: gradle --no-daemon clean buildAll
+        run: ./gradlew --no-daemon clean buildAll
 
   worldgen-python:
     name: worldgen-python
