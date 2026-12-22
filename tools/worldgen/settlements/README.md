@@ -52,7 +52,7 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
 - A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck elevation, bridge structures, road block palettes, and controlled terraforming are not implemented.
-- No automatic schematic placement in Paper.
+- The Paper placement runtime consumes schema version 2 and places schematics/roads; see `plugins/therian-structures/README.md` for the command and operational limits.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
 
@@ -101,7 +101,7 @@ It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
-It returns a JSON placement plan, including terrain QA and bridge-cell markers.
+It returns a version-2 JSON placement plan, including terrain QA, bridge-cell markers, and a surface Y value for every road point. Wet cells use the canonical water-surface elevation; dry cells use the canonical ground elevation.
 It does not instantiate schematics or modify a Minecraft world.
 
 The checked-in bounded example is
