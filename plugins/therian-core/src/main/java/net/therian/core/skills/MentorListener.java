@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -85,6 +86,14 @@ public final class MentorListener implements Listener {
             holder.add(slot++, skill.id());
         }
         player.openInventory(inventory);
+    }
+
+    @EventHandler
+    public void onMenuDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder(false) instanceof MentorMenuHolder) {
+            // Drag events are separate from clicks and must not move player items into the menu.
+            event.setCancelled(true);
+        }
     }
 
     @EventHandler
