@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import random
+import re
 from pathlib import Path
 from typing import Mapping
 
@@ -18,6 +19,13 @@ from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
 from tools.worldgen.structures.building_catalog import ARCHETYPES, FOOTPRINTS
+
+
+def _require_int(value, label: str) -> int:
+    """Require an actual JSON integer; never truncate floats or accept booleans."""
+    if type(value) is not int:
+        raise ValueError(f"{label} must be an integer")
+    return value
 
 
 def _footprint_cells(x: int, z: int, width: int, depth: int) -> set[tuple[int, int]]:
@@ -117,22 +125,34 @@ def _route_to_public_square(
 
 
 def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> None:
-    """Reject windows that cannot cover the site, its roads, and water-search halo."""
-    if len(bounds) != 4:
+    """Reject malformed site input and windows that omit terrain needed by planning."""
+    if not isinstance(site, Mapping):
+        raise ValueError("settlement site must be an object")
+    if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
         raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
-    min_x, min_z, max_x, max_z = (int(value) for value in bounds)
+    min_x, min_z, max_x, max_z = (
+        _require_int(value, f"bounds[{index}]") for index, value in enumerate(bounds)
+    )
     if min_x >= max_x or min_z >= max_z:
         raise ValueError("terrain bounds must have positive width and depth")
 
     kind = site.get("type")
-    if kind not in ARCHETYPES:
+    if not isinstance(kind, str) or kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
-
-    cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
-    radius = int(site.get("radius", 48))
-    min_clearance = int(site.get("min_water_clearance", 5))
-    max_water_distance = int(site.get("max_water_distance", 0))
-    max_mill_water_distance = int(site.get("max_mill_water_distance", 24))
+    center = site.get("center")
+    if not isinstance(center, Mapping):
+        raise ValueError("center must be an object with integer x and z")
+    cx = _require_int(center.get("x"), "center.x")
+    cz = _require_int(center.get("z"), "center.z")
+    radius = _require_int(site.get("radius", 48), "radius")
+    min_clearance = _require_int(site.get("min_water_clearance", 5), "min_water_clearance")
+    max_water_distance = (
+        _require_int(site["max_water_distance"], "max_water_distance")
+        if "max_water_distance" in site else 0
+    )
+    max_mill_water_distance = _require_int(
+        site.get("max_mill_water_distance", 24), "max_mill_water_distance"
+    )
     if radius < 1 or min_clearance < 0 or max_water_distance < 0 or max_mill_water_distance < 0:
         raise ValueError("site radius and water distances must be non-negative")
     halo = max(
@@ -149,21 +169,50 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
             f"required at least {required}"
         )
 
-
 def plan_settlement(
     site: Mapping,
     terrain: Mapping[tuple[int, int], TerrainCell],
 ) -> dict:
     """Plan a settlement against the full supplied terrain window."""
-    kind = site["type"]
-    if kind not in ARCHETYPES:
+    if not isinstance(site, Mapping):
+        raise ValueError("settlement site must be an object")
+    kind = site.get("type")
+    if not isinstance(kind, str) or kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
-    cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
-    seed = int(site.get("seed", 0))
-    radius = int(site.get("radius", 48))
-    requested = int(site.get("building_count", len(ARCHETYPES[kind])))
-    if requested < 1 or radius < 12:
-        raise ValueError("building_count must be positive and radius must be at least 12")
+    center = site.get("center")
+    if not isinstance(center, Mapping):
+        raise ValueError("center must be an object with integer x and z")
+    cx = _require_int(center.get("x"), "center.x")
+    cz = _require_int(center.get("z"), "center.z")
+    site_id = site.get("id")
+    if not isinstance(site_id, str) or not re.fullmatch(r"[a-z0-9_]{3,80}", site_id):
+        raise ValueError("site id must match [a-z0-9_]{3,80}")
+    seed = _require_int(site.get("seed", 0), "seed")
+    radius = _require_int(site.get("radius", 48), "radius")
+    requested = _require_int(site.get("building_count", len(ARCHETYPES[kind])), "building_count")
+    road_max_height_delta = _require_int(site.get("road_max_height_delta", 1), "road_max_height_delta")
+    min_water_clearance = _require_int(site.get("min_water_clearance", 5), "min_water_clearance")
+    max_adjacent_height_delta = _require_int(site.get("max_adjacent_height_delta", 1), "max_adjacent_height_delta")
+    max_mill_water_distance = _require_int(site.get("max_mill_water_distance", 24), "max_mill_water_distance")
+    max_water_distance = (
+        _require_int(site["max_water_distance"], "max_water_distance")
+        if "max_water_distance" in site else None
+    )
+    max_height_delta = _require_int(site.get("max_height_delta", 0), "max_height_delta")
+    allowed_biomes = site.get("allowed_biomes", ())
+    if not isinstance(allowed_biomes, (list, tuple)) or any(
+            not isinstance(value, str) for value in allowed_biomes):
+        raise ValueError("allowed_biomes must be an array of strings")
+    if requested < 1 or requested > 40 or radius < 12:
+        raise ValueError("building_count must be from 1 to 40 and radius must be at least 12")
+    if min_water_clearance < 0 or max_adjacent_height_delta < 0 or max_mill_water_distance < 0:
+        raise ValueError("water clearance and adjacent height delta must be non-negative")
+    if max_water_distance is not None and max_water_distance < 0:
+        raise ValueError("max_water_distance must be non-negative")
+    if max_height_delta != 0:
+        raise ValueError("max_height_delta must be 0 because runtime foundations require flat terrain")
+    if road_max_height_delta not in (0, 1):
+        raise ValueError("road_max_height_delta must be 0 or 1 for the current Paper road runtime")
 
     rng = random.Random(seed)
     building_ids = list(ARCHETYPES[kind])
@@ -200,14 +249,11 @@ def plan_settlement(
 
             mill = building_id == "watermill_riverside_a"
             rules = SiteRules(
-                max_height_delta=int(site.get("max_height_delta", 2)),
-                max_adjacent_height_delta=int(site.get("max_adjacent_height_delta", 1)),
-                min_water_clearance=1 if mill else int(site.get("min_water_clearance", 5)),
-                max_water_distance=(
-                    int(site.get("max_mill_water_distance", 24)) if mill
-                    else (int(site["max_water_distance"]) if "max_water_distance" in site else None)
-                ),
-                allowed_biomes=tuple(site.get("allowed_biomes", ())),
+                max_height_delta=0,
+                max_adjacent_height_delta=max_adjacent_height_delta,
+                min_water_clearance=1 if mill else min_water_clearance,
+                max_water_distance=max_mill_water_distance if mill else max_water_distance,
+                allowed_biomes=tuple(allowed_biomes),
             )
             assessment = assess_footprint(x, z, width, depth, terrain, rules)
             if not assessment.accepted:
@@ -270,7 +316,7 @@ def plan_settlement(
         "schema_id": "therian:settlement-plan",
         "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
-        "site_id": str(site["id"]),
+        "site_id": site_id,
         "type": kind,
         "center": {"x": cx, "z": cz},
         "public_square": {"x": cx, "z": cz, "clear_radius": 9},
