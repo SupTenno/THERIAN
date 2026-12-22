@@ -394,5 +394,49 @@ class AtomicOutputTests(unittest.TestCase):
             self.assertEqual(target.read_text(encoding="utf-8"), "complete")
 
 
+class AdventurersQuarterValidatorRobustnessTests(unittest.TestCase):
+    def test_non_object_root_returns_validation_error(self):
+        from validate_adventurers_quarter import validate
+        self.assertEqual(validate([]), ["quarter document root must be an object"])
+
+    def test_missing_bounds_and_non_array_buildings_do_not_raise(self):
+        from validate_adventurers_quarter import validate
+        errors = validate({"quarter_bounds": None, "buildings": "not-an-array"})
+        self.assertTrue(any("quarter_bounds: expected an object" in error for error in errors))
+        self.assertTrue(any("buildings must be an array" in error for error in errors))
+
+    def test_invalid_building_footprint_is_reported_without_crash(self):
+        from validate_adventurers_quarter import validate
+        data = {
+            "quarter_bounds": {"x_min": 0, "z_min": 0, "x_max": 20, "z_max": 20},
+            "buildings": [{"id": "broken", "footprint": {"x_min": 5, "z_min": 5, "x_max": "bad", "z_max": 10}}],
+        }
+        errors = validate(data)
+        self.assertTrue(any("footprint: x_max must be a finite number" in error for error in errors))
+
+    def test_malformed_route_waypoint_and_poi_are_reported_without_crash(self):
+        from validate_adventurers_quarter import validate
+        data = {
+            "quarter_bounds": {"x_min": 0, "z_min": 0, "x_max": 20, "z_max": 20},
+            "buildings": [{"id": "hall", "footprint": {"x_min": 2, "z_min": 2, "x_max": 5, "z_max": 5}}],
+            "public_routes": [{"id": "bad-route", "clear_width": 3, "waypoints": [[1, 1], [float("nan"), 4]]}],
+            "interaction_points": ["not-an-object"],
+        }
+        errors = validate(data)
+        self.assertTrue(any("waypoint[1]" in error for error in errors))
+        self.assertTrue(any("interaction_point[0]: expected an object" in error for error in errors))
+
+    def test_boolean_and_non_finite_coordinates_are_rejected(self):
+        from validate_adventurers_quarter import validate
+        data = {
+            "quarter_bounds": {"x_min": False, "z_min": 0, "x_max": 20, "z_max": 20},
+            "buildings": [],
+            "public_routes": [],
+            "interaction_points": [],
+        }
+        errors = validate(data)
+        self.assertTrue(any("x_min must be a finite number" in error for error in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
