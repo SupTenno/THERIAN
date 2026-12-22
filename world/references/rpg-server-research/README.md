@@ -185,3 +185,5 @@
 - `51-hydrology-region-endpoint-crosscheck.md` — принадлежность 14 концов гидрологических кандидатов природным и политическим регионам atlas v0.2.
 
 - `52-hydrology-land-boundary-audit.md` — проверка семи гидрологических кандидатов и atlas rivers относительно draft continent outline v0.3.
+
+- `52-hydrology-coastline-crosscheck.md` — положение семи hydrology candidates относительно чернового coastline outline v0.3.
