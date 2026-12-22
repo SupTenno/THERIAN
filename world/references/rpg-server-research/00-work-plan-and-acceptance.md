@@ -738,3 +738,14 @@ Slope влияет на cost, но hard maximum отсутствует. CI по�
 Повторная проверка atlas v0.2: BRIDGE-04 — единственный подходящий marker для ROUTE-03/RIVER-03; остальные три пересечения остаются без matching bridge marker. Это не доказывает необходимость моста: возможны брод/паром/обход.
 
 Добавлен `42-bridge-reference-integrity-fix.md`. Полный unittest не запускался, CI для нового commit не подтверждён.
+
+
+## 61. Контракт сегментации маршрутов и junction IDs (22.12.2026)
+
+Добавлен `43-route-segmentation-and-junction-contract.md`.
+
+Зафиксированы RouteDefinition, RouteJunction, RouteSegment, TravelConnection и TradeEdge; стабильные IDs, независимые geometry revisions, idempotent import, разрезание только в утверждённых узлах и запрет автоматически создавать junction на любом пересечении.
+
+Для draft atlas v0.2 описана conceptual segmentation: ROUTE-01 — два участка через Каменный Предел; ROUTE-02 — Каменный Предел → Соляная Гавань; ROUTE-03 — Город авантюристов → Лесная Долина. Это пример топологии, не runtime graph.
+
+TradeNetwork ссылается на разрешённые travel connections, но не владеет геометрией. Направление торговли отдельно от двусторонней транспортной проходимости.
