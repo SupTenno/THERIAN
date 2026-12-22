@@ -58,13 +58,17 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
     if min_x >= max_x or min_z >= max_z:
         raise ValueError("terrain bounds must have positive width and depth")
 
+    kind = site.get("type")
+    if kind not in ARCHETYPES:
+        raise ValueError(f"unsupported settlement type: {kind}")
+
     cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
     radius = int(site.get("radius", 48))
     halo = max(
         int(site.get("min_water_clearance", 5)),
         int(site.get("max_water_distance", 0)),
         int(site.get("max_mill_water_distance", 24))
-        if "watermill_riverside_a" in ARCHETYPES[site["type"]] else 0,
+        if "watermill_riverside_a" in ARCHETYPES[kind] else 0,
     )
     required = (cx - radius - halo, cz - radius - halo,
                 cx + radius + halo + 1, cz + radius + halo + 1)
