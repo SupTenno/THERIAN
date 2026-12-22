@@ -163,6 +163,7 @@ def main():
     settle_score=expit((0.07-slope)*65)*water_score*elevation_score
     settle_score[~habitable]=0
     features=[]
+    settlement_site_options=[]
     regions=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="natural_region"]
     region_index_by_id={rid:index for index,rid in enumerate(REGION_IDS)}
     atlas_region_ids={f.get("properties",{}).get("id") for f in regions}
@@ -189,6 +190,7 @@ def main():
             score[(xx-x)**2+(yy-z)**2<120**2]=-1
         for n,(x,z,sc) in enumerate(chosen,1):
             features.append({"type":"Feature","properties":{"id":f"{rid}-SETTLEMENT-OPTION-{n}","annotation":"settlement_opportunity","region_id":rid,"score":round(sc,4),"near_freshwater_blocks":round(float(water_dist[z,x]),1),"elevation_relative":round(float(height[z,x]),1),"slope":round(float(slope[z,x]),4),"status":"candidate_only","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
+            settlement_site_options.append({"id":f"{rid}-SETTLEMENT-OPTION-{n}","coordinates":[x,z]})
     # Kingdom boundaries and centroid-based future centre candidates.
     kingdoms=[f for f in atlas["features"] if f.get("properties",{}).get("type")=="political_region"]
     for kingdom in kingdoms:
@@ -266,7 +268,28 @@ def main():
         flat=int(np.argmax(zone_score)); z,x=divmod(flat,SIZE)
         if zone_score[z,x]>0:
             features.append({"type":"Feature","properties":{"id":rid+"-EXPLORATION-ZONE","annotation":"exploration_zone_anchor","suggested_radius_blocks":90,"status":"candidate_only_no_structures","buildings":False},"geometry":{"type":"Point","coordinates":[x,z]}})
-    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report},"features":features}
+    settlement_types={"city","independent_city","town","village","port","warehouse"}
+    existing_settlements=[
+        {"id":feature["properties"]["id"],"coordinates":feature["geometry"]["coordinates"]}
+        for feature in atlas["features"]
+        if feature.get("properties",{}).get("type") in settlement_types
+        and feature.get("geometry",{}).get("type")=="Point"
+    ]
+    access_results=assess_site_access(
+        settlement_site_options,existing_settlements,land & ~freshwater,slope
+    )
+    for result in access_results:
+        if result["status"]=="connected_to_existing_settlement":
+            features.append({"type":"Feature","properties":{
+                "id":result["candidate_id"]+"-ACCESS-OPTION",
+                "annotation":"candidate_access_path",
+                "status":"derived_land_path_candidate",
+                "settlement_id":result["reachable_settlement_id"],
+                "path_length_cells":result["path_length_cells"],
+                "construction":False,
+            },"geometry":{"type":"LineString","coordinates":result["path"]}})
+        result.pop("path",None)
+    output={"type":"FeatureCollection","name":"THERIAN spatial annotations v0.1","metadata":{"coordinate_system":"LOCAL_XZ_1200","source_atlas":"world/maps/world-atlas-v0.2.geojson","status":"planning_annotations_only","game_origin_not_set":True,"no_structures_generated":True,"route_checks":route_report,"settlement_site_access":access_results},"features":features}
     args.output.parent.mkdir(parents=True,exist_ok=True)
     args.output.write_text(json.dumps(output,ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value))+"\n",encoding="utf-8")
     print(json.dumps({"feature_count":len(features),"settlement_options":sum(f["properties"].get("annotation")=="settlement_opportunity" for f in features),"kingdom_centre_options":sum(f["properties"].get("annotation")=="future_kingdom_centre" for f in features),"dungeon_candidates":sum(f["properties"].get("annotation")=="underground_dungeon_site_candidate" for f in features),"route_report":route_report},ensure_ascii=False,indent=2,default=lambda value: value.item() if isinstance(value,np.generic) else str(value)))
