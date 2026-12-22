@@ -71,10 +71,10 @@ def analyze(data: Any = None) -> dict[str, Any]:
             errors.append(f"edges[{i}]: missing non-empty id")
             valid = False
             edge_id = f"<edges[{i}]>"
-        if start not in nodes:
+        if not isinstance(start, str) or start not in nodes:
             errors.append(f"edge {edge_id}: unknown from_node_id {start!r}")
             valid = False
-        if end not in nodes:
+        if not isinstance(end, str) or end not in nodes:
             errors.append(f"edge {edge_id}: unknown to_node_id {end!r}")
             valid = False
         if not isinstance(refs, list) or not refs:
