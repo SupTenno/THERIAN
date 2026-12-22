@@ -224,7 +224,9 @@ def run(args: argparse.Namespace) -> int:
         if not webhook:
             raise MonitorError(f"Alert webhook environment variable {args.webhook_env} is not set")
         send_alert(webhook, "THERIAN server alert\n" + "\n".join(alerts))
-        return 1
+        # A delivered threshold alert is a successful monitoring run. Non-zero
+        # exit is reserved for monitor failures and is handled by systemd OnFailure.
+        return 0
     return 0
 
 
