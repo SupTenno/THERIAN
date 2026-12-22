@@ -157,9 +157,10 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                     throw new IllegalStateException("bedrock floor is missing at " + x + "," + minY + "," + z);
                 }
                 for (int depth = layers; depth < 5; depth++) {
-                    if (world.getBlockAt(x, minY + depth, z).getType() == Material.BEDROCK) {
-                        throw new IllegalStateException("unexpected vanilla bedrock remains at "
-                                + x + "," + (minY + depth) + "," + z);
+                    Material foundation = world.getBlockAt(x, minY + depth, z).getType();
+                    if (foundation != Material.STONE) {
+                        throw new IllegalStateException("bedrock foundation is not solid stone at "
+                                + x + "," + (minY + depth) + "," + z + ": " + foundation);
                     }
                 }
             }
