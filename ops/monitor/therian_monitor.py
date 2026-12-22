@@ -149,13 +149,22 @@ def read_new_error_count(log_path: Path, state_path: Path) -> int:
     state = {}
     if state_path.is_file():
         try:
-            state = json.loads(state_path.read_text(encoding="utf-8"))
+            loaded = json.loads(state_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                state = loaded
         except (OSError, json.JSONDecodeError):
             state = {}
-    first_run = not state_path.is_file()
+    state_valid = (
+        type(state.get("offset")) is int
+        and state.get("offset", -1) >= 0
+        and "inode" in state
+    )
+    # A corrupt state file is treated like a first run to avoid replaying the
+    # entire historical log as a burst of fresh critical alerts.
+    first_run = not state_valid
     same_file = state.get("inode") == getattr(info, "st_ino", 0)
-    offset = info.st_size if first_run else (state.get("offset", 0) if same_file else 0)
-    if type(offset) is not int or offset < 0 or offset > info.st_size:
+    offset = info.st_size if first_run else (state["offset"] if same_file else 0)
+    if offset > info.st_size:
         offset = 0
     with log_path.open("rb") as stream:
         stream.seek(offset)
