@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily THERIAN live Paper backup
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=5m
+Persistent=true
+Unit=therian-live-backup.service
+
+[Install]
+WantedBy=timers.target
