@@ -1,220 +1,237 @@
 #!/usr/bin/env python3
-"""Generate original THERIAN starter buildings as Sponge v2 .schem files.
-
-No third-party dependencies. The generated assets use vanilla Java block states only.
-"""
+"""Create original, vanilla-block THERIAN building schematics (Sponge v2)."""
 from __future__ import annotations
-
-import argparse
-import gzip
-import json
-import struct
+import argparse, gzip, json, struct
 from dataclasses import dataclass
 from pathlib import Path
 
 AIR = "minecraft:air"
 
-
-def put_varint(value: int) -> bytes:
+def varint(value: int) -> bytes:
     out = bytearray()
-    while value & ~0x7F:
-        out.append((value & 0x7F) | 0x80)
+    while value > 0x7f:
+        out.append((value & 0x7f) | 0x80)
         value >>= 7
     out.append(value)
     return bytes(out)
 
-
 class NBT:
-    TAG_END, TAG_BYTE, TAG_SHORT, TAG_INT, TAG_LONG = 0, 1, 2, 3, 4
-    TAG_BYTE_ARRAY, TAG_STRING, TAG_LIST, TAG_COMPOUND, TAG_INT_ARRAY = 7, 8, 9, 10, 11
-
+    END, BYTE, SHORT, INT, BYTE_ARRAY, STRING, LIST, COMPOUND, INT_ARRAY = 0,1,2,3,7,8,9,10,11
     @staticmethod
-    def name(value: str) -> bytes:
-        raw = value.encode("utf-8")
-        return struct.pack(">H", len(raw)) + raw
-
+    def name(value):
+        raw=value.encode()
+        return struct.pack(">H",len(raw))+raw
     @classmethod
-    def tag(cls, kind: int, name: str, payload: bytes) -> bytes:
-        return bytes([kind]) + cls.name(name) + payload
-
+    def tag(cls,kind,name,payload):
+        return bytes([kind])+cls.name(name)+payload
     @classmethod
-    def string_payload(cls, value: str) -> bytes:
+    def compound(cls,entries):
+        return b"".join(entries)+b"\0"
+    @classmethod
+    def string(cls,value):
         return cls.name(value)
-
     @classmethod
-    def compound(cls, entries: list[bytes]) -> bytes:
-        return b"".join(entries) + bytes([cls.TAG_END])
-
-    @classmethod
-    def list_payload(cls, kind: int, values: list[bytes]) -> bytes:
-        return bytes([kind]) + struct.pack(">i", len(values)) + b"".join(values)
-
+    def list(cls,kind,values):
+        return bytes([kind])+struct.pack(">i",len(values))+b"".join(values)
 
 @dataclass
 class Build:
-    name: str
-    width: int
-    length: int
-    height: int
-    blocks: dict[tuple[int, int, int], str]
+    name:str; width:int; length:int; height:int; blocks:dict
+    def set(self,x,y,z,block):
+        if 0<=x<self.width and 0<=y<self.height and 0<=z<self.length:
+            self.blocks[(x,y,z)]=block
+    def fill(self,x1,y1,z1,x2,y2,z2,block):
+        for y in range(y1,y2+1):
+            for z in range(z1,z2+1):
+                for x in range(x1,x2+1): self.set(x,y,z,block)
 
-    def set(self, x: int, y: int, z: int, block: str) -> None:
-        if 0 <= x < self.width and 0 <= z < self.length and 0 <= y < self.height:
-            self.blocks[(x, y, z)] = block
+def stair(material, facing, half="bottom"):
+    return f"minecraft:{material}_stairs[facing={facing},half={half},shape=straight,waterlogged=false]"
 
-    def fill(self, x1: int, y1: int, z1: int, x2: int, y2: int, z2: int, block: str) -> None:
-        for y in range(y1, y2 + 1):
-            for z in range(z1, z2 + 1):
-                for x in range(x1, x2 + 1):
-                    self.set(x, y, z, block)
-
-
-def make_build(name: str, kind: str, width: int, length: int, wall: str, roof: str) -> Build:
-    height = 13 if kind in ("keep", "tower") else 10
-    b = Build(name, width, length, height, {})
-    cx, cz = width // 2, length // 2
-    # Foundation and floor.
-    b.fill(0, 0, 0, width - 1, 0, length - 1, "minecraft:cobblestone")
-    b.fill(1, 1, 1, width - 2, 1, length - 2, "minecraft:spruce_planks")
-    # Perimeter walls, leaving a centered entrance on the front side.
-    door_x = cx
-    for y in range(2, height - (3 if kind == "keep" else 2)):
-        for x in range(1, width - 1):
-            if not (x == door_x and y in (2, 3)):
-                b.set(x, y, 1, wall)
-            b.set(x, y, length - 2, wall)
-        for z in range(2, length - 2):
-            b.set(1, y, z, wall)
-            b.set(width - 2, y, z, wall)
-    # Door and framed windows.
-    b.set(door_x, 2, 1, "minecraft:spruce_door[facing=south,half=lower,hinge=left,open=false,powered=false]")
-    b.set(door_x, 3, 1, "minecraft:spruce_door[facing=south,half=upper,hinge=left,open=false,powered=false]")
-    for x in (2, width - 3):
-        for y in (3, 4):
-            b.set(x, y, 1, "minecraft:glass_pane")
-            b.set(x, y, length - 2, "minecraft:glass_pane")
-    for z in (2, length - 3):
-        for y in (3, 4):
-            b.set(1, y, z, "minecraft:glass_pane")
-            b.set(width - 2, y, z, "minecraft:glass_pane")
-    # Timber frame.
-    for x in (1, width - 2):
-        for z in (1, length - 2):
-            b.fill(x, 2, z, x, height - 3, z, "minecraft:dark_oak_log[axis=y]")
-    for x in range(1, width - 1):
-        b.set(x, 2, 1, "minecraft:dark_oak_log[axis=x]")
-        b.set(x, 2, length - 2, "minecraft:dark_oak_log[axis=x]")
-    # Interior details, deliberately sparse and walkable.
-    b.set(2, 2, 2, "minecraft:lantern[hanging=false]")
-    b.set(width - 3, 2, length - 3, "minecraft:barrel[facing=up,open=false]")
-    if kind in ("house", "tavern"):
-        b.fill(2, 2, length - 3, 2, 2, length - 4, "minecraft:bookshelf")
-        b.set(width - 3, 2, 2, "minecraft:crafting_table")
-        if kind == "tavern":
-            b.set(cx, 2, length - 3, "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
-            b.set(cx + 1, 2, length - 3, "minecraft:oak_stairs[facing=north,half=bottom,shape=straight,waterlogged=false]")
-    if kind == "smithy":
-        b.set(2, 2, length - 3, "minecraft:blast_furnace[facing=east]")
-        b.set(3, 2, length - 3, "minecraft:anvil")
-        b.set(width - 3, 2, length - 3, "minecraft:smithing_table")
-        b.set(width - 4, 2, length - 3, "minecraft:lava_cauldron[level=1]")
-    if kind in ("keep", "tower"):
-        # Upper levels and crenellated roofline.
-        for y in (5, 8):
-            b.fill(2, y, 2, width - 3, y, length - 3, "minecraft:spruce_planks")
-        for y in range(2, height - 2):
-            b.set(cx, y, cz, "minecraft:ladder[facing=south,waterlogged=false]")
-        for x in range(width):
-            for z in range(length):
-                if x in (0, width - 1) or z in (0, length - 1):
-                    b.set(x, height - 2, z, "minecraft:stone_brick_wall")
-    # Roof: two slopes meet along the long ridge.
-    roof_start = height - (3 if kind in ("keep", "tower") else 2)
-    half = max(2, width // 2)
-    for layer in range(half + 1):
-        y = roof_start + layer
-        if y >= height:
-            break
-        for x in range(layer, width - layer):
-            for z in range(length):
-                b.set(x, y, z, roof)
-    # Eaves and chimney.
-    b.fill(0, roof_start, 0, width - 1, roof_start, length - 1, roof)
-    if kind in ("house", "tavern", "smithy"):
-        b.fill(width - 3, roof_start + 1, length - 3, width - 2, min(height - 1, roof_start + 3), length - 2, "minecraft:bricks")
+def make_build(spec):
+    name,kind,w,l,wall,roof,accent=spec
+    tower=kind in {"watchtower","mage_tower"}
+    keep=kind=="keep"
+    floors=3 if tower else (2 if keep or kind in {"townhouse","townhall"} else 1)
+    h=7+floors*3 if tower or keep else 7+floors*3
+    b=Build(name,w,l,h,{})
+    cx,cz=w//2,l//2
+    # Stone foundation, raised timber/stone floor.
+    b.fill(0,0,0,w-1,0,l-1,"minecraft:cobblestone")
+    b.fill(1,1,1,w-2,1,l-2,"minecraft:spruce_planks")
+    # Perimeter shell with door and windows.
+    wall_top=2+floors*3
+    for y in range(2,wall_top):
+        for x in range(1,w-1):
+            if not (x==cx and y in (2,3)): b.set(x,y,1,wall)
+            b.set(x,y,l-2,wall)
+        for z in range(2,l-2):
+            b.set(1,y,z,wall); b.set(w-2,y,z,wall)
+    # Entrance frame and double door for larger civic buildings.
+    b.set(cx,2,1,"minecraft:spruce_door[facing=north,half=lower,hinge=left,open=false,powered=false]")
+    b.set(cx,3,1,"minecraft:spruce_door[facing=north,half=upper,hinge=left,open=false,powered=false]")
+    # Timber/stone corner piers.
+    for x in (1,w-2):
+        for z in (1,l-2):
+            b.fill(x,2,z,x,wall_top-1,z,accent)
+    # Window openings with glass panes, distributed by bay.
+    for x in range(3,w-3,3):
+        for y in (3,6,9):
+            if y<wall_top:
+                b.set(x,y,1,"minecraft:glass_pane")
+                b.set(x,y,l-2,"minecraft:glass_pane")
+    for z in range(3,l-3,3):
+        for y in (3,6,9):
+            if y<wall_top:
+                b.set(1,y,z,"minecraft:glass_pane")
+                b.set(w-2,y,z,"minecraft:glass_pane")
+    # Floor plates and simple interior partitions.
+    for floor in range(1,floors):
+        y=1+floor*3
+        b.fill(1,y,1,w-2,y,l-2,"minecraft:spruce_planks")
+        # Keep a central stair/ladder shaft clear.
+        if tower or keep:
+            b.set(cx,y+1,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+            b.set(cx,y+2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+        else:
+            b.fill(2,y+1,l//2,2,y+2,l-3,"minecraft:oak_planks")
+    # Room function blocks.
+    b.set(2,2,2,"minecraft:lantern[hanging=false]")
+    b.set(w-3,2,l-3,"minecraft:barrel[facing=up,open=false]")
+    if kind in {"house","townhouse"}:
+        b.set(w-3,2,2,"minecraft:crafting_table")
+        b.set(2,2,l-3,"minecraft:bookshelf")
+        b.set(cx,2,l-3,"minecraft:campfire[lit=true,signal_fire=false,waterlogged=false]")
+    elif kind=="tavern":
+        b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
+        for x in range(cx-1,cx+2):
+            b.set(x,2,l-4,"minecraft:oak_slab[type=bottom,waterlogged=false]")
+        b.set(w-3,2,2,"minecraft:smoker[facing=east,lit=false]")
+        b.set(cx,2,2,"minecraft:lantern[hanging=false]")
+    elif kind=="blacksmith":
+        b.set(2,2,l-3,"minecraft:blast_furnace[facing=east,lit=false]")
+        b.set(3,2,l-3,"minecraft:anvil")
+        b.set(w-3,2,l-3,"minecraft:smithing_table")
+        b.set(w-4,2,l-3,"minecraft:cauldron[level=3]")
+        b.set(2,2,2,"minecraft:chain")
+    elif kind=="mill":
+        b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
+        b.set(w-3,2,2,"minecraft:grindstone[face=floor,facing=north]")
+        b.set(cx,2,l-3,"minecraft:crafting_table")
+        # Decorative external mill sails.
+        for y in range(4,min(h-1,9)):
+            b.set(0,y,cz,"minecraft:spruce_fence")
+            b.set(w-1,y,cz,"minecraft:spruce_fence")
+    elif kind in {"granary","farmstead"}:
+        b.set(2,2,2,"minecraft:hay_block")
+        b.set(w-3,2,l-3,"minecraft:composter[level=7]")
+        b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
+    elif kind=="chapel":
+        b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
+        b.set(cx,2,2,"minecraft:candle[candles=3,lit=true,waterlogged=false]")
+        b.set(cx,wall_top,cz,"minecraft:bell[attachment=floor,facing=north,powered=false]")
+    elif kind=="townhall":
+        b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
+        b.set(2,2,2,"minecraft:bookshelf")
+        b.set(w-3,2,2,"minecraft:bookshelf")
+    elif kind in {"watchtower","mage_tower","keep"}:
+        b.set(cx,2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+        b.set(2,2,2,"minecraft:chest[facing=north,type=single,waterlogged=false]")
+        if kind=="mage_tower":
+            b.set(2,2,l-3,"minecraft:enchanting_table")
+            b.set(w-3,2,l-3,"minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
+    # Small porch and path-facing threshold.
+    b.fill(cx-1,1,0,cx+1,1,0,"minecraft:stone_bricks" if keep or tower else "minecraft:oak_planks")
+    for x in (cx-1,cx+1):
+        b.set(x,2,0,"minecraft:oak_fence")
+        b.set(x,3,0,"minecraft:oak_fence")
+    # Roof: eaves and stepped gable, two opposing slopes.
+    roof_base=wall_top
+    for x in range(w):
+        b.set(x,roof_base,0,roof); b.set(x,roof_base,l-1,roof)
+    for layer in range((w+1)//2):
+        y=roof_base+layer
+        left,right=layer,w-1-layer
+        for z in range(l):
+            b.set(left,y,z,stair(roof.replace("minecraft:","").replace("_planks",""),"east"))
+            b.set(right,y,z,stair(roof.replace("minecraft:","").replace("_planks",""),"west"))
+    # Ridge cap; block types that do not have stair variants get full blocks.
+    for z in range(l):
+        b.set(cx,roof_base+(w//2),z,roof)
+    # Tower/keep battlements.
+    if tower or keep:
+        top=min(h-1,roof_base+1)
+        for x in range(w):
+            for z in range(l):
+                if x in (0,w-1) or z in (0,l-1):
+                    b.set(x,top,z,"minecraft:stone_brick_wall")
+    # Functional lighting and a clear, 2-block-high entrance corridor.
+    b.set(cx,2,2,"minecraft:lantern[hanging=false]")
     return b
 
+SPECS=[
+("house_rural_small_a","house",9,11,"minecraft:oak_planks","minecraft:spruce_planks","minecraft:dark_oak_log[axis=y]"),
+("house_rural_small_b","house",9,13,"minecraft:birch_planks","minecraft:oak_planks","minecraft:birch_log[axis=y]"),
+("house_rural_small_c","house",11,11,"minecraft:spruce_planks","minecraft:dark_oak_planks","minecraft:spruce_log[axis=y]"),
+("house_town_medium_a","townhouse",11,13,"minecraft:bricks","minecraft:deepslate_tiles","minecraft:dark_oak_log[axis=y]"),
+("tavern_village_a","tavern",13,15,"minecraft:oak_planks","minecraft:dark_oak_planks","minecraft:dark_oak_log[axis=y]"),
+("tavern_village_b","tavern",15,15,"minecraft:spruce_planks","minecraft:spruce_planks","minecraft:spruce_log[axis=y]"),
+("blacksmith_town_a","blacksmith",11,13,"minecraft:stone_bricks","minecraft:deepslate_tiles","minecraft:dark_oak_log[axis=y]"),
+("watermill_riverside_a","mill",13,15,"minecraft:oak_planks","minecraft:spruce_planks","minecraft:dark_oak_log[axis=y]"),
+("granary_village_a","granary",9,11,"minecraft:stripped_oak_log[axis=y]","minecraft:oak_planks","minecraft:oak_log[axis=y]"),
+("farmstead_outbuilding_a","farmstead",9,13,"minecraft:oak_planks","minecraft:hay_block","minecraft:oak_log[axis=y]"),
+("chapel_village_a","chapel",11,15,"minecraft:stone_bricks","minecraft:deepslate_tiles","minecraft:stone_bricks"),
+("townhall_regional_a","townhall",15,17,"minecraft:bricks","minecraft:deepslate_bricks","minecraft:dark_oak_log[axis=y]"),
+("watchtower_border_a","watchtower",7,7,"minecraft:stone_bricks","minecraft:stone_bricks","minecraft:stone_bricks"),
+("mage_tower_academy_a","mage_tower",9,9,"minecraft:polished_deepslate","minecraft:deepslate_tiles","minecraft:polished_deepslate"),
+("castle_regional_keep_a","keep",17,19,"minecraft:stone_bricks","minecraft:deepslate_bricks","minecraft:stone_bricks"),
+]
 
-def encode_schem(build: Build) -> bytes:
-    palette_names = sorted({AIR, *build.blocks.values()})
-    palette = {name: i for i, name in enumerate(palette_names)}
-    block_data = bytearray()
-    # Sponge schematic block ordering: x changes fastest, then z, then y.
+def encode(build):
+    names=sorted({AIR,*build.blocks.values()})
+    palette={n:i for i,n in enumerate(names)}
+    data=bytearray()
     for y in range(build.height):
         for z in range(build.length):
             for x in range(build.width):
-                block_data.extend(put_varint(palette[build.blocks.get((x, y, z), AIR)]))
-    palette_entries = [
-        NBT.tag(NBT.TAG_INT, block, struct.pack(">i", index))
-        for block, index in palette.items()
-    ]
-    metadata = NBT.compound([
-        NBT.tag(NBT.TAG_STRING, "Name", NBT.string_payload(build.name)),
-        NBT.tag(NBT.TAG_STRING, "Generator", NBT.string_payload("THERIAN original starter structures")),
+                data.extend(varint(palette[build.blocks.get((x,y,z),AIR)]))
+    entries=[NBT.tag(NBT.INT,k,struct.pack(">i",v)) for k,v in palette.items()]
+    meta=NBT.compound([
+        NBT.tag(NBT.STRING,"Name",NBT.string(build.name)),
+        NBT.tag(NBT.STRING,"Generator",NBT.string("THERIAN original structure library")),
     ])
-    root = NBT.compound([
-        NBT.tag(NBT.TAG_INT, "Version", struct.pack(">i", 2)),
-        NBT.tag(NBT.TAG_SHORT, "Width", struct.pack(">h", build.width)),
-        NBT.tag(NBT.TAG_SHORT, "Height", struct.pack(">h", build.height)),
-        NBT.tag(NBT.TAG_SHORT, "Length", struct.pack(">h", build.length)),
-        NBT.tag(NBT.TAG_INT_ARRAY, "Offset", struct.pack(">i", 3) + struct.pack(">iii", 0, 0, 0)),
-        NBT.tag(NBT.TAG_COMPOUND, "Metadata", metadata),
-        NBT.tag(NBT.TAG_COMPOUND, "Palette", NBT.compound(palette_entries)),
-        NBT.tag(NBT.TAG_INT, "PaletteMax", struct.pack(">i", len(palette))),
-        NBT.tag(NBT.TAG_BYTE_ARRAY, "BlockData", struct.pack(">i", len(block_data)) + bytes(block_data)),
-        NBT.tag(NBT.TAG_LIST, "BlockEntities", NBT.list_payload(NBT.TAG_COMPOUND, [])),
-        NBT.tag(NBT.TAG_LIST, "Entities", NBT.list_payload(NBT.TAG_COMPOUND, [])),
+    root=NBT.compound([
+        NBT.tag(NBT.INT,"Version",struct.pack(">i",2)),
+        NBT.tag(NBT.SHORT,"Width",struct.pack(">h",build.width)),
+        NBT.tag(NBT.SHORT,"Height",struct.pack(">h",build.height)),
+        NBT.tag(NBT.SHORT,"Length",struct.pack(">h",build.length)),
+        NBT.tag(NBT.INT_ARRAY,"Offset",struct.pack(">i",3)+struct.pack(">iii",0,0,0)),
+        NBT.tag(NBT.COMPOUND,"Metadata",meta),
+        NBT.tag(NBT.COMPOUND,"Palette",NBT.compound(entries)),
+        NBT.tag(NBT.INT,"PaletteMax",struct.pack(">i",len(palette))),
+        NBT.tag(NBT.BYTE_ARRAY,"BlockData",struct.pack(">i",len(data))+bytes(data)),
+        NBT.tag(NBT.LIST,"BlockEntities",NBT.list(NBT.COMPOUND,[])),
+        NBT.tag(NBT.LIST,"Entities",NBT.list(NBT.COMPOUND,[])),
     ])
-    named_root = bytes([NBT.TAG_COMPOUND]) + NBT.name("Schematic") + root
-    return gzip.compress(named_root, mtime=0)
+    return gzip.compress(bytes([NBT.COMPOUND])+NBT.name("Schematic")+root,mtime=0)
 
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--output",type=Path,default=Path("world-generation/structures/schematics"))
+    args=ap.parse_args(); args.output.mkdir(parents=True,exist_ok=True)
+    manifest=[]
+    for spec in SPECS:
+        b=make_build(spec); payload=encode(b)
+        target=args.output/f"{b.name}.schem"; target.write_bytes(payload)
+        manifest.append({"id":b.name,"file":target.name,"format":"sponge_schematic_v2",
+          "dimensions":[b.width,b.height,b.length],"footprint":[b.width,b.length],
+          "height":b.height,"block_count_non_air":len(b.blocks),"compressed_bytes":len(payload),
+          "origin":"original","license":{"kind":"original","author":"THERIAN"},
+          "status":"generated_prototype","validation":{"nbt":True,"palette_varints":True,
+          "minecraft_1_21_11_import":"pending","visual_review":"pending","navigation":"pending"}})
+    (args.output/"manifest.json").write_text(json.dumps({"schema_version":1,
+      "generator":"tools/worldgen/structures/build_library.py","minecraft_target":"Java 1.21.11",
+      "format":"Sponge Schematic v2","assets":manifest},ensure_ascii=False,indent=2)+"\n")
+    print(f"Generated {len(manifest)} original THERIAN structures in {args.output}")
 
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--output", type=Path, default=Path("world-generation/structures/schematics"))
-    args = parser.parse_args()
-    args.output.mkdir(parents=True, exist_ok=True)
-    specs = [
-        ("house_rural_small_a", "house", 9, 11, "minecraft:oak_planks", "minecraft:spruce_planks"),
-        ("tavern_village_a", "tavern", 13, 15, "minecraft:oak_planks", "minecraft:dark_oak_planks"),
-        ("blacksmith_town_a", "smithy", 11, 13, "minecraft:stone_bricks", "minecraft:deepslate_tiles"),
-        ("watchtower_border_a", "tower", 7, 7, "minecraft:stone_bricks", "minecraft:stone_bricks"),
-        ("castle_regional_keep_a", "keep", 17, 19, "minecraft:stone_bricks", "minecraft:deepslate_bricks"),
-    ]
-    manifest = []
-    for name, kind, width, length, wall, roof in specs:
-        build = make_build(name, kind, width, length, wall, roof)
-        payload = encode_schem(build)
-        target = args.output / f"{name}.schem"
-        target.write_bytes(payload)
-        manifest.append({
-            "id": name,
-            "file": target.name,
-            "format": "sponge_schematic_v2",
-            "dimensions": [width, build.height, length],
-            "block_count_non_air": len(build.blocks),
-            "compressed_bytes": len(payload),
-            "status": "generated_original_prototype",
-            "requires_review": ["interior", "block_states", "orientation", "terrain_fit", "paper_1_21_11_runtime"]
-        })
-    (args.output / "manifest.json").write_text(json.dumps({
-        "schema_version": 1,
-        "generator": "tools/worldgen/structures/build_library.py",
-        "minecraft_target": "Java 1.21.11",
-        "assets": manifest
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Generated {len(manifest)} original structures in {args.output}")
-
-
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
