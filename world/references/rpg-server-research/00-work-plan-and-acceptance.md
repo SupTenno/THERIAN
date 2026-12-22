@@ -963,3 +963,12 @@ TradeNetwork ссылается на разрешённые travel connections, 
 В `build_spatial_annotations.py` добавлен `assess_site_access`: для settlement opportunity ищется A* путь к ближайшему по прямому расстоянию достижимому существующему поселению. Проверяется walkable mask `land & ~freshwater`; реки и озёра считаются препятствиями, draft bridge не считается готовой переправой. Endpoint snapping запрещён. Найденные пути записываются только как planning annotations, construction=false; access status включается в metadata.
 
 Добавлены 4 теста: связная суша, водный барьер, endpoint вне walkable mask, отсутствие settlements. Тестовый файл содержит 39 уникальных методов. Четыре синтетических сценария локально выполнены с NumPy — все ожидаемые статусы получены. После коммита helper, tests и integration повторно считаны из GitHub. Полный unittest suite/Actions не подтверждён. Отчёт 62.
+
+
+## 88. Water-aware settlement access and route planning (22.12.2026)
+
+`assess_site_access` подключён к spatial annotations: candidate points сопоставляются с существующими поселениями через A*, прямое расстояние служит только порядком поиска. Walkable mask исключает river/lake; endpoint snapping запрещён; успешные линии имеют planning-only статус.
+
+Исправлен route A*: ранее он получал только land mask и мог проходить через river/lake cells без моста. Теперь используется `route_walkable=land & ~freshwater`; endpoints на freshwater получают отдельные failure reasons. Удалён недостижимый блок автоматической генерации bridge/ford candidates из пути, который теперь не может пересекать воду. Draft bridge points не считаются проходимыми.
+
+Добавлены 6 тестов (4 access + 2 A*). Всего 41 уникальный тестовый метод. Локально выполнены четыре access-сценария и два A* сценария. Первый corner-cut test позволял обойти блокировку на поле 4x4; исправлен на 2x2 и повторно прошёл. Полный suite/Actions и full raster generation не подтверждены. Отчёт 63.
