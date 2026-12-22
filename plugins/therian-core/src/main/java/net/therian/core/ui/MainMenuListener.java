@@ -4,6 +4,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
@@ -37,6 +38,17 @@ public final class MainMenuListener implements Listener {
         }
     }
 
+
+    @EventHandler
+    public void onInventoryClose(InventoryCloseEvent event) {
+        Object holder = event.getView().getTopInventory().getHolder(false);
+        if (holder instanceof MainMenuHolder
+                || holder instanceof ProfileMenuHolder
+                || holder instanceof SkillMenuHolder) {
+            // Closing a THERIAN menu must cancel any profile/skill load still in flight.
+            navigation.invalidate(event.getPlayer().getUniqueId());
+        }
+    }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
