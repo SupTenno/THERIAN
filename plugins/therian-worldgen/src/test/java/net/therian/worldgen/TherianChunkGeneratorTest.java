@@ -2,6 +2,7 @@ package net.therian.worldgen;
 
 import org.bukkit.HeightMap;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.block.Biome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -89,14 +90,32 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
-    void naturalSpawnValidationRejectsWaterAndOutOfRasterCoordinates() throws IOException {
+    void naturalSpawnValidationRejectsWaterOutOfRasterAndInsufficientHeadroom() throws IOException {
+        World world = testWorld();
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+        TherianChunkGenerator highTerrain = new TherianChunkGenerator(
+                WorldGenData.load(writeTerrainBundle(true)));
 
-        assertTrue(generator.canSpawn(null, 5, 5));
-        assertFalse(generator.canSpawn(null, 0, 0));
-        assertFalse(generator.canSpawn(null, 6, 5));
-        assertFalse(generator.canSpawn(null, 7, 5));
-        assertFalse(generator.canSpawn(null, -1, 5));
+        assertTrue(generator.canSpawn(world, 5, 5));
+        assertFalse(generator.canSpawn(world, 0, 0));
+        assertFalse(generator.canSpawn(world, 6, 5));
+        assertFalse(generator.canSpawn(world, 7, 5));
+        assertFalse(generator.canSpawn(world, -1, 5));
+        // Ground at Y=318 leaves only one in-world block below maxY=320.
+        assertFalse(highTerrain.canSpawn(world, 8, 8));
+    }
+
+    private World testWorld() {
+        return (World) Proxy.newProxyInstance(World.class.getClassLoader(),
+                new Class<?>[] {World.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getMinHeight" -> -64;
+                    case "getMaxHeight" -> 320;
+                    default -> method.getReturnType().isPrimitive()
+                            ? (method.getReturnType() == boolean.class ? false
+                            : method.getReturnType() == char.class ? '\\0' : 0)
+                            : null;
+                });
     }
 
     @Test
@@ -196,7 +215,11 @@ class TherianChunkGeneratorTest {
     }
 
     private Path writeTerrainBundle() throws IOException {
-        Path file = directory.resolve("terrain.bundle");
+        return writeTerrainBundle(false);
+    }
+
+    private Path writeTerrainBundle(boolean includeHighGround) throws IOException {
+        Path file = directory.resolve(includeHighGround ? "terrain-high.bundle" : "terrain.bundle");
         try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
             out.write("THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
             out.writeInt(16);
@@ -214,7 +237,7 @@ class TherianChunkGeneratorTest {
                     boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
                     boolean river = x == 6 && z == 5;
                     boolean lake = x == 7 && z == 5;
-                    short ground = (short) (ocean ? -10 : 20);
+                    short ground = (short) (ocean ? -10 : includeHighGround && x == 8 && z == 8 ? 255 : 20);
                     short water = (short) (ocean ? 0 : river ? 25 : lake ? 24 : Short.MIN_VALUE);
                     int flags = ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND;
                     if (river) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_RIVER;
