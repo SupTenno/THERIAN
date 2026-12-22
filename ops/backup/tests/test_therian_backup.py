@@ -412,6 +412,33 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(output_parent.exists())
         self.assertFalse(output.exists())
 
+    @unittest.skipUnless(os.name == "posix", "Descriptor-relative publication requires POSIX")
+    def test_backup_publication_stays_in_open_parent_when_path_is_replaced(self):
+        import therian_backup
+
+        original_link = os.link
+        displaced_parent = self.root / "displaced-backup-parent"
+        replacement_parent = self.archive.parent
+
+        def replace_parent_before_link(src, dst, **kwargs):
+            self.assertIn("src_dir_fd", kwargs)
+            self.assertIn("dst_dir_fd", kwargs)
+            replacement_parent.rename(displaced_parent)
+            replacement_parent.mkdir()
+            return original_link(src, dst, **kwargs)
+
+        with patch("therian_backup.os.link", side_effect=replace_parent_before_link):
+            with patch("therian_backup._fsync_parent_directory"):
+                create_backup(self.source, self.archive, [], server_stopped=True)
+
+        published_in_original = displaced_parent / self.archive.name
+        self.assertTrue(published_in_original.is_file())
+        self.assertEqual(verify_archive(published_in_original)["file_count"], 2)
+        self.assertFalse(self.archive.exists())
+        self.assertEqual(list(displaced_parent.glob(f".{self.archive.name}.*.tmp")), [])
+        shutil.rmtree(displaced_parent)
+        shutil.rmtree(replacement_parent)
+
     def test_requires_explicit_stopped_confirmation(self):
         with self.assertRaises(BackupError):
             create_backup(self.source, self.archive, [], server_stopped=False)
