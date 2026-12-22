@@ -16,7 +16,6 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Logger;
 
 public final class SkillScrollListener implements Listener {
@@ -82,8 +81,7 @@ public final class SkillScrollListener implements Listener {
                     SkillLearningRules.canLearnFromScroll(
                             currentProfile, skill, true, currentProfile.learnedSkills()))
                     .whenComplete((updated, saveError) -> {
-                        reservation.outcome.set(saveError == null
-                                ? ReservationOutcome.CONSUMED : ReservationOutcome.REFUND);
+                        reservation.state.complete(saveError == null);
                         runOnServer(() -> {
                             Player current = Bukkit.getPlayer(playerId);
                             if (saveError != null) {
@@ -131,11 +129,11 @@ public final class SkillScrollListener implements Listener {
             UUID playerId = entry.getKey();
             ScrollReservation reservation = entry.getValue();
             if (!reservations.remove(playerId, reservation)) continue;
-            if (reservation.outcome.get() == ReservationOutcome.REFUND) {
+            if (reservation.state.shouldRefund()) {
                 Player online = Bukkit.getPlayer(playerId);
                 refundScroll(online == reservation.owner ? online : null,
                         reservation.location, reservation.item);
-            } else if (reservation.outcome.get() == ReservationOutcome.PENDING) {
+            } else if (reservation.state.isPending()) {
                 logger.severe("Skill scroll reservation outcome is unknown during shutdown for " + playerId
                         + "; scroll was not refunded to avoid duplicating a learned skill.");
             }
@@ -143,14 +141,11 @@ public final class SkillScrollListener implements Listener {
         }
     }
 
-    private enum ReservationOutcome { PENDING, CONSUMED, REFUND }
-
     private static final class ScrollReservation {
         private final Player owner;
         private final Location location;
         private final ItemStack item;
-        private final AtomicReference<ReservationOutcome> outcome =
-                new AtomicReference<>(ReservationOutcome.PENDING);
+        private final SkillResourceReservation state = new SkillResourceReservation();
 
         private ScrollReservation(Player owner, Location location, ItemStack item) {
             this.owner = owner;
