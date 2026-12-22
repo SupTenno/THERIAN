@@ -245,7 +245,7 @@
 
 | Произведение | Что требуется проверить по полным материалам |
 |---|---|
-| Re:Zero | Все описания стран и регионов, климат, реки и водоёмы, дороги, города, расстояния, путешествия, авторские Q&A и карты. Отдельно фиксировать необычную космологию мира. |
+| Sword Art Online | Основная серия и Progressive отдельно: устройство Aincrad, различия этажей, поселения, маршруты, квестовые зоны, подземелья, гильдии, безопасность и прогрессия исследования. Сверять издательские аннотации с текстами томов. |
 | Grimgar | Все упоминания географических областей, гор, равнин, побережий, островов, фронтира, поселений, экспедиций и времён перехода. Проверять изменение карты по мере выхода томов. |
 | Tensura | География континентов и леса Джуры, реки и горы, соседние страны, морские пути, острова, подземные пространства, климат и ресурсные связи. |
 | Mushoku Tensei | Авторские карты и примечания, континенты и регионы, горные барьеры, высотные области, маршруты путешествий, расстояния, климат и география лабиринтов. Сверять веб-новеллу и ранобэ. |
@@ -261,24 +261,28 @@
 
 ## 11. Источники, проверенные при создании версии 0.1
 
-1. Re:Zero Q&A 26, «Worldbuilding and Kingdom of Lugnica» — опубликованный перевод авторских ответов о климатических ассоциациях стран, городах и устройстве мира: https://rezerodb.com/series_meta/qna/qna26
-2. Seven Seas Entertainment, Grimgar of Fantasy and Ash, Vol. 1 — официальное издательское описание: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-1/
-3. Seven Seas Entertainment, Grimgar of Fantasy and Ash, Vol. 18 — официальное издательское описание гор, равнин и маршрута к королевству дварфов: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-18/
-4. Seven Seas Entertainment, Grimgar of Fantasy and Ash, Vol. 12 — официальное издательское описание морского побережья и Emerald Archipelago: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-12/
-5. Yen Press, That Time I Got Reincarnated as a Slime, Vol. 3 — лес Джуры, союз и соседство с королевством дварфов: https://yenpress.com/titles/9781975301224-that-time-i-got-reincarnated-as-a-slime-vol-3-light-novel
-6. Yen Press, That Time I Got Reincarnated as a Slime, Vol. 4 — отношения с соседними государствами и путешествия к ним: https://yenpress.com/titles/9781975301149-that-time-i-got-reincarnated-as-a-slime-vol-4-light-novel
-7. Yen Press, That Time I Got Reincarnated as a Slime, Vol. 13 — лес Джуры и пространственная роль подземелья: https://yenpress.com/titles/9781975314453-that-time-i-got-reincarnated-as-a-slime-vol-13-light-novel
-8. Mushoku Tensei, «Volume 3 Special — World Map» — опубликованная карта и авторское пояснение, что схема приблизительна: https://bookme.win/book/mushoku-tensei-2/chapter-39
-9. Seven Seas Entertainment, Mushoku Tensei: Jobless Reincarnation — A Journey of Two Lifetimes — официальное описание справочного издания с историей, хронологией, дополнительными рассказами и интервью: https://sevenseasentertainment.com/books/mushoku-tensei-jobless-reincarnation-a-journey-of-two-lifetimes/
+1. Yen Press, Sword Art Online 1: Aincrad — издательское описание структуры Aincrad и ста этажей: https://yenpress.com/titles/9780316371247-sword-art-online-1-aincrad-light-novel
+2. Yen Press, Sword Art Online Progressive 2 — издательское описание третьего этажа и лесной области: https://yenpress.com/titles/9780316474597-sword-art-online-progressive-2-light-novel
+3. Yen Press, Sword Art Online Progressive 4 — издательское описание пятого этажа как руин-лабиринта: https://yenpress.com/titles/9780316545426-sword-art-online-progressive-4-light-novel
+4. Yen Press, Sword Art Online Progressive 7 — издательское описание седьмого этажа и казино: https://yenpress.com/titles/9781975339913-sword-art-online-progressive-7-light-novel
+5. Seven Seas Entertainment, Grimgar of Fantasy and Ash, Vol. 1 — официальное издательское описание: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-1/
+6. Seven Seas Entertainment, Grimgar of Fantasy and Ash, Vol. 18 — официальное издательское описание гор, равнин и маршрута к королевству дварфов: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-18/
+7. Seven Seas Entertainment, Grimgar of Fantasy and Ash, Vol. 12 — официальное издательское описание морского побережья и Emerald Archipelago: https://sevenseasentertainment.com/books/grimgar-of-fantasy-and-ash-vol-12/
+8. Yen Press, That Time I Got Reincarnated as a Slime, Vol. 3 — лес Джуры, союз и соседство с королевством дварфов: https://yenpress.com/titles/9781975301224-that-time-i-got-reincarnated-as-a-slime-vol-3-light-novel
+9. Yen Press, That Time I Got Reincarnated as a Slime, Vol. 4 — отношения с соседними государствами и путешествия к ним: https://yenpress.com/titles/9781975301149-that-time-i-got-reincarnated-as-a-slime-vol-4-light-novel
+10. Yen Press, That Time I Got Reincarnated as a Slime, Vol. 13 — лес Джуры и пространственная роль подземелья: https://yenpress.com/titles/9781975314453-that-time-i-got-reincarnated-as-a-slime-vol-13-light-novel
+11. Mushoku Tensei, «Volume 3 Special — World Map» — опубликованная карта и авторское пояснение, что схема приблизительна: https://bookme.win/book/mushoku-tensei-2/chapter-39
+12. Seven Seas Entertainment, Mushoku Tensei: Jobless Reincarnation — A Journey of Two Lifetimes — официальное описание справочного издания с историей, хронологией, дополнительными рассказами и интервью: https://sevenseasentertainment.com/books/mushoku-tensei-jobless-reincarnation-a-journey-of-two-lifetimes/
 
-**Качество источников:** издательские страницы надёжны для состава серии и кратких аннотаций, но не заменяют текст томов. Re:Zero Q&A — вторичный опубликованный перевод авторских ответов. Страница карты Mushoku Tensei воспроизводит авторское пояснение к схеме веб-новеллы, но размещена не на официальном сайте издателя. Все эти ограничения должны сохраняться при дальнейшем расширении документа.
+**Качество источников:** издательские страницы надёжны для состава серии и кратких аннотаций, но не заменяют текст томов. Страница карты Mushoku Tensei воспроизводит авторское пояснение к схеме веб-новеллы, но размещена не на официальном сайте издателя. Все эти ограничения должны сохраняться при дальнейшем расширении документа. Для SAO Progressive издательские описания подтверждают лишь перечисленные особенности отдельных этажей, а не полную карту Aincrad.
 
 
 ## 12. Общий сравнительный справочник для THERIAN
 
 Этот файл — общий документ по четырём произведениям. Подробные индивидуальные досье ведутся отдельно:
 
-- [Re:Zero — исследовательское досье](references/REZERO-study.md)
+- [Sword Art Online — исследовательское досье](references/SAO-study.md)
+- Re:Zero — дополнительный исследовательский материал, не входящий в основной корпус четырёх произведений THERIAN: [досье](references/REZERO-study.md)
 - [Grimgar of Fantasy and Ash — исследовательское досье](references/GRIMGAR-study.md)
 - [О моём перерождении в слизь — исследовательское досье](references/TENSURA-study.md)
 - [Реинкарнация безработного — исследовательское досье](references/MUSHOKU-TENSEI-study.md)
@@ -287,12 +291,12 @@
 
 | Произведение | Автор | Основная серия по проверенным издательским каталогам | Примечание |
 |---|---|---|---|
-| Re:Zero | Таппэй Нагацуки | Англоязычный каталог Yen Press показывает тома 1–30 | Дополнительно проверить EX, short stories, side stories и веб-новеллу. |
+| Sword Art Online | Кавахара Рэки | Основная серия и отдельная серия Progressive | Вести два отдельных реестра; проверить side stories, справочники и японскую библиографию. |
 | Grimgar of Fantasy and Ash | Ао Дзюмондзи | Каталог Seven Seas показывает тома 1–21, отдельный 14.5 | Том 22 имеет будущую дату выхода 26.01.2027; том 5 в каталоге помечен как manga, его нельзя считать томом ранобэ без библиографической сверки. |
 | О моём перерождении в слизь | Фусэ | Каталог Yen Press показывает основную серию до тома 23 | Дополнительно проверить японские дополнительные тома, side stories и веб-новеллу. |
 | Реинкарнация безработного | Рифудзин на Магонотэ | Основная серия завершена на томе 26 | Дополнительно существуют Recollections и справочник A Journey of Two Lifetimes; учитывать отдельно. |
 
-Списки основаны на издательских каталогах и являются библиографическим ориентиром, а не доказательством изучения текстов. Ссылки на каталоги: [Re:Zero](https://yenpress.com/series/re-starting-life-in-another-world?format=Digital), [Grimgar](https://sevenseasentertainment.com/series/grimgar-of-fantasy-and-ash-light-novel/), [Tensura](https://yenpress.com/series/that-time-i-got-reincarnated-as-a-slime-light-novel), [Mushoku Tensei](https://sevenseasentertainment.com/series/mushoku-tensei-jobless-reincarnation-light-novel/).
+Списки основаны на издательских каталогах и являются библиографическим ориентиром, а не доказательством изучения текстов. Ссылки на каталоги: [Sword Art Online](https://yenpress.com/series/sword-art-online), [Grimgar](https://sevenseasentertainment.com/series/grimgar-of-fantasy-and-ash-light-novel/), [Tensura](https://yenpress.com/series/that-time-i-got-reincarnated-as-a-slime-light-novel), [Mushoku Tensei](https://sevenseasentertainment.com/series/mushoku-tensei-jobless-reincarnation-light-novel/).
 
 ### 12.2. Сравнение по семи требуемым направлениям
 
@@ -327,4 +331,4 @@
 6. все выводы отделены от прямых фактов;
 7. сформирован список идей для THERIAN с обоснованием и оценкой применимости.
 
-**Текущее состояние:** файлы созданы как исследовательская структура и предварительный обзор. Полное изучение всех томов не выполнено. Полные тексты книг не копируются в репозиторий; вместо них должны добавляться оригинальные конспекты, структурированные данные и ссылки на легальные источники.
+**Текущее состояние:** файлы созданы как исследовательская структура и предварительный обзор. Полное изучение всех томов не выполнено. Re:Zero не входит в основной список четырёх произведений THERIAN и сохранён только как дополнительный материал. Полные тексты книг не копируются в репозиторий; вместо них должны добавляться оригинальные конспекты, структурированные данные и ссылки на легальные источники.
