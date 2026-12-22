@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SETTLEMENT_FEATURE_TYPES = {"settlement", "independent_city", "village", "city", "town", "port", "warehouse", "tower"}
+SETTLEMENT_FEATURE_TYPES = {"settlement", "independent_city", "village", "city", "town", "port", "warehouse", "tower", "temple"}
 TRADE_ROUTE_TYPES = {"trade_route"}
 APPROVED_SOURCE_STATUSES = {"approved", "implemented"}
 
