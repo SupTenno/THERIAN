@@ -21,6 +21,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
@@ -241,13 +242,14 @@ final class StructuresCommand implements CommandExecutor {
             return;
         }
         try {
-            SchematicFiles.validateGzipSize(file, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
-            ClipboardFormat format = SchematicFiles.findFormat(file);
+            SchematicFiles.ValidatedData schematicData = SchematicFiles.readValidated(
+                    file, MAX_FILE_BYTES, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
+            ClipboardFormat format = SchematicFiles.findFormat(schematicData.compressedBytes());
             if (format == null) {
                 player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
                 return;
             }
-            try (var input = SchematicFiles.open(file);
+            try (var input = new ByteArrayInputStream(schematicData.compressedBytes());
                  ClipboardReader reader = format.getReader(input)) {
                 Clipboard clipboard = reader.read();
                 long volume = clipboard.getRegion().getVolume();
