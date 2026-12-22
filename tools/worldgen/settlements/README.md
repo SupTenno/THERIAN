@@ -1,6 +1,6 @@
 # THERIAN Settlements Generation — foundation
 
-Status: first isolated engineering increment; not yet integrated with the canonical terrain bundle or Paper placement.
+Status: isolated settlement-generation prototype. The adapter reads the current natural-layer NPZ contract, but there is no settlement planner or Paper placement integration yet.
 
 ## Ownership boundary
 
@@ -9,11 +9,10 @@ roads, and settlement QA. It does not generate heightmaps, hydrology, biome maps
 global coordinates, or modify Paper ChunkGenerator.
 
 The package defines no serialized terrain format and no alternative coordinate
-system. The future integration adapter must be implemented against the canonical
-World Generation Core contract after its owner publishes the authoritative schema,
-field meanings, vertical datum, coordinate origin, and water/buildability semantics.
-Until then, callers may supply in-memory terrain cells to unit-test the evaluator;
-this is not a production interchange format.
+system. The current adapter calls the Core exporter's `build_cells` helper and
+uses the exporter's LOCAL_XZ/world-origin convention. This is a Python integration
+point, not a separately versioned interchange contract; changes to the Core helper
+must be coordinated with its owner.
 
 ## First implemented component
 
@@ -24,9 +23,9 @@ non-buildable cells, and disallowed biomes. It reports reasons instead of
 silently moving a building or inventing terrain values.
 
 Water-clearance checks require the supplied terrain window to include the
-relevant surrounding water features. The production adapter must request a
-sufficiently wide window from World Generation Core and must not infer that
-water is absent merely because it was omitted from a cropped sample.
+surrounding area out to the configured maximum water distance. A cropped window
+that omits nearby water can produce a false acceptance; callers must include
+a sufficient halo and reject incomplete windows.
 
 Run tests from repository root:
 
@@ -50,7 +49,7 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 
 ## Known limitations
 
-- No production terrain-bundle adapter: waiting for the canonical World Generation Core contract.
+- Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - No settlement archetype planner yet.
 - No terrain-cost road routing, bridge placement, or controlled terraforming.
 - No automatic schematic placement in Paper.
@@ -64,8 +63,9 @@ and delegates cell encoding to `tools.worldgen.export_terrain_bundle.build_cells
 It therefore reuses the existing ground/water/river/biome flags, sea-level offset,
 and LOCAL_XZ + world-origin convention rather than inventing another interchange
 format. It requires a bounded world-coordinate window (max X/Z exclusive) and
-materializes only that region as Python cells; it does not create a full-raster
-dictionary or write/modify the canonical bundle.
+materializes only that region as Python objects. The Core helper still encodes
+the full raster in a NumPy array before slicing, so this reduces Python-object
+overhead but does not yet avoid full-raster array processing or memory.
 
 Important limits of bundle v1:
 - The bundle does not contain a flood-risk field; adapter cells are marked
@@ -78,6 +78,10 @@ Important limits of bundle v1:
 - The adapter depends on the current `build_cells` helper in the core exporter.
   If the owning team changes its inputs or semantics, update this adapter only
   after agreeing the contract with that owner.
+
+The requested bounds must include the building footprints, road corridors and
+the complete water-search halo. The adapter clips bounds to the raster; callers
+must verify that the returned mapping covers the requested area before planning.
 
 Run adapter tests:
 
