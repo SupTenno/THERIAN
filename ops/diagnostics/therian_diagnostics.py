@@ -76,6 +76,27 @@ def collect_report(server_dir: Path | None = None) -> dict[str, Any]:
             "disk_used_bytes": usage.used,
             "disk_free_bytes": usage.free,
         }
+
+        plugins_dir = resolved / "plugins"
+        if plugins_dir.is_symlink():
+            raise DiagnosticsError("Каталог plugins не должен быть символической ссылкой.")
+        plugin_jars: list[dict[str, Any]] = []
+        if plugins_dir.exists():
+            if not plugins_dir.is_dir():
+                raise DiagnosticsError("Путь plugins существует, но не является каталогом.")
+            try:
+                for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
+                    if jar.suffix.lower() != ".jar":
+                        continue
+                    if jar.is_symlink() or not jar.is_file():
+                        raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {jar.name}")
+                    plugin_jars.append({"name": jar.name, "size_bytes": jar.stat().st_size})
+            except OSError as exc:
+                raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
+        report["plugin_inventory"] = {
+            "jar_count": len(plugin_jars),
+            "jars": plugin_jars,
+        }
     return report
 
 
