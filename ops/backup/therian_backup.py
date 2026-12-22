@@ -157,6 +157,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         "schema_version": SCHEMA_VERSION,
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "source_directory_name": source.name,
+        "root_metadata": _metadata(source),
         "file_count": len(files),
         "directory_count": len(directories),
         "directories": [],
@@ -224,6 +225,7 @@ def _read_manifest(
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict) or manifest.get("schema_version") != SCHEMA_VERSION:
         raise BackupError("Неподдерживаемая версия manifest.")
+    _validate_metadata(manifest.get("root_metadata", {}), "<root>")
 
     files = manifest.get("files")
     directories = manifest.get("directories")
@@ -351,6 +353,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
                 target = staging.joinpath(*_safe_relative_path(relative).parts)
                 _apply_metadata(target, directory_items[relative])
+            _apply_metadata(staging, manifest["root_metadata"])
         # Recheck immediately before publishing the restored directory.
         if destination.exists() or destination.is_symlink():
             raise BackupError(f"Каталог назначения появился во время восстановления: {destination}")
