@@ -1,5 +1,7 @@
 package net.therian.core.profile;
 
+import net.therian.core.storage.StoragePathLocks;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -34,6 +36,7 @@ public final class ProfileStorage implements ProfileRepository {
 
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
         validateDirectory(false);
         if (Files.notExists(directory, LinkOption.NOFOLLOW_LINKS)) {
             return PlayerProfile.create(playerId, playerName);
@@ -69,7 +72,8 @@ public final class ProfileStorage implements ProfileRepository {
             return recovered;
         }
         return PlayerProfile.create(playerId, playerName);
-    }
+    
+        }}
 
     private PlayerProfile readProfile(Path file, UUID playerId, String playerName) throws IOException {
         validateRegularFileIfPresent(file);
@@ -123,6 +127,7 @@ public final class ProfileStorage implements ProfileRepository {
 
     @Override
     public void save(PlayerProfile profile) throws IOException {
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
         if (profile == null) throw new IllegalArgumentException("profile cannot be null");
         validateDirectory(true);
         Path target = profilePath(profile.playerId());
@@ -202,7 +207,8 @@ public final class ProfileStorage implements ProfileRepository {
             cleanupTemporary(temporary);
             cleanupTemporary(backupTemporary);
         }
-    }
+    
+        }}
 
     private void restoreBackup(Path backup, Path target) throws IOException {
         validateRegularFileIfPresent(backup);
