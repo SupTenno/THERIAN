@@ -51,8 +51,8 @@
 - 07-cross-series-design-principles.md — межсерийный синтез с матрицей доказательств и проектными принципами THERIAN.
 
 ### Дополнительные извлечения по томам Re:Zero
-- `../collections/REZERO-library/arc-02/volume-02-03-system-extraction.md` — системные выводы по существующим заметкам томов 2–3.
-- `../collections/REZERO-library/arc-03/volume-04-05-09-system-extraction.md` — системные выводы по существующим заметкам томов 4, 5 и 9. Это вторичный анализ обзора, а не повторное чтение FB2.
+- ../collections/REZERO-library/arc-02/volume-02-03-system-extraction.md — системные выводы по существующим заметкам томов 2–3.
+- ../collections/REZERO-library/arc-03/volume-04-05-09-system-extraction.md — системные выводы по существующим заметкам томов 4, 5 и 9. Это вторичный анализ обзора, а не повторное чтение FB2.
 
 Это исследовательский каркас с частично разобранным корпусом Re:Zero, а не завершённое исследование всех томов.
 - 08-publisher-synopsis-research-queue.md — вопросы для чтения по официальным аннотациям ранних томов Grimgar, Mushoku Tensei и Tensura; не является анализом полных текстов.
@@ -60,102 +60,70 @@
 - 10-geography-settlement-economy-contract.md — контракт связи поселений с географией, ресурсами и торговыми маршрутами; сохраняет проектные статусы и границы ответственности подсистем.
 - 11-trade-network-resilience-model.md — модель торговой сети: узлы, рёбра, контракты, поставки, отказоустойчивость, альтернативные маршруты, события и тестовые сценарии.
 - 12-world-settlement-trade-consistency-audit.md — сверка реестра поселений, концептуального макета, географии и торговых требований; фиксирует расхождения и блокеры данных.
-- `schemas/trade-network-draft.schema.json` — JSON Schema чернового торгового графа с обязательной provenance и запретом смешения локальных и игровых координат.
-- `tools/research/validate_trade_network.py` — стандартно-библиотечный валидатор ID, ссылок, статусов и gate для active-рёбер.
-- `tools/research/fixtures/trade-network-valid.synthetic.json` и `trade-network-invalid.synthetic.json` — синтетические контрольные примеры; не данные мира.
-- `tools/research/tests/test_validate_trade_network.py` — unit-тесты торгового графа.
-- `tools/research/validate_geojson_layer.py` — статический валидатор GeoJSON: ID, типы/статусы, координаты LOCAL_XZ_1200, геометрия, provenance и запрет преждевременного утверждения.
-- `tools/research/tests/test_validate_geojson_layer.py` — синтетические тесты географического слоя.
+- schemas/trade-network-draft.schema.json — JSON Schema чернового торгового графа с обязательной provenance и запретом смешения локальных и игровых координат.
+- tools/research/validate_trade_network.py — стандартно-библиотечный валидатор ID, ссылок, статусов и gate для active-рёбер.
+- tools/research/fixtures/trade-network-valid.synthetic.json и trade-network-invalid.synthetic.json — синтетические контрольные примеры; не данные мира.
+- tools/research/tests/test_validate_trade_network.py — unit-тесты торгового графа.
+- tools/research/validate_geojson_layer.py — статический валидатор GeoJSON: ID, типы/статусы, координаты LOCAL_XZ_1200, геометрия, provenance и запрет преждевременного утверждения.
+- tools/research/tests/test_validate_geojson_layer.py — синтетические тесты географического слоя.
 
+- tools/research/validate_map_relationships.py — межслойный аудит геометрии: положение поселений относительно контура суши, пересечения речных линий с берегом, привязка концов маршрутов к точечным объектам и сравнение версий атласа.
+- tools/research/tests/test_validate_map_relationships.py — синтетические тесты геометрических отношений; предупреждения не повышают статус черновых объектов.
 
-- `tools/research/validate_map_relationships.py` — межслойный аудит геометрии: положение поселений относительно контура суши, пересечения речных линий с берегом, привязка концов маршрутов к точечным объектам и сравнение версий атласа.
-- `tools/research/tests/test_validate_map_relationships.py` — синтетические тесты геометрических отношений; предупреждения не повышают статус черновых объектов.
+- tools/research/validate_polygon_topology.py — warning-only проверка пересечений природных/политических полигонов и вершин, выходящих за draft-контур суши.
+- tools/research/tests/test_validate_polygon_topology.py — синтетические тесты пересечений, общих границ и выхода за контур.
 
-- `tools/research/validate_polygon_topology.py` — warning-only проверка пересечений природных/политических полигонов и вершин, выходящих за draft-контур суши.
-- `tools/research/tests/test_validate_polygon_topology.py` — синтетические тесты пересечений, общих границ и выхода за контур.
+- tools/research/validate_cross_layer_ids.py — сверка стабильных ID и типов между реестром поселений/ориентиров, атласом и подключёнными дополнительными слоями; не сравнивает природные регионы, реки и маршруты с реестром поселений, предупреждает о новых поселениях и блокирует approved/implemented без provenance.
+- tools/research/tests/test_validate_cross_layer_ids.py — восемь синтетических тестов для отсутствующих ID, межслойных дублей, provenance, несовпадения типов, отсутствующего типа и необязательного слоя.
 
-- `tools/research/validate_cross_layer_ids.py` — сверка стабильных ID и типов между реестром поселений/ориентиров, атласом и подключёнными дополнительными слоями; не сравнивает природные регионы, реки и маршруты с реестром поселений, предупреждает о новых поселениях и блокирует approved/implemented без provenance.
-- `tools/research/tests/test_validate_cross_layer_ids.py` — восемь синтетических тестов для отсутствующих ID, межслойных дублей, provenance, несовпадения типов, отсутствующего типа и необязательного слоя.
+- tools/research/validate_trade_geo_refs.py — сверяет atlas_feature_ref торговых узлов с допустимыми типами объектов атласа, а atlas_trade_route_ref — только с картографическими trade_route; отдельно проверяет travel_route_ref по переданному реестру travel. Отсутствующие необязательные реестры дают предупреждения.
+- tools/research/tests/test_validate_trade_geo_refs.py — восемь синтетических тестов связности торгового графа с атласом и реестром travel.
 
-- `tools/research/validate_trade_geo_refs.py` — сверяет `atlas_feature_ref` торговых узлов с допустимыми типами объектов атласа, а `atlas_trade_route_ref` — только с картографическими `trade_route`; отдельно проверяет `travel_route_ref` по переданному реестру travel. Отсутствующие необязательные реестры дают предупреждения.
-- `tools/research/tests/test_validate_trade_geo_refs.py` — восемь синтетических тестов связности торгового графа с атласом и реестром travel.
+- tools/research/validate_trade_water_crossings.py — диагностирует пересечения торговых коридоров с реками, зависимости от мостов и геометрическую привязку концов маршрутов к поселениям; не изменяет геометрию и не повышает статусы.
+- tools/research/tests/test_validate_trade_water_crossings.py — 11 синтетических тестов пересечений маршрутов и рек, близости/статуса мостов, общих мостов, привязки концов маршрутов и некорректного входного атласа.
+- tools/research/validate_hydrology_candidates.py — warning-only аудит алгоритмических гидрологических кандидатов: проверяет координаты, нулевые сегменты, самопересечения, отношения между кандидатами, контакты с реками атласа и торговыми маршрутами; при передаче draft-контура дополнительно проверяет положение концов и пересечения береговой линии. Не выводит направление стока и не утверждает гидрологические связи.
+- tools/research/tests/test_validate_hydrology_candidates.py — 13 синтетических тестов геометрии, береговых отношений и сохранения статуса кандидатов.
 
-- `tools/research/validate_trade_water_crossings.py` — диагностирует пересечения торговых коридоров с реками, зависимости от мостов и геометрическую привязку концов маршрутов к поселениям; не изменяет геометрию и не повышает статусы.
-- `tools/research/tests/test_validate_trade_water_crossings.py` — 11 синтетических тестов пересечений маршрутов и рек, близости/статуса мостов, общих мостов, привязки концов маршрутов и некорректного входного атласа.
-- `tools/research/validate_hydrology_candidates.py` — warning-only аудит алгоритмических гидрологических кандидатов: проверяет координаты, нулевые сегменты, самопересечения, отношения между кандидатами, контакты с реками атласа и торговыми маршрутами; при передаче draft-контура дополнительно проверяет положение концов и пересечения береговой линии. Не выводит направление стока и не утверждает гидрологические связи.
-- `tools/research/tests/test_validate_hydrology_candidates.py` — 13 синтетических тестов геометрии, береговых отношений и сохранения статуса кандидатов.
+- tools/research/validate_trade_connectivity.py — анализирует активную связность торгового графа, изолированные узлы, терминальные узлы степени 1, критические рёбра (graph bridges), articulation points и последствия отказа узла. Не моделирует направленность, пропускную способность или поставки.
+- tools/research/tests/test_validate_trade_connectivity.py — синтетические тесты связности, отключённых рёбер, критических узлов/рёбер, некорректных ссылок и необязательного входа.
 
-- `tools/research/validate_trade_connectivity.py` — анализирует активную связность торгового графа, изолированные узлы, терминальные узлы степени 1, критические рёбра (graph bridges), articulation points и последствия отказа узла. Не моделирует направленность, пропускную способность или поставки.
-- `tools/research/tests/test_validate_trade_connectivity.py` — синтетические тесты связности, отключённых рёбер, критических узлов/рёбер, некорректных ссылок и необязательного входа.
+Исследовательские Python-валидаторы подключены к .github/workflows/repository-quality.yml: изменения tools/research/**/*.py запускают workflow, а job выполняет весь набор unittest из tools/research/tests. До получения результата CI это изменение считается настройкой проверки, а не подтверждением прохождения тестов.
+- 13-directed-trade-flow-contract.md — отделяет топологическую достижимость транспорта от направленного потока товара, подтверждённого источника и возможности поставки; фиксирует будущие поля/проверки и открытые решения без преждевременного изменения draft-схемы.
+- tools/research/validate_directed_trade_flow.py и tools/research/tests/test_validate_directed_trade_flow.py — отдельная draft-диагностика направленной достижимости from_node_id → to_node_id; не подтверждает наличие товара, договора или фактической доставки.
 
-Исследовательские Python-валидаторы подключены к `.github/workflows/repository-quality.yml`: изменения `tools/research/**/*.py` запускают workflow, а job выполняет весь набор `unittest` из `tools/research/tests`. До получения результата CI это изменение считается настройкой проверки, а не подтверждением прохождения тестов.
-- `13-directed-trade-flow-contract.md` — отделяет топологическую достижимость транспорта от направленного потока товара, подтверждённого источника и возможности поставки; фиксирует будущие поля/проверки и открытые решения без преждевременного изменения draft-схемы.
-- `tools/research/validate_directed_trade_flow.py` и `tools/research/tests/test_validate_directed_trade_flow.py` — отдельная draft-диагностика направленной достижимости `from_node_id → to_node_id`; не подтверждает наличие товара, договора или фактической доставки.
+- Directed flow validator дополнительно оценивает число рёберно-независимых путей и минимальный directed edge cut; повторно используемые route refs в минимальном разрезе показываются отдельно. Это абстрактная диагностика trade edge IDs, не доказательство независимости физических инфраструктуры.
+- tools/research/validate_trade_water_crossings.py дополнительно группирует найденные зависимости по bridge ID и показывает мосты, используемые несколькими торговыми коридорами; статус proposed не считается подтверждённой инфраструктурой.
+- tools/research/validate_trade_water_crossings.py дополнительно сопоставляет концы картографических торговых линий с точками поселений и выдаёт route_endpoint_dependencies. Это геометрическая привязка draft-атласа, а не runtime travel graph; допуск переправ и допуск поселений задаются отдельно.
 
-- Directed flow validator дополнительно оценивает число рёберно-независимых путей и минимальный directed edge cut; повторно используемые route refs в минимальном разрезе показываются отдельно. Это абстрактная диагностика trade edge IDs, не доказательство независимости физической инфраструктуры.
-
-- `tools/research/validate_trade_water_crossings.py` дополнительно группирует найденные зависимости по bridge ID и показывает мосты, используемые несколькими торговыми коридорами; статус proposed не считается подтверждённой инфраструктурой.
-
-- `tools/research/validate_trade_water_crossings.py` дополнительно сопоставляет концы картографических торговых линий с точками поселений и выдаёт `route_endpoint_dependencies`. Это геометрическая привязка draft-атласа, а не runtime travel graph; допуск переправ и допуск поселений задаются отдельно.
-
-- `14-surface-first-hydrology-pipeline-audit.md` — статический аудит derived drainage, ложноположительных QA-флагов, озёр-кандидатов, полноты проверки Java save и несовпадения Minecraft 26.3/Java 25 с целевой Paper 1.21.11/Java 21. Не меняет чужую ветку.
-
-- `15-surface-first-route-planner-audit.md` — статический аудит A* по суше: диагональное срезание водных углов, пробелы тестирования и ограничения выборочного route QA. Исправление оставлено владельцу surface-first ветки.
-
-- `16-surface-first-export-and-ci-audit.md` — аудит экспорта: неверный pull_request base filter PR #2, тавтологичный QA-счётчик дренажа, необработанные пустые маски в validator, отсутствие асимметричного теста raster-to-chunk, проверка границ чанков для деревьев.
-
-- `17-surface-heightmap-generator-validation-audit.md` — аудит preflight GeoJSON, пустых масок, молчаливого clipping, тривиальных границ кодирования и отсутствующих slope acceptance thresholds.
-
-- `18-spatial-annotations-site-selection-audit.md` — аудит выбора поселений и центров политических регионов, пустых exploration anchors, входных растров, локальной пригодной площади и единиц измерения маршрутов.
-
-- `19-natural-layers-drainage-region-audit.md` — аудит Priority-Flood: циклические края `np.roll`, береговые outlet seeds, семантика концов рек, неиспользуемые biome weights и нормировка региональных весов.
-
-- `20-biome-layer-export-contract-audit.md` — сопоставление `biome_code`/`region_weights` с Amulet exporter: weights не экспортируются, 4×4 majority включает ocean cells в смешанных береговых quart patches.
-
-- `21-vegetation-generation-export-audit.md` — согласованность tree mask/species, chunk-safe margin, проверки NPZ и диагностика фактически поставленных крон.
-
-- `22-hydrology-export-invariants-audit.md` — аудит river/lake masks, filled height, речных/озёрных уровней воды и post-export контроля непрерывности.
-
-- `23-exporter-vertical-indexing-and-recovery-audit.md` — аудит отрицательных Y, вертикальных секций, readback QA и восстановления после сбоя экспорта через staging.
-
-- `24-world-metadata-spawn-and-readback-audit.md` — аудит spawn, level.dat, точного покрытия 10 000 чанков, пустых масок и полноты readback QA.
-
-- `25-surface-first-ci-acceptance-audit.md` — аудит CI: ложноположительная drainage assertion, слабый preflight heightmap/NPZ, отсутствие unit tests и отличие Java 26.3 prototype от Paper 1.21.11/Java 21.
-
-- `26-astar-route-metrics-and-corner-policy-audit.md` — аудит A*: диагональное срезание углов, неточная длина, выборочный max slope, river crossings и проверки входных массивов.
-
-- `27-settlement-candidate-spatial-audit.md` — аудит глобального расстояния между поселениями, конфликтов с точками атласа, политической принадлежности, доступности пресной воды и footprint suitability.
-
-- `28-settlement-route-network-integration-contract.md` — контракт стабильных Node IDs, связи settlement candidates с route candidates и разделения физической дороги, TradeEdge и SupplyContract.
-
-- `29-political-boundaries-and-settlement-membership-audit.md` — проверка пересечений королевств, выхода границ за контур суши, непокрытых территорий и принадлежности пяти поселений.
-
-- `30-trade-route-political-jurisdiction-audit.md` — трассировка трёх проектных маршрутов по политическим полигонам и подсчёт переходов между территориями.
-
-- `31-natural-region-overlap-and-biome-assignment-audit.md` — аудит пробелов/перекрытий природных полигонов, hard/soft region assignment, settlement membership и biome quart majority.
-
-- `32-natural-region-index-contract-audit.md` — аудит скрытой зависимости annotations от порядка natural_region features в atlas и region_id mapping producer.
-
-- `33-exploration-and-dungeon-candidate-audit.md` — аудит score подземелий и зон исследования, fail-open anchor при пустом score, единиц радиуса и отсутствия геологических данных.
-
-- `34-natural-resources-and-vegetation-export-audit.md` — аудит отсутствующих ore/deposit layers, региональной вероятности деревьев, species mapping, пересечений крон и biome quart export.
-
-- `35-resource-stock-and-harvesting-contract.md` — будущий контракт ResourceOccurrence/Stock/HarvestOperation/ResourceLot, единиц запасов, атомарности добычи и regeneration.
-
-- `36-world-export-target-compatibility-audit.md` — проверка Java 26.3 exporter против production target Paper 1.21.11/Java 21, горизонтальной и вертикальной адресации и требований к readback.
-
-- `37-heightmap-input-integrity-and-encoding-audit.md` — проверка формул uint16 heightmap, fingerprint источников и валидации GeoJSON между producer, natural layers и exporter.
-
-- `38-surface-first-ci-run-and-route-gates-audit.md` — разбор успешного Actions run 49020727929, route sample metrics, ограничений readback и отсутствующих route acceptance gates.
-
-- `39-astar-route-corner-cutting-audit.md` — аудит 8-neighbour A*: диагональное срезание углов водных клеток, отсутствие hard slope cap и неполный отчёт derived route.
-
-- `40-atlas-route-river-bridge-geometry-audit.md` — точные пересечения ROUTE-01..03 с RIVER-01..04 и сверка route_id/river_id четырёх bridge markers по геометрии.
-
-- `41-settlement-road-network-topology-audit.md` — шесть endpoint-to-settlement совпадений, внутренние junctions и связность пяти proposed-поселений через три маршрута.
-
-- `42-bridge-reference-integrity-fix.md` — исправление сопоставления переправ: ближайший мост теперь обязан соответствовать route_id и river_id пересечения.
-
-- `43-route-segmentation-and-junction-contract.md` — стабильные RouteDefinition/RouteJunction/RouteSegment IDs, разрезание линий в подтверждённых поселениях и граница с TradeNetwork.
-
-- `44-trade-edge-vs-physical-route-resilience.md` — уточнение: edge-disjoint paths считаются по TradeEdge IDs и не доказывают независимость физических дорог/сегментов.
+- 14-surface-first-hydrology-pipeline-audit.md — статический аудит derived drainage, ложноположительных QA-флагов, озёр-кандидатов, полноты проверки Java save и несовпадения Minecraft 26.3/Java 25 с целевой Paper 1.21.11/Java 21. Не меняет чужую ветку.
+- 15-surface-first-route-planner-audit.md — статический аудит A* по суше: диагональное срезание водных углов, пробелы тестирования и ограничения выборочного route QA. Исправление оставлено владельцу surface-first ветки.
+- 16-surface-first-export-and-ci-audit.md — аудит экспорта: неверный pull_request base filter PR #2, тавтологичный QA-счётчик дренажа, необработанные пустые маски в validator, отсутствие асимметричного теста raster-to-chunk, проверка границ чанков для деревьев.
+- 17-surface-heightmap-generator-validation-audit.md — аудит preflight GeoJSON, пустых масок, молчаливого clipping, тривиальных границ кодирования и отсутствующих slope acceptance thresholds.
+- 18-spatial-annotations-site-selection-audit.md — аудит выбора поселений и центров политических регионов, пустых exploration anchors, входных растров, локальной пригодной площади и единиц измерения маршрутов.
+- 19-natural-layers-drainage-region-audit.md — аудит Priority-Flood: циклические края np.roll, береговые outlet seeds, семантика концов рек, неиспользуемые biome weights и нормировка региональных весов.
+- 20-biome-layer-export-contract-audit.md — сопоставление biome_code/region_weights с Amulet exporter: weights не экспортируются, 4×4 majority включает ocean cells в смешанных береговых quart patches.
+- 21-vegetation-generation-export-audit.md — согласованность tree mask/species, chunk-safe margin, проверки NPZ и диагностика фактически поставленных крон.
+- 22-hydrology-export-invariants-audit.md — аудит river/lake masks, filled height, речных/озёрных уровней воды и post-export контроля непрерывности.
+- 23-exporter-vertical-indexing-and-recovery-audit.md — аудит отрицательных Y, вертикальных секций, readback QA и восстановления после сбоя экспорта через staging.
+- 24-world-metadata-spawn-and-readback-audit.md — аудит spawn, level.dat, точного покрытия 10 000 чанков, пустых масок и полноты readback QA.
+- 25-surface-first-ci-acceptance-audit.md — аудит CI: ложноположительная drainage assertion, слабый preflight heightmap/NPZ, отсутствие unit tests и отличие Java 26.3 prototype от Paper 1.21.11/Java 21.
+- 26-astar-route-metrics-and-corner-policy-audit.md — аудит A*: диагональное срезание углов, неточная длина, выборочный max slope, river crossings и проверки входных массивов.
+- 27-settlement-candidate-spatial-audit.md — аудит глобального расстояния между поселениями, конфликтов с точками атласа, политической принадлежности, доступности пресной воды и footprint suitability.
+- 28-settlement-route-network-integration-contract.md — контракт стабильных Node IDs, связи settlement candidates с route candidates и разделения физической дороги, TradeEdge и SupplyContract.
+- 29-political-boundaries-and-settlement-membership-audit.md — проверка пересечений королевств, выхода границ за контур суши, непокрытых территорий и принадлежности пяти поселений.
+- 30-trade-route-political-jurisdiction-audit.md — трассировка трёх проектных маршрутов по политическим полигонам и подсчёт переходов между территориями.
+- 31-natural-region-overlap-and-biome-assignment-audit.md — аудит пробелов/перекрытий природных полигонов, hard/soft region assignment, settlement membership и biome quart majority.
+- 32-natural-region-index-contract-audit.md — аудит скрытой зависимости annotations от порядка natural_region features в atlas и region_id mapping producer.
+- 33-exploration-and-dungeon-candidate-audit.md — аудит score подземелий и зон исследования, fail-open anchor при пустом score, единиц радиуса и отсутствия геологических данных.
+- 34-natural-resources-and-vegetation-export-audit.md — аудит отсутствующих ore/deposit layers, региональной вероятности деревьев, species mapping, пересечений крон и biome quart export.
+- 35-resource-stock-and-harvesting-contract.md — будущий контракт ResourceOccurrence/Stock/HarvestOperation/ResourceLot, единиц запасов, атомарности добычи и regeneration.
+- 36-world-export-target-compatibility-audit.md — проверка Java 26.3 exporter против production target Paper 1.21.11/Java 21, горизонтальной и вертикальной адресации и требований к readback.
+- 37-heightmap-input-integrity-and-encoding-audit.md — проверка формул uint16 heightmap, fingerprint источников и валидации GeoJSON между producer, natural layers и exporter.
+- 38-surface-first-ci-run-and-route-gates-audit.md — разбор успешного Actions run 49020727929, route sample metrics, ограничений readback и отсутствующих route acceptance gates.
+- 39-astar-route-corner-cutting-audit.md — аудит 8-neighbour A*: диагональное срезание углов водных клеток, отсутствие hard slope cap и неполный отчёт derived route.
+- 40-atlas-route-river-bridge-geometry-audit.md — точные пересечения ROUTE-01..03 с RIVER-01..04 и сверка route_id/river_id четырёх bridge markers по геометрии.
+- 41-settlement-road-network-topology-audit.md — шесть endpoint-to-settlement совпадений, внутренние junctions и связность пяти proposed-поселений через три маршрута.
+- 42-bridge-reference-integrity-fix.md — исправление сопоставления переправ: ближайший мост теперь обязан соответствовать route_id и river_id пересечения.
+- 43-route-segmentation-and-junction-contract.md — стабильные RouteDefinition/RouteJunction/RouteSegment IDs, разрезание линий в подтверждённых поселениях и граница с TradeNetwork.
+- 44-trade-edge-vs-physical-route-resilience.md — уточнение: edge-disjoint paths считаются по TradeEdge IDs и не доказывают независимость физических дорог/сегментов.
+- 45-four-series-research-execution-plan.md — последовательный план полного исследования четырёх серий, текущие пробелы, стандарт доказательности, порядок томового анализа и критерии завершения.
