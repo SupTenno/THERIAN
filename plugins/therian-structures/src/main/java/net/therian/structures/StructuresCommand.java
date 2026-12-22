@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 final class StructuresCommand implements CommandExecutor {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
     private static final long MAX_VOLUME = 40_000L;
+    private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
     private final TherianStructuresPlugin plugin;
 
     StructuresCommand(TherianStructuresPlugin plugin) { this.plugin = plugin; }
@@ -60,7 +61,7 @@ final class StructuresCommand implements CommandExecutor {
             return true;
         }
         if (!plugin.getServer().getPluginManager().isPluginEnabled("WorldEdit")) {
-            sender.sendMessage(ChatColor.RED + "Для вставки требуется серверный плагин WorldEdit 7.4.6 или новее.");
+            sender.sendMessage(ChatColor.RED + "Требуется WorldEdit Bukkit, совместимый с Paper 1.21.11 и Java 21 (проверенная версия 7.3.19).");
             return true;
         }
         String id = args[1].toLowerCase(Locale.ROOT);
@@ -80,8 +81,16 @@ final class StructuresCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.RED + "Y выходит за границы мира.");
             return true;
         }
-        File file = new File(plugin.getSchematicsDirectory(), id + ".schem").getAbsoluteFile();
-        if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getAbsoluteFile()) || !file.isFile()) {
+        final File file;
+        try {
+            File directory = plugin.getSchematicsDirectory().getCanonicalFile();
+            file = new File(directory, id + ".schem").getCanonicalFile();
+        } catch (IOException exception) {
+            sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
+            plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
+            return true;
+        }
+        if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getCanonicalFile()) || !file.isFile()) {
             sender.sendMessage(ChatColor.RED + "Схема не найдена: " + id);
             return true;
         }
@@ -110,6 +119,11 @@ final class StructuresCommand implements CommandExecutor {
         int validated = 0;
         boolean failed = false;
         for (File file : files) {
+            if (file.length() > MAX_FILE_BYTES) {
+                sender.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB: " + file.getName());
+                failed = true;
+                continue;
+            }
             ClipboardFormat format = ClipboardFormats.findByFile(file);
             if (format == null) {
                 sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
@@ -140,6 +154,10 @@ final class StructuresCommand implements CommandExecutor {
     }
 
     private void paste(Player player, World world, File file, int x, int y, int z) {
+        if (file.length() > MAX_FILE_BYTES) {
+            player.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB.");
+            return;
+        }
         ClipboardFormat format = ClipboardFormats.findByFile(file);
         if (format == null) {
             player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
