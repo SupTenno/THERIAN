@@ -92,8 +92,10 @@ host; its first real run is still required before treating the local path as ver
 
 
 Run `/therianworldgen verify` from the console or as an operator. It checks
-the spawn column, representative ocean/river/lake samples, a safely placed tree
-(trunk and matching foliage), and a 9x9 grid distributed across the complete source raster. Around every grid
+the two-block-safe spawn column, world-height compatibility, complete representative
+ocean/river/lake water columns, a safely placed tree (trunk and matching foliage),
+and a 9x9 grid distributed across the complete source raster. Grid points also
+check the surface, three filler layers, stone foundation and biome mapping. Around every grid
 point it also checks both sides of the nearest X/Z chunk boundaries. Surface
 materials, water columns and biome mappings are compared with the source bundle.
 The command reports the number of checked points/chunks, total elapsed time,
