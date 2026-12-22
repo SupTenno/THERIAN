@@ -50,8 +50,8 @@
 
 ## Статическая проверка набора тестов
 
-На текущей ветке обнаружено **150 тестовых методов**:
-- backup/restore: 109;
+На текущей ветке обнаружено **151 тестовый метод**:
+- backup/restore: 110;
 - diagnostics: 40;
 - acceptance fixture: 1.
 
@@ -59,7 +59,7 @@
 
 ## Проверки CI и ограничения
 
-- Последний CI run `51113561225` для HEAD `b5dc2ab04549c89f9064f322ceca9edf5bcbad80`: Ubuntu и Windows завершились failure до первого шага; raw Jobs API обоих jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Тесты descriptor-relative restore не запускались. Причина неназначения runner не установлена.
+- Последний CI run `51115175546` для HEAD `6f1ccc926307ff5d4cb76f194565693cd3719dbc`: Ubuntu и Windows завершились failure до первого шага; raw Jobs API обоих jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Новые descriptor-relative операции восстановления и добавленные к ним тесты не запускались. Причина неназначения runner не установлена.
 - Локальный запуск тестов не подтверждён: рабочая среда не смогла получить исходники с GitHub из-за недоступности DNS `github.com`.
 - Реальный restore drill на отдельном Paper 1.21.11 / Java 21 не проводился.
 - Performance baseline на целевом хосте не измерялась.
