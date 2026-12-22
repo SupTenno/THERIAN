@@ -13,6 +13,7 @@ from typing import Mapping
 
 @dataclass(frozen=True)
 class TerrainCell:
+    """One canonical terrain cell; wet cells keep their water surface separate from bed height."""
     x: int
     z: int
     height: int
