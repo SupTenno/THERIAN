@@ -45,6 +45,15 @@ The bundle and sidecar must be named exactly `terrain.bundle` and
 the matching SHA-256 and bundle filename. Do not generate or replace either file
 while the server is running.
 
+When a world first selects this generator, the plugin stores
+`therian-worldgen.bundle.sha256` in that world's folder. The pin prevents a
+server restart from combining chunks whose noise stage used one bundle with a
+surface or bedrock stage generated from another bundle. If the bundle digest
+changes, the plugin refuses to provide the generator for that world. Use a new
+world folder for a different terrain bundle; do not delete or rewrite the pin
+for a world that already contains generated chunks. Include the pin file in
+world backups.
+
 ## Configure a dedicated world
 
 Add this to the server's `bukkit.yml`:
