@@ -575,6 +575,84 @@ class ProfileServiceTest {
     }
 
     @Test
+    void queuedMasteryAwardsDoNotLoseSequentialUpdates() {
+        UUID playerId = UUID.randomUUID();
+        ProfileService service = new ProfileService(new ProfileStorage(directory));
+        try {
+            service.load(playerId, "Adventurer").join();
+            List<CompletableFuture<PlayerProfile>> awards = new ArrayList<>();
+            for (int i = 0; i < 20; i++) {
+                awards.add(service.addWeaponMastery(playerId, "Adventurer", "therian:sword", 1));
+            }
+
+            CompletableFuture.allOf(awards.toArray(CompletableFuture[]::new)).join();
+
+            PlayerProfile profile = service.snapshot(playerId, "Adventurer").join();
+            assertEquals(20, profile.weaponMastery().get("therian:sword"));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void masteryAwardSubmittedBeforeQuitIsPersistedBeforeUnloadCompletes() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch masterySaveStarted = new CountDownLatch(1);
+        CountDownLatch allowMasterySave = new CountDownLatch(1);
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (saves.incrementAndGet() == 2) {
+                    masterySaveStarted.countDown();
+                    try {
+                        if (!allowMasterySave.await(2, TimeUnit.SECONDS)) {
+                            throw new IOException("Timed out waiting for mastery save release");
+                        }
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted", exception);
+                    }
+                }
+                persisted.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            CompletableFuture<PlayerProfile> award =
+                    service.addWeaponMastery(playerId, "Adventurer", "therian:sword", 1);
+            assertTrue(masterySaveStarted.await(2, TimeUnit.SECONDS));
+
+            CompletableFuture<Void> unloading = service.unload(playerId);
+            assertFalse(unloading.isDone(), "Unload must wait behind the accepted mastery save");
+
+            allowMasterySave.countDown();
+            assertEquals(1, award.join().weaponMastery().get("therian:sword"));
+            unloading.join();
+
+            ProfileService restoredService = new ProfileService(repository);
+            try {
+                PlayerProfile restored = restoredService.load(playerId, "Adventurer").join();
+                assertEquals(1, restored.weaponMastery().get("therian:sword"));
+            } finally {
+                restoredService.close();
+            }
+        } finally {
+            allowMasterySave.countDown();
+            service.close();
+        }
+    }
+
+    @Test
     void rejectsNonPositiveExperience() {
         ProfileService service = new ProfileService(new ProfileStorage(directory));
         try {
