@@ -22,7 +22,7 @@ class DiagnosticsTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    @patch("diagnostics.therian_diagnostics._java_version", return_value={"available": False, "version_lines": []})
+    @patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []})
     def test_report_contains_minimal_host_data(self, _java):
         report = collect_report()
         self.assertEqual(report["schema_version"], 1)
@@ -31,7 +31,7 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn("hostname", report)
         self.assertNotIn("server_storage", report)
 
-    @patch("diagnostics.therian_diagnostics._java_version", return_value={"available": True, "version_lines": ["openjdk version 21"]})
+    @patch("therian_diagnostics._java_version", return_value={"available": True, "version_lines": ["openjdk version 21"]})
     def test_server_storage_report_does_not_include_path(self, _java):
         server = self.root / "server"
         server.mkdir()
