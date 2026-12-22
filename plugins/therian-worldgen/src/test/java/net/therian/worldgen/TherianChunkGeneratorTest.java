@@ -1,10 +1,20 @@
 package net.therian.worldgen;
 
+import org.bukkit.HeightMap;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class TherianChunkGeneratorTest {
+    @TempDir Path directory;
+
     @Test
     void canopyMustRemainInsideChunkLocalCoordinates() {
         assertFalse(TherianChunkGenerator.treeCanopyFitsChunk(0, 8));
@@ -23,5 +33,67 @@ class TherianChunkGeneratorTest {
             assertEquals(coordinate >= 2 && coordinate <= 13,
                     TherianChunkGenerator.treeCanopyFitsChunk(8, coordinate));
         }
+    }
+
+    @Test
+    void baseHeightHonorsAllPaperHeightMapsForOceanLandRiverAndLake() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+        Random random = new Random(1);
+
+        // Ocean floor is the solid seabed; surface and motion-blocking maps include water.
+        assertEquals(53, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR));
+        assertEquals(53, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE));
+        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE_WG));
+        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.MOTION_BLOCKING));
+        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES));
+
+        // Dry land has the same top block for all height maps.
+        for (HeightMap map : HeightMap.values()) {
+            assertEquals(83, generator.getBaseHeight(null, random, 5, 5, map));
+        }
+
+        // Freshwater is represented as water over land: ocean-floor maps use the bed,
+        // while surface and motion-blocking maps use the water surface.
+        assertEquals(83, generator.getBaseHeight(null, random, 6, 5, HeightMap.OCEAN_FLOOR));
+        assertEquals(88, generator.getBaseHeight(null, random, 6, 5, HeightMap.WORLD_SURFACE));
+        assertEquals(83, generator.getBaseHeight(null, random, 7, 5, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(87, generator.getBaseHeight(null, random, 7, 5, HeightMap.MOTION_BLOCKING));
+    }
+
+    private Path writeTerrainBundle() throws IOException {
+        Path file = directory.resolve("terrain.bundle");
+        try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
+            out.write("THERIAN1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.writeInt(16);
+            out.writeInt(16);
+            out.writeInt(63);
+            out.writeInt(-64);
+            out.writeInt(320);
+            out.writeInt(0);
+            out.writeInt(0);
+            out.writeInt(5);
+            out.writeInt(5);
+
+            for (int z = 0; z < 16; z++) {
+                for (int x = 0; x < 16; x++) {
+                    boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
+                    boolean river = x == 6 && z == 5;
+                    boolean lake = x == 7 && z == 5;
+                    short ground = (short) (ocean ? -10 : 20);
+                    short water = (short) (ocean ? 0 : river ? 25 : lake ? 24 : Short.MIN_VALUE);
+                    int flags = ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND;
+                    if (river) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_RIVER;
+                    if (lake) flags |= WorldGenData.FLAG_WATER | WorldGenData.FLAG_LAKE;
+                    out.writeShort(ground);
+                    out.writeShort(water);
+                    out.writeByte(ocean ? 0 : 1);
+                    out.writeByte(flags);
+                    out.writeByte(0);
+                    out.writeByte(0);
+                }
+            }
+        }
+        return file;
     }
 }

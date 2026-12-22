@@ -77,8 +77,12 @@ final class WorldGenData {
             if (width < 16 || height < 16 || cellCount > MAX_CELLS) {
                 throw new IOException("Invalid terrain bundle dimensions: " + width + "x" + height);
             }
-            if (minY >= seaLevel || seaLevel >= maxY || maxY - minY > 1024) {
+            if (minY >= seaLevel || seaLevel >= maxY || (long) maxY - minY > 1024L) {
                 throw new IOException("Invalid terrain bundle vertical range");
+            }
+            if ((long) originX + width - 1L > Integer.MAX_VALUE
+                    || (long) originZ + height - 1L > Integer.MAX_VALUE) {
+                throw new IOException("Terrain raster coordinates exceed the supported integer range");
             }
             if (spawnX < 0 || spawnZ < 0 || spawnX >= width || spawnZ >= height) {
                 throw new IOException("Spawn candidate is outside the terrain raster");
@@ -102,24 +106,37 @@ final class WorldGenData {
                     throw new IOException("Unknown cell flags at cell " + i);
                 }
                 boolean hasWater = (mask & FLAG_WATER) != 0;
+                boolean isLand = (mask & FLAG_LAND) != 0;
+                boolean isRiver = (mask & FLAG_RIVER) != 0;
+                boolean isLake = (mask & FLAG_LAKE) != 0;
+                boolean isFreshwater = isRiver || isLake;
                 if (hasWater != (water[i] != NO_WATER)) {
                     throw new IOException("Water flag/surface mismatch at cell " + i);
                 }
-                if ((mask & FLAG_TREE) != 0 && (hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
-                    throw new IOException("Tree candidate overlaps water or has no species at cell " + i);
+                if (!hasWater && !isLand) {
+                    throw new IOException("Cell is neither land nor water at cell " + i);
                 }
-                if ((mask & (FLAG_RIVER | FLAG_LAKE)) != 0 && (mask & FLAG_LAND) == 0) {
-                    throw new IOException("Freshwater feature is outside land at cell " + i);
+                if (isRiver && isLake) {
+                    throw new IOException("Cell cannot be both river and lake at cell " + i);
+                }
+                if (isFreshwater && (!isLand || !hasWater)) {
+                    throw new IOException("Freshwater feature must be water over land at cell " + i);
+                }
+                if (hasWater && isLand && !isFreshwater) {
+                    throw new IOException("Water over land must be classified as river or lake at cell " + i);
+                }
+                if ((mask & FLAG_TREE) != 0 && (!isLand || hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
+                    throw new IOException("Tree candidate must be dry land with a valid species at cell " + i);
                 }
                 if (Byte.toUnsignedInt(biome[i]) > 8 || Byte.toUnsignedInt(species[i]) > 3) {
                     throw new IOException("Unknown biome or tree code at cell " + i);
                 }
-                int groundY = seaLevel + ground[i];
-                if (groundY <= minY || groundY >= maxY - 1) {
+                long groundY = (long) seaLevel + ground[i];
+                if (groundY <= minY || groundY >= (long) maxY - 1L) {
                     throw new IOException("Ground outside world height at cell " + i);
                 }
                 if (hasWater) {
-                    int waterY = seaLevel + water[i];
+                    long waterY = (long) seaLevel + water[i];
                     if (waterY <= groundY || waterY >= maxY) {
                         throw new IOException("Invalid water column at cell " + i);
                     }
@@ -162,16 +179,17 @@ final class WorldGenData {
     }
 
     private int index(int worldX, int worldZ) {
-        int x = worldX - originX;
-        int z = worldZ - originZ;
-        return x < 0 || z < 0 || x >= width || z >= height ? -1 : z * width + x;
+        long x = (long) worldX - originX;
+        long z = (long) worldZ - originZ;
+        return x < 0 || z < 0 || x >= width || z >= height
+                ? -1 : (int) (z * width + x);
     }
 
     int groundAt(int x, int z) {
         int i = index(x, z);
         if (i >= 0) return ground[i];
-        int localX = Math.max(0, Math.min(width - 1, x - originX));
-        int localZ = Math.max(0, Math.min(height - 1, z - originZ));
+        int localX = (int) Math.max(0L, Math.min(width - 1L, (long) x - originX));
+        int localZ = (int) Math.max(0L, Math.min(height - 1L, (long) z - originZ));
         return ground[localZ * width + localX];
     }
     int waterAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : water[i]; }

@@ -93,7 +93,15 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
-        return data.seaLevel() + data.groundAt(x, z) + 1;
+        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int flags = data.flagsAt(x, z);
+        boolean hasWater = (flags & WorldGenData.FLAG_WATER) != 0;
+        boolean solidFloor = heightMap == org.bukkit.HeightMap.OCEAN_FLOOR
+                || heightMap == org.bukkit.HeightMap.OCEAN_FLOOR_WG;
+        if (solidFloor || !hasWater) {
+            return groundY;
+        }
+        return data.seaLevel() + data.waterAt(x, z);
     }
 
     @Override
