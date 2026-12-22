@@ -98,8 +98,10 @@ final class TherianChunkGenerator extends ChunkGenerator {
         boolean hasWater = (flags & WorldGenData.FLAG_WATER) != 0;
         boolean solidFloor = heightMap == org.bukkit.HeightMap.OCEAN_FLOOR
                 || heightMap == org.bukkit.HeightMap.OCEAN_FLOOR_WG;
+        // getBaseHeight describes the noise stage, before generateSurface writes
+        // the terrain top block and filler layers at groundY.
         if (solidFloor || !hasWater) {
-            return groundY;
+            return groundY - 1;
         }
         return data.seaLevel() + data.waterAt(x, z);
     }
