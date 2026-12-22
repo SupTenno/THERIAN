@@ -11,6 +11,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import sys
@@ -47,13 +48,16 @@ def _parse_utc_timestamp(value: Any) -> datetime:
     """Parse current canonical UTC timestamps and legacy UTC +00:00 timestamps."""
     if not isinstance(value, str):
         raise BackupError("Некорректное поле created_utc в manifest.")
+    if not re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)",
+        value,
+    ):
+        raise BackupError("Поле created_utc должно иметь строгий формат UTC ISO 8601 (Z или legacy +00:00).")
     if value.endswith("Z"):
         normalized = value[:-1] + "+00:00"
-    elif value.endswith("+00:00"):
+    else:
         # Earlier schema v1/v2 backups used datetime.isoformat() with this suffix.
         normalized = value
-    else:
-        raise BackupError("Поле created_utc должно обозначать UTC-время в формате Z или +00:00.")
     try:
         parsed = datetime.fromisoformat(normalized)
     except (ValueError, OverflowError) as exc:
