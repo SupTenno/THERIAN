@@ -11,6 +11,7 @@ import json
 import os
 import platform
 import shutil
+import socket
 import stat
 import subprocess
 import sys
@@ -43,7 +44,29 @@ def _java_version() -> dict[str, Any]:
     return {"available": result.returncode == 0, "version_lines": lines}
 
 
-def collect_report(server_dir: Path | None = None) -> dict[str, Any]:
+def _tcp_probe(host: str, port: int, timeout: float = 2.0) -> dict[str, Any]:
+    """Check one explicitly selected TCP endpoint; this is not a Paper health check."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return {"state": "reachable"}
+    except (socket.timeout, TimeoutError):
+        return {"state": "timeout"}
+    except OSError:
+        return {"state": "unreachable"}
+
+
+def collect_report(
+    server_dir: Path | None = None,
+    probe_host: str | None = None,
+    probe_port: int | None = None,
+) -> dict[str, Any]:
+    if (probe_host is None) != (probe_port is None):
+        raise DiagnosticsError("Для TCP-проверки нужно одновременно указать --probe-host и --probe-port.")
+    if probe_host is not None:
+        if not probe_host.strip():
+            raise DiagnosticsError("Адрес для TCP-проверки не должен быть пустым.")
+        if probe_port is None or not 1 <= probe_port <= 65535:
+            raise DiagnosticsError("Порт TCP-проверки должен быть в диапазоне 1–65535.")
     report: dict[str, Any] = {
         "schema_version": 1,
         "collected_utc": datetime.now(timezone.utc).isoformat(),
@@ -56,6 +79,14 @@ def collect_report(server_dir: Path | None = None) -> dict[str, Any]:
             "java": _java_version(),
         },
     }
+
+    if probe_host is not None and probe_port is not None:
+        report["tcp_probe"] = {
+            "host": probe_host,
+            "port": probe_port,
+            "timeout_seconds": 2.0,
+            **_tcp_probe(probe_host, probe_port),
+        }
 
     if server_dir is not None:
         candidate = server_dir.expanduser()
@@ -120,6 +151,8 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Собрать безопасный диагностический отчёт THERIAN.")
     parser.add_argument("--server-dir", type=Path, help="Каталог экземпляра сервера для проверки доступности и места на диске.")
+    parser.add_argument("--probe-host", help="Адрес для одной явной TCP-проверки; без сканирования.")
+    parser.add_argument("--probe-port", type=int, help="Порт TCP-проверки (1–65535).")
     parser.add_argument("--output", type=Path, help="Записать JSON в новый файл; существующий файл не перезаписывается.")
     return parser
 
@@ -127,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        report = collect_report(args.server_dir)
+        report = collect_report(args.server_dir, args.probe_host, args.probe_port)
         if args.output:
             path = write_report(report, args.output)
             print(f"Диагностический отчёт сохранён: {path}")
