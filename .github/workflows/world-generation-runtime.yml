@@ -121,14 +121,19 @@ jobs:
           python -m tools.worldgen.settlements.planner \
             --input world-generation/settlements/examples/riverside-village-site.json \
             --layers build/natural-layers/therian-natural-layers.npz \
+            --bundle build/worldgen/terrain.bundle \
             --output build/settlements/riverside-village-plan.json \
-            --origin-x 0 --origin-z 0 --sea-level 63
+            --sea-level 63
           python - <<'PY'
           import json
           from pathlib import Path
           plan_path = Path("build/settlements/riverside-village-plan.json")
           assert 0 < plan_path.stat().st_size <= 2 * 1024 * 1024, "settlement plan exceeds the runtime JSON size limit"
           plan = json.loads(plan_path.read_text())
+          assert plan["coordinate_contract_version"] == 1
+          assert plan["coordinate_system"] == "MINECRAFT_BLOCK_XZ"
+          assert plan["terrain_origin"] == {"x": 0, "z": 0}
+          assert plan["source_bundle_sha256"] == bundle["sha256"]
           qa = plan["qa"]
           road_cells = {
               (point[0], point[1])
