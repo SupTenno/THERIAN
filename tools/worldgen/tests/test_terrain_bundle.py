@@ -239,7 +239,7 @@ class TerrainBundleTests(unittest.TestCase):
             output_path = Path(temp) / "terrain.bundle"
             np.savez_compressed(layers_path, **layers)
             with self.assertRaisesRegex(ValueError, "No tree candidate fits Paper chunk-local"):
-                export_bundle(layers_path, output_path, max_y=90)
+                export_bundle(layers_path, output_path, max_y=94)
             self.assertFalse(output_path.exists())
 
 
