@@ -11,7 +11,7 @@ from PIL import Image
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood, read_heightmap, region_map, trace_rivers, validate_river_thresholds
+from build_natural_layers import coastal_land_mask, drainage_accumulation, priority_flood, read_heightmap, region_map, trace_rivers, validate_river_thresholds
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -69,6 +69,20 @@ class HydrologyTests(unittest.TestCase):
         coast = coastal_land_mask(land)
         self.assertFalse(coast[2, 0])
 
+    def test_drainage_accumulation_conserves_all_land_cells_at_outlets(self) -> None:
+        land = np.zeros((9, 9), dtype=bool)
+        land[2:7, 2:7] = True
+        elevation = np.full((9, 9), 10.0, dtype=np.float32)
+        elevation[4, 4] = -5.0
+
+        _, parent, order = priority_flood(elevation, land)
+        accumulation = drainage_accumulation(parent, order, land)
+        outlets = land & (parent < 0)
+
+        self.assertGreater(int(outlets.sum()), 0)
+        self.assertTrue(np.all(coastal_land_mask(land)[outlets]))
+        self.assertEqual(int(accumulation[outlets].sum()), int(land.sum()))
+
     def test_priority_flood_visits_land_and_parents_precede_children(self) -> None:
         land = np.zeros((9, 9), dtype=bool)
         land[2:7, 2:7] = True
@@ -118,6 +132,24 @@ class RiverTracingTests(unittest.TestCase):
         edges = self.edge_set(features)
         self.assertEqual(len(edges), 9)
         self.assertEqual(len(set(edges)), len(edges))
+
+    def test_confluence_at_coast_is_still_classified_as_outlet(self) -> None:
+        land = np.zeros((5, 7), dtype=bool)
+        land[1, 1] = True
+        land[3, 1] = True
+        land[2, 3] = True
+        accumulation = land.astype(np.uint32)
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 2 * land.shape[1] + 3
+        parent[3, 1] = 2 * land.shape[1] + 3
+
+        _, features = trace_rivers(accumulation, parent, land, 1, 2)
+
+        self.assertEqual(len(features), 2)
+        self.assertEqual(
+            [feature["properties"]["end_type"] for feature in features],
+            ["outlet", "outlet"],
+        )
 
     def test_confluence_splits_network_without_duplicate_downstream_edges(self) -> None:
         land = np.zeros((5, 12), dtype=bool)
