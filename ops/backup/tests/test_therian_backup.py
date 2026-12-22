@@ -596,6 +596,31 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "версия manifest"):
             verify_archive(archive)
 
+    def test_restore_cleans_staging_after_destination_write_failure(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "restore-write-failure"
+        original_hash_stream = therian_backup._hash_stream
+
+        def fail_when_writing_destination(stream, output=None, max_bytes=None):
+            if output is not None:
+                raise OSError("simulated restore disk write failure")
+            return original_hash_stream(stream, output, max_bytes)
+
+        with patch(
+            "therian_backup._hash_stream",
+            side_effect=fail_when_writing_destination,
+        ):
+            with self.assertRaisesRegex(OSError, "simulated restore disk write failure"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
