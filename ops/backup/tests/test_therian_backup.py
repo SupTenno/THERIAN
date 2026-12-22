@@ -1505,6 +1505,41 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaises(OSError):
             os.fstat(opened_descriptors[0])
 
+    @unittest.skipUnless(os.name == "posix", "FIFO filesystem objects require POSIX")
+    def test_open_zip_archive_rejects_fifo_before_open(self):
+        archive_pipe = self.root / "archive-pipe.zip"
+        os.mkfifo(archive_pipe)
+        with patch(
+            "therian_backup.os.open",
+            side_effect=AssertionError("FIFO must be rejected before open"),
+        ):
+            with self.assertRaisesRegex(BackupError, "обычный файл"):
+                verify_archive(archive_pipe)
+
+    def test_open_zip_archive_rejects_unavailable_file_index_before_open(self):
+        self.make_backup()
+        original_lstat = Path.lstat
+
+        def hide_archive_file_index(path_obj, *args, **kwargs):
+            info = original_lstat(path_obj, *args, **kwargs)
+            if path_obj == self.archive:
+                return SimpleNamespace(
+                    st_mode=info.st_mode, st_dev=info.st_dev, st_ino=0
+                )
+            return info
+
+        with patch(
+            "therian_backup.Path.lstat", new=hide_archive_file_index
+        ):
+            with patch(
+                "therian_backup.os.open",
+                side_effect=AssertionError("archive must be rejected before open"),
+            ):
+                with self.assertRaisesRegex(
+                    BackupError, "не предоставляет устойчивый идентификатор"
+                ):
+                    verify_archive(self.archive)
+
     def test_open_zip_archive_closes_owned_stream(self):
         self.make_backup()
         with _open_zip_archive(self.archive) as archive:
