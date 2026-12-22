@@ -1141,6 +1141,63 @@ class TherianBackupTests(unittest.TestCase):
             with self.assertRaisesRegex(BackupError, "превышает допустимый размер после распаковки"):
                 _read_manifest(archive)
 
+    def test_verify_rejects_truncated_zip_central_directory(self):
+        self.make_backup()
+        truncated = self.root / "truncated-central-directory.zip"
+        data = self.archive.read_bytes()
+        truncated.write_bytes(data[:-12])
+
+        with self.assertRaisesRegex(BackupError, "Некорректный ZIP-архив"):
+            verify_archive(truncated)
+
+        target = self.root / "truncated-restore"
+        with self.assertRaises(BackupError):
+            restore_backup(truncated, target)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(p.name.startswith(f".{target.name}.restore-") for p in self.root.iterdir()))
+
+    def test_verify_rejects_payload_crc_corruption(self):
+        payload = b"payload-for-crc-validation"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "world.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        archive_path = self.root / "crc-corrupt.zip"
+        with zipfile.ZipFile(archive_path, "w") as zf:
+            info = zipfile.ZipInfo("world.dat")
+            info.compress_type = zipfile.ZIP_STORED
+            zf.writestr(info, payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            info = zf.getinfo("world.dat")
+        data_offset = info.header_offset + 30 + len(info.filename.encode("utf-8")) + len(info.extra)
+        with archive_path.open("r+b") as stream:
+            stream.seek(data_offset)
+            original = stream.read(1)
+            stream.seek(data_offset)
+            stream.write(bytes([original[0] ^ 0x01]))
+
+        with self.assertRaisesRegex(BackupError, "Не удалось проверить содержимое ZIP-архива"):
+            verify_archive(archive_path)
+
+        target = self.root / "crc-corrupt-restore"
+        with self.assertRaisesRegex(BackupError, "Не удалось проверить содержимое ZIP-архива"):
+            restore_backup(archive_path, target)
+        self.assertFalse(target.exists())
+        self.assertFalse(any(p.name.startswith(f".{target.name}.restore-") for p in self.root.iterdir()))
+
     def test_verify_archive_converts_central_directory_read_oserror(self):
         self.make_backup()
         with patch(
