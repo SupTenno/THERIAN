@@ -96,22 +96,37 @@ def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarra
     return acc
 
 
+def region_mask_metrics(masks: list[np.ndarray], land: np.ndarray) -> dict[str, int]:
+    if not masks:
+        raise ValueError("At least one natural-region mask is required")
+    stack = np.stack(masks, axis=0)
+    if stack.shape[1:] != land.shape:
+        raise ValueError("Natural-region masks must match the land raster shape")
+    membership = stack.sum(axis=0)
+    return {
+        "overlap_land_cells": int(np.count_nonzero((membership > 1) & land)),
+        "uncovered_land_cells": int(np.count_nonzero((membership == 0) & land)),
+        "polygon_cells_outside_land": int(np.count_nonzero(stack & ~land[None, :, :])),
+    }
+
+
 def region_map(atlas: dict, land: np.ndarray):
     region_features = region_features_by_id(atlas)
     masks=[]
     for rid, name, biome in REGIONS:
         feature = region_features[rid]
         masks.append(raster_polygon(feature["geometry"]["coordinates"][0]))
-    # Region interiors win; uncovered land is assigned to the nearest polygon.
+    mask_stack = np.stack(masks, axis=0)
     distances=np.stack([distance_transform_edt(~m) for m in masks],axis=0)
     ids=np.argmin(distances,axis=0).astype(np.uint8)
-    covered=np.any(np.stack(masks,axis=0),axis=0)
+    covered=np.any(mask_stack,axis=0)
+    topology_metrics = region_mask_metrics(masks, land)
     # Feather region borders over 28 blocks to avoid hard biome seams.
     weights=np.stack([gaussian_filter(m.astype(np.float32),sigma=18) for m in masks],axis=0)
     weights[:,~land]=0
     weights_sum=weights.sum(axis=0)
     weights[:,land] /= np.maximum(weights_sum[land],1e-6)
-    return ids, weights, covered
+    return ids, weights, covered, topology_metrics
 
 
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
@@ -192,7 +207,7 @@ def main():
                               "centroid_xz":[float(xx.mean()),float(zz.mean())],
                               "max_fill_depth":float(depression[cells].max())})
     river_mask &= ~lakes
-    region_ids,weights,covered=region_map(atlas,land)
+    region_ids,weights,covered,region_topology=region_map(atlas,land)
     # Elevation/shore modifiers preserve regional identity while introducing
     # natural alpine and coastal sub-biomes rather than abrupt polygon bands.
     biome_codes=np.zeros((SIZE,SIZE),dtype=np.uint8)
@@ -279,7 +294,7 @@ def main():
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
-        "region_coverage_share":float(covered[land].mean()),
+        "region_coverage_share":float(covered[land].mean()),\n        "region_overlap_land_cells":region_topology["overlap_land_cells"],\n        "region_uncovered_land_cells":region_topology["uncovered_land_cells"],\n        "region_polygon_cells_outside_continent":region_topology["polygon_cells_outside_land"],
         "river_mouths_reach_coast":river_mouths_reach_coast,
         "all_land_cells_have_drainage":all_land_have_drainage,
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
@@ -287,7 +302,7 @@ def main():
         "lake_candidates_detail":lake_features,
         "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
                  "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
-                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending."]}
+                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",\n                 "Region overlap and out-of-continent raster cells are reported separately; current atlas requires manual boundary review."]}
     (args.output/"natural-layers-qa.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
