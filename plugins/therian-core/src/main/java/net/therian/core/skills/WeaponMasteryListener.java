@@ -60,6 +60,10 @@ public final class WeaponMasteryListener implements Listener {
         UUID id = player.getUniqueId();
         long session = sessionSequence.incrementAndGet();
         sessions.put(id, session);
+        // A refreshed session must not use mastery cached by an older session
+        // while its own persisted snapshot is still loading.
+        mastery.remove(id);
+        awardGate.clearPrefix(id + ":");
         profiles.snapshot(id, player.getName()).whenComplete((profile, error) -> runOnServer(() -> {
             if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
             if (error != null) {
