@@ -39,7 +39,10 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #14 | `integration/worldgen-heightmap-fix` → `integration/settlement-planner` | Подключение планировщика к каноническому terrain |
 | #17 | `integration/worldgen-heightmap-fix` → `world/worldgen-acceptance-and-runtime` | Paper runtime acceptance |
 | #16 | `integration/settlement-planner` → `feature/settlement-placement-runtime` | Runtime размещение поселений |
-| #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Альтернативная/параллельная ветка runtime placement; сравнить с #16, не объединять вслепую |
+| #22 | `integration/settlement-planner` → `feature/settlement-runtime-placement` | Выбранный runtime placement candidate, портирован в integration; исходный PR остаётся Draft |
+| #69 | `feature/settlement-placement-runtime` → `fix/settlement-placement-ledger` | Дополнительный ledger для альтернативной реализации PR #16 |
+| #58 | `fix/settlement-progress-validation-current` → `docs/settlement-runtime-compatibility` | Документация совместимости runtime размещения |
+| #60 | `fix/settlement-planner-integer-coordinates` → `fix/settlement-planner-scalar-validation` | Проверка числовых параметров планировщика
 | #40 | `feature/settlement-runtime-placement` → `fix/settlement-progress-validation-current` | Проверка checkpoint/resume |
 | #43 | `integration/settlement-planner` → `perf/settlement-water-distance-index` | Оптимизация поля расстояния до воды |
 | #48 | `integration/worldgen-shared-architecture` → `fix/worldgen-coordinate-contract` | Координатный контракт |
@@ -78,6 +81,10 @@ PR #2 и #3 — параллельные ветви от географичес�
 | #50 | `fix/skill-interaction-cancellation` → `fix/skill-prerequisite-graph-current-core` | Валидация графа навыков до старта профилей |
 | #55 | `fix/skill-prerequisite-graph-current-core` → `fix/skill-resource-refund-on-disable` | Возврат зарезервированного ресурса |
 | #57 | `fix/skill-resource-refund-on-disable` → `fix/skill-cast-dedup-on-resource-fix` | Дедупликация после resource refund |
+| #68 | `fix/projectile-mastery-source-item` → `fix/summon-persistence-and-expiry` | Mastery из фактического projectile launch item |
+| #66 | `fix/summon-persistence-and-expiry` → `fix/custom-weapon-family-integrated-chain` | Временные summons и cleanup при restart/scheduler failure |
+| #63 | `fix/custom-weapon-family-integrated-chain` → `fix/equipment-safety-on-skill-chain` | Custom weapon families и equipment safety в боевой цепочке |
+| #59 | `fix/skill-cast-dedup-on-resource-fix` → `fix/equipment-safety-on-skill-chain` | Та же head-ветка, что #63, но другая base; сравнить PR diffs и выбрать одну цепочку
 | #15 | `server/core-foundation-hardening` → `server/rpg-interface-foundation` | Первый экран персонажа |
 | #18 | `server/rpg-interface-foundation` → `ui/unified-interface-foundation` | Общая навигация меню |
 | #21 | `integration/core-skills-foundation` → `ui/connected-rpg-screens` | Подключение экранов к RPG services |
