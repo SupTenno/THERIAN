@@ -905,8 +905,8 @@ surface callback затирает уже созданный bedrock, была н
 
 Исправлено:
 - введён единый предикат `isAboveBedrockFoundation(blockY, minY)`;
-- filler проверяется только начиная с `minY + 5);
-- stone подстилающего слоя проверяется только начиная с `minY + 5);
+- filler проверяется только начиная с `minY + 5`.
+- stone подстилающего слоя проверяется только начиная с `minY + 5`.
 - добавлен regression test для всех пяти зарезервированных координат,
   первой разрешённой координаты и проверки на переполнение int.
 
@@ -923,3 +923,29 @@ https://javadocs.papermc.io/paper/1.21.11/org/bukkit/generator/ChunkGenerator.ht
 
 В `test_natural_layers.py` добавлены регрессионные случаи для пустого растра, булевого и строкового `min_depth`. Статическая сверка подтвердила 26 уникальных методов тестирования в этом файле. Исполнение полного Python suite и pipeline пока не подтверждено.
 
+## Согласование кода видов деревьев между exporter и Java loader
+
+Сверка THERIAN1 выявила неполную валидацию: exporter и loader требовали
+ненулевой species code для клетки с `FLAG_TREE`, но допускали обратный случай —
+ненулевой species code без самого флага дерева. Такой bundle не создаёт дерево,
+однако содержит противоречивую запись.
+
+Исправлено на обеих сторонах:
+- Java loader отклоняет species code, если `FLAG_TREE` не установлен;
+- Python exporter отклоняет ненулевой species code вне `tree_mask`;
+- добавлен Java regression test и Python regression test на orphan species code.
+
+Проверены текущие тестовые файлы: 23 метода `WorldGenDataTest`, 38 методов
+`test_terrain_bundle.py`, 26 методов `test_natural_layers.py`; повторяющихся
+имён нет. Это статическая сверка исходников, а не запуск тестов.
+
+Также в `extract_lakes` исправлена валидация пустого растра и типа
+`min_depth`: bool и строка теперь отклоняются через ValueError, повторная
+проверка dtype удалена. В файле lake regression tests проверены новые случаи.
+
+Для последнего HEAD `2c90cb55c67b8ef357976376670d5374c0268d67` workflow
+`51105884057` снова завершился без steps и logs. Python/Java тесты, сборка
+и Paper runtime не исполнялись.
+
+
+Уточнение счётчика тестов после повторного подсчёта по фактическим объявлениям `def test_*`: в exporter suite 38 методов, в natural-layer suite 26. Дубликатов нет. Для HEAD `bcc1cf387d886f88a45b5413d32fb77941a22606` Actions run `51106076159` также завершился без шагов и логов; исполнение не начиналось.
