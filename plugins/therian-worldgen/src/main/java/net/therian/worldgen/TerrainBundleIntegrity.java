@@ -34,7 +34,7 @@ final class TerrainBundleIntegrity {
         }
 
         String checksumText = Files.readString(
-                checksum, StandardCharsets.US_ASCII, LinkOption.NOFOLLOW_LINKS);
+                checksum, StandardCharsets.UTF_8, LinkOption.NOFOLLOW_LINKS);
         Matcher matcher = CHECKSUM_LINE.matcher(checksumText);
         if (!matcher.matches() || !matcher.group(2).equals(bundle.getFileName().toString())) {
             throw new IOException("Terrain bundle SHA-256 sidecar has an invalid format or filename");
