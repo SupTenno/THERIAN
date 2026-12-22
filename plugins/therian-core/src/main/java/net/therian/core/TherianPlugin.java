@@ -50,7 +50,7 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
         MainMenuService mainMenus = new MainMenuService(profileMenus);
-        getServer().getPluginManager().registerEvents(new ProfileMenuListener(), this);
+        getServer().getPluginManager().registerEvents(new ProfileMenuListener(mainMenus), this);
         getServer().getPluginManager().registerEvents(new MainMenuListener(mainMenus), this);
         PluginCommand command = getCommand("therian");
         if (command == null) {
