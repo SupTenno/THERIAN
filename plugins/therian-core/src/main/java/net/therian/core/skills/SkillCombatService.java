@@ -129,9 +129,9 @@ public final class SkillCombatService implements Listener {
 
         RayTraceResult trace = player.getWorld().rayTraceEntities(
                 player.getEyeLocation(), player.getEyeLocation().getDirection(),
-                20.0, 0.6, entity -> entity instanceof LivingEntity && entity != player);
+                20.0, 0.6, BukkitCombatTargetPolicy::canBeSkillTarget);
         Entity hit = trace == null ? null : trace.getHitEntity();
-        if (!(hit instanceof LivingEntity target)) {
+        if (!(hit instanceof LivingEntity target) || !BukkitCombatTargetPolicy.canBeSkillTarget(target)) {
             player.sendMessage(Component.text("Нет цели перед вами."));
             return;
         }
