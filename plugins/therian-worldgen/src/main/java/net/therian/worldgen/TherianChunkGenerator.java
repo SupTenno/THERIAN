@@ -151,12 +151,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
     }
 
     private static boolean hasUsableVerticalRange(int minY, int maxY) {
-        return (long) maxY - minY >= 3L;
+        return (long) maxY - minY >= 5L;
     }
 
     private static void validateVerticalRange(int minY, int maxY) {
         if (!hasUsableVerticalRange(minY, maxY)) {
-            throw new IllegalStateException("Terrain bundle and Paper world have fewer than three overlapping vertical blocks: ["
+            throw new IllegalStateException("Terrain bundle and Paper world have fewer than five overlapping vertical blocks for the bedrock foundation: ["
                     + minY + "," + maxY + ")");
         }
     }
