@@ -87,6 +87,8 @@ public final class ProfileMenuService {
         inventory.setItem(24, item(Material.BOOK, "Интеллект",
                 List.of("Текущее значение: " + profile.intelligence())));
 
+        inventory.setItem(36, item(Material.ARROW, "Назад",
+                List.of("Вернуться в главное меню.")));
         inventory.setItem(40, item(Material.BARRIER, "Закрыть",
                 List.of("Нажмите, чтобы закрыть меню.")));
         return inventory;
