@@ -43,7 +43,6 @@ def sample_layers(size=32):
 
     # Keep the baseline fixture physically consistent: dry bank tops must not
     # sit below adjacent ocean, river or lake water surfaces.
-    nearest = np.indices(land.shape)
     from scipy.ndimage import distance_transform_edt
     nearest = distance_transform_edt(
         ~centerline, return_distances=False, return_indices=True
