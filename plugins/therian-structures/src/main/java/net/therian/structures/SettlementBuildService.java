@@ -477,6 +477,10 @@ final class SettlementBuildService {
         } catch (IllegalArgumentException exception) {
             throw new IllegalStateException("Некорректный world_uuid в settlement-progress.yml.", exception);
         }
+        if (!yaml.isInt("next_building") || !yaml.isInt("next_road") || !yaml.isBoolean("complete")
+                || (yaml.contains("building_in_progress") && !yaml.isBoolean("building_in_progress"))) {
+            throw new IllegalStateException("Некорректные поля checkpoint в settlement-progress.yml.");
+        }
         if (!storedHash.isEmpty() && !complete
                 && (!storedHash.equals(hash) || !storedWorld.equals(worldId.toString()))) {
             throw new IllegalStateException("Найден незавершённый другой план. Сначала завершите его или проверьте мир и удалите settlement-progress.yml.");
