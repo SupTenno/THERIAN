@@ -175,10 +175,10 @@ class ProfileStorageTest {
         UUID id = UUID.randomUUID();
         Files.createDirectories(directory);
         Files.writeString(directory.resolve(id + ".properties"),
-                "schema=2\\n" + "uuid=" + id + "\\n" + "name=OldName\\n"
-                + "level=2\\n" + "experience=10\\n" + "strength=7\\n"
-                + "vitality=8\\n" + "agility=9\\n" + "intelligence=10\\n"
-                + "skills=therian:warrior/power_strike\\n" + "weapon_mastery=therian:sword=12\\n");
+                "schema=2\n" + "uuid=" + id + "\n" + "name=OldName\n"
+                + "level=2\n" + "experience=10\n" + "strength=7\n"
+                + "vitality=8\n" + "agility=9\n" + "intelligence=10\n"
+                + "skills=therian:warrior/power_strike\n" + "weapon_mastery=therian:sword=12\n");
         ProfileStorage storage = new ProfileStorage(directory);
         PlayerProfile loaded = storage.load(id, "CurrentName");
         assertEquals(0, loaded.unspentAttributePoints());
