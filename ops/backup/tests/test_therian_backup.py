@@ -1314,8 +1314,10 @@ class TherianBackupTests(unittest.TestCase):
         staging_links[0].unlink()
         shutil.rmtree(displaced)
 
-    @unittest.skipUnless(os.name == "posix", "POSIX symlink replacement behavior is required")
-    @unittest.skipUnless(os.name == "posix", "POSIX directory-relative I/O is required")
+    @unittest.skipUnless(
+        os.name == "posix",
+        "POSIX directory-relative symlink replacement behavior is required",
+    )
     def test_restore_does_not_write_through_nested_symlink_swapped_after_path_check(self):
         import therian_backup
 
