@@ -615,3 +615,16 @@ Producer/exporter biome codes 0..8 согласованы по mapping. Это �
 Найден скрытый риск: producer присваивает region_id по константному tuple order, а annotations получает индексы из порядка features в GeoJSON. Перестановка features изменит соответствие ID→raster mask без обязательного runtime error. Возможны неверные settlement/dungeon/exploration candidates.
 
 Также нет строгой проверки уникальности/точного набора region IDs и geometry type до генерации. Рекомендованы единый явный mapping и metadata в NPZ. Исходники не менялись, synthetic permutation test не запускался.
+
+
+## 51. Аудит кандидатов подземелий и зон исследования (22.12.2026)
+
+Проверены блоки 158–168 `build_spatial_annotations.py`. Добавлен `33-exploration-and-dungeon-candidate-audit.md`.
+
+Найдено:
+- dungeon score выбирает максимум высоты/roughness/slope без порога и проверки геологических пустот, безопасного входа и подземной воды;
+- exploration zone anchor добавляется без проверки `zone_score.max() > 0`; при пустой маске/нулевом score `argmax` вернёт (0,0), что создаёт ложный anchor вне land;
+- `suggested_radius_blocks=90` не согласуется с `game_origin_not_set=true`; единица карты пока LOCAL_XZ_1200;
+- тот же порядок atlas natural_region features используется как region_id index.
+
+Условие (0,0) — fail-open сценарий, его фактическое возникновение на текущем raster не проверено. Исходник и annotations не менялись, pipeline не запускался.
