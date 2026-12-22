@@ -1160,3 +1160,8 @@ harness подтвердил: два отдельных озера с уровн
 компонента с одним блоком на уровне 13 среди блоков уровня 12 обнаруживается
 как неплоская; baseline fixture даёт одну ровную компоненту. Полный
 repository test suite и Paper runtime не запускались.
+
+Actions run `51134477008` для HEAD `412e91d2` завершился без job steps
+и логов (`steps=null`, `logs_url=null`). Lake surface helper и его
+контрольные сценарии проверены изолированно; repository unittest discovery,
+Gradle и Paper 1.21.11 не запускались.
