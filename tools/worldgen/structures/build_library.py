@@ -119,10 +119,10 @@ def make_build(spec):
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
         for x in range(cx-1,cx+2):
             b.set(x,2,l-4,"minecraft:oak_slab[type=bottom,waterlogged=false]")
-        b.set(w-3,2,2,"minecraft:smoker[facing=east,lit=false]")
+        b.set(w-3,2,2,"minecraft:smoker[facing=west,lit=false]")
         b.set(cx,2,2,"minecraft:lantern[hanging=false]")
     elif kind=="blacksmith":
-        b.set(2,2,l-3,"minecraft:blast_furnace[facing=east,lit=false]")
+        b.set(2,2,l-3,"minecraft:blast_furnace[facing=north,lit=false]")
         b.set(3,2,l-3,"minecraft:anvil")
         b.set(w-3,2,l-3,"minecraft:smithing_table")
         b.set(w-4,2,l-3,"minecraft:water_cauldron[level=3]")
