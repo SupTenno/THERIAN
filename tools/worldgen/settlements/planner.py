@@ -143,6 +143,33 @@ def _route_matches_contract(
     if len(normalized) != len(set(normalized)):
         return False
 
+    wet_cells = set()
+    water_run = 0
+    previous_cell = None
+    for cell in normalized:
+        terrain_cell = terrain[cell]
+        wet = terrain_cell.water or terrain_cell.river
+        if wet:
+            wet_cells.add(cell)
+            water_run += 1
+            if not rules.allow_bridges or water_run > rules.max_bridge_span:
+                return False
+        else:
+            water_run = 0
+            if not terrain_cell.buildable:
+                return False
+        if previous_cell is not None:
+            previous_terrain = terrain[previous_cell]
+            previous_wet = previous_terrain.water or previous_terrain.river
+            if not wet and not previous_wet and abs(terrain_cell.height - previous_terrain.height) > rules.max_adjacent_height_delta:
+                return False
+        previous_cell = cell
+
+    if terrain[normalized[0]].water or terrain[normalized[0]].river:
+        return False
+    if terrain[normalized[-1]].water or terrain[normalized[-1]].river:
+        return False
+
     bridge_cells = getattr(route, "bridge_cells", ())
     if not isinstance(bridge_cells, (tuple, list)):
         return False
@@ -159,10 +186,6 @@ def _route_matches_contract(
     if len(normalized_bridges) != len(set(normalized_bridges)):
         return False
 
-    wet_cells = {
-        cell for cell in normalized
-        if terrain[cell].water or terrain[cell].river
-    }
     # Bridge markers must describe every wet route cell and no dry cell.
     # Otherwise a malformed router could hide a water crossing by omitting
     # bridge metadata, and the planner would export an unsupported land road.
