@@ -96,6 +96,7 @@ python ops/diagnostics/therian_diagnostics.py --server-dir /srv/therian --output
 Существующий файл отчёта не перезаписывается. Перед отправкой отчёта всё равно проверьте его содержимое.
 
 
+Порядок изолированной подготовки тестового экземпляра: [STAGING_RUNBOOK.md](STAGING_RUNBOOK.md).  
 Порядок полной проверки восстановления на отдельном Paper 1.21.11: [RESTORE_DRILL.md](RESTORE_DRILL.md).  
 Процедура измерения производительности и шаблон базовой линии: [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md).
 
