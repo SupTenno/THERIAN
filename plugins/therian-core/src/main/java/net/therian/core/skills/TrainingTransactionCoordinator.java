@@ -308,9 +308,16 @@ public final class TrainingTransactionCoordinator implements Listener {
                             .thenCompose(ignored -> restoreReservation(refundPending, player))
                             .thenApply(outcome -> outcome != Outcome.RECOVERY_REQUIRED);
                 })
-                .exceptionallyCompose(error -> transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
-                        "profile verification failed during recovery: " + unwrap(error).getClass().getSimpleName())
-                        .thenApply(ignored -> false));
+                .exceptionallyCompose(error -> {
+                    Throwable cause = unwrap(error);
+                    if (cause instanceof PlayerUnavailableException) {
+                        return CompletableFuture.completedFuture(false);
+                    }
+                    return transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
+                            "profile verification or inventory reconciliation failed during recovery: "
+                                    + cause.getClass().getSimpleName())
+                            .thenApply(ignored -> false);
+                });
     }
 
     private CompletableFuture<Boolean> resolveRefundPending(
@@ -328,10 +335,16 @@ public final class TrainingTransactionCoordinator implements Listener {
                     return restoreReservation(record, player)
                             .thenApply(outcome -> outcome != Outcome.RECOVERY_REQUIRED);
                 })
-                .exceptionallyCompose(error -> transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
-                        "profile verification failed during refund recovery: "
-                                + unwrap(error).getClass().getSimpleName())
-                        .thenApply(ignored -> false));
+                .exceptionallyCompose(error -> {
+                    Throwable cause = unwrap(error);
+                    if (cause instanceof PlayerUnavailableException) {
+                        return CompletableFuture.completedFuture(false);
+                    }
+                    return transition(record, TrainingTransactionState.RECOVERY_REQUIRED,
+                            "profile verification or refund reconciliation failed: "
+                                    + cause.getClass().getSimpleName())
+                            .thenApply(ignored -> false);
+                });
     }
 
     private CompletableFuture<Void> transition(
@@ -351,7 +364,7 @@ public final class TrainingTransactionCoordinator implements Listener {
             scheduler.runTask(plugin, () -> {
                 Player current = Bukkit.getPlayer(playerId);
                 if (current == null) {
-                    future.completeExceptionally(new IllegalStateException("Player is no longer online"));
+                    future.completeExceptionally(new PlayerUnavailableException());
                     return;
                 }
                 try {
@@ -411,6 +424,12 @@ public final class TrainingTransactionCoordinator implements Listener {
             current = current.getCause();
         }
         return current;
+    }
+
+    private static final class PlayerUnavailableException extends RuntimeException {
+        private PlayerUnavailableException() {
+            super("Player is no longer online");
+        }
     }
 
     private enum ReservationResult {
