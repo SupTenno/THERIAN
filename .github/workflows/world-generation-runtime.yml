@@ -1,0 +1,160 @@
+name: THERIAN terrain bundle and Paper runtime verification
+
+on:
+  push:
+    branches:
+      - world/generation-pipeline-hardening
+    paths:
+      - "tools/worldgen/**"
+      - "plugins/therian-worldgen/**"
+      - "world/maps/continent-outline-v0.3.geojson"
+      - "world/maps/world-atlas-v0.2.geojson"
+      - ".github/workflows/world-generation-runtime.yml"
+  pull_request:
+    paths:
+      - "tools/worldgen/**"
+      - "plugins/therian-worldgen/**"
+      - "world/maps/continent-outline-v0.3.geojson"
+      - "world/maps/world-atlas-v0.2.geojson"
+      - ".github/workflows/world-generation-runtime.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: therian-worldgen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  generate-and-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/worldgen/requirements.txt
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install world-generation dependencies
+        run: python -m pip install -r tools/worldgen/requirements.txt
+      - name: Compile and test Python generation tools
+        run: |
+          python -m compileall -q tools
+          python -m unittest discover -s tools/worldgen/tests -v
+      - name: Generate terrain, drainage, biomes and spatial annotations
+        run: |
+          python tools/worldgen/generate_surface_first_heightmap.py --seed 20261212
+          python tools/worldgen/validate_surface_first_heightmap.py build/surface-first/therian-surface-first-heightmap-16bit.png
+          python tools/worldgen/build_natural_layers.py
+          python tools/worldgen/build_spatial_annotations.py
+          python tools/ci/validate_spatial_annotations.py
+      - name: Export and validate Paper terrain bundle
+        run: |
+          python tools/worldgen/export_terrain_bundle.py
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("build/natural-layers/natural-layers-qa.json").read_text())
+          bundle = json.loads(Path("build/worldgen/terrain.bundle.json").read_text())
+          assert report["all_land_cells_have_drainage"] is True
+          assert report["uphill_flow_violations"] == 0
+          assert report["river_mouths_reach_coast"] is True
+          assert report["river_cells"] > 0 and report["lake_cells"] > 0
+          assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0
+          assert bundle["tree_candidates"] > 0
+          assert bundle["spawn"]["status"] == "algorithmic_safe_spawn_candidate_not_lore_approved"
+          print(json.dumps({"bundle": bundle["file"], "sha256": bundle["sha256"],
+                            "spawn": bundle["spawn"], "river_cells": bundle["river_cells"],
+                            "lake_cells": bundle["lake_cells"]}, ensure_ascii=False, indent=2))
+          PY
+      - name: Build and test Paper 1.21.11 generator plugin
+        run: gradle --no-daemon -p plugins/therian-worldgen clean test build
+      - name: Prepare isolated Paper 1.21.11 server
+        working-directory: ${{ runner.temp }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import pathlib
+          import urllib.request
+
+          version = "1.21.11"
+          api = f"https://fill.papermc.io/v3/projects/paper/versions/{version}/builds"
+          request = urllib.request.Request(api, headers={
+              "User-Agent": "THERIAN-WorldGen-CI/1.0 (https://github.com/SupTenno/THERIAN)"
+          })
+          with urllib.request.urlopen(request, timeout=30) as response:
+              builds = json.load(response)
+          if not isinstance(builds, list):
+              raise SystemExit("PaperMC Downloads Service returned an unexpected response")
+          stable = next((item for item in builds if item.get("channel") == "STABLE"), None)
+          if stable is None:
+              raise SystemExit(f"No stable Paper build for Minecraft {version}")
+          download = stable.get("downloads", {}).get("server:default", {})
+          url = download.get("url")
+          expected = download.get("checksums", {}).get("sha256")
+          if not url or not expected:
+              raise SystemExit("Paper download metadata lacks URL or SHA-256")
+          jar_request = urllib.request.Request(url, headers={
+              "User-Agent": "THERIAN-WorldGen-CI/1.0 (https://github.com/SupTenno/THERIAN)"
+          })
+          with urllib.request.urlopen(jar_request, timeout=120) as response:
+              jar = response.read()
+          actual = hashlib.sha256(jar).hexdigest()
+          if actual.lower() != expected.lower():
+              raise SystemExit(f"Paper SHA-256 mismatch: expected {expected}, got {actual}")
+          root = pathlib.Path.cwd()
+          (root / "paper.jar").write_bytes(jar)
+          (root / "eula.txt").write_text("eula=true\\n", encoding="utf-8")
+          (root / "server.properties").write_text(
+              "level-name=therian\\nserver-port=25566\\nserver-ip=127.0.0.1\\n"
+              "online-mode=false\\nmax-players=1\\nview-distance=2\\n"
+              "simulation-distance=2\\nspawn-protection=0\\nmax-tick-time=60000\\n",
+              encoding="utf-8",
+          )
+          (root / "bukkit.yml").write_text(
+              "worlds:\\n  therian:\\n    generator: THERIANWorldGen\\n",
+              encoding="utf-8",
+          )
+          print(f"Prepared Paper {version} build {stable.get('id')} ({actual})")
+          PY
+          mkdir -p plugins/THERIANWorldGen
+          cp "${{ github.workspace }}/plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" plugins/THERIANWorldGen/therian-worldgen.jar
+          cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
+      - name: Start Paper and verify generated spawn, ocean, rivers and lakes
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          rm -f server-input
+          mkfifo server-input
+          java -Xms1G -Xmx1G -jar paper.jar --nogui < server-input > paper-worldgen.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          exec 3>server-input
+          ready=false
+          for attempt in $(seq 1 120); do
+            if grep -Fq "Done (" paper-worldgen.log; then ready=true; break; fi
+            if ! kill -0 "$server_pid" 2>/dev/null; then cat paper-worldgen.log; exit 1; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then cat paper-worldgen.log; echo "Paper startup timeout"; exit 1; fi
+          printf 'therianworldgen verify\\n' >&3
+          verified=false
+          for attempt in $(seq 1 30); do
+            if grep -Fq "Worldgen verification passed" paper-worldgen.log; then verified=true; break; fi
+            if grep -Fq "Worldgen verification failed" paper-worldgen.log; then cat paper-worldgen.log; exit 1; fi
+            sleep 2
+          done
+          if [ "$verified" != true ]; then cat paper-worldgen.log; echo "Worldgen verification timeout"; exit 1; fi
+          printf 'stop\\n' >&3
+          exec 3>&-
+          wait "$server_pid"
+          trap - EXIT
+          grep -F "Worldgen verification passed" paper-worldgen.log
