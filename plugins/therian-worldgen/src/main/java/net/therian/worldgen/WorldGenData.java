@@ -98,12 +98,15 @@ final class WorldGenData {
                 species[i] = input.readByte();
                 input.readByte(); // reserved for compatible future formats
                 int mask = Byte.toUnsignedInt(flags[i]);
+                if ((mask & ~31) != 0) {
+                    throw new IOException("Unknown cell flags at cell " + i);
+                }
                 boolean hasWater = (mask & FLAG_WATER) != 0;
                 if (hasWater != (water[i] != NO_WATER)) {
                     throw new IOException("Water flag/surface mismatch at cell " + i);
                 }
-                if ((mask & FLAG_TREE) != 0 && hasWater) {
-                    throw new IOException("Tree candidate overlaps water at cell " + i);
+                if ((mask & FLAG_TREE) != 0 && (hasWater || Byte.toUnsignedInt(species[i]) == 0)) {
+                    throw new IOException("Tree candidate overlaps water or has no species at cell " + i);
                 }
                 if ((mask & (FLAG_RIVER | FLAG_LAKE)) != 0 && (mask & FLAG_LAND) == 0) {
                     throw new IOException("Freshwater feature is outside land at cell " + i);
@@ -120,6 +123,18 @@ final class WorldGenData {
                     if (waterY <= groundY || waterY >= maxY) {
                         throw new IOException("Invalid water column at cell " + i);
                     }
+                }
+            }
+            for (int x = 0; x < width; x++) {
+                if ((Byte.toUnsignedInt(flags[x]) & FLAG_LAND) != 0
+                        || (Byte.toUnsignedInt(flags[(height - 1) * width + x]) & FLAG_LAND) != 0) {
+                    throw new IOException("Terrain raster must have an ocean border on every edge");
+                }
+            }
+            for (int z = 0; z < height; z++) {
+                if ((Byte.toUnsignedInt(flags[z * width]) & FLAG_LAND) != 0
+                        || (Byte.toUnsignedInt(flags[z * width + width - 1]) & FLAG_LAND) != 0) {
+                    throw new IOException("Terrain raster must have an ocean border on every edge");
                 }
             }
             if (input.read() != -1) {
@@ -152,7 +167,13 @@ final class WorldGenData {
         return x < 0 || z < 0 || x >= width || z >= height ? -1 : z * width + x;
     }
 
-    int groundAt(int x, int z) { int i = index(x, z); return i < 0 ? -40 : ground[i]; }
+    int groundAt(int x, int z) {
+        int i = index(x, z);
+        if (i >= 0) return ground[i];
+        int localX = Math.max(0, Math.min(width - 1, x - originX));
+        int localZ = Math.max(0, Math.min(height - 1, z - originZ));
+        return ground[localZ * width + localX];
+    }
     int waterAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : water[i]; }
     int biomeAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : Byte.toUnsignedInt(biome[i]); }
     int flagsAt(int x, int z) { int i = index(x, z); return i < 0 ? FLAG_WATER : Byte.toUnsignedInt(flags[i]); }
