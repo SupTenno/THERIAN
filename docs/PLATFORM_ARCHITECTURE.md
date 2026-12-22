@@ -116,14 +116,14 @@ WorldGen создаёт только terrain, water, biome и базовые д�
 
 ## 6. Сборка репозитория
 
-В корне добавлен агрегирующий Gradle entrypoint. Он запускает три независимые сборки через GradleBuild и не включает те же каталоги повторно как composite builds. Самостоятельные настройки и classpath модулей сохраняются.
+В корне добавлены Gradle Wrapper 8.14.3 и агрегирующий Gradle entrypoint. Он запускает три независимые сборки через GradleBuild и не включает те же каталоги повторно как composite builds. Самостоятельные настройки и classpath модулей сохраняются.
 
 Команды из корня:
 
 ```bash
-gradle --no-daemon cleanAll
-gradle --no-daemon testAll
-gradle --no-daemon verifyAll
+./gradlew --no-daemon cleanAll
+./gradlew --no-daemon testAll
+./gradlew --no-daemon verifyAll
 ```
 
 - `cleanAll` очищает все три first-party plugin builds.
