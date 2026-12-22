@@ -115,7 +115,7 @@ public final class MentorListener implements Listener {
 
         profiles.snapshot(playerId, player.getName()).whenComplete((profile, error) -> {
             if (error != null) {
-                logger.warning("Could not read profile for mentor training: " + error.getMessage());
+                logger.log(Level.WARNING, "Could not read profile for mentor training", error);
             }
             runOnServer(() -> {
                 Player online = Bukkit.getPlayer(playerId);
