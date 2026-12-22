@@ -21,6 +21,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class MentorListener implements Listener {
@@ -135,7 +136,7 @@ public final class MentorListener implements Listener {
                             if (isSkillLearningRejected(saveError)) {
                                 logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
                             } else {
-                                logger.severe("Skill learning save failed for " + playerId + ": " + saveError.getMessage());
+                                logger.log(Level.SEVERE, "Skill learning save failed for " + playerId, saveError);
                             }
                         }
                         runOnServer(() -> {
