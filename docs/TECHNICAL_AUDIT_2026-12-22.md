@@ -14,7 +14,7 @@
 ## Состояние GitHub
 
 - 100 веток.
-- 80 открытых PR; все 80 находятся в Draft.
+- 81 открытый PR; все 81 находятся в Draft.
 - Все возвращённые GitHub refs имеют protected: false.
 - main остаётся минимальным каркасом: .gitignore, README.md, ops/STAGING_RUNBOOK.md, ops/TEST_ENVIRONMENT.md.
 - Документационный PR #83 предлагает привести README в main к фактическому дереву. Он открыт как Draft и не объединён.
