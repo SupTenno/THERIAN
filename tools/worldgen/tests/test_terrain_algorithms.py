@@ -200,5 +200,44 @@ class RouteCompletenessTests(unittest.TestCase):
         self.assertTrue(any("exactly one derived path" in error for error in errors))
 
 
+
+class AtomicOutputTests(unittest.TestCase):
+    def test_writer_failure_preserves_old_file_and_cleans_temp(self):
+        import tempfile
+        from atomic_output import atomic_write
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "result.bin"
+            target.write_bytes(b"previous")
+            def fail(stream):
+                stream.write(b"partial")
+                raise RuntimeError("interrupted")
+            with self.assertRaisesRegex(RuntimeError, "interrupted"):
+                atomic_write(target, fail)
+            self.assertEqual(target.read_bytes(), b"previous")
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["result.bin"])
+
+    def test_replace_failure_preserves_old_file_and_cleans_temp(self):
+        import tempfile
+        from unittest.mock import patch
+        from atomic_output import atomic_write
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "result.bin"
+            target.write_bytes(b"previous")
+            with patch("atomic_output.os.replace", side_effect=OSError("replace failed")):
+                with self.assertRaisesRegex(OSError, "replace failed"):
+                    atomic_write(target, lambda stream: stream.write(b"new"))
+            self.assertEqual(target.read_bytes(), b"previous")
+            self.assertEqual([p.name for p in Path(directory).iterdir()], ["result.bin"])
+
+    def test_success_replaces_file(self):
+        import tempfile
+        from atomic_output import atomic_write_text
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "result.txt"
+            target.write_text("old", encoding="utf-8")
+            atomic_write_text(target, "complete")
+            self.assertEqual(target.read_text(encoding="utf-8"), "complete")
+
+
 if __name__ == "__main__":
     unittest.main()
