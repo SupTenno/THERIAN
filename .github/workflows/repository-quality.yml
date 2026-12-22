@@ -42,6 +42,8 @@ jobs:
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
+      - name: Test repository link validation
+        run: python tools/ci/test_validate_repository.py
       - name: Validate local documentation links and JSON resources
         run: python tools/ci/validate_repository.py
       - name: Validate Minecraft 1.21.11 resource pack metadata and paths
