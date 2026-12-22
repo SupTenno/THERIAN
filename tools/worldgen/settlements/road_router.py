@@ -51,6 +51,12 @@ def find_road_route(
     blocked = blocked_cells or set()
     if start in blocked or goal in blocked:
         return None
+    # Road endpoints must be dry, buildable land. Water is only traversable
+    # as an explicitly marked bridge segment between land endpoints.
+    for endpoint in (start, goal):
+        cell = terrain[endpoint]
+        if not cell.buildable or cell.water or cell.river:
+            return None
 
     # State includes current consecutive water span, so long crossings cannot
     # sneak through by being split across alternative paths.
@@ -80,6 +86,8 @@ def find_road_route(
             if height_delta > rules.max_adjacent_height_delta:
                 continue
             wet = cell.water or cell.river
+            if not wet and not cell.buildable:
+                continue
             next_water_run = water_run + 1 if wet else 0
             if wet and (not rules.allow_bridges or next_water_run > rules.max_bridge_span):
                 continue
