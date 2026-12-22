@@ -60,6 +60,20 @@ def coastal_land_mask(land: np.ndarray) -> np.ndarray:
 
 def priority_flood(elevation: np.ndarray, land: np.ndarray):
     """Priority-Flood with parent pointers; every land cell drains to ocean."""
+    if not isinstance(elevation, np.ndarray) or elevation.ndim != 2:
+        raise ValueError("Elevation must be a two-dimensional NumPy array")
+    if not isinstance(land, np.ndarray) or land.ndim != 2:
+        raise ValueError("Land mask must be a two-dimensional NumPy array")
+    if elevation.shape != land.shape:
+        raise ValueError("Elevation and land mask must have identical shapes")
+    if elevation.size == 0:
+        raise ValueError("Elevation and land mask must not be empty")
+    if not np.issubdtype(elevation.dtype, np.number) or not np.all(np.isfinite(elevation)):
+        raise ValueError("Elevation must contain only finite numeric values")
+    if land.dtype != np.bool_:
+        raise ValueError("Land mask must use boolean dtype")
+    if not np.any(land):
+        raise ValueError("Land mask must contain at least one land cell")
     h, w = elevation.shape
     seen = np.zeros((h,w), dtype=bool)
     filled = elevation.copy()
