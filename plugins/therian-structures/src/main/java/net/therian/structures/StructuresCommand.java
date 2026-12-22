@@ -81,16 +81,17 @@ final class StructuresCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.RED + "Y выходит за границы мира.");
             return true;
         }
+        final File schematicDirectory;
         final File file;
         try {
-            File directory = plugin.getSchematicsDirectory().getCanonicalFile();
-            file = new File(directory, id + ".schem").getCanonicalFile();
+            schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
+            file = new File(schematicDirectory, id + ".schem").getCanonicalFile();
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
             return true;
         }
-        if (!file.getParentFile().equals(plugin.getSchematicsDirectory().getCanonicalFile()) || !file.isFile()) {
+        if (!file.getParentFile().equals(schematicDirectory) || !file.isFile()) {
             sender.sendMessage(ChatColor.RED + "Схема не найдена: " + id);
             return true;
         }
