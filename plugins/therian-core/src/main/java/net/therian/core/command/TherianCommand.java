@@ -41,7 +41,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <profile|menu|xp>"));
+            sender.sendMessage(Component.text("Использование: /therian <menu|profile|xp>"));
             return true;
         }
 
@@ -87,7 +87,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
             return true;
         }
 
-        sender.sendMessage(Component.text("Использование: /therian <profile|xp>"));
+        sender.sendMessage(Component.text("Использование: /therian <menu|profile|xp>"));
         return true;
     }
 
