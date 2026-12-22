@@ -538,3 +538,23 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
 - score не имеет калиброванного acceptance threshold и сопоставимого отчёта качества.
 
 Исходный скрипт не менялся, численный raster run не выполнялся.
+
+
+## 46. Контракт интеграции поселений и торговой сети (22.12.2026)
+
+Проверены `build_spatial_annotations.py` и atlas v0.2. Добавлен `28-settlement-route-network-integration-contract.md`.
+
+Подтверждено:
+- в атласе пять ручных settlement points со статусом proposed;
+- генератор создаёт до двух settlement opportunities на natural region со статусом candidate_only;
+- отдельно создаются future kingdom centre options;
+- A* строит пути между координатами исходных trade routes, не используя ID settlement candidates или TradeNode registry.
+
+Архитектурный разрыв:
+- нет единого Node identity и связки route candidate → from_node_id/to_node_id;
+- не определено, какие candidate nodes должны входить в первую сеть;
+- path existence не подтверждает пригодность площадки, транспортную доступность или экономическую связь;
+- физическая дорога, TradeEdge и SupplyContract не должны автоматически повышать статус друг друга;
+- нет графового QA изолированных nodes, альтернативных путей и cut edges.
+
+Исходники не менялись; annotations/A* и graph tests не запускались.
