@@ -39,6 +39,29 @@ def rasterize_polygon_ring(ring: list, size: int = SIZE) -> np.ndarray:
     return np.asarray(image, dtype=np.uint8).astype(bool)
 
 
+def validate_kingdom_centre_locations(features: list[dict], kingdom_masks: dict[str, np.ndarray]) -> list[str]:
+    errors: list[str] = []
+    suffix = "-CENTRE-OPTION"
+    for feature in features:
+        props = feature.get("properties", {})
+        if props.get("annotation") != "future_kingdom_centre":
+            continue
+        feature_id = props.get("id", "")
+        kingdom_id = feature_id[:-len(suffix)] if feature_id.endswith(suffix) else ""
+        geometry = feature.get("geometry", {})
+        coordinates = geometry.get("coordinates", [])
+        if geometry.get("type") != "Point" or len(coordinates) < 2:
+            errors.append(f"{feature_id}: kingdom centre must be a point with X/Z coordinates")
+            continue
+        x, z = int(round(coordinates[0])), int(round(coordinates[1]))
+        mask = kingdom_masks.get(kingdom_id)
+        if mask is None:
+            errors.append(f"{feature_id}: centre has no matching source kingdom polygon")
+        elif not (0 <= x < mask.shape[1] and 0 <= z < mask.shape[0]) or not mask[z, x]:
+            errors.append(f"{feature_id}: centre candidate lies outside its source kingdom polygon")
+    return errors
+
+
 def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
     """Require one explicit A* outcome and one endpoint-matched path per source route."""
     errors: list[str] = []
@@ -162,14 +185,6 @@ def main() -> int:
                 continue
             if not land[z, x]:
                 errors.append(f"{props.get('id')}: land candidate is located in water")
-            if annotation == "future_kingdom_centre":
-                feature_id = props.get("id", "")
-                kingdom_id = feature_id.removesuffix("-CENTRE-OPTION")
-                kingdom_mask = kingdom_masks.get(kingdom_id)
-                if kingdom_mask is None:
-                    errors.append(f"{feature_id}: centre has no matching source kingdom polygon")
-                elif not kingdom_mask[z, x]:
-                    errors.append(f"{feature_id}: centre candidate lies outside its source kingdom polygon")
             if annotation == "settlement_opportunity":
                 rid = props.get("region_id")
                 if rid not in REGION_IDS:
@@ -200,6 +215,8 @@ def main() -> int:
                     if not land[z1, x2] or not land[z2, x1]:
                         errors.append(f"{props.get('id')}: diagonal route cuts an impassable corner")
                         break
+
+    errors.extend(validate_kingdom_centre_locations(features, kingdom_masks))
 
     missing_settlements = set(REGION_IDS) - settlement_regions
     if missing_settlements:
