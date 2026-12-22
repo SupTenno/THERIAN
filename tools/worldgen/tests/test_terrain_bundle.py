@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
-    HEADER, build_cells, choose_spawn,
+    HEADER, build_cells, choose_spawn, export_bundle,
 )
 
 
@@ -76,6 +79,28 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertFalse(layers["tree_mask"][z1, x1])
         self.assertLessEqual(slope1, 0.12)
         self.assertGreaterEqual(distance1, 8.0)
+
+    def test_export_bundle_writes_java_compatible_sha256_sidecar(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            layers_path = root / "layers.npz"
+            output_path = root / "terrain.bundle"
+            np.savez(layers_path, **sample_layers())
+
+            metadata = export_bundle(layers_path, output_path)
+
+            sidecar = output_path.with_suffix(output_path.suffix + ".sha256")
+            expected_digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
+            self.assertEqual(metadata["sha256"], expected_digest)
+            self.assertEqual(
+                sidecar.read_text(encoding="ascii"),
+                f"{expected_digest}  {output_path.name}\\n",
+            )
+            self.assertLessEqual(sidecar.stat().st_size, 256)
+            self.assertEqual(
+                json.loads(output_path.with_suffix(".bundle.json").read_text(encoding="utf-8"))["sha256"],
+                expected_digest,
+            )
 
     def test_export_bundle_rejects_water_outside_land_masks(self):
         layers = sample_layers()
