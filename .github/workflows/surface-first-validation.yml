@@ -15,8 +15,6 @@ on:
       - "world/maps/world-atlas-v0.2.geojson"
       - ".github/workflows/surface-first-validation.yml"
   pull_request:
-    branches:
-      - world/surface-first-rebuild
     paths:
       - "tools/worldgen/**"
       - "tools/ci/**"
