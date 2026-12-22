@@ -73,7 +73,9 @@ footprint. Воздух схемы вставляется и очищает об
 координатные пути и bridge markers. Террасирование и фундаменты на склонах
 пока не поддерживаются.
 
-## Limitations
+## Detailed design and limitations
+
+See [PLACEMENT_RUNTIME.md](../../world-generation/settlements/PLACEMENT_RUNTIME.md) for the plan contract, runtime limits, validation stages and remaining work.
 
 This is an initial controlled settlement-plan placement slice, not the final
 automatic settlement runtime.
