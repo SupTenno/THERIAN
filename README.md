@@ -65,3 +65,7 @@ gradle --no-daemon clean build
 ## Дополнение: freshness gate пространственных annotations
 - Добавлен `53-spatial-annotations-output-freshness-gate.md`: результат связан SHA-256 с точными snapshots heightmap, atlas и NPZ; CI проверяет metadata результата и provenance NPZ.
 - Добавлены synthetic tests на изменение каждого источника и отсутствие fingerprints.
+
+
+## Дополнение: запуск surface-first CI для PR #9
+- Добавлен `54-surface-first-workflow-pr-target-gate.md`: workflow раньше фильтровал только PR в `world/surface-first-rebuild`, поэтому PR в `docs/project-start-readiness` не запускал проверки worldgen. Целевая ветка добавлена без удаления прежней.
