@@ -8,7 +8,14 @@ import java.util.Map;
 
 public final class SkillMenuHolder implements InventoryHolder {
     private final Map<Integer, SkillEntry> skillsBySlot = new HashMap<>();
+    private final int page;
+    private final int pageCount;
     private Inventory inventory;
+
+    public SkillMenuHolder(int page, int pageCount) {
+        this.page = page;
+        this.pageCount = pageCount;
+    }
 
     public void bind(Inventory inventory) { this.inventory = inventory; }
 
@@ -30,6 +37,9 @@ public final class SkillMenuHolder implements InventoryHolder {
         SkillEntry entry = skillsBySlot.get(slot);
         return entry != null && entry.requirementsMet();
     }
+
+    public int page() { return page; }
+    public int pageCount() { return pageCount; }
 
     @Override
     public Inventory getInventory() { return inventory; }
