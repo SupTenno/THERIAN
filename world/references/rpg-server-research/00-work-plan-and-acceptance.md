@@ -604,3 +604,14 @@ Settlement point findings:
 - остальные три точки имеют по одному попаданию.
 
 Producer/exporter biome codes 0..8 согласованы по mapping. Это не подтверждает in-game visual QA. Исходные карты и скрипты не менялись; полный raster run не выполнялся.
+
+
+## 50. Аудит индексов природных регионов между pipeline stages (22.12.2026)
+
+Проверены `REGIONS` в `build_natural_layers.py` и извлечение natural_region features в `build_spatial_annotations.py`. Добавлен `32-natural-region-index-contract-audit.md`.
+
+Текущий порядок пяти atlas IDs совпадает с producer REGIONS, поэтому фактического mismatch на atlas v0.2 не обнаружено.
+
+Найден скрытый риск: producer присваивает region_id по константному tuple order, а annotations получает индексы из порядка features в GeoJSON. Перестановка features изменит соответствие ID→raster mask без обязательного runtime error. Возможны неверные settlement/dungeon/exploration candidates.
+
+Также нет строгой проверки уникальности/точного набора region IDs и geometry type до генерации. Рекомендованы единый явный mapping и metadata в NPZ. Исходники не менялись, synthetic permutation test не запускался.
