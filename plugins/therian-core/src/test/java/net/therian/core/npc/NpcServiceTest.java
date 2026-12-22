@@ -58,6 +58,19 @@ class NpcServiceTest {
     }
 
     @Test
+    void bindingCannotTakeOwnershipOfMentorEntities() {
+        Fixture fixture = new Fixture(new EntityFlags(false, true, true, false));
+        fixture.data.put(new NamespacedKey(fixture.plugin, "mentor_discipline"), "warrior");
+
+        assertThrows(IllegalStateException.class,
+                () -> fixture.service.bind(fixture.mob, "therian:npc/elder"));
+
+        assertEquals(new EntityFlags(false, true, true, false), fixture.flags.get());
+        assertEquals("warrior", fixture.data.get(new NamespacedKey(fixture.plugin, "mentor_discipline")));
+        assertFalse(fixture.data.containsKey(new NamespacedKey(fixture.plugin, "npc_id")));
+    }
+
+    @Test
     void unbindRejectsIncompleteMetadataWithoutChangingEntity() {
         Fixture fixture = new Fixture(new EntityFlags(true, false, false, true));
         fixture.data.put(new NamespacedKey(fixture.plugin, "npc_id"), "therian:npc/elder");
