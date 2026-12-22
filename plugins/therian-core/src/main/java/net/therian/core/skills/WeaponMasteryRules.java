@@ -9,6 +9,15 @@ public final class WeaponMasteryRules {
         return 1.0 + mastery * 0.0025;
     }
 
+    public static double scaleDamage(double damage, int mastery) {
+        if (!Double.isFinite(damage) || damage <= 0.0) {
+            throw new IllegalArgumentException("damage must be finite and positive");
+        }
+        double scaled = damage * damageMultiplier(mastery);
+        // Preserve the original valid damage rather than passing Infinity to Bukkit.
+        return Double.isFinite(scaled) ? scaled : damage;
+    }
+
     public static int masteryFromHit(int current, int amount) {
         if (current < 0 || current > 100 || amount < 0) throw new IllegalArgumentException("Invalid mastery");
         return (int) Math.min(100L, (long) current + amount);
