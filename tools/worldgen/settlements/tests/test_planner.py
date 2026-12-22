@@ -4,7 +4,7 @@ from unittest.mock import patch
 from tools.worldgen.settlements.planner import (
     _plaza_goals, _route_to_public_square, plan_settlement, validate_site_bounds,
 )
-from tools.worldgen.settlements.road_router import RoadRoute, RoadRules
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
@@ -17,18 +17,6 @@ def flat_window(size=141):
         for x in range(-half, half + 1)
         for z in range(-half, half + 1)
     }
-
-
-def direct_route(start, goal):
-    points = [start]
-    x, z = start
-    while x != goal[0]:
-        x += 1 if goal[0] > x else -1
-        points.append((x, z))
-    while z != goal[1]:
-        z += 1 if goal[1] > z else -1
-        points.append((x, z))
-    return RoadRoute(tuple(points), (), float(len(points)))
 
 
 class SettlementPlannerTests(unittest.TestCase):
@@ -50,12 +38,56 @@ class SettlementPlannerTests(unittest.TestCase):
         center = (0, 0)
         goals = _plaza_goals(center, start)
         attempted = []
+        observed_blocked = []
+
+        def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
+            attempted.append(goal)
+            observed_blocked.append(set(blocked_cells))
+            if len(attempted) == 1:
+                return None
+            return find_road_route(
+                route_start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
+
+        with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
+            route, failure = _route_to_public_square(
+                start, center, terrain,
+                blocked_cells={(30, 30)}, rules=RoadRules(allow_bridges=False),
+                site_radius=48,
+            )
+
+        self.assertEqual(attempted[:2], list(goals[:2]))
+        self.assertIn((0, 0), observed_blocked[0])
+        self.assertIn((1, 1), observed_blocked[0])
+        self.assertIn((30, 30), observed_blocked[0])
+        self.assertNotIn(goals[0], observed_blocked[0])
+        self.assertNotIn(goals[1], observed_blocked[1])
+        self.assertIsNotNone(route)
+        self.assertEqual(route.points[0], start)
+        self.assertEqual(route.points[-1], goals[1])
+        self.assertTrue(all(
+            max(abs(x), abs(z)) > 9
+            for x, z in route.points[:-1]
+        ))
+        self.assertIsNone(failure)
+
+    def test_road_planner_rejects_discontinuous_router_path_and_tries_next_entry(self):
+        terrain = flat_window()
+        start = (24, 0)
+        center = (0, 0)
+        goals = _plaza_goals(center, start)
+        attempted = []
 
         def route_finder(route_start, goal, _terrain, *, blocked_cells, rules):
             attempted.append(goal)
             if len(attempted) == 1:
-                return None
-            return direct_route(route_start, goal)
+                return RoadRoute(
+                    points=(route_start, (route_start[0] + 2, route_start[1]), goal),
+                    bridge_cells=(), total_cost=1.0,
+                )
+            return find_road_route(
+                route_start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
 
         with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
             route, failure = _route_to_public_square(
@@ -66,7 +98,12 @@ class SettlementPlannerTests(unittest.TestCase):
 
         self.assertEqual(attempted[:2], list(goals[:2]))
         self.assertIsNotNone(route)
-        self.assertEqual(route.points, (start, goals[1]))
+        self.assertEqual(route.points[0], start)
+        self.assertEqual(route.points[-1], goals[1])
+        self.assertTrue(all(
+            abs(a[0] - b[0]) + abs(a[1] - b[1]) == 1
+            for a, b in zip(route.points, route.points[1:])
+        ))
         self.assertIsNone(failure)
 
     def test_road_planner_reports_unavailable_when_no_plaza_entry_is_reachable(self):
@@ -92,7 +129,9 @@ class SettlementPlannerTests(unittest.TestCase):
 
         def route_finder(start, goal, _terrain, *, blocked_cells, rules):
             observed_rules.append(rules)
-            return direct_route(start, goal)
+            return find_road_route(
+                start, goal, _terrain, blocked_cells=blocked_cells, rules=rules,
+            )
 
         with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=route_finder):
             result = plan_settlement(site, terrain)
@@ -249,6 +288,40 @@ class SettlementPlannerTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "radius must be an integer"):
             validate_site_bounds(site, (520, 520, 680, 680))
+
+    def test_rejects_site_ids_outside_the_paper_runtime_contract(self):
+        invalid_ids = (None, 7, "ABc", "../village", "ab", "x" * 81)
+        for site_id in invalid_ids:
+            with self.subTest(site_id=site_id):
+                site = {
+                    "id": site_id, "type": "village",
+                    "center": {"x": 0, "z": 0}, "radius": 48,
+                }
+                with self.assertRaisesRegex(ValueError, "site.id must contain"):
+                    plan_settlement(site, flat_window())
+
+    def test_rejects_malformed_allowed_biomes_before_planning(self):
+        invalid_values = ("code:1", ["code:1", 7], [""], ["  "], None)
+        for allowed_biomes in invalid_values:
+            with self.subTest(allowed_biomes=allowed_biomes):
+                site = {
+                    "id": "invalid_biomes", "type": "village",
+                    "center": {"x": 0, "z": 0}, "radius": 48,
+                    "allowed_biomes": allowed_biomes,
+                }
+                with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+                    plan_settlement(site, flat_window())
+
+    def test_accepts_explicit_allowed_biome_list(self):
+        site = {
+            "id": "allowed_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 1, "radius": 48,
+            "min_water_clearance": 2, "allowed_biomes": ["code:1"],
+        }
+        result = plan_settlement(site, flat_window())
+        self.assertGreater(result["qa"]["placed"], 0)
+        self.assertEqual(result["site_id"], "allowed_biomes")
 
     def test_rejects_non_object_site(self):
         with self.assertRaisesRegex(ValueError, "settlement site must be an object"):

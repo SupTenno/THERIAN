@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 import random
+import re
 from pathlib import Path
 from typing import Mapping
 
@@ -17,6 +18,27 @@ from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
 from tools.worldgen.structures.plan_settlement import ARCHETYPES, FOOTPRINTS
+
+
+_SAFE_SITE_ID = re.compile(r"[a-z0-9_]{3,80}")
+
+
+def _require_site_id(site: Mapping) -> str:
+    """Match the identifier contract enforced by the Paper runtime."""
+    value = site.get("id")
+    if not isinstance(value, str) or _SAFE_SITE_ID.fullmatch(value) is None:
+        raise ValueError("site.id must contain 3–80 lowercase letters, digits or underscores")
+    return value
+
+
+def _require_allowed_biomes(site: Mapping) -> tuple[str, ...]:
+    """Accept only an array of non-empty biome identifiers, never a string's characters."""
+    value = site.get("allowed_biomes", ())
+    if not isinstance(value, (list, tuple)) or any(
+        not isinstance(biome, str) or not biome.strip() for biome in value
+    ):
+        raise ValueError("allowed_biomes must be an array of non-empty strings")
+    return tuple(value)
 
 
 def _require_int(value, label: str) -> int:
@@ -89,6 +111,53 @@ def _plaza_goal(center: tuple[int, int], start: tuple[int, int], radius: int = 9
     return _plaza_goals(center, start, radius=radius, limit=1)[0]
 
 
+def _route_matches_contract(
+    route: RoadRoute,
+    start: tuple[int, int],
+    goal: tuple[int, int],
+    terrain: Mapping[tuple[int, int], TerrainCell],
+    blocked_cells: set[tuple[int, int]],
+    rules: RoadRules,
+) -> bool:
+    """Reject malformed router output before exporting it to the Paper runtime."""
+    points = getattr(route, "points", None)
+    if not isinstance(points, (tuple, list)) or len(points) < 2:
+        return False
+
+    normalized = []
+    for point in points:
+        if not isinstance(point, (tuple, list)) or len(point) != 2:
+            return False
+        x, z = point
+        if type(x) is not int or type(z) is not int:
+            return False
+        cell = (x, z)
+        if cell not in terrain or cell in blocked_cells:
+            return False
+        if normalized and abs(cell[0] - normalized[-1][0]) + abs(cell[1] - normalized[-1][1]) != 1:
+            return False
+        normalized.append(cell)
+
+    if normalized[0] != start or normalized[-1] != goal:
+        return False
+    if len(normalized) != len(set(normalized)):
+        return False
+
+    bridge_cells = getattr(route, "bridge_cells", ())
+    if not isinstance(bridge_cells, (tuple, list)):
+        return False
+    if not rules.allow_bridges and bridge_cells:
+        return False
+    for point in bridge_cells:
+        if not isinstance(point, (tuple, list)) or len(point) != 2:
+            return False
+        if type(point[0]) is not int or type(point[1]) is not int:
+            return False
+        if (point[0], point[1]) not in normalized:
+            return False
+    return True
+
+
 def _route_to_public_square(
     start: tuple[int, int],
     center: tuple[int, int],
@@ -101,18 +170,35 @@ def _route_to_public_square(
     """Try several plaza access points so one blocked edge does not reject a valid building."""
     route_found = False
     outside_radius = False
-    for goal in _plaza_goals(center, start):
+    cx, cz = center
+    plaza_radius = 9
+    for goal in _plaza_goals(center, start, radius=plaza_radius):
+        # Roads must approach the public square from outside. Without this
+        # reservation A* can cross the plaza interior and leave through a
+        # different edge before reaching its selected perimeter goal.
+        route_blocked = set(blocked_cells)
+        route_blocked.update(
+            (px, pz)
+            for px in range(cx - plaza_radius, cx + plaza_radius + 1)
+            for pz in range(cz - plaza_radius, cz + plaza_radius + 1)
+            if (px, pz) != goal
+        )
         route = find_road_route(
-            start, goal, terrain, blocked_cells=blocked_cells, rules=rules,
+            start, goal, terrain, blocked_cells=route_blocked, rules=rules,
         )
         if route is None:
             continue
         route_found = True
+        # The router is a separate component. Validate its complete result here:
+        # endpoints, coordinate types, terrain coverage, 4-neighbour continuity,
+        # no loops, no reserved cells, and no unsupported bridge markers.
+        if not _route_matches_contract(
+            route, start, goal, terrain, route_blocked, rules,
+        ):
+            continue
         if any(math.hypot(px - center[0], pz - center[1]) > site_radius
                for px, pz in route.points):
             outside_radius = True
-            continue
-        if set(route.points) & blocked_cells:
             continue
         return route, None
 
@@ -127,6 +213,8 @@ def validate_site_bounds(site: Mapping, bounds: tuple[int, int, int, int]) -> No
     """Reject windows that cannot cover the site, its roads, and water-search halo."""
     if not isinstance(site, Mapping):
         raise ValueError("settlement site must be an object")
+    _require_site_id(site)
+    _require_allowed_biomes(site)
     if not isinstance(bounds, (tuple, list)) or len(bounds) != 4:
         raise ValueError("bounds must be (min_x, min_z, max_x_exclusive, max_z_exclusive)")
     min_x, min_z, max_x, max_z = (
@@ -172,6 +260,8 @@ def plan_settlement(
     """Plan a settlement against the full supplied terrain window."""
     if not isinstance(site, Mapping):
         raise ValueError("settlement site must be an object")
+    site_id = _require_site_id(site)
+    allowed_biomes = _require_allowed_biomes(site)
     kind = site.get("type")
     if not isinstance(kind, str) or kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
@@ -242,7 +332,7 @@ def plan_settlement(
                 max_adjacent_height_delta=max_adjacent_height_delta,
                 min_water_clearance=1 if mill else min_water_clearance,
                 max_water_distance=max_mill_water_distance if mill else max_water_distance,
-                allowed_biomes=tuple(site.get("allowed_biomes", ())),
+                allowed_biomes=allowed_biomes,
             )
             assessment = assess_footprint(x, z, width, depth, terrain, rules)
             if not assessment.accepted:
@@ -302,7 +392,7 @@ def plan_settlement(
     return {
         "schema_version": 2,
         "generator": "tools/worldgen/settlements/planner.py",
-        "site_id": str(site["id"]),
+        "site_id": site_id,
         "type": kind,
         "center": {"x": cx, "z": cz},
         "public_square": {"x": cx, "z": cz, "clear_radius": 9},
