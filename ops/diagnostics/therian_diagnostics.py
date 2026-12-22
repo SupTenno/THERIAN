@@ -9,6 +9,7 @@ included in the report.
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import platform
@@ -65,8 +66,12 @@ def collect_report(
     if (probe_host is None) != (probe_port is None):
         raise DiagnosticsError("Для TCP-проверки нужно одновременно указать --probe-host и --probe-port.")
     if probe_host is not None:
-        if not probe_host.strip():
-            raise DiagnosticsError("Адрес для TCP-проверки не должен быть пустым.")
+        try:
+            ipaddress.ip_address(probe_host)
+        except ValueError as exc:
+            raise DiagnosticsError(
+                "Для TCP-проверки укажите буквальный IPv4- или IPv6-адрес; DNS-имена не поддерживаются."
+            ) from exc
         if probe_port is None or not 1 <= probe_port <= 65535:
             raise DiagnosticsError("Порт TCP-проверки должен быть в диапазоне 1–65535.")
     report: dict[str, Any] = {
