@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import sys
+import io
+import hashlib
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/natural-layers/spatial-annotations.geojson"
 LAYERS = ROOT / "build/natural-layers/therian-natural-layers.npz"
 ATLAS = ROOT / "world/maps/world-atlas-v0.2.geojson"
+HEIGHTMAP = ROOT / "build/surface-first/therian-surface-first-heightmap-16bit.png"
 SIZE = 1200
 REGION_IDS = (
     "REG-NORTH-FORESTS",
@@ -27,6 +30,19 @@ LAND_POINT_ANNOTATIONS = {
     "exploration_zone_anchor",
     "bridge_or_ford_site_candidate",
 }
+
+
+def validate_output_provenance(metadata, heightmap_sha256: str, atlas_sha256: str, layers_sha256: str, layer_metadata) -> list[str]:
+    """Reject annotations generated from stale or mismatched source snapshots."""
+    errors: list[str] = []
+    expected = {"source_heightmap_sha256": heightmap_sha256, "source_atlas_sha256": atlas_sha256, "source_layers_sha256": layers_sha256}
+    for key, digest in expected.items():
+        if metadata.get(key) != digest:
+            errors.append(f"Spatial annotations have stale or missing provenance: {key}")
+    for key in ("source_heightmap_sha256", "source_atlas_sha256"):
+        if layer_metadata.get(key) != expected[key]:
+            errors.append(f"Natural layers have stale or missing provenance: {key}")
+    return errors
 
 
 def validate_route_completeness(expected_routes, route_checks, features) -> list[str]:
@@ -95,18 +111,25 @@ def validate_route_completeness(expected_routes, route_checks, features) -> list
 
 
 def main() -> int:
-    if not OUTPUT.is_file() or not LAYERS.is_file() or not ATLAS.is_file():
+    if not OUTPUT.is_file() or not LAYERS.is_file() or not ATLAS.is_file() or not HEIGHTMAP.is_file():
         print("Spatial annotations or source layers are missing")
         return 1
 
-    with np.load(LAYERS, allow_pickle=False) as archive:
-        required = ("land", "region_id")
+    heightmap_bytes = HEIGHTMAP.read_bytes()
+    atlas_bytes = ATLAS.read_bytes()
+    layers_bytes = LAYERS.read_bytes()
+    with np.load(io.BytesIO(layers_bytes), allow_pickle=False) as archive:
+        required = ("land", "region_id", "source_heightmap_sha256", "source_atlas_sha256")
         missing = [key for key in required if key not in archive.files]
         if missing:
             print(f"Natural layers are missing required arrays: {missing}")
             return 1
         land = archive["land"]
         region_id = archive["region_id"]
+        layer_metadata = {
+            "source_heightmap_sha256": str(archive["source_heightmap_sha256"].item()) if archive["source_heightmap_sha256"].shape == () else None,
+            "source_atlas_sha256": str(archive["source_atlas_sha256"].item()) if archive["source_atlas_sha256"].shape == () else None,
+        }
     if land.shape != (SIZE, SIZE) or land.dtype != np.bool_:
         print("Natural-layer land mask must be 1200x1200 boolean")
         return 1
@@ -129,7 +152,13 @@ def main() -> int:
         return 1
 
     features = document.get("features", [])
-    errors: list[str] = []
+    errors: list[str] = validate_output_provenance(
+        metadata,
+        hashlib.sha256(heightmap_bytes).hexdigest(),
+        hashlib.sha256(atlas_bytes).hexdigest(),
+        hashlib.sha256(layers_bytes).hexdigest(),
+        layer_metadata,
+    )
     settlement_regions: set[str] = set()
     natural_boundaries = {
         f.get("properties", {}).get("id")
@@ -194,7 +223,7 @@ def main() -> int:
         errors.append(f"Regions without settlement candidates: {sorted(missing_settlements)}")
 
     route_checks = metadata.get("route_checks", [])
-    atlas = json.loads(ATLAS.read_text(encoding="utf-8"))
+    atlas = json.loads(atlas_bytes)
     expected_routes = {}
     for source_feature in atlas.get("features", []):
         source_props = source_feature.get("properties", {})
