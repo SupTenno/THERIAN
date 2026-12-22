@@ -376,7 +376,11 @@ def _validate_metadata(item: dict[str, Any], key: str) -> None:
 def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
     """Open one regular archive file without following a final-component symlink."""
     archive_path = archive_path.expanduser()
-    if archive_path.is_symlink():
+    try:
+        path_info = archive_path.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить путь архива: {exc}") from exc
+    if stat.S_ISLNK(path_info.st_mode):
         raise BackupError("Архив не должен быть символической ссылкой.")
     flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
@@ -385,8 +389,17 @@ def _open_zip_archive(archive_path: Path) -> zipfile.ZipFile:
         raise BackupError(f"Не удалось безопасно открыть архив: {exc}") from exc
 
     try:
-        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        opened_info = os.fstat(descriptor)
+        if not stat.S_ISREG(opened_info.st_mode):
             raise BackupError("Путь архива должен указывать на обычный файл.")
+        # Compare the path entry observed before open with the opened file.
+        # This also detects a symlink/file swap on platforms without O_NOFOLLOW,
+        # provided the filesystem exposes stable device/inode identifiers.
+        if (
+            path_info.st_dev != opened_info.st_dev
+            or path_info.st_ino != opened_info.st_ino
+        ):
+            raise BackupError("Файл архива изменился во время открытия.")
         stream = os.fdopen(descriptor, "rb")
         descriptor = -1
         try:
