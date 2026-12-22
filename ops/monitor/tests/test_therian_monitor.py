@@ -47,6 +47,18 @@ class PaperMonitorTest(unittest.TestCase):
         )
         self.assertEqual(len(alerts), 4)
 
+    def test_corrupt_log_cursor_state_establishes_a_new_baseline(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            log = root / "latest.log"
+            state = root / "state.json"
+            log.write_text("old ERROR from before state corruption\n", encoding="utf-8")
+            state.write_text("{invalid", encoding="utf-8")
+            self.assertEqual(read_new_error_count(log, state), 0)
+            with log.open("a", encoding="utf-8") as stream:
+                stream.write("new ERROR after baseline\n")
+            self.assertEqual(read_new_error_count(log, state), 1)
+
     def test_delivered_threshold_alert_is_a_successful_monitor_run(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
