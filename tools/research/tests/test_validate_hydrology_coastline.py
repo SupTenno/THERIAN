@@ -51,6 +51,19 @@ class HydrologyCoastlineTests(unittest.TestCase):
         self.assertTrue(any("unclosed exterior ring" in error for error in result["errors"]))
         self.assertFalse(result["evaluated"])
 
+
+    def test_self_intersecting_coastline_is_rejected(self):
+        bow_tie = [[0,0],[100,100],[0,100],[100,0],[0,0]]
+        result = analyze(hydro(feature("R1", [[10,10],[20,20]])), outline(bow_tie))
+        self.assertTrue(any("boundary segments" in error for error in result["errors"]))
+        self.assertFalse(result["evaluated"])
+
+    def test_coastline_coordinate_outside_local_grid_is_rejected(self):
+        ring = [[0,0],[1300,0],[100,100],[0,100],[0,0]]
+        result = analyze(hydro(feature("R1", [[10,10],[20,20]])), outline(ring))
+        self.assertTrue(any("outside LOCAL_XZ_1200" in error for error in result["errors"]))
+        self.assertFalse(result["evaluated"])
+
     def test_duplicate_river_id_is_rejected(self):
         result = analyze(hydro(
             feature("R1", [[10,10],[20,20]]),
