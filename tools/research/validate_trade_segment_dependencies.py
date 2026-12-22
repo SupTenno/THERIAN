@@ -123,6 +123,34 @@ def analyze(data: Any = None, source_id: str | None = None,
             result["errors"].append(f"edge {edge_id}: active endpoints must be approved")
             continue
         ordered_segments = [segments[ref] for ref in refs]
+        node_junctions = (nodes[start].get("junction_id"), nodes[end].get("junction_id"))
+        segment_junctions_complete = all(
+            isinstance(segment.get("from_junction_id"), str) and segment.get("from_junction_id") and
+            isinstance(segment.get("to_junction_id"), str) and segment.get("to_junction_id")
+            for segment in ordered_segments
+        )
+        if segment_junctions_complete:
+            if node_junctions[0] is None or node_junctions[1] is None:
+                result["warnings"].append(
+                    f"edge {edge_id}: endpoint-to-node junction match not evaluated; node junction_id is missing"
+                )
+            elif not isinstance(node_junctions[0], str) or not isinstance(node_junctions[1], str):
+                result["errors"].append(f"edge {edge_id}: node junction_id values must be non-empty strings")
+                valid = False
+            elif ordered_segments[0]["from_junction_id"] != node_junctions[0]:
+                result["errors"].append(
+                    f"edge {edge_id}: route start junction does not match source node {start}"
+                )
+                valid = False
+            elif ordered_segments[-1]["to_junction_id"] != node_junctions[1]:
+                result["errors"].append(
+                    f"edge {edge_id}: route end junction does not match destination node {end}"
+                )
+                valid = False
+        else:
+            result["warnings"].append(
+                f"edge {edge_id}: endpoint-to-node junction match not evaluated; route segment junction refs are incomplete"
+            )
         if all("from_junction_id" in segment and "to_junction_id" in segment
                for segment in ordered_segments):
             for previous, current in zip(ordered_segments, ordered_segments[1:]):
