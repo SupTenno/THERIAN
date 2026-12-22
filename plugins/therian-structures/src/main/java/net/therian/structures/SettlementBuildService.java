@@ -64,13 +64,12 @@ final class SettlementBuildService {
             return false;
         }
         try {
-            long planSize = Files.size(planFile.toPath());
-            if (planSize <= 0 || planSize > MAX_PLAN_BYTES) {
-                throw new IllegalArgumentException("Размер JSON-плана должен быть от 1 байта до 2 MiB.");
+            byte[] bytes;
+            try (var input = SchematicFiles.open(planFile, MAX_PLAN_BYTES)) {
+                bytes = input.readAllBytes();
             }
-            byte[] bytes = Files.readAllBytes(planFile.toPath());
-            if (bytes.length != planSize || bytes.length > MAX_PLAN_BYTES) {
-                throw new IllegalArgumentException("Размер JSON-плана изменился во время чтения или превышает 2 MiB.");
+            if (bytes.length <= 0 || bytes.length > MAX_PLAN_BYTES) {
+                throw new IllegalArgumentException("Размер JSON-плана должен быть от 1 байта до 2 MiB.");
             }
             String hash = sha256(bytes);
             SettlementPlan plan = parsePlan(new String(bytes, StandardCharsets.UTF_8));
