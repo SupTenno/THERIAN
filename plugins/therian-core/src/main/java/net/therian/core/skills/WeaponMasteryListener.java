@@ -34,7 +34,8 @@ public final class WeaponMasteryListener implements Listener {
     private final BukkitScheduler scheduler;
     private final Logger logger;
     private final Map<UUID, Map<String, Integer>> mastery = new HashMap<>();
-    private final Map<String, Long> lastGain = new HashMap<>();
+    private static final long MASTERY_GAIN_COOLDOWN_NANOS = 1_000_000_000L;
+    private final MasteryAwardGate awardGate = new MasteryAwardGate();
     private final Map<UUID, Long> sessions = new HashMap<>();
     private final AtomicLong sessionSequence = new AtomicLong();
 
@@ -119,18 +120,22 @@ public final class WeaponMasteryListener implements Listener {
         long session = sessions.get(id);
 
         String throttleKey = id + ":" + hit.family().id();
-        long now = System.nanoTime();
-        Long previous = lastGain.get(throttleKey);
-        if (previous != null && now - previous < 1_000_000_000L) return;
-        lastGain.put(throttleKey, now);
+        if (!awardGate.tryBegin(
+                throttleKey, session, System.nanoTime(), MASTERY_GAIN_COOLDOWN_NANOS)) return;
 
         profiles.addWeaponMastery(id, hit.player().getName(), hit.family().id(), 1)
                 .whenComplete((updated, error) -> runOnServer(() -> {
-                    if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
+                    // Release/confirm the reservation before checking the connection:
+                    // a failed write must be retryable, while a stale session must
+                    // never alter a reservation owned by a newer connection.
+                    awardGate.complete(
+                            throttleKey, session, System.nanoTime(),
+                            MASTERY_GAIN_COOLDOWN_NANOS, error == null);
                     if (error != null) {
                         logger.warning("Could not save weapon mastery for " + id + ": " + error.getMessage());
                         return;
                     }
+                    if (!Long.valueOf(session).equals(sessions.get(id)) || Bukkit.getPlayer(id) == null) return;
                     mastery.put(id, updated.weaponMastery());
                 }));
     }
@@ -140,8 +145,7 @@ public final class WeaponMasteryListener implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         sessions.remove(id);
         mastery.remove(id);
-        String prefix = id + ":";
-        lastGain.keySet().removeIf(key -> key.startsWith(prefix));
+        awardGate.clearPrefix(id + ":");
     }
 
     private WeaponHit resolveHit(EntityDamageByEntityEvent event) {
