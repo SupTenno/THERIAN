@@ -354,6 +354,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
                 final_info = None
             if (
                 final_info is not None
+                and not _is_link_or_reparse_point(final_info)
                 and stat.S_ISREG(final_info.st_mode)
                 and (final_info.st_dev, final_info.st_ino) == temp_identity
             ):
@@ -363,9 +364,13 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
                 _remove_owned_report_temp(temp_path, temp_identity)
             except DiagnosticsError as cleanup_error:
                 raise DiagnosticsError(
-                    f"Диагностический отчёт создан: {output}. "
+                    f"Диагностический отчёт опубликован: {output}. "
                     f"Не удалось удалить временный файл {temp_path}: {cleanup_error}"
                 ) from original_error
+            raise DiagnosticsError(
+                f"Диагностический отчёт опубликован: {output}. "
+                f"После публикации поступило прерывание или ошибка: {original_error}"
+            ) from original_error
         else:
             try:
                 _remove_owned_report_temp(temp_path, temp_identity)
