@@ -1038,3 +1038,10 @@ TradeNetwork ссылается на разрешённые travel connections, 
 Добавлен детерминированный `generation_manifest`: SHA-256 heightmap, outline, atlas; параметры river_threshold, major_threshold, priority_flood_D8 и rasterization; canonical grid; self-hash manifest. Writer сохраняет manifest в NPZ, derived-rivers GeoJSON и natural-layers QA JSON. Spatial annotation reader принимает --outline и сверяет все три текущих source hashes, self-hash и grid. CI выполняет те же source checks и требует совпадения manifest в output GeoJSON с NPZ.
 
 В raster_contract.py добавлены build_generation_manifest, validate_generation_manifest, generation_manifest_from_archive. Добавлено 6 тестов; test_raster_contract.py содержит 30 уникальных методов. Исправлены direct-script import fallback в writer и reader. Старые NPZ без manifest требуют пересборки. Полный unittest/worldgen build/Actions не подтверждён. Отчёт 72.
+
+
+## 97. Natural-layer runtime reproducibility (22.12.2026)
+
+Generation manifest дополнен runtime versions: Python version/implementation, NumPy, SciPy, Pillow. В parameters записывается random_seed=null; в текущем writer RNG calls не обнаружены. Добавлены runtime_versions и validate_runtime_versions; основной reader и CI отклоняют runtime mismatch. Добавлено 2 теста; test_raster_contract.py содержит 32 уникальных метода.
+
+Ограничение: requirements.txt содержит минимальные версии, не lock. Поэтому manifest обнаруживает mismatch, но не восстанавливает окружение автоматически. Не стали придумывать точные версии без фактического тестового окружения. Полный unittest/worldgen build/Actions не подтверждены. Следующий шаг — протестированное lock/constraints и output artifact hashes. Отчёт 73.
