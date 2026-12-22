@@ -29,6 +29,8 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 - [Контракты данных](docs/DATA_CONTRACTS.md)
 - [Матрица интеграции активных веток](docs/BRANCH_INTEGRATION_MATRIX.md)
 - [Порядок реализации](docs/IMPLEMENTATION_ORDER.md)
+- [Воспроизводимость сборки](BUILD_REPRODUCIBILITY.md)
+- [Gradle dependency locking](docs/build/gradle-dependency-locking.md)
 - [Автоматическая проверка Markdown-ссылок и JSON](tools/ci/validate_repository.py)
 - [Инструкции для ИИ-агентов](AGENTS.md)
 - [Правила разработки с использованием ИИ](AI_DEVELOPMENT_RULES.md)
@@ -66,10 +68,10 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 Требуются Java 21 и Gradle 8.14.3. Из корня репозитория:
 
 ```bash
-gradle --no-daemon verifyAll
+./gradlew --no-daemon verifyAll
 ```
 
-Команда очищает и собирает THERIAN Core, WorldGen и Structures; сборка каждого модуля запускает его unit-тесты. Самостоятельные команды модулей сохранены ниже.
+Gradle Wrapper автоматически использует проверенную версию 8.14.3. Команда очищает и собирает THERIAN Core, WorldGen и Structures; сборка каждого модуля запускает его unit-тесты. Самостоятельные команды модулей сохранены ниже.
 
 ## Сборка THERIAN Core
 
