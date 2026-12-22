@@ -1,0 +1,66 @@
+package net.therian.core.npc;
+
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+/** Binds an NPC definition to an existing persistent world mob using entity PDC. */
+public final class NpcService {
+    private final NpcRegistry registry;
+    private final NamespacedKey npcIdKey;
+    private final NamespacedKey previousPersistenceKey;
+
+    public NpcService(Plugin plugin, NpcRegistry registry) {
+        if (plugin == null || registry == null) {
+            throw new IllegalArgumentException("Plugin and NPC registry are required");
+        }
+        this.registry = registry;
+        this.npcIdKey = new NamespacedKey(plugin, "npc_id");
+        this.previousPersistenceKey = new NamespacedKey(plugin, "npc_previous_persistence");
+    }
+
+    public NpcDefinition bind(Mob mob, String id) {
+        if (mob == null || !mob.isValid()) {
+            throw new IllegalArgumentException("A valid mob must be selected");
+        }
+        NpcDefinition definition = registry.get(id);
+        if (definition == null) {
+            throw new IllegalArgumentException("Unknown NPC ID: " + id);
+        }
+        var data = mob.getPersistentDataContainer();
+        if (data.has(npcIdKey, PersistentDataType.STRING)) {
+            throw new IllegalStateException("This entity is already bound to an NPC definition");
+        }
+
+        data.set(previousPersistenceKey, PersistentDataType.BYTE, (byte) (mob.isPersistent() ? 1 : 0));
+        data.set(npcIdKey, PersistentDataType.STRING, definition.id());
+        mob.setPersistent(true);
+        return definition;
+    }
+
+    public boolean unbind(Mob mob) {
+        if (mob == null || !mob.isValid()) return false;
+        var data = mob.getPersistentDataContainer();
+        if (!data.has(npcIdKey, PersistentDataType.STRING)) return false;
+
+        Byte previousPersistence = data.get(previousPersistenceKey, PersistentDataType.BYTE);
+        data.remove(npcIdKey);
+        data.remove(previousPersistenceKey);
+        if (previousPersistence != null) {
+            mob.setPersistent(previousPersistence == 1);
+        }
+        return true;
+    }
+
+    public NpcDefinition resolve(Entity entity) {
+        if (entity == null || !entity.isValid()) return null;
+        String id = entity.getPersistentDataContainer().get(npcIdKey, PersistentDataType.STRING);
+        return registry.get(id);
+    }
+
+    public List<NpcDefinition> definitions() {
+        return registry.all();
+    }
+}
