@@ -196,6 +196,7 @@ def validate_bridge_approaches(bridge, approaches, routes, walkable,
         if (not isinstance(point, (list, tuple)) or len(point) < 2
                 or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in point[:2])):
             raise ValueError("bridge span endpoints must be finite numeric pairs")
+    bridge_id = bridge["id"]
     route_index = {}
     duplicate_route_ids = set()
     for route in routes:
