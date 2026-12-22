@@ -158,7 +158,7 @@ Bundle v1 не содержит flood-risk field. Адаптер выставл�
 
 Остаётся требование сохранять эту строгую семантику при дальнейших изменениях: нельзя возвращать частичное окно как полноценное. Проверка относится к bounds и halo, указанным в конфигурации; она не доказывает корректность самого алгоритма flood-risk или географическую пригодность участка.
 
-### 5.5. Нет общего отображения biome code → biome ID
+### 5.5. Нет общего Python-контракта для biome code → semantic ID
 
 **Файлы:**
 - `tools/worldgen/export_terrain_bundle.py`;
@@ -194,7 +194,7 @@ Flood-risk остаётся unknown, но представлен как `False`;
 
 ### 5.11. Paper `getBaseHeight()` не учитывает HeightMap в PR #7
 
-В текущем Core HEAD `TherianChunkGenerator.getBaseHeight()` возвращает `seaLevel + groundAt(x,z) + 1` и игнорирует параметр `HeightMap`. Это не различает сухую поверхность, океанское дно и поверхность воды над рекой/озером. Paper 1.21.11 Javadoc требует, чтобы `getBaseHeight` возвращал base height до surface/decoration и учитывал запрошенную карту высот; все методы генератора, включая `getBaseHeight`, должны быть thread-safe.
+В текущем Core HEAD `TherianChunkGenerator.getBaseHeight()` возвращает `seaLevel + groundAt(x,z) + 1` и игнорирует параметр `HeightMap`. Это не различает сухую поверхность, океанское дно и поверхность воды над рекой/озером. Paper 1.21.11 Javadoc определяет `getBaseHeight` как высоту до применения surface/bedrock/caves/decoration и требует учитывать запрошенную карту высот; все методы генератора, включая `getBaseHeight`, должны быть thread-safe. См. [Paper 1.21.11 ChunkGenerator Javadoc](https://javadocs.papermc.io/paper/1.21.11/org/bukkit/generator/ChunkGenerator.html).
 
 Уже существует отдельная ветка `integration/worldgen-heightmap-fix` (HEAD `8315e51`), которая основана непосредственно на текущем Core и опережает его на 11 коммитов без расхождения истории. В ней `getBaseHeight` различает `OCEAN_FLOOR` / `OCEAN_FLOOR_WG` и карты поверхности/движения; добавлены тесты для океана, суши, реки, озера и всех значений `HeightMap`. В той же ветке добавлены дополнительные проверки целостности bundle и безопасности файлов схем. Ветка не включена в PR #7, а её текущие CI checks завершились failure; причины по доступным логам не установлены.
 
@@ -241,7 +241,7 @@ Flood-risk остаётся unknown, но представлен как `False`;
 - PR #7: head `world/generation-pipeline-hardening`, SHA `aaf4fc46326eb75f55b3e995026b33ddc3fd2fb1`; base `docs/project-start-readiness`; Draft.
 - PR #10: head `feature/settlements-generation`, SHA `389f6cba5cba5120be351b4f39f398d69d8bf172`; base `world/generation-pipeline-hardening`; PR metadata сохраняет base SHA `fa2f908f39fcb858f12001f2f7a0236911658c6b`; сравнение актуальных branch tips: общий предок `1e3d3f8`, Core +59 commits not in Settlements, Settlements +51 commits not in Core; Draft.
 - Отдельная ветка `integration/worldgen-heightmap-fix`: HEAD `8315e513d514c520d9d138b22e2325557cfc01ac`; 11 коммитов впереди текущего Core без расхождения истории; содержит heightmap fix и bundle/structure hardening, но отдельного PR нет.
-- PR #12: head `integration/worldgen-shared-architecture`, SHA `35c1e9e81f792ffe86a4be754af8c404d66eb815`; base `feature/settlements-generation`; PR metadata сохраняет base SHA `f657c39177b4e1ba8d86fc45f3f3247494469f82`; сравнение с текущим tip Settlements: интеграционная ветка +4 / -11 commits; Draft.
+- PR #12: head `integration/worldgen-shared-architecture`, SHA `326c7e2ebdbfeef1e66645ddf6399eb074430e51`; base `feature/settlements-generation`; PR metadata сохраняет base SHA `f657c39177b4e1ba8d86fc45f3f3247494469f82`; сравнение с текущим tip Settlements: интеграционная ветка +6 / -11 commits; Draft.
 - Ветка `world/minecraft-buildable-terrain`: HEAD `058f041a457a277ef7f19c0c24647ef01d80f0b7`; относительно Core +82 / -131 commits; изменяет те же Paper WorldGen и workflow файлы, а также добавляет отдельный buildability/manifest pipeline. Не переносить ветку целиком без отдельного сравнения потребителей и контрактов.
 - Все три PR (#7, #10, #12) остаются Draft. GitHub metadata показывает mergeable=true, но mergeable_state=unstable; это не разрешение на интеграцию.
 
@@ -249,7 +249,7 @@ Flood-risk остаётся unknown, но представлен как `False`;
 - PR #7: `validate` и `generate-and-run` — failure.
 - PR #10: `validate`, `generate-and-run`, `settlement-tests` — failure.
 - `integration/worldgen-heightmap-fix`: `validate` и `generate-and-run` — failure.
-- PR #12: `validate` — failure.
+- PR #12 на предыдущем SHA `35c1e9e` получил `validate` — failure; на новом SHA `326c7e2` проверка `validate` поставлена в очередь и ещё не завершилась.
 
 Jobs API не возвращает список шагов; получение job logs завершается `BlobNotFound`. Поэтому причины CI failures не установлены. Нельзя называть их ошибками кода или инфраструктуры без логов.
 Не выполнялись в этом документальном этапе:
