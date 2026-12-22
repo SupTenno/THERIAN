@@ -42,7 +42,9 @@
 - All 15 structure IDs and footprint dimensions match across the structure catalog, `build_library.py`, and `FOOTPRINTS`; no mismatch was found.
 - Checked the planner's strict integer inputs, 1–40 building cap, alternate plaza goals, road start/end/connectivity contract, land-only routing, tree-canopy clearance, full block-state verification, file/symlink policy, compressed and decompressed schematic limits, per-build clipboard reuse, disabled entity copying, WorldBorder checks and checkpoint resume safeguards. Existing limits remain 2 MiB per plan, 25,000 unique road cells and 8,000 block positions per schematic.
 - Checked relative Markdown links in the settlement and Structures documentation; no missing targets were found.
-- These are source-level checks only. They do not replace Python tests, Gradle compilation, or a Paper runtime.
+- Rechecked the 15 generator specs against all 15 catalog entries and the legacy `FOOTPRINTS` map: IDs are unique, footprints/dimensions/floor counts agree, and the largest generated volume remains 5,814 positions (below the 8,000-position cap).
+- Follow-up branches add defense-in-depth for malformed A* output and plaza transit (#96/#101), require the explicit checkpoint recovery marker (#102), and correct the chapel bell's floor support (#103). These are pending Draft PRs, not yet part of the integration branch.
+- Source-level checks only; they do not replace Python tests, Gradle compilation, Paper import, or in-game inspection.
 
 ## Acceptance checklist
 
@@ -55,7 +57,7 @@ The workflow `.github/workflows/world-generation-runtime.yml` now attempts to:
 - execute the settlement plan in the generated world;
 - wait for the completion record and assert that every planned building emitted a successful block-by-block verification line.
 
-A successful workflow run is required before runtime acceptance can be claimed. Latest code-bearing workflow runs for this branch stack are listed in `docs/BRANCH_RECONCILIATION.md`; the most recent PR #87 runs `51106871326` and `51106871221` failed on both the original attempt and attempt 2 with jobs returning `steps=null`. Earlier runs for PR #73, #79, #81 and #84 show the same pre-step failure. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Therefore compilation, automated tests and runtime acceptance remain **unconfirmed**.
+A successful workflow run is required before runtime acceptance can be claimed. The follow-up PR runs are recorded in `docs/BRANCH_RECONCILIATION.md`: #96 (`51117587067`, `51117587070`), #101 (`51117796992`), #102 (`51131516671`, `51131516761`) and #103 (`51131754238`). Every corresponding job returned `steps=null`; the log endpoint for PR #102 job `157903186459` returned `404 BlobNotFound`. The workflows therefore failed before test steps ran. No Python unittest, Gradle/JUnit command or Paper runtime test has executed. Compilation, automated tests and runtime acceptance remain **unconfirmed**.
 
 ## Remaining manual acceptance
 
