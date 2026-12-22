@@ -22,6 +22,7 @@ from build_natural_layers import (
     region_map,
     trace_rivers,
     validate_river_channel_connectivity,
+    validate_river_surface_flow,
 )
 
 
@@ -435,6 +436,56 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         self.assertFalse(connectors[1, 2])
         self.assertTrue(connectors[2, 1])
         self.assertFalse(np.any(connectors & ~land))
+
+    def test_river_surface_flow_accepts_nonincreasing_water_levels(self):
+        stream = np.zeros((5, 5), dtype=bool)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        stream[3, 2] = True
+        parent = np.full((5, 5), -1, dtype=np.int32)
+        parent[1, 1] = 2 * 5 + 2
+        parent[2, 2] = 3 * 5 + 2
+        filled = np.zeros((5, 5), dtype=np.float32)
+        filled[1, 1] = 18.0
+        filled[2, 2] = 16.0
+        filled[3, 2] = 15.0
+
+        qa = validate_river_surface_flow(stream, parent, filled)
+
+        self.assertTrue(qa["river_surface_parent_links_valid"])
+        self.assertTrue(qa["river_surface_flow_nonincreasing"])
+        self.assertEqual(qa["river_surface_flow_links_checked"], 2)
+        self.assertEqual(qa["river_surface_flow_uphill_violations"], 0)
+        self.assertEqual(qa["river_surface_flow_max_block_drop"], 2)
+
+    def test_river_surface_flow_detects_uphill_block_step(self):
+        stream = np.zeros((4, 4), dtype=bool)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        parent = np.full((4, 4), -1, dtype=np.int32)
+        parent[1, 1] = 2 * 4 + 2
+        filled = np.zeros((4, 4), dtype=np.float32)
+        filled[1, 1] = 12.0
+        filled[2, 2] = 13.0
+
+        qa = validate_river_surface_flow(stream, parent, filled)
+
+        self.assertTrue(qa["river_surface_parent_links_valid"])
+        self.assertFalse(qa["river_surface_flow_nonincreasing"])
+        self.assertEqual(qa["river_surface_flow_uphill_violations"], 1)
+
+    def test_river_surface_flow_rejects_nonadjacent_parent_link(self):
+        stream = np.zeros((5, 5), dtype=bool)
+        stream[1, 1] = True
+        stream[3, 3] = True
+        parent = np.full((5, 5), -1, dtype=np.int32)
+        parent[1, 1] = 3 * 5 + 3
+        filled = np.zeros((5, 5), dtype=np.float32)
+
+        qa = validate_river_surface_flow(stream, parent, filled)
+
+        self.assertFalse(qa["river_surface_parent_links_valid"])
+        self.assertFalse(qa["river_surface_flow_nonincreasing"])
 
     def test_river_channel_connectivity_accepts_cardinal_and_diagonal_edges(self):
         land = np.ones((5, 5), dtype=bool)
