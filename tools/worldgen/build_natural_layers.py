@@ -229,8 +229,6 @@ def main():
     river_radius=np.where(nearest_acc>=args.major_threshold,2.0,
                           np.where(nearest_acc>=8000,1.0,0.0))
     river_mask=land & (stream_distance<=river_radius)
-    river_connectors=diagonal_flow_connectors(stream,parent,land,height)
-    river_mask |= river_connectors
     depression=np.maximum(filled-height,0)
     lake_candidates=land & (depression>=2.5)
     lake_labels,count=label(lake_candidates,structure=np.ones((3,3),dtype=np.uint8))
@@ -245,6 +243,8 @@ def main():
         lake_features.append({"id":f"LAKE-{len(lake_features)+1:02d}","area_blocks":area,
                               "centroid_xz":[float(xx.mean()),float(zz.mean())],
                               "max_fill_depth":float(depression[cells].max())})
+    river_connectors=diagonal_flow_connectors(stream,parent,land & ~lakes,height)
+    river_mask |= river_connectors
     river_mask &= ~lakes
     region_ids,weights,covered=region_map(atlas,land)
     # Elevation/shore modifiers preserve regional identity while introducing
