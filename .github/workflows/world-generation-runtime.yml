@@ -136,7 +136,8 @@ jobs:
               for point in placement["road_connection"]
           }
           assert len(road_cells) <= 25_000, "settlement road network exceeds the runtime cell limit"
-          assert plan["schema_version"] == 2
+          assert plan["schema_version"] == 3
+          assert plan["site_radius"] == 48, "settlement plan radius differs from the input site"
           assert all(len(item["road_connection"]) == len(item["road_elevations"]) for item in plan["placements"])
           assert all(not item["bridge_cells"] for item in plan["placements"]), "unsupported bridge route was exported"
           assert all(item["terrain"]["min_height"] == item["terrain"]["max_height"] == item["y"]
