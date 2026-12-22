@@ -124,6 +124,15 @@ class SchematicTests(unittest.TestCase):
       "minecraft:ladder[facing=north,waterlogged=false]",spec[0])
      self.assertEqual(build.blocks.get((center_x,y,ladder_z+1)),spec[4],spec[0])
 
+ def test_every_structure_retains_a_supported_storage_barrel(self):
+  for spec in lib.SPECS:
+   build=lib.make_build(spec)
+   position=(2,2,3)
+   self.assertEqual(build.blocks.get(position),
+    "minecraft:barrel[facing=up,open=false]",spec[0])
+   self.assertEqual(build.blocks.get((position[0],1,position[2])),
+    "minecraft:spruce_planks",spec[0])
+
  def test_every_structure_retains_a_supported_interior_lantern(self):
   for spec in lib.SPECS:
    build=lib.make_build(spec)
