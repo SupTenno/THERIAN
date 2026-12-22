@@ -211,5 +211,16 @@ class TradeWaterCrossingTests(unittest.TestCase):
         self.assertEqual("BRIDGE-A",report["crossings"][0]["bridge_id"])
 
 
+
+    def test_degenerate_bridge_span_does_not_match_as_physical_span(self):
+        atlas={"type":"FeatureCollection","features":[
+            feature("ROUTE-A","trade_route",[[0,5],[10,5]]),
+            feature("RIVER-A","river",[[5,0],[5,10]]),
+            feature("BRIDGE-A","bridge",[[5,5],[5,5]],"approved","LineString")
+        ]}
+        report=audit_trade_water_crossings(atlas,0)
+        self.assertIsNone(report["crossings"][0]["bridge_id"])
+        self.assertEqual(1,report["summary"]["unbridged"])
+
 if __name__ == "__main__":
     unittest.main()
