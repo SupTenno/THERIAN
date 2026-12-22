@@ -156,7 +156,7 @@ def plan_settlement(
                 road_start, road_goal, terrain,
                 blocked_cells=occupied | cells,
                 rules=RoadRules(
-                    max_adjacent_height_delta=int(site.get("road_max_height_delta", 2)),
+                    max_adjacent_height_delta=int(site.get("road_max_height_delta", 1)),
                     allow_bridges=bool(site.get("allow_bridges", True)),
                     max_bridge_span=int(site.get("max_bridge_span", 5)),
                 ),
