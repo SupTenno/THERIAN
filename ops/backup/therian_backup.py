@@ -36,14 +36,42 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _hash_file(path: Path) -> tuple[int, str]:
-    digest = hashlib.sha256()
-    size = 0
-    with path.open("rb") as stream:
-        while chunk := stream.read(1024 * 1024):
-            size += len(chunk)
-            digest.update(chunk)
-    return size, digest.hexdigest()
+def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
+    """Open one regular source file without following a final-component symlink."""
+    try:
+        path_info = path.lstat()
+    except OSError as exc:
+        raise BackupError(f"Не удалось проверить исходный файл: {path.name}: {exc}") from exc
+    if stat.S_ISLNK(path_info.st_mode) or not stat.S_ISREG(path_info.st_mode):
+        raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
+
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags)
+    except OSError as exc:
+        raise BackupError(f"Не удалось безопасно открыть исходный файл {path.name}: {exc}") from exc
+    try:
+        opened_info = os.fstat(descriptor)
+        if not stat.S_ISREG(opened_info.st_mode):
+            raise BackupError(f"Исходный путь должен быть обычным файлом: {path.name}")
+        if (
+            path_info.st_dev != opened_info.st_dev
+            or (path_info.st_ino and opened_info.st_ino and path_info.st_ino != opened_info.st_ino)
+        ):
+            raise BackupError(f"Исходный файл изменился во время открытия: {path.name}")
+        stream = os.fdopen(descriptor, "rb")
+        descriptor = -1
+        return stream, opened_info
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
+def _source_metadata(info: os.stat_result) -> dict[str, int]:
+    return {
+        "mode": stat.S_IMODE(info.st_mode) & 0o777,
+        "mtime_ns": info.st_mtime_ns,
+    }
 
 
 def _hash_stream(
@@ -223,9 +251,20 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 archive.writestr(entry, b"")
                 manifest["directories"].append({"path": relative, **metadata})
             for file_path, relative in files:
-                metadata = _metadata(file_path)
-                archive.write(file_path, arcname=relative)
-                size, digest = _hash_file(file_path)
+                with _open_source_file(file_path) as source_stream:
+                    opened_info = os.fstat(source_stream.fileno())
+                    metadata = _source_metadata(opened_info)
+                    entry = zipfile.ZipInfo(relative)
+                    entry.create_system = 3
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    entry.external_attr = (stat.S_IFREG | metadata["mode"]) << 16
+                    with archive.open(entry, "w") as archive_stream:
+                        size, digest = _hash_stream(source_stream, archive_stream)
+                    final_info = os.fstat(source_stream.fileno())
+                    stable_before = (opened_info.st_dev, opened_info.st_ino, opened_info.st_size, opened_info.st_mtime_ns, opened_info.st_ctime_ns)
+                    stable_after = (final_info.st_dev, final_info.st_ino, final_info.st_size, final_info.st_mtime_ns, final_info.st_ctime_ns)
+                    if stable_before != stable_after or size != opened_info.st_size:
+                        raise BackupError(f"Исходный файл изменился во время резервного копирования: {relative}")
                 manifest["files"].append({
                     "path": relative,
                     "size": size,
