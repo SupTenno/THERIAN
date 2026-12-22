@@ -127,3 +127,4 @@
 - 43-route-segmentation-and-junction-contract.md — стабильные RouteDefinition/RouteJunction/RouteSegment IDs, разрезание линий в подтверждённых поселениях и граница с TradeNetwork.
 - 44-trade-edge-vs-physical-route-resilience.md — уточнение: edge-disjoint paths считаются по TradeEdge IDs и не доказывают независимость физических дорог/сегментов.
 - 45-four-series-research-execution-plan.md — последовательный план полного исследования четырёх серий, текущие пробелы, стандарт доказательности, порядок томового анализа и критерии завершения.
+- 46-research-consistency-audit.md — сверка порядка серий, библиографических карточек, уровней доказательности и статуса оглавления тома 9 Re:Zero; фиксирует исправления и оставшиеся блокеры.
