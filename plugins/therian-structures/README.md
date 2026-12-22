@@ -45,6 +45,10 @@ must schedule bounded work and persist progress separately.
 Air is included in the paste: the selected volume is cleared so interior spaces do
 not retain terrain blocks. Always test in a disposable world or take a backup.
 
+Clipboard entities are deliberately excluded from both the manual paste command and the settlement placement runtime; only block states are placed. Mobs, item frames and armor stands in a `.schem` file are not spawned.
+
+Plan and schematic paths are checked component-by-component before resolution and again around bounded file reads: symbolic links in parent directories and final components are rejected. The byte limit is enforced during the read, and file identity and size are checked before and after. Earlier file-length checks are only fast preflight filters.
+
 ## Размещение плана поселения
 
 Первый runtime-проход поддерживает JSON-план schema_version 1, который создаёт
@@ -61,6 +65,20 @@ footprint, пересечения, WorldBorder и ограничения объ�
 server task он предварительно читает все схемы и проверяет их размеры. Если
 preflight не пройден, блоки мира не меняются. После успешной проверки здания
 вставляются по одному за тик. WorldBorder и высотные границы повторно проверяются непосредственно перед каждой вставкой. Одновременно разрешён только один план на сервер.
+
+Перед первой вставкой сервис сохраняет в `plugins/THERIANStructures/placement-ledger/`
+идентификатор мира, `site_id` и SHA-256 точных байтов JSON-плана. Уже запущенный
+или завершённый `site_id` в этом мире повторно не принимается, даже если файл плана
+изменился. После последней успешной вставки запись атомарно переводится в
+`COMPLETED`. Если сервер остановился или вставка оборвалась, запись остаётся
+`IN_PROGRESS` и блокирует повторный запуск: автоматический resume/rollback
+не выполняется, поскольку WorldEdit мог изменить только часть построек.
+
+Для ручного восстановления остановите Paper, сделайте backup и осмотрите весь
+участок. Сначала вручную устраните частично поставленные блоки или восстановите
+мир из backup; только после этого удаляйте соответствующий файл журнала
+`<world-uuid>-<site_id>.ledger`. Не удаляйте запись только ради повторного запуска
+плана поверх уже размещённых зданий.
 
 На этом этапе принимаются только ровные площадки (min_height == max_height),
 до 12 построек, до 20 000 блоков на одну схему и до 80 000 блоков суммарно.

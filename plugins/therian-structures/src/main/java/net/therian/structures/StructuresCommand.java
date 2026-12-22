@@ -21,7 +21,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.io.File;
-import java.io.FileInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -89,18 +89,13 @@ final class StructuresCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.RED + "Y выходит за границы мира.");
             return true;
         }
-        final File schematicDirectory;
         final File file;
         try {
-            schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
-            file = new File(schematicDirectory, id + ".schem").getCanonicalFile();
+            file = PlacementPlanFiles.resolveRegularChild(
+                    plugin.getSchematicsDirectory().toPath(), id + ".schem").toFile();
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
-            return true;
-        }
-        if (!file.getParentFile().equals(schematicDirectory) || !file.isFile()) {
-            sender.sendMessage(ChatColor.RED + "Схема не найдена: " + id);
             return true;
         }
         paste(player, world, file, x, y, z);
@@ -139,9 +134,8 @@ final class StructuresCommand implements CommandExecutor {
                 failed = true;
                 continue;
             }
-            try (FileInputStream input = new FileInputStream(file);
-                 ClipboardReader reader = format.getReader(input)) {
-                Clipboard clipboard = reader.read();
+            try {
+                Clipboard clipboard = readClipboard(file, format);
                 long volume = clipboard.getRegion().getVolume();
                 if (volume <= 0 || volume > MAX_VOLUME) {
                     sender.sendMessage(ChatColor.RED + "Недопустимый размер: " + file.getName());
@@ -162,6 +156,14 @@ final class StructuresCommand implements CommandExecutor {
         }
     }
 
+    private static Clipboard readClipboard(File file, ClipboardFormat format)
+            throws IOException, WorldEditException {
+        byte[] schematicBytes = PlacementPlanFiles.read(file.toPath(), MAX_FILE_BYTES);
+        try (ClipboardReader reader = format.getReader(new ByteArrayInputStream(schematicBytes))) {
+            return reader.read();
+        }
+    }
+
     private void paste(Player player, World world, File file, int x, int y, int z) {
         if (file.length() > MAX_FILE_BYTES) {
             player.sendMessage(ChatColor.RED + "Файл схемы превышает лимит 32 MiB.");
@@ -172,8 +174,8 @@ final class StructuresCommand implements CommandExecutor {
             player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
             return;
         }
-        try (FileInputStream input = new FileInputStream(file); ClipboardReader reader = format.getReader(input)) {
-            Clipboard clipboard = reader.read();
+        try {
+            Clipboard clipboard = readClipboard(file, format);
             long volume = clipboard.getRegion().getVolume();
             int structureWidth = clipboard.getRegion().getWidth();
             int structureHeight = clipboard.getRegion().getHeight();
@@ -199,7 +201,7 @@ final class StructuresCommand implements CommandExecutor {
             // WorldEdit mutations are deliberately synchronous; the strict volume cap bounds admin edits.
             try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
                 Operation operation = new ClipboardHolder(clipboard).createPaste(session)
-                        .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).build();
+                        .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).copyEntities(false).build();
                 Operations.complete(operation);
             }
             player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");

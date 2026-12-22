@@ -2,6 +2,7 @@ package net.therian.structures;
 
 import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
+import java.io.IOException;
 
 public final class TherianStructuresPlugin extends JavaPlugin {
     private File schematicsDirectory;
@@ -22,7 +23,13 @@ public final class TherianStructuresPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        settlementPlacement = new SettlementPlacementService(this);
+        try {
+            settlementPlacement = new SettlementPlacementService(this);
+        } catch (IOException exception) {
+            getLogger().severe("Could not initialize settlement placement ledger: " + exception.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         if (getCommand("therianstructures") == null) {
             getLogger().severe("Command therianstructures is missing from plugin.yml");
             getServer().getPluginManager().disablePlugin(this);
