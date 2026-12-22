@@ -584,8 +584,8 @@ def _apply_metadata(
             os.chmod(path, metadata["mode"])
 
 
-def _make_staging_tree_writable(directory_fd: int) -> None:
-    """Relax directory modes through open directory descriptors without following links."""
+def _make_staging_tree_writable(directory_fd: int) -> bool:
+    """Relax staging directory modes; return false if child-fd ownership becomes ambiguous."""
     try:
         os.fchmod(directory_fd, 0o700)
     except OSError:
@@ -613,6 +613,7 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
         and os.chmod in os.supports_dir_fd
         and os.chmod in os.supports_follow_symlinks
     )
+    descriptors_closed = True
     for name in child_names:
         try:
             child_fd = os.open(name, open_flags, dir_fd=directory_fd)
@@ -647,11 +648,17 @@ def _make_staging_tree_writable(directory_fd: int) -> None:
         try:
             opened_info = os.fstat(child_fd)
             if stat.S_ISDIR(opened_info.st_mode):
-                _make_staging_tree_writable(child_fd)
+                if not _make_staging_tree_writable(child_fd):
+                    descriptors_closed = False
         except OSError:
             continue
         finally:
-            os.close(child_fd)
+            closing_child_fd = child_fd
+            child_fd = -1
+            close_error = _close_descriptors_once((closing_child_fd,))
+            if close_error is not None:
+                descriptors_closed = False
+    return descriptors_closed
 
 
 def _verify_staging_identity(
@@ -852,6 +859,7 @@ def _cleanup_staging(
             parent_fd = -1
             directory_fd = -1
             descriptor_close_error = None
+            writable_tree_complete = True
             try:
                 # The staging root itself may already have mode 000. Open its
                 # parent first, then chmod the owned entry relative to that
@@ -889,16 +897,18 @@ def _cleanup_staging(
                             and stat.S_ISDIR(opened_info.st_mode)
                             and (opened_info.st_dev, opened_info.st_ino) == expected
                         ):
-                            _make_staging_tree_writable(directory_fd)
+                            writable_tree_complete = _make_staging_tree_writable(
+                                directory_fd
+                            )
             except OSError:
                 pass
             finally:
                 descriptor_close_error = _close_descriptors_once(
                     (directory_fd, parent_fd)
                 )
-            if descriptor_close_error is not None:
-                # Ownership is ambiguous after a close error. Leave staging for
-                # manual inspection rather than proceeding with path-based deletion.
+            if descriptor_close_error is not None or not writable_tree_complete:
+                # Any ambiguous descendant or root/parent close leaves staging
+                # in place; do not fall through to path-based recursive deletion.
                 return False
     # Do not let cleanup delete a different directory that replaced staging
     # while permissions were being relaxed. A late symlink is unlinked as an
