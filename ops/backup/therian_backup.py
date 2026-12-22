@@ -214,7 +214,10 @@ def _read_manifest(archive: zipfile.ZipFile) -> tuple[dict[str, Any], dict[str, 
 
 
 def verify_archive(archive_path: Path) -> dict[str, Any]:
-    archive_path = archive_path.expanduser().resolve(strict=True)
+    archive_path = archive_path.expanduser()
+    if archive_path.is_symlink():
+        raise BackupError("Архив не должен быть символической ссылкой.")
+    archive_path = archive_path.resolve(strict=True)
     if not archive_path.is_file():
         raise BackupError(f"Архив не найден: {archive_path}")
     try:
@@ -239,10 +242,15 @@ def verify_archive(archive_path: Path) -> dict[str, Any]:
 
 def restore_backup(archive_path: Path, destination: Path) -> Path:
     manifest = verify_archive(archive_path)
-    destination = destination.expanduser().resolve()
-    if destination.exists():
-        raise BackupError(f"Каталог назначения уже существует; перезапись запрещена: {destination}")
-    parent = destination.parent
+    raw_destination = destination.expanduser()
+    if raw_destination.name in ("", ".", ".."):
+        raise BackupError("Укажите имя нового каталога для восстановления.")
+    if raw_destination.exists() or raw_destination.is_symlink():
+        raise BackupError(f"Каталог назначения уже существует или является ссылкой: {raw_destination}")
+    parent = raw_destination.parent.resolve()
+    destination = parent / raw_destination.name
+    if destination.exists() or destination.is_symlink():
+        raise BackupError(f"Каталог назначения уже существует или является ссылкой: {destination}")
     parent.mkdir(parents=True, exist_ok=True)
     staging = Path(tempfile.mkdtemp(prefix=f".{destination.name}.restore-", dir=parent))
     try:
