@@ -3,6 +3,7 @@ package net.therian.worldgen;
 import org.bukkit.HeightMap;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.generator.WorldInfo;
 import org.bukkit.block.Biome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -105,6 +106,16 @@ class TherianChunkGeneratorTest {
         assertFalse(highTerrain.canSpawn(world, 8, 8));
     }
 
+    private WorldInfo testWorldInfo(int minHeight, int maxHeight) {
+        return (WorldInfo) Proxy.newProxyInstance(WorldInfo.class.getClassLoader(),
+                new Class<?>[] {WorldInfo.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "getMinHeight" -> minHeight;
+                    case "getMaxHeight" -> maxHeight;
+                    default -> null;
+                });
+    }
+
     private World testWorld() {
         return (World) Proxy.newProxyInstance(World.class.getClassLoader(),
                 new Class<?>[] {World.class},
@@ -157,10 +168,27 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void baseHeightUsesActualPaperWorldVerticalBounds() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle(true)));
+        WorldInfo shortWorld = testWorldInfo(-64, 100);
+        WorldInfo shallowWorld = testWorldInfo(-64, 60);
+
+        // The bundle's high terrain at Y=318 is clamped to Y=99 by this world.
+        assertEquals(98, generator.getBaseHeight(
+                shortWorld, new Random(1), 8, 8, HeightMap.WORLD_SURFACE));
+        // The ocean water surface at Y=63 is clipped to the last valid block Y=59.
+        assertEquals(59, generator.getBaseHeight(
+                shallowWorld, new Random(1), 0, 0, HeightMap.WORLD_SURFACE));
+        assertEquals(52, generator.getBaseHeight(
+                shallowWorld, new Random(1), 0, 0, HeightMap.OCEAN_FLOOR));
+    }
+
+    @Test
     void baseHeightAndBiomeReadsAreSafeAcrossConcurrentCallers() throws Exception {
         WorldGenData data = WorldGenData.load(writeTerrainBundle());
         TherianChunkGenerator generator = new TherianChunkGenerator(data);
         TherianBiomeProvider biomes = new TherianBiomeProvider(data);
+        WorldInfo worldInfo = testWorldInfo(-64, 320);
         ExecutorService workers = Executors.newFixedThreadPool(4);
         try {
             Future<?>[] tasks = new Future<?>[4];
@@ -169,8 +197,8 @@ class TherianChunkGeneratorTest {
                 tasks[worker] = workers.submit(() -> {
                     Random random = new Random(seed);
                     for (int iteration = 0; iteration < 500; iteration++) {
-                        assertEquals(52, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR));
-                        assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE));
+                        assertEquals(52, generator.getBaseHeight(worldInfo, random, 0, 0, HeightMap.OCEAN_FLOOR));
+                        assertEquals(63, generator.getBaseHeight(worldInfo, random, 0, 0, HeightMap.WORLD_SURFACE));
                         assertEquals(82, generator.getBaseHeight(null, random, 5, 5, HeightMap.WORLD_SURFACE));
                         assertEquals(88, generator.getBaseHeight(null, random, 6, 5, HeightMap.MOTION_BLOCKING));
                         assertEquals(Biome.OCEAN, biomes.getBiome(null, 0, 53, 0));
@@ -188,6 +216,7 @@ class TherianChunkGeneratorTest {
     void baseHeightHonorsAllPaperHeightMapsForOceanLandRiverAndLake() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
         Random random = new Random(1);
+        WorldInfo worldInfo = testWorldInfo(-64, 320);
 
         // At the noise stage, stone ends one block below the future terrain surface.
         // Ocean-floor maps exclude fluid; surface and motion-blocking maps include it.
