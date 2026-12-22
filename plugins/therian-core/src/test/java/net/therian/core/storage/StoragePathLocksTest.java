@@ -40,10 +40,13 @@ class StoragePathLocksTest {
 
         first.start();
         second.start();
-        assertTrue(firstEntered.await(2, TimeUnit.SECONDS));
-        assertFalse(secondEntered.await(100, TimeUnit.MILLISECONDS),
-                "Normalized aliases must serialize on the same lock");
-        releaseFirst.countDown();
+        try {
+            assertTrue(firstEntered.await(2, TimeUnit.SECONDS));
+            assertFalse(secondEntered.await(100, TimeUnit.MILLISECONDS),
+                    "Normalized aliases must serialize on the same lock");
+        } finally {
+            releaseFirst.countDown();
+        }
         first.join(2000);
         second.join(2000);
 
