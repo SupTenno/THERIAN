@@ -2,6 +2,7 @@ package net.therian.core.items;
 
 import net.therian.core.profile.CharacterAttribute;
 import net.therian.core.profile.PlayerProfile;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -22,6 +23,9 @@ public final class EquipmentService {
 
     public EquipmentStats bonuses(Player player) {
         if (player == null) throw new IllegalArgumentException("Player cannot be null");
+        if (!Bukkit.isPrimaryThread()) {
+            throw new IllegalStateException("Player equipment must be read on the server thread");
+        }
         var inventory = player.getInventory();
         Map<EquipmentSlot, ItemDefinition> equipped = new EnumMap<>(EquipmentSlot.class);
         put(equipped, EquipmentSlot.HEAD, inventory.getHelmet());
