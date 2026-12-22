@@ -1717,6 +1717,17 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         with _open_zip_archive(archive_path) as archive:
             manifest = _verify_open_archive(archive)
             _, expected_files, expected_directories = _read_manifest(archive)
+            # Windows currently has no equivalent handle-relative staging backend.
+            # Path-based lstat/reparse checks cannot close the race between checking
+            # a nested component and opening it. Refuse restore until operations can
+            # be anchored to verified directory handles instead of path strings.
+            if sys.platform == "win32":
+                raise BackupError(
+                    "Безопасное восстановление на Windows временно недоступно: "
+                    "защита от конкурентной подмены вложенных каталогов через "
+                    "handle-relative I/O ещё не реализована. Архив проверен; "
+                    "файловая система назначения не изменена."
+                )
             descriptor_staging_io = _supports_staging_directory_descriptors()
             if os.name == "posix" and not descriptor_staging_io:
                 raise BackupError(
