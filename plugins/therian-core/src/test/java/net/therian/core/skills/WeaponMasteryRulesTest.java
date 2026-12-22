@@ -30,4 +30,13 @@ class WeaponMasteryRulesTest {
         assertThrows(IllegalArgumentException.class,
                 () -> WeaponMasteryRules.shouldAwardProgress(false, 2.0, 101));
     }
+
+    @Test void masteryIsUnavailableUntilTheProfileSnapshotLoads() {
+        assertNull(WeaponMasteryRules.masteryForLoadedProfile(null, "therian:sword"));
+        assertEquals(0, WeaponMasteryRules.masteryForLoadedProfile(java.util.Map.of(), "therian:sword"));
+        assertEquals(37, WeaponMasteryRules.masteryForLoadedProfile(
+                java.util.Map.of("therian:sword", 37), "therian:sword"));
+        assertThrows(IllegalArgumentException.class,
+                () -> WeaponMasteryRules.masteryForLoadedProfile(java.util.Map.of(), null));
+    }
 }
