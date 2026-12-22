@@ -22,8 +22,7 @@ import java.util.UUID;
 
 public final class SkillMenuService {
     private static final int MENU_SIZE = 54;
-    private static final int SKILLS_PER_ROW = 7;
-    private static final int SKILL_ROWS = 4;
+    private static final int SKILLS_PER_PAGE = 28;
     private final Plugin plugin;
     private final ProfileService profiles;
     private final SkillRegistry skills;
@@ -35,6 +34,10 @@ public final class SkillMenuService {
     }
 
     public void open(Player player) {
+        open(player, 0);
+    }
+
+    public void open(Player player, int requestedPage) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
@@ -49,7 +52,7 @@ public final class SkillMenuService {
                                 + (error == null ? "empty profile" : rootMessage(error)));
                         return;
                     }
-                    online.openInventory(createInventory(profile));
+                    online.openInventory(createInventory(profile, requestedPage));
                 });
             } catch (RuntimeException exception) {
                 if (plugin.isEnabled()) plugin.getLogger().warning(
@@ -58,8 +61,11 @@ public final class SkillMenuService {
         });
     }
 
-    private Inventory createInventory(PlayerProfile profile) {
-        SkillMenuHolder holder = new SkillMenuHolder();
+    private Inventory createInventory(PlayerProfile profile, int requestedPage) {
+        List<SkillDefinition> catalogue = List.copyOf(skills.all());
+        int pageCount = pageCountFor(catalogue.size());
+        int page = Math.max(0, Math.min(requestedPage, pageCount - 1));
+        SkillMenuHolder holder = new SkillMenuHolder(page, pageCount);
         Inventory inventory = Bukkit.createInventory(holder, MENU_SIZE,
                 Component.text("THERIAN | Навыки"));
         holder.bind(inventory);
@@ -71,16 +77,17 @@ public final class SkillMenuService {
             }
         }
 
-        inventory.setItem(4, item(Material.ENCHANTED_BOOK, "Изученные навыки: "
-                        + profile.learnedSkills().size(),
-                List.of("Каталог берётся из реестра игровых умений.",
+        inventory.setItem(4, item(Material.ENCHANTED_BOOK,
+                "Навыки: " + profile.learnedSkills().size() + " изучено",
+                List.of("Страница: " + (page + 1) + " / " + pageCount,
+                        "Каталог берётся из реестра игровых умений.",
                         "Требования проверяются по данным персонажа.")));
 
-        List<SkillDefinition> registeredSkills = List.copyOf(skills.all());
-        for (int index = 0; index < registeredSkills.size(); index++) {
-            int slot = skillSlotForIndex(index);
-            if (slot < 0) break;
-            SkillDefinition skill = registeredSkills.get(index);
+        int start = page * SKILLS_PER_PAGE;
+        int end = Math.min(start + SKILLS_PER_PAGE, catalogue.size());
+        for (int index = start; index < end; index++) {
+            SkillDefinition skill = catalogue.get(index);
+            int slot = skillSlot(index - start);
             boolean learned = profile.learnedSkills().contains(skill.id());
             boolean available = SkillLearningRules.meetsRequirements(
                     profile, skill, profile.learnedSkills());
@@ -104,22 +111,34 @@ public final class SkillMenuService {
             } else if (!learned && skill.source() == SkillSource.SCROLL) {
                 lore.add("Обучение: требуется соответствующий свиток.");
             } else if (!learned && skill.source() == SkillSource.QUEST) {
-                lore.add("Обучение: получение связано с заданием.");
+                lore.add("Получение через задания пока не подключено.");
             }
             inventory.setItem(slot, item(icon, skillName(skill.id()), lore));
-            holder.add(slot, skill.id());
+            holder.add(slot, skill.id(), learned, available);
         }
 
         inventory.setItem(45, item(Material.ARROW, "Назад", List.of("Вернуться в главное меню.")));
+        if (page > 0) {
+            inventory.setItem(47, item(Material.SPECTRAL_ARROW, "Предыдущая страница",
+                    List.of("Страница " + page + " / " + pageCount)));
+        }
         inventory.setItem(49, item(Material.BARRIER, "Закрыть", List.of("Закрыть интерфейс.")));
+        if (page + 1 < pageCount) {
+            inventory.setItem(51, item(Material.SPECTRAL_ARROW, "Следующая страница",
+                    List.of("Страница " + (page + 2) + " / " + pageCount)));
+        }
         return inventory;
     }
 
-    /** Returns the inventory slot for a zero-based skill index, or -1 when the menu is full. */
-    static int skillSlotForIndex(int index) {
-        if (index < 0 || index >= SKILLS_PER_ROW * SKILL_ROWS) return -1;
-        int row = index / SKILLS_PER_ROW;
-        int column = index % SKILLS_PER_ROW;
+    static int pageCountFor(int skillCount) {
+        if (skillCount < 0) throw new IllegalArgumentException("skillCount cannot be negative");
+        return Math.max(1, (int) (((long) skillCount + SKILLS_PER_PAGE - 1) / SKILLS_PER_PAGE));
+    }
+
+    static int skillSlot(int indexOnPage) {
+        if (indexOnPage < 0 || indexOnPage >= SKILLS_PER_PAGE) return -1;
+        int row = indexOnPage / 7;
+        int column = indexOnPage % 7;
         return (row + 1) * 9 + column + 1;
     }
 
@@ -151,7 +170,7 @@ public final class SkillMenuService {
         return switch (source) {
             case GUILD -> "Гильдия / наставник";
             case SCROLL -> "Свиток";
-            case QUEST -> "Задание";
+            case QUEST -> "Задание (система не подключена)";
         };
     }
 
