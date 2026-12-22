@@ -181,3 +181,5 @@
 - `50-hydrology-candidate-geometry-audit.md` — самопересечения, соединения и близость концов семи алгоритмических рек к atlas rivers.
 
 - `50-hydrology-candidate-geometry-audit.md` — геометрия и граф связности семи hydrology candidates; см. `validate_hydrology_connectivity.py`.
+
+- `51-hydrology-region-endpoint-crosscheck.md` — принадлежность 14 концов гидрологических кандидатов природным и политическим регионам atlas v0.2.
