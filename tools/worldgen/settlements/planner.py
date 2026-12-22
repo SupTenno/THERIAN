@@ -63,6 +63,8 @@ def plan_settlement(
             raise ValueError("unsupported terrain coordinate contract version")
         if source_metadata.get("world_coordinate_system") != "MINECRAFT_BLOCK_XZ":
             raise ValueError("terrain source must declare MINECRAFT_BLOCK_XZ world coordinates")
+        if source_metadata.get("raster_coordinate_system") != "LOCAL_XZ":
+            raise ValueError("terrain source must declare LOCAL_XZ raster coordinates")
         digest = source_metadata.get("sha256", "")
         if len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
             raise ValueError("terrain source must provide a lowercase SHA-256 fingerprint")
@@ -77,6 +79,10 @@ def plan_settlement(
     seed = int(site.get("seed", 0))
     radius = int(site.get("radius", 48))
     requested = int(site.get("building_count", len(ARCHETYPES[kind])))
+    if source_metadata is not None:
+        width, height = (int(value) for value in source_metadata["resolution"])
+        if not (0 <= cx - origin_x < width and 0 <= cz - origin_z < height):
+            raise ValueError("settlement center is outside the source terrain raster")
     if requested < 1 or radius < 12:
         raise ValueError("building_count must be positive and radius must be at least 12")
 
