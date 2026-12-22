@@ -224,7 +224,8 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         & (np.mod(world_tree_z, 16) >= 2) & (np.mod(world_tree_z, 16) <= 13)
         & (tree_ground_y + 8 < max_y)
     )
-    if not np.any(tree_chunk_safe):
+    runtime_safe_tree_candidates = int(tree_chunk_safe.sum())
+    if runtime_safe_tree_candidates == 0:
         raise ValueError(
             "No tree candidate fits Paper chunk-local canopy bounds and world height"
         )
@@ -262,6 +263,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         "river_cells": int(masks["river"].sum()),
         "lake_cells": int(masks["lake"].sum()),
         "tree_candidates": int(masks["trees"].sum()),
+        "runtime_safe_tree_candidates": runtime_safe_tree_candidates,
         "limitations": [
             "This is input data for a Paper ChunkGenerator, not a Minecraft save.",
             "Settlement, road, bridge and dungeon annotations are not structures.",
