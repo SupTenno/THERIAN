@@ -184,8 +184,7 @@ def make_build(spec):
             for z in range(l):
                 if x in (0,w-1) or z in (0,l-1):
                     b.set(x,top,z,"minecraft:stone_brick_wall")
-    # Functional lighting and a clear, 2-block-high entrance corridor.
-    b.set(cx,2,2,"minecraft:lantern[hanging=false]")
+    # The default lantern is placed earlier; do not overwrite building-specific fixtures.
     return b
 
 SPECS=[
