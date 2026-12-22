@@ -103,6 +103,7 @@ bundle = json.loads(Path("build/worldgen/terrain.bundle.json").read_text(encodin
 assert qa["all_land_cells_have_drainage"] and qa["uphill_flow_violations"] == 0
 assert qa["river_mouths_reach_coast"] and qa["river_cells"] > 0 and qa["lake_cells"] > 0
 assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0 and bundle["tree_candidates"] > 0
+assert bundle["runtime_safe_tree_candidates"] > 0
 assert bundle["spawn"]["status"] == "algorithmic_safe_spawn_candidate_not_lore_approved"
 print(json.dumps({"sha256":bundle["sha256"],"spawn":bundle["spawn"],
                   "river_cells":bundle["river_cells"],"lake_cells":bundle["lake_cells"]},
