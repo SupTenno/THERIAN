@@ -257,3 +257,10 @@ Windows restore останется недоступным до реализац�
 - Статическая инвентаризация: 197 методов — 140 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого тестового модуля нет. Фактическое выполнение не подтверждено.
 
 - CI run `51140237410` для ZIP input validation HEAD завершился failure на Ubuntu и Windows до первого шага; оба job-step endpoint вернули `steps: []`. Ни `py_compile`, ни unittest не подтверждены как запущенные. Это не результат тестирования кода.
+
+
+## Portable manifest-name reservation — code HEAD `4967903a91fdd862d608baec1a1f96ab9724855d`
+
+- Root-level имя `THERIAN_BACKUP_MANIFEST.json` теперь зарезервировано также без учёта регистра и после Unicode NFC-нормализации. Это предотвращает конфликт пользовательского файла/каталога с manifest на case-insensitive файловых системах, даже если архив создавался на case-sensitive POSIX.
+- Добавлен `test_rejects_casefolded_reserved_manifest_filename` для нижнего регистра и смешанного регистра. Вложенные файлы с таким именем не запрещаются: резервируется только имя в корне архива.
+- Статическая инвентаризация: 198 методов — 141 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого тестового модуля нет. Фактический запуск не подтверждён.
