@@ -88,6 +88,16 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(self.archive.exists())
         self.assertFalse(any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp")) if self.archive.parent.exists() else False)
 
+    def test_backup_uses_zip64_for_large_declared_source_files(self):
+        target = self.source / "world" / "large-sparse.bin"
+        target.write_bytes(b"x" * 32)
+        with patch("zipfile.ZIP64_LIMIT", 16):
+            self.make_backup()
+        with zipfile.ZipFile(self.archive) as archive:
+            info = archive.getinfo("world/large-sparse.bin")
+            self.assertGreaterEqual(info.extract_version, 45)
+            self.assertEqual(archive.read(info), b"x" * 32)
+
     def test_backup_hashes_and_archives_the_same_open_file_stream(self):
         target = self.source / "world" / "level.dat"
         target.write_bytes(b"original-payload")
