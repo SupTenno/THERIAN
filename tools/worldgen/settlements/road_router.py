@@ -82,16 +82,19 @@ def find_road_route(
             if nxt not in terrain or nxt in blocked:
                 continue
             cell = terrain[nxt]
-            height_delta = abs(cell.height - current.height)
-            if height_delta > rules.max_adjacent_height_delta:
-                continue
             wet = cell.water or cell.river
+            # Water-cell height is the river/lake bed in the Core bundle, not
+            # the bridge deck. Do not apply road-grade limits to the water run;
+            # bridge engineering must determine deck elevation separately.
+            height_delta = abs(cell.height - current.height)
+            if not wet and height_delta > rules.max_adjacent_height_delta:
+                continue
             if not wet and not cell.buildable:
                 continue
             next_water_run = water_run + 1 if wet else 0
             if wet and (not rules.allow_bridges or next_water_run > rules.max_bridge_span):
                 continue
-            step_cost = 1.0 + height_delta * rules.slope_cost_per_block
+            step_cost = 1.0 + (0.0 if wet else height_delta * rules.slope_cost_per_block)
             if wet:
                 step_cost += rules.water_cell_cost
             next_state = (nxt[0], nxt[1], next_water_run)
