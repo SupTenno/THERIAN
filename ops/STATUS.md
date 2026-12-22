@@ -285,3 +285,10 @@ Windows restore останется недоступным до реализац�
 - `_open_source_file()` и `_open_zip_archive()` теперь передают ещё принадлежащие им fd в `_close_descriptors_once()`, relinquish ownership до `close()` и не позволяют неоднозначной ошибке закрытия затереть первичную ошибку `fdopen`/проверки. При отсутствии первичной ошибки ошибка закрытия преобразуется в `BackupError`.
 - Добавлены регрессионные тесты для обоих путей: искусственная ошибка `fdopen` остаётся основной, а дескриптор закрывается ровно один раз даже если `close()` сообщает вторичную ошибку после фактического закрытия.
 - Статическая инвентаризация: 200 методов — 143 backup/restore, 56 diagnostics, 1 acceptance; повторяющихся имён внутри каждого тестового модуля нет. Фактический запуск не подтверждён.
+
+
+### Проверка CI после fsync и очистки backup-модуля — HEAD 2c79149ae38bbc19a66280ee640b3ca9b587965a
+
+- PR workflow run 51140811259 завершился failure на windows-latest и ubuntu-latest до первого шага. Jobs API: для обоих jobs runner_id=0, runner_name пустой, steps=[]. Checkout, py_compile и unittest не стартовали; это не результат тестов.
+- После удаления повреждённого хвоста повторно сверены backup/restore source, diagnostics source, оба тестовых модуля и STATUS. В backup module 45 уникальных top-level функций и один main guard; в diagnostics module 15 уникальных функций и один main guard. Статическая инвентаризация — 198 тестовых методов (141 backup/restore, 56 diagnostics, 1 acceptance), без повторяющихся имён в двух проверенных тестовых модулях.
+- Реальный локальный запуск тестов не заявляется. PR #28 остаётся Draft до фактического выполнения Linux/Windows CI и отдельного Paper 1.21.11 / Java 21 restore drill.
