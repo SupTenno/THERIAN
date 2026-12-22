@@ -7,7 +7,7 @@ final class SkillDamageResolution {
 
     void observe(boolean cancelled, double finalDamage) {
         eventObserved = true;
-        accepted = !cancelled && finalDamage > 0.0;
+        accepted = !cancelled && Double.isFinite(finalDamage) && finalDamage > 0.0;
     }
 
     boolean accepted() {
