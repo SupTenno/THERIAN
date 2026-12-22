@@ -7,6 +7,9 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.abort;
@@ -228,5 +231,29 @@ class WorldGenDataTest {
         Files.write(file, new byte[] {0}, java.nio.file.StandardOpenOption.APPEND);
         IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
         assertTrue(error.getMessage().contains("size does not match"));
+    }
+
+    @Test
+    void rejectsBundleChangedAfterSidecarDigestWasRead() throws Exception {
+        Path file = writeBundle(true, true);
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+        Path checksum = file.resolveSibling(file.getFileName() + ".sha256");
+        Files.writeString(checksum,
+                HexFormat.of().formatHex(digest) + "  " + file.getFileName() + "\n",
+                StandardCharsets.US_ASCII);
+
+        byte[] expected = TerrainBundleIntegrity.readExpectedDigest(file);
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(44L + 7L);
+            random.writeByte(1); // Change a reserved byte without changing the file length.
+        }
+
+        IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file, expected));
+        assertTrue(error.getMessage().contains("SHA-256 does not match"));
+    }
+
+    @Test
+    void rejectsExpectedDigestWithWrongLength() throws IOException {
+        assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(true, true), new byte[31]));
     }
 }
