@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-import scipy
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
