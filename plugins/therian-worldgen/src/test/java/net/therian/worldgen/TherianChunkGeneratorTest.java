@@ -217,6 +217,44 @@ class TherianChunkGeneratorTest {
         }));
     }
 
+    @Test
+    void chunkGenerationResumesAtBedrockStageWithTheSameFinalBlocks() throws IOException {
+        Path bundle = writeTerrainBundle(false, true);
+        TherianChunkGenerator uninterrupted = new TherianChunkGenerator(WorldGenData.load(bundle));
+        java.util.Map<String, Material> uninterruptedBlocks = new java.util.HashMap<>();
+        uninterrupted.generateNoise(null, new Random(101), 0, 0, surfaceChunk(uninterruptedBlocks));
+        uninterrupted.generateSurface(null, new Random(202), 0, 0, surfaceChunk(uninterruptedBlocks));
+        uninterrupted.generateBedrock(null, new Random(303), 0, 0, surfaceChunk(uninterruptedBlocks));
+
+        // Simulate a server restart after the surface stage: persisted blocks remain,
+        // but the generator instance and the later-stage execution are recreated.
+        TherianChunkGenerator resumed = new TherianChunkGenerator(WorldGenData.load(bundle));
+        java.util.Map<String, Material> resumedBlocks = new java.util.HashMap<>();
+        resumed.generateNoise(null, new Random(101), 0, 0, surfaceChunk(resumedBlocks));
+        resumed.generateSurface(null, new Random(202), 0, 0, surfaceChunk(resumedBlocks));
+        resumed = new TherianChunkGenerator(WorldGenData.load(bundle));
+        resumed.generateBedrock(null, new Random(303), 0, 0, surfaceChunk(resumedBlocks));
+
+        assertEquals(uninterruptedBlocks, resumedBlocks);
+        assertEquals(Material.GRASS_BLOCK, uninterruptedBlocks.get("8,83,8"));
+        assertEquals(Material.SPRUCE_LOG, uninterruptedBlocks.get("8,84,8"));
+        for (int z = 0; z < 16; z++) {
+            for (int x = 0; x < 16; x++) {
+                int bedrockLayers = 0;
+                while (bedrockLayers < 4
+                        && uninterruptedBlocks.get(x + "," + (-64 + bedrockLayers) + "," + z)
+                        == Material.BEDROCK) {
+                    bedrockLayers++;
+                }
+                assertTrue(bedrockLayers >= 1 && bedrockLayers <= 4);
+                for (int depth = bedrockLayers; depth < 5; depth++) {
+                    assertEquals(Material.STONE,
+                            uninterruptedBlocks.get(x + "," + (-64 + depth) + "," + z));
+                }
+            }
+        }
+    }
+
     private ChunkGenerator.ChunkData surfaceChunk(java.util.Map<String, Material> blocks) {
         return (ChunkGenerator.ChunkData) Proxy.newProxyInstance(
                 ChunkGenerator.ChunkData.class.getClassLoader(),
@@ -227,6 +265,16 @@ class TherianChunkGeneratorTest {
                     if (method.getName().equals("setBlock")) {
                         String key = args[0] + "," + args[1] + "," + args[2];
                         blocks.put(key, (Material) args[3]);
+                        return null;
+                    }
+                    if (method.getName().equals("setRegion")) {
+                        for (int y = (int) args[1]; y < (int) args[4]; y++) {
+                            for (int z = (int) args[2]; z < (int) args[5]; z++) {
+                                for (int x = (int) args[0]; x < (int) args[3]; x++) {
+                                    blocks.put(x + "," + y + "," + z, (Material) args[6]);
+                                }
+                            }
+                        }
                         return null;
                     }
                     if (method.getName().equals("getType")) {
