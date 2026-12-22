@@ -99,6 +99,31 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(len(leftovers), 1)
         original_unlink(leftovers[0])
 
+    def test_backup_aborts_if_source_directory_is_replaced_before_publication(self):
+        import therian_backup
+
+        original_verify = therian_backup.verify_archive
+        moved_source = self.root / "server-original"
+
+        def verify_then_replace_source(archive_path):
+            result = original_verify(archive_path)
+            self.source.rename(moved_source)
+            self.source.mkdir()
+            return result
+
+        with patch("therian_backup.verify_archive", side_effect=verify_then_replace_source):
+            with self.assertRaisesRegex(BackupError, "Каталог исходного сервера изменился"):
+                self.make_backup()
+
+        self.assertFalse(self.archive.exists())
+        self.assertTrue(moved_source.is_dir())
+        self.assertTrue(self.source.is_dir())
+        self.assertFalse(
+            any(path.name.endswith(".tmp") for path in self.archive.parent.glob(".*.tmp"))
+            if self.archive.parent.exists()
+            else False
+        )
+
     def test_backup_aborts_if_source_file_changes_during_read(self):
         target = self.source / "world" / "level.dat"
         target.write_bytes(b"before-change")
