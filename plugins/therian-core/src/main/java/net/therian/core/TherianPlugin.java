@@ -47,6 +47,14 @@ public final class TherianPlugin extends JavaPlugin {
         try {
             Files.createDirectories(dataDirectory);
             Path realDataDirectory = dataDirectory.toRealPath();
+            Path cursor = dataDirectory;
+            for (Path segment : dataDirectory.relativize(storagePath)) {
+                cursor = cursor.resolve(segment);
+                if (Files.isSymbolicLink(cursor)) {
+                    throw new IllegalArgumentException(
+                            "profiles.directory must not contain symbolic links");
+                }
+            }
             Files.createDirectories(storagePath);
             Path realStoragePath = storagePath.toRealPath();
             if (!realStoragePath.startsWith(realDataDirectory)) {
