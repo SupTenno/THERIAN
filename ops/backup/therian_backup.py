@@ -235,7 +235,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
 
     manifest: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
-        "created_utc": datetime.now(timezone.utc).isoformat(),
+        "created_utc": datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
         "source_directory_name": source.name,
         "root_metadata": _metadata(source),
         "file_count": len(files),
@@ -347,14 +347,12 @@ def _read_manifest(
     if not isinstance(manifest, dict):
         raise BackupError("Неподдерживаемая версия manifest.")
     created_utc = manifest.get("created_utc")
-    if not isinstance(created_utc, str):
-        raise BackupError("Некорректное поле created_utc в manifest.")
+    if not isinstance(created_utc, str) or not created_utc.endswith("Z"):
+        raise BackupError("Поле created_utc должно быть в каноническом UTC-формате с суффиксом Z.")
     try:
-        created_at = datetime.fromisoformat(created_utc)
+        datetime.fromisoformat(created_utc[:-1] + "+00:00")
     except (ValueError, OverflowError) as exc:
         raise BackupError("Некорректное поле created_utc в manifest.") from exc
-    if created_at.tzinfo is None or created_at.utcoffset() is None:
-        raise BackupError("Поле created_utc должно содержать часовой пояс.")
     schema_version = manifest.get("schema_version")
     if (
         not isinstance(schema_version, int)
