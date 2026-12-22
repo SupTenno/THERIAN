@@ -71,6 +71,40 @@ class WeaponMasteryRulesTest {
         assertFalse(WeaponMasteryRules.isConsistentPlayerAttribution(null, false, null));
     }
 
+    @Test void projectileWithMatchingShooterAndCausingPlayerIsAccepted() {
+        UUID shooter = UUID.randomUUID();
+        assertTrue(WeaponMasteryRules.isConsistentProjectileAttribution(shooter, true, true, shooter));
+    }
+
+    @Test void projectileAttributedToDifferentPlayerIsRejected() {
+        assertFalse(WeaponMasteryRules.isConsistentProjectileAttribution(
+                UUID.randomUUID(), true, true, UUID.randomUUID()));
+    }
+
+    @Test void projectileWithPlayerShooterAndNoCausingEntityIsAccepted() {
+        assertTrue(WeaponMasteryRules.isConsistentProjectileAttribution(
+                UUID.randomUUID(), true, false, null));
+    }
+
+    @Test void projectileWithoutRecordedShooterUsesCausingPlayer() {
+        assertTrue(WeaponMasteryRules.isConsistentProjectileAttribution(
+                null, false, true, UUID.randomUUID()));
+    }
+
+    @Test void nonPlayerProjectileSourceCannotEarnPlayerMastery() {
+        assertFalse(WeaponMasteryRules.isConsistentProjectileAttribution(
+                null, true, true, UUID.randomUUID()));
+    }
+
+    @Test void nonPlayerCausingEntityContradictsPlayerProjectileShooter() {
+        assertFalse(WeaponMasteryRules.isConsistentProjectileAttribution(
+                UUID.randomUUID(), true, true, null));
+    }
+
+    @Test void projectileWithoutAnyPlayerAttributionIsRejected() {
+        assertFalse(WeaponMasteryRules.isConsistentProjectileAttribution(null, false, false, null));
+    }
+
     @Test void onlySurvivalAndAdventurePlayersCanEarnWeaponMastery() {
         assertTrue(WeaponMasteryRules.canEarnMastery(GameMode.SURVIVAL));
         assertTrue(WeaponMasteryRules.canEarnMastery(GameMode.ADVENTURE));
