@@ -402,6 +402,7 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertFalse(any(path.name.startswith(".insufficient-space.restore-") for path in self.root.iterdir()))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
     def test_restore_removes_staging_when_metadata_application_fails(self):
         self.make_backup()
         target = self.root / "metadata-failure-restore"
@@ -409,8 +410,9 @@ class TherianBackupTests(unittest.TestCase):
             "therian_backup._apply_metadata",
             side_effect=BackupError("simulated metadata failure"),
         ):
-            with self.assertRaisesRegex(BackupError, "simulated metadata failure"):
-                restore_backup(self.archive, target)
+            with patch("therian_backup.os.chmod", side_effect=PermissionError("cleanup chmod failed")):
+                with self.assertRaisesRegex(BackupError, "simulated metadata failure"):
+                    restore_backup(self.archive, target)
 
         self.assertFalse(target.exists())
         self.assertFalse(
