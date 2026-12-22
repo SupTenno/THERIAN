@@ -275,7 +275,7 @@ final class SettlementBuildService {
     private SettlementPlan parsePlan(String json) {
         JsonObject root = JsonParser.parseString(json).getAsJsonObject();
         int schema = integer(root, "schema_version");
-        if (schema != 1) throw new IllegalArgumentException("Поддерживается только schema_version=1.");
+        if (schema != 2) throw new IllegalArgumentException("Поддерживается только schema_version=2.");
         String siteId = string(root, "site_id");
         if (!SAFE_ID.matcher(siteId).matches()) throw new IllegalArgumentException("Недопустимый site_id.");
         String type = string(root, "type");
