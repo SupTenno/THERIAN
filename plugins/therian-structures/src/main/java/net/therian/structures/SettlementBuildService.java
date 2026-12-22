@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
 
 final class SettlementBuildService {
     private static final Pattern SAFE_ID = Pattern.compile("[a-z0-9_]{3,80}");
-    private static final long MAX_VOLUME = 40_000L;
+    private static final long MAX_VOLUME = 8_000L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
     private static final int ROADS_PER_TICK = 128;
 
