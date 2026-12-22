@@ -63,6 +63,29 @@ class ProfileSkillPersistenceTest {
     }
 
     @Test
+    void rejectsMalformedTrailingEntriesInSkillAndMasteryCollections() throws IOException {
+        UUID id = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile profile = PlayerProfile.create(id, "Adventurer")
+                .learnSkill("therian:mage/arcane_bolt")
+                .addWeaponMastery("therian:staff", 10);
+        storage.save(profile);
+        Path primary = directory.resolve(id + ".properties");
+        String valid = Files.readString(primary);
+        String malformedSkills = valid.replace("skills=therian:mage/arcane_bolt",
+                "skills=therian:mage/arcane_bolt,");
+        Files.writeString(primary, malformedSkills);
+        assertThrows(IOException.class, () -> storage.load(id, "Adventurer"));
+
+        String malformedMastery = valid.replace("weapon\\_mastery=therian:staff\\=10",
+                "weapon\\_mastery=therian:staff\\=10,");
+        // Properties.store escapes separators differently across JDKs; use the property key parser directly.
+        malformedMastery = valid.replaceAll("(?m)^weapon_mastery=.*$", "weapon_mastery=therian:staff=10,");
+        Files.writeString(primary, malformedMastery);
+        assertThrows(IOException.class, () -> storage.load(id, "Adventurer"));
+    }
+
+    @Test
     void ignoresStaleDeterministicPrimaryTemporaryPath() throws IOException {
         UUID id = UUID.randomUUID();
         Path staleTemporary = directory.resolve(id + ".properties.tmp");
