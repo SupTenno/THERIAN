@@ -64,9 +64,7 @@ final class TerrainBundlePin {
             try (FileChannel channel = FileChannel.open(
                     temporary, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
                 ByteBuffer buffer = ByteBuffer.wrap(bytes);
-                while (buffer.hasRemaining()) {
-                    channel.write(buffer);
-                }
+                TerrainBundleChannelIo.writeFully(channel, buffer, "Terrain bundle pin");
                 channel.force(true);
             }
 
@@ -110,12 +108,7 @@ final class TerrainBundlePin {
                 throw new IOException("Terrain bundle pin changed while it was being opened");
             }
             ByteBuffer buffer = ByteBuffer.wrap(actualBytes);
-            while (buffer.hasRemaining()) {
-                int read = channel.read(buffer);
-                if (read < 0) {
-                    throw new IOException("Terrain bundle pin is truncated");
-                }
-            }
+            TerrainBundleChannelIo.readFully(channel, buffer, "Terrain bundle pin");
             if (channel.size() != PIN_BYTES) {
                 throw new IOException("Terrain bundle pin changed while it was being read");
             }
