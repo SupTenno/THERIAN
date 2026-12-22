@@ -5,11 +5,13 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import label
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from build_natural_layers import (
     coastal_land_mask,
+    diagonal_flow_connectors,
     drainage_accumulation,
     priority_flood,
     trace_rivers,
@@ -142,6 +144,58 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
             x, z = feature["geometry"]["coordinates"][-1]
             self.assertTrue(coast[z, x])
             self.assertEqual(parent[z, x], -1)
+
+    def test_diagonal_flow_edge_gets_one_lowest_land_connector(self):
+        land = np.ones((4, 4), dtype=bool)
+        stream = np.zeros(land.shape, dtype=bool)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 2 * 4 + 2
+        elevation = np.zeros(land.shape, dtype=np.float32)
+        elevation[1, 2] = 8.0
+        elevation[2, 1] = 3.0
+
+        connectors = diagonal_flow_connectors(stream, parent, land, elevation)
+
+        self.assertEqual(int(connectors.sum()), 1)
+        self.assertTrue(connectors[2, 1])
+        _, components = label(stream | connectors, structure=np.array([
+            [0, 1, 0],
+            [1, 1, 1],
+            [0, 1, 0],
+        ]))
+        self.assertEqual(components, 1)
+
+    def test_diagonal_flow_does_not_add_connector_when_orthogonal_stream_exists(self):
+        land = np.ones((4, 4), dtype=bool)
+        stream = np.zeros(land.shape, dtype=bool)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        stream[1, 2] = True
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 2 * 4 + 2
+        elevation = np.zeros(land.shape, dtype=np.float32)
+
+        connectors = diagonal_flow_connectors(stream, parent, land, elevation)
+
+        self.assertFalse(np.any(connectors))
+
+    def test_diagonal_flow_connector_never_uses_water(self):
+        land = np.ones((4, 4), dtype=bool)
+        stream = np.zeros(land.shape, dtype=bool)
+        stream[1, 1] = True
+        stream[2, 2] = True
+        land[1, 2] = False
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        parent[1, 1] = 2 * 4 + 2
+        elevation = np.zeros(land.shape, dtype=np.float32)
+
+        connectors = diagonal_flow_connectors(stream, parent, land, elevation)
+
+        self.assertFalse(connectors[1, 2])
+        self.assertTrue(connectors[2, 1])
+        self.assertFalse(np.any(connectors & ~land))
 
     def test_river_threshold_above_catchment_produces_no_streams(self):
         land = np.ones((5, 5), dtype=bool)
