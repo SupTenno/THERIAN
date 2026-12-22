@@ -32,10 +32,10 @@
 
 | Решение | Назначение | Источник и лицензия | Решение для THERIAN |
 |---|---|---|---|
-| Paper API | Основной серверный API | Официальная документация и Javadocs 1.21.11 | Использовать напрямую; не заменять сторонним Bukkit-адаптером |
-| Adventure | Компоненты сообщений, форматирование текста | Нативная поддержка Paper | Использовать через Paper API; отдельную платформенную прослойку не добавлять |
-| MiniMessage | Разметка и форматирование игровых сообщений | Документация Adventure; Paper поддерживает Adventure | Подключать только при появлении реальных шаблонов сообщений; не добавлять лишнюю зависимость сейчас |
-| LuckPerms API 5.5 | Интеграция с внешними группами и разрешениями | Открытый проект, MIT | Рассматривать как необязательную интеграцию сервера. Не делать обязательной зависимостью THERIAN Core и не переносить туда управление правами |
+| Paper API | Основной серверный API | [Paper API docs](https://docs.papermc.io/paper/) · [1.21.11 API](https://jd.papermc.io/paper/1.21.11/) | Использовать напрямую; не заменять сторонним Bukkit-адаптером |
+| Adventure | Компоненты сообщений, форматирование текста | [Paper native support](https://docs.papermc.io/adventure/platform/native/) · [Paper component API](https://docs.papermc.io/paper/dev/component-api/introduction/) | Использовать через Paper API; отдельную платформенную прослойку не добавлять |
+| MiniMessage | Разметка и форматирование игровых сообщений | [Paper component API / MiniMessage](https://docs.papermc.io/paper/dev/component-api/introduction/) | Подключать только при появлении реальных шаблонов сообщений; не добавлять лишнюю зависимость сейчас |
+| LuckPerms API 5.5 | Интеграция с внешними группами и разрешениями | [Developer API](https://luckperms.net/wiki/Developer-API) · [Maven Central](https://central.sonatype.com/artifact/net.luckperms/api/5.5) · [MIT license](https://github.com/LuckPerms/LuckPerms/blob/master/LICENSE.txt) | Рассматривать как необязательную интеграцию сервера. Не делать обязательной зависимостью THERIAN Core и не переносить туда управление правами |
 
 ### Практические выводы
 
