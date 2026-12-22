@@ -80,6 +80,12 @@
 - [Каркас высот суши v0.1](maps/elevation-skeleton-v0.1.svg)
 - [Подводный рельеф v0.1](maps/underwater-relief-v0.1.svg)
 
+
+### Исследовательская база и принципы мира
+- [Исследовательская база четырёх ранобэ](references/README.md)
+- [Сводные принципы построения мира THERIAN](references/THERIAN-generation-principles.md)
+- [Географические принципы по четырём произведениям](40-reference-novels-geography.md)
+
 ## Принципы чтения документации
 
 - **Утверждено** — прямо подтверждено пользователем.
