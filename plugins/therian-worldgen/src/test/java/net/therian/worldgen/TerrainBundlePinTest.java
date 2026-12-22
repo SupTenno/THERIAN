@@ -160,6 +160,36 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void acceptsRestoredWorldWhenCopiedPinMatchesTheBundle() throws Exception {
+        byte[] digest = digest("bundle-v1");
+        TerrainBundlePin.verifyOrCreate(directory, digest);
+        Path sourceRegion = Files.createDirectory(directory.resolve("region"));
+        Files.writeString(sourceRegion.resolve("r.0.0.mca"), "region snapshot", StandardCharsets.UTF_8);
+
+        Path restored = Files.createDirectory(directory.resolve("restored"));
+        Files.copy(directory.resolve("therian-worldgen.bundle.sha256"),
+                restored.resolve("therian-worldgen.bundle.sha256"));
+        Path restoredRegion = Files.createDirectory(restored.resolve("region"));
+        Files.copy(sourceRegion.resolve("r.0.0.mca"), restoredRegion.resolve("r.0.0.mca"));
+
+        TerrainBundlePin.verifyOrCreate(restored, digest);
+        assertTrue(Files.isRegularFile(restored.resolve("therian-worldgen.bundle.sha256")));
+        assertTrue(Files.isRegularFile(restoredRegion.resolve("r.0.0.mca")));
+    }
+
+    @Test
+    void rejectsRestoredWorldWhenCopiedPinDoesNotMatchTheBundle() throws Exception {
+        TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1"));
+        Path restored = Files.createDirectory(directory.resolve("restored"));
+        Files.copy(directory.resolve("therian-worldgen.bundle.sha256"),
+                restored.resolve("therian-worldgen.bundle.sha256"));
+        Files.createDirectory(restored.resolve("region"));
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(restored, digest("bundle-v2")));
+    }
+
+    @Test
     void rejectsMalformedDigestAndUnsafePinFile() throws Exception {
         assertThrows(IOException.class, () -> TerrainBundlePin.verifyOrCreate(directory, new byte[31]));
 
@@ -320,7 +350,7 @@ class TerrainBundlePinTest {
             String actual = Files.readString(pin, StandardCharsets.US_ASCII);
             assertTrue(actual.equals(java.util.HexFormat.of().formatHex(firstDigest) + "\n")
                     || actual.equals(java.util.HexFormat.of().formatHex(secondDigest) + "\n"));
-            try (var entries = Files.newDirectoryStream(directory, ".therian-worldgen.bundle.sha256.*.tmp")) {
+            try (var entries = Files.newDirectoryStream(directory, ".therian-worldgen-pin-*.tmp")) {
                 assertTrue(!entries.iterator().hasNext(), "temporary pin files must be cleaned up");
             }
         } finally {
