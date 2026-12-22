@@ -39,8 +39,17 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         generator = new TherianChunkGenerator(data);
     }
 
+    static boolean supportsGeneratorId(String id) {
+        return id == null || id.isBlank() || id.equalsIgnoreCase("continent-01");
+    }
+
     @Override
     public ChunkGenerator getDefaultWorldGenerator(String worldName, String id) {
+        // Reject unsupported IDs before touching the bundle or initializing generator state.
+        if (!supportsGeneratorId(id)) {
+            getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
+            return null;
+        }
         if (generator == null) {
             Path bundle = getDataFolder().toPath().resolve("terrain.bundle");
             try {
