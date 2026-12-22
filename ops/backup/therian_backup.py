@@ -904,6 +904,18 @@ def _cleanup_staging(
             if held_parent_fd is not None else path.lstat()
         )
     except FileNotFoundError:
+        # The parent pathname may have been replaced before mkdtemp created
+        # staging. If the held parent has no entry, fall back only when the
+        # current path still names the exact inode returned by mkdtemp.
+        if held_parent_fd is not None and expected_identity is not None:
+            try:
+                path_info = path.lstat()
+            except FileNotFoundError:
+                return True
+            except OSError:
+                return False
+            if (path_info.st_dev, path_info.st_ino) == expected_identity:
+                return _cleanup_staging(path, expected_identity)
         return True
     except OSError:
         return False
