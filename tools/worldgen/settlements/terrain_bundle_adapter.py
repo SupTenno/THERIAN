@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Adapter from THERIAN's canonical natural-layer NPZ to settlement cells.
+"""Adapter from THERIAN's canonical natural-layer NPZ to bounded settlement cells.
 
-The NPZ field names and cell encoding are owned by tools/worldgen/build_natural_layers.py
-and tools/worldgen/export_terrain_bundle.py. This adapter delegates cell encoding to
-export_terrain_bundle.build_cells instead of duplicating its flags or elevation rules.
+The NPZ field names and cell encoding are owned by the World Generation Core.
+This adapter delegates cell encoding to export_terrain_bundle.build_cells.
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Mapping
 
 import numpy as np
 
@@ -21,24 +19,34 @@ from .site_evaluator import TerrainCell
 def load_canonical_terrain_cells(
     layers_path: Path,
     *,
+    bounds: tuple[int, int, int, int],
     origin_x: int = 0,
     origin_z: int = 0,
-    bounds: tuple[int, int, int, int],
     sea_level: int = 63,
 ) -> dict[tuple[int, int], TerrainCell]:
-    """Load in-memory settlement cells from the existing natural-layer NPZ.
+    """Load a bounded in-memory window using the canonical Core cell semantics.
 
-    Coordinates are the same LOCAL_XZ plus world_origin convention used by the
-    existing terrain bundle exporter. No new serialized format is introduced.
-    Biomes are exposed as stable numeric labels ("code:N") until the owning
-    WorldGen Core publishes a shared biome-name mapping.
+    bounds is (min_world_x, min_world_z, max_world_x_exclusive,
+    max_world_z_exclusive). Requiring a bounded window avoids materializing
+    the entire 1200x1200 raster as millions of Python objects.
     """
+    min_x, min_z, max_x, max_z = bounds
+    if min_x >= max_x or min_z >= max_z:
+        raise ValueError("terrain bounds must have positive width and depth")
+
     with np.load(layers_path, allow_pickle=False) as layers:
-        encoded, masks = build_cells(layers, sea_level=sea_level)
+        encoded, _ = build_cells(layers, sea_level=sea_level)
         height, width = encoded.shape
+        x0 = max(0, min_x - origin_x)
+        z0 = max(0, min_z - origin_z)
+        x1 = min(width, max_x - origin_x)
+        z1 = min(height, max_z - origin_z)
+        if x0 >= x1 or z0 >= z1:
+            raise ValueError("requested terrain bounds do not intersect the terrain raster")
+
         result: dict[tuple[int, int], TerrainCell] = {}
-        for z in range(height):
-            for x in range(width):
+        for z in range(z0, z1):
+            for x in range(x0, x1):
                 flags = int(encoded["flags"][z, x])
                 world_x, world_z = origin_x + x, origin_z + z
                 water = bool(flags & FLAG_WATER)
@@ -49,7 +57,7 @@ def load_canonical_terrain_cells(
                     biome=f"code:{int(encoded['biome'][z, x])}",
                     water=water,
                     river=bool(flags & FLAG_RIVER),
-                    flood_risk=False,  # Not represented in the canonical bundle v1.
+                    flood_risk=False,  # Bundle v1 has no flood-risk field.
                     buildable=bool(flags & FLAG_LAND) and not water,
                 )
     return result
