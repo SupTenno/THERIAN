@@ -120,6 +120,33 @@ class DirectedTradeFlowTests(unittest.TestCase):
         self.assertEqual(2, result["edge_disjoint_path_count"])
         self.assertEqual(["ROUTE-1"], result["shared_route_refs_in_minimum_cut"])
 
+
+    def test_shared_physical_route_does_not_claim_route_independence(self):
+        data = network(["A", "B", "C", "D"], [
+            edge("TRADE-AB", "A", "B", route="ROUTE-1"),
+            edge("TRADE-BD", "B", "D", route="ROUTE-2"),
+            edge("TRADE-AC", "A", "C", route="ROUTE-1"),
+            edge("TRADE-CD", "C", "D", route="ROUTE-3"),
+        ])
+        result = analyze(data, "A", "D")
+        self.assertEqual(2, result["edge_disjoint_path_count"])
+        self.assertEqual("trade_edge_ids_only", result["edge_disjoint_path_scope"])
+        self.assertFalse(result["physical_route_independence_proven"])
+        self.assertEqual(["ROUTE-1"], result["shared_route_refs_in_minimum_cut"])
+        self.assertTrue(any("do not prove independent physical routes" in item
+                            for item in result["warnings"]))
+
+    def test_independent_minimum_cut_has_no_shared_route_warning(self):
+        data = network(["A", "B", "C", "D"], [
+            edge("TRADE-AB", "A", "B", route="ROUTE-1"),
+            edge("TRADE-BD", "B", "D", route="ROUTE-2"),
+            edge("TRADE-AC", "A", "C", route="ROUTE-3"),
+            edge("TRADE-CD", "C", "D", route="ROUTE-4"),
+        ])
+        result = analyze(data, "A", "D")
+        self.assertTrue(result["physical_route_independence_proven"])
+        self.assertEqual([], result["shared_route_refs_in_minimum_cut"])
+
     def test_unreachable_target_has_zero_edge_disjoint_paths(self):
         data = network(["A", "B"], [])
         result = analyze(data, "A", "B")
