@@ -234,7 +234,7 @@ final class SettlementBuildService {
                     || road.z < centerZ - half || (long) road.z + 1L > centerZ + half) {
                 throw new IllegalArgumentException("Дорога выходит за WorldBorder.");
             }
-            if (road.surfaceY < world.getMinHeight() || road.surfaceY + 1 >= world.getMaxHeight()) {
+            if (road.surfaceY < world.getMinHeight() || (long) road.surfaceY + 1L >= world.getMaxHeight()) {
                 throw new IllegalArgumentException("Отметка дороги выходит за вертикальные границы мира.");
             }
         }
