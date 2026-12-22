@@ -27,7 +27,7 @@ class TerrainCell:
 
 @dataclass(frozen=True)
 class SiteRules:
-    max_height_delta: int = 2
+    max_height_delta: int = 0
     max_adjacent_height_delta: int = 1
     min_water_clearance: int = 4
     max_water_distance: int | None = None
