@@ -319,6 +319,7 @@ def plan_settlement(
         "site_id": site_id,
         "type": kind,
         "center": {"x": cx, "z": cz},
+        "site_radius": radius,
         "public_square": {"x": cx, "z": cz, "clear_radius": 9},
         "placements": placed,
         "rejected_candidates": rejected,
