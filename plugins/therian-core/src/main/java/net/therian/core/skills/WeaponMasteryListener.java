@@ -119,7 +119,8 @@ public final class WeaponMasteryListener implements Listener {
         }
 
         UUID id = player.getUniqueId();
-        if (family == null || SkillDamageContext.isActive(id)
+        if (family == null
+                || SkillDamageContext.isSkillDamageEvent(id, event.getEntity().getUniqueId(), event)
                 || !BukkitCombatTargetPolicy.canGrantWeaponMastery(event.getEntity())) return;
         if (!sessions.containsKey(id)) return;
         long session = sessions.getOrDefault(id, -1L);
