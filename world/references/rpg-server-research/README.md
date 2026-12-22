@@ -101,3 +101,5 @@
 - `14-surface-first-hydrology-pipeline-audit.md` — статический аудит derived drainage, ложноположительных QA-флагов, озёр-кандидатов, полноты проверки Java save и несовпадения Minecraft 26.3/Java 25 с целевой Paper 1.21.11/Java 21. Не меняет чужую ветку.
 
 - `15-surface-first-route-planner-audit.md` — статический аудит A* по суше: диагональное срезание водных углов, пробелы тестирования и ограничения выборочного route QA. Исправление оставлено владельцу surface-first ветки.
+
+- `16-surface-first-export-and-ci-audit.md` — аудит экспорта: неверный pull_request base filter PR #2, тавтологичный QA-счётчик дренажа, необработанные пустые маски в validator, отсутствие асимметричного теста raster-to-chunk, проверка границ чанков для деревьев.
