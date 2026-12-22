@@ -91,9 +91,10 @@ def make_build(spec):
         b.fill(1,y,1,w-2,y,l-2,"minecraft:spruce_planks")
         # Keep a central stair/ladder shaft clear through every intermediate floor.
         if tower or keep:
-            b.set(cx,y,cz,AIR)
-            b.set(cx,y+1,cz,"minecraft:ladder[facing=north,waterlogged=false]")
-            b.set(cx,y+2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+            ladder_z=l-3
+            b.set(cx,y,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
+            b.set(cx,y+1,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
+            b.set(cx,y+2,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
         elif kind in {"townhouse","townhall"}:
             # Three-step internal stair connects the ground floor to the upper floor.
             for step in range(3):
@@ -141,8 +142,9 @@ def make_build(spec):
         b.set(2,2,2,"minecraft:bookshelf")
         b.set(w-3,2,2,"minecraft:bookshelf")
     elif kind in {"watchtower","mage_tower","keep"}:
-        b.set(cx,2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
-        b.set(cx,3,cz,"minecraft:ladder[facing=north,waterlogged=false]")
+        ladder_z=l-3  # Rear wall provides support for every ladder block.
+        b.set(cx,2,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
+        b.set(cx,3,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
         b.set(2,2,2,"minecraft:chest[facing=north,type=single]")
         if kind=="mage_tower":
             b.set(2,2,l-3,"minecraft:enchanting_table")
