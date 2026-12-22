@@ -1,0 +1,11 @@
+[Unit]
+Description=Monthly THERIAN backup restore acceptance test
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=20m
+Persistent=true
+Unit=therian-restore-drill.service
+
+[Install]
+WantedBy=timers.target
