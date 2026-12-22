@@ -119,6 +119,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     if np.any((biome_raw < 0) | (biome_raw >= BIOME_COUNT)):
         raise ValueError("Unknown biome code in natural layer")
     biome = biome_raw.astype(np.uint8)
+    if np.any(biome[land] == 0) or np.any(biome[~land] != 0):
+        raise ValueError("Biome code must be non-ocean on land and ocean on ocean cells")
     trees = _require_mask(data, "tree_mask", shape)
     species_raw = _require_array(data, "tree_species", shape, "iu")
     if np.any((species_raw < 0) | (species_raw > 3)):
