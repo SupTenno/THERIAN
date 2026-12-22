@@ -44,6 +44,76 @@ class SkillDamageContextTest {
     }
 
     @Test
+    void onlyTheObservedDamageEventCanConfirmTheSkill() {
+        UUID attacker = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        Object expectedEvent = new Object();
+        Object nestedEvent = new Object();
+
+        try (SkillDamageContext.Scope context = SkillDamageContext.begin(attacker, target)) {
+            assertFalse(context.wasDamageApplied());
+            SkillDamageContext.observeDamageEvent(attacker, target, expectedEvent);
+            SkillDamageContext.recordDamageResult(attacker, target, nestedEvent, true);
+            assertFalse(context.wasDamageApplied());
+
+            SkillDamageContext.recordDamageResult(attacker, target, expectedEvent, false);
+            assertFalse(context.wasDamageApplied());
+
+            Object duplicateEvent = new Object();
+            SkillDamageContext.observeDamageEvent(attacker, target, duplicateEvent);
+            SkillDamageContext.recordDamageResult(attacker, target, duplicateEvent, true);
+            assertFalse(context.wasDamageApplied(),
+                    "A scope must keep the first event associated with its damage call");
+        }
+    }
+
+    @Test
+    void acceptedDamageEventConfirmsOnlyItsMatchingScope() {
+        UUID attacker = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        Object event = new Object();
+
+        try (SkillDamageContext.Scope context = SkillDamageContext.begin(attacker, target)) {
+            SkillDamageContext.observeDamageEvent(attacker, target, event);
+            SkillDamageContext.recordDamageResult(attacker, target, event, true);
+            assertTrue(context.wasDamageApplied());
+        }
+    }
+
+    @Test
+    void nestedDamageScopesTrackTheirOwnEventInstances() {
+        UUID attacker = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        Object outerEvent = new Object();
+        Object innerEvent = new Object();
+
+        try (SkillDamageContext.Scope outer = SkillDamageContext.begin(attacker, target)) {
+            SkillDamageContext.observeDamageEvent(attacker, target, outerEvent);
+            try (SkillDamageContext.Scope inner = SkillDamageContext.begin(attacker, target)) {
+                SkillDamageContext.observeDamageEvent(attacker, target, innerEvent);
+                SkillDamageContext.recordDamageResult(attacker, target, innerEvent, true);
+                assertTrue(inner.wasDamageApplied());
+                assertFalse(outer.wasDamageApplied());
+            }
+            SkillDamageContext.recordDamageResult(attacker, target, outerEvent, true);
+            assertTrue(outer.wasDamageApplied());
+        }
+    }
+
+    @Test
+    void rejectedDamageDoesNotMarkScopeAsSuccessful() {
+        UUID attacker = UUID.randomUUID();
+        UUID target = UUID.randomUUID();
+        Object event = new Object();
+
+        try (SkillDamageContext.Scope context = SkillDamageContext.begin(attacker, target)) {
+            SkillDamageContext.observeDamageEvent(attacker, target, event);
+            SkillDamageContext.recordDamageResult(attacker, target, event, false);
+            assertFalse(context.wasDamageApplied());
+        }
+    }
+
+    @Test
     void contextIsIsolatedBetweenAttackers() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
