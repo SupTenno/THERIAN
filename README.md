@@ -81,3 +81,5 @@ gradle --no-daemon clean build
 - `57-world-atlas-validator-malformed-inputs.md` — проверка типов GeoJSON features/properties/geometry, конечности координат и безопасного SVG preview; четыре synthetic tests.
 
 - `58-spatial-annotation-finite-coordinate-validation.md` — проверка конечности X/Z координат и типов массивов маршрутов; три synthetic tests.
+
+- `59-natural-layer-river-threshold-validation.md` — проверка положительных и упорядоченных порогов накопления рек; четыре synthetic tests.
