@@ -8,15 +8,44 @@ import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.generator.WorldInfo;
 import org.jetbrains.annotations.NotNull;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 final class TherianChunkGenerator extends ChunkGenerator {
     private final WorldGenData data;
     private final TherianBiomeProvider biomeProvider;
+    private final Path worldContainer;
+    private final byte[] bundleDigest;
+    private final Set<String> pinnedWorlds = ConcurrentHashMap.newKeySet();
+    private final Object pinLock = new Object();
 
-    TherianChunkGenerator(WorldGenData data) {
+    TherianChunkGenerator(WorldGenData data, Path worldContainer, byte[] bundleDigest) {
         this.data = data;
         this.biomeProvider = new TherianBiomeProvider(data);
+        this.worldContainer = worldContainer.toAbsolutePath().normalize();
+        this.bundleDigest = bundleDigest.clone();
+    }
+
+    void pinWorld(String worldName) {
+        if (pinnedWorlds.contains(worldName)) {
+            return;
+        }
+        synchronized (pinLock) {
+            if (pinnedWorlds.contains(worldName)) {
+                return;
+            }
+            try {
+                Path worldFolder = TerrainBundlePin.resolveWorldFolder(worldContainer, worldName);
+                TerrainBundlePin.verifyOrCreate(worldFolder, bundleDigest);
+                pinnedWorlds.add(worldName);
+            } catch (IOException exception) {
+                throw new IllegalStateException(
+                        "Cannot verify terrain bundle pin for world '" + worldName + "'", exception);
+            }
+        }
     }
 
     @Override public boolean shouldGenerateNoise() { return false; }
@@ -29,6 +58,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateNoise(@NotNull WorldInfo worldInfo, @NotNull Random random,
                               int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        pinWorld(worldInfo.getName());
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
         for (int z = 0; z < 16; z++) {
@@ -51,6 +81,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateSurface(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        pinWorld(worldInfo.getName());
         int minY = Math.max(chunkData.getMinHeight(), data.minY());
         int maxY = Math.min(chunkData.getMaxHeight(), data.maxY());
         for (int z = 0; z < 16; z++) {
@@ -79,6 +110,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public void generateBedrock(@NotNull WorldInfo worldInfo, @NotNull Random random,
                                 int chunkX, int chunkZ, @NotNull ChunkData chunkData) {
+        pinWorld(worldInfo.getName());
         int minY = chunkData.getMinHeight();
         for (int z = 0; z < 16; z++) {
             for (int x = 0; x < 16; x++) {
@@ -93,6 +125,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
+        pinWorld(worldInfo.getName());
         return data.seaLevel() + data.groundAt(x, z) + 1;
     }
 
@@ -103,6 +136,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public boolean canSpawn(@NotNull World world, int x, int z) {
+        pinWorld(world.getName());
         int flags = data.flagsAt(x, z);
         return (flags & WorldGenData.FLAG_LAND) != 0
                 && (flags & (WorldGenData.FLAG_WATER | WorldGenData.FLAG_TREE)) == 0;
@@ -110,6 +144,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
 
     @Override
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
+        pinWorld(world.getName());
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
     }
