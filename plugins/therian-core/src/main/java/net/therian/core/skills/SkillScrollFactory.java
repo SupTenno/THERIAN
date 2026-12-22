@@ -35,7 +35,7 @@ public final class SkillScrollFactory {
     }
 
     public String read(ItemStack item) {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("SkillScrollFactory");
         if (item == null || item.getType() != Material.PAPER || !item.hasItemMeta()) return null;
         ItemMeta meta = item.getItemMeta();
         return meta == null ? null
