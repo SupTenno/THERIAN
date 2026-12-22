@@ -8,7 +8,7 @@ import java.util.Map;
 public final class ItemRegistry {
     private final Map<String, ItemDefinition> definitions = new LinkedHashMap<>();
 
-    public void register(ItemDefinition definition) {
+    public synchronized void register(ItemDefinition definition) {
         if (definition == null) {
             throw new IllegalArgumentException("Item definition cannot be null");
         }
@@ -17,11 +17,11 @@ public final class ItemRegistry {
         }
     }
 
-    public ItemDefinition get(String id) {
+    public synchronized ItemDefinition get(String id) {
         return id == null ? null : definitions.get(id);
     }
 
-    public Collection<ItemDefinition> all() {
+    public synchronized Collection<ItemDefinition> all() {
         return java.util.List.copyOf(definitions.values());
     }
 }
