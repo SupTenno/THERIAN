@@ -100,6 +100,9 @@ public final class TrainingTransactionJournal {
             for (Path file : files) {
                 if (!Files.isRegularFile(file)) continue;
                 TrainingTransactionRecord record = readFile(file);
+                if (!file.getFileName().toString().equals(record.transactionId() + FILE_SUFFIX)) {
+                    throw new IOException("Training transaction ID does not match its file name: " + file);
+                }
                 if (record.playerId().equals(playerId) && record.isUnresolved()) {
                     result.add(record);
                 }
