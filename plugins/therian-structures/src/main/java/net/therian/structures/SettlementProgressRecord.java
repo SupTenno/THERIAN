@@ -14,6 +14,16 @@ record SettlementProgressRecord(
 ) {
     private static final Pattern SHA256 = Pattern.compile("[a-f0-9]{64}");
 
+    static boolean requireBuildingInProgress(org.bukkit.configuration.file.YamlConfiguration yaml) {
+        if (yaml == null || !yaml.contains("building_in_progress")
+                || !yaml.isBoolean("building_in_progress")) {
+            throw new IllegalStateException(
+                    "Файл settlement-progress.yml не содержит обязательный boolean building_in_progress. "
+                            + "Автоматическое продолжение запрещено.");
+        }
+        return yaml.getBoolean("building_in_progress");
+    }
+
     static SettlementProgressRecord validate(
             String planHash, String worldId, int nextBuilding, int nextRoad,
             boolean complete, boolean buildingInProgress
