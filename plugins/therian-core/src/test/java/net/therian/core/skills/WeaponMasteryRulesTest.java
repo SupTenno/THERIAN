@@ -4,6 +4,8 @@ import org.bukkit.GameMode;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class WeaponMasteryRulesTest {
@@ -43,6 +45,30 @@ class WeaponMasteryRulesTest {
     }
     @Test void positiveFiniteFinalDamageAwardsMastery() {
         assertTrue(WeaponMasteryRules.isSuccessfulHit(false, 0.5));
+    }
+
+    @Test void directHitWithoutCausingEntityIsAccepted() {
+        assertTrue(WeaponMasteryRules.isConsistentPlayerAttribution(
+                UUID.randomUUID(), false, null));
+    }
+
+    @Test void directHitWithSameCausingPlayerIsAccepted() {
+        UUID playerId = UUID.randomUUID();
+        assertTrue(WeaponMasteryRules.isConsistentPlayerAttribution(playerId, true, playerId));
+    }
+
+    @Test void directHitAttributedToAnotherPlayerIsRejected() {
+        assertFalse(WeaponMasteryRules.isConsistentPlayerAttribution(
+                UUID.randomUUID(), true, UUID.randomUUID()));
+    }
+
+    @Test void directHitWithNonPlayerCausingEntityIsRejected() {
+        assertFalse(WeaponMasteryRules.isConsistentPlayerAttribution(
+                UUID.randomUUID(), true, null));
+    }
+
+    @Test void missingDirectPlayerIsRejected() {
+        assertFalse(WeaponMasteryRules.isConsistentPlayerAttribution(null, false, null));
     }
 
     @Test void onlySurvivalAndAdventurePlayersCanEarnWeaponMastery() {
