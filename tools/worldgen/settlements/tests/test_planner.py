@@ -1,7 +1,9 @@
 import unittest
 
 from tools.worldgen.settlements.planner import plan_settlement
-from tools.worldgen.settlements.site_evaluator import TerrainCell
+from tools.worldgen.settlements.site_evaluator import (
+    TerrainCell, assess_footprint,
+)
 
 
 def flat_window(size=141):
@@ -24,20 +26,29 @@ class SettlementPlannerTests(unittest.TestCase):
         }
         result = plan_settlement(site, terrain)
         self.assertGreater(result["qa"]["placed"], 0)
-        self.assertEqual(result["qa"]["placed"], 0)
+        self.assertLessEqual(result["qa"]["placed"], result["qa"]["requested"])
         self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
         self.assertTrue(result["qa"]["all_placements_non_overlapping"])
+        self.assertTrue(result["qa"]["roads_avoid_building_footprints"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
 
-    def test_rejects_incomplete_footprints(self):
-        terrain = {}
+    def test_rejects_partial_footprint_when_one_cell_is_missing(self):
+        terrain = flat_window()
+        del terrain[(0, 0)]
+        assessment = assess_footprint(0, 0, 3, 3, terrain)
+        self.assertFalse(assessment.accepted)
+        self.assertIn("terrain_data_missing", assessment.reasons)
+        self.assertEqual(assessment.checked_cells, 8)
+
+    def test_planner_places_nothing_when_terrain_is_missing(self):
         site = {
             "id": "test_village", "type": "village",
             "center": {"x": 0, "z": 0}, "seed": 42,
             "building_count": 3, "radius": 24,
         }
-        result = plan_settlement(site, terrain)
-        self.assertTrue(result["qa"]["all_footprints_inside_terrain"])
+        result = plan_settlement(site, {})
+        self.assertEqual(result["qa"]["placed"], 0)
+        self.assertEqual(result["roads"]["connections"], 0)
 
     def test_is_deterministic(self):
         terrain = flat_window()
