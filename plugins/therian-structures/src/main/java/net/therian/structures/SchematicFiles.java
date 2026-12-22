@@ -4,6 +4,7 @@ import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 
 import java.io.File;
+import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -65,6 +66,45 @@ final class SchematicFiles {
             throw new IOException("file must be a regular file directly inside the schematic directory");
         }
         return canonicalFile;
+    }
+
+    static byte[] readValidated(File file, long maxCompressedBytes, long maxUncompressedBytes)
+            throws IOException {
+        byte[] compressed;
+        try (InputStream input = open(file, maxCompressedBytes)) {
+            compressed = input.readAllBytes();
+        }
+        validateGzipSize(compressed, maxUncompressedBytes);
+        return compressed;
+    }
+
+    static long validateGzipSize(byte[] compressed, long maxUncompressedBytes) throws IOException {
+        if (compressed == null || compressed.length == 0) {
+            throw new IOException("schematic data is empty");
+        }
+        if (maxUncompressedBytes <= 0) {
+            throw new IllegalArgumentException("maxUncompressedBytes must be positive");
+        }
+        try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(compressed))) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (read > maxUncompressedBytes - total) {
+                    throw new IOException("uncompressed schematic data exceeds "
+                            + maxUncompressedBytes + " bytes");
+                }
+                total += read;
+            }
+            return total;
+        }
+    }
+
+    static ClipboardFormat findFormat(byte[] data) throws IOException {
+        if (data == null || data.length == 0) {
+            throw new IOException("schematic data is empty");
+        }
+        return ClipboardFormats.findByInputStream(() -> new ByteArrayInputStream(data));
     }
 
     static long validateGzipSize(File file, long maxUncompressedBytes) throws IOException {
