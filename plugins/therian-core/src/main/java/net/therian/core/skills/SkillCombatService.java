@@ -148,16 +148,20 @@ public final class SkillCombatService implements Listener {
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
             UUID playerId = player.getUniqueId();
-            Wolf previous = summonedWolves.remove(playerId);
-            if (previous != null && previous.isValid()) previous.remove();
-
-            cooldowns.start(key, COOLDOWN_NANOS);
             Wolf wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
-            wolf.setOwner(player);
-            wolf.setPersistent(false);
-            wolf.customName(Component.text("Призванный волк"));
-            wolf.setCustomNameVisible(true);
-            summonedWolves.replace(playerId, wolf);
+            try {
+                wolf.setOwner(player);
+                wolf.setPersistent(false);
+                wolf.customName(Component.text("Призванный волк"));
+                wolf.setCustomNameVisible(true);
+            } catch (RuntimeException exception) {
+                if (wolf.isValid()) wolf.remove();
+                throw exception;
+            }
+
+            Wolf previous = summonedWolves.replace(playerId, wolf);
+            if (previous != null && previous.isValid()) previous.remove();
+            cooldowns.start(key, COOLDOWN_NANOS);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (summonedWolves.get(playerId) != wolf) return;
