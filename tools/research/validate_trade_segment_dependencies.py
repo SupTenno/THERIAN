@@ -23,6 +23,7 @@ def analyze(data: Any = None, source_id: str | None = None,
         "target_reachable": None, "path": None, "critical_segments": [],
         "segment_failure_reachability": {}, "shared_segment_dependencies": {},
         "junction_geometry_evaluated": False, "junction_coordinate_mismatches": [],
+        "cross_segment_intersections": [],
     }
     if data is None:
         result["warnings"].append("trade network not supplied; segment failures were not evaluated")
@@ -112,6 +113,7 @@ def analyze(data: Any = None, source_id: str | None = None,
         result["errors"].append("junction_coordinate_tolerance: expected a finite non-negative number")
         coordinate_tolerance = 1.0
     invalid_segments: set[str] = set()
+    segment_geometries: dict[str, list[tuple[float, float]]] = {}
     for segment_id, segment in segments.items():
         start_junction, end_junction = segment.get("from_junction_id"), segment.get("to_junction_id")
         if (start_junction is None) != (end_junction is None):
@@ -159,6 +161,7 @@ def analyze(data: Any = None, source_id: str | None = None,
                             f"route segment {segment_id}: self-intersection between line parts {crossing[0]} and {crossing[1]}"
                         )
                         invalid_segments.add(segment_id)
+                    segment_geometries[segment_id] = points
                     start_pos = local_point(junctions[start_junction].get("local_position"))
                     end_pos = local_point(junctions[end_junction].get("local_position"))
                     if start_pos is None or end_pos is None:
@@ -175,6 +178,61 @@ def analyze(data: Any = None, source_id: str | None = None,
                         invalid_segments.add(segment_id)
     if isinstance(raw_junctions, list):
         result["junction_geometry_evaluated"] = True
+
+    # A geometric crossing is not a graph connection. It is accepted only when
+    # the two segments meet at the same explicitly shared endpoint junction.
+    geometry_ids = sorted(segment_geometries)
+    for left_index, left_id in enumerate(geometry_ids):
+        left_segment = segments[left_id]
+        left_points = segment_geometries[left_id]
+        for right_id in geometry_ids[left_index + 1:]:
+            right_segment = segments[right_id]
+            right_points = segment_geometries[right_id]
+            shared_junctions = {
+                left_segment.get("from_junction_id"), left_segment.get("to_junction_id")
+            } & {
+                right_segment.get("from_junction_id"), right_segment.get("to_junction_id")
+            }
+            for i in range(len(left_points) - 1):
+                for j in range(len(right_points) - 1):
+                    if not intersects(left_points[i], left_points[i + 1], right_points[j], right_points[j + 1]):
+                        continue
+                    shared_endpoint = False
+                    for junction_id in shared_junctions:
+                        junction_position = local_point(junctions[junction_id].get("local_position"))
+                        if junction_position is None:
+                            continue
+                        left_endpoint = (
+                            distance(left_points[i], junction_position) <= coordinate_tolerance or
+                            distance(left_points[i + 1], junction_position) <= coordinate_tolerance
+                        )
+                        right_endpoint = (
+                            distance(right_points[j], junction_position) <= coordinate_tolerance or
+                            distance(right_points[j + 1], junction_position) <= coordinate_tolerance
+                        )
+                        if left_endpoint and right_endpoint:
+                            shared_endpoint = True
+                            break
+                    if not shared_endpoint:
+                        crossing = {
+                            "left_segment_id": left_id,
+                            "right_segment_id": right_id,
+                            "left_part_index": i,
+                            "right_part_index": j,
+                        }
+                        result["cross_segment_intersections"].append(crossing)
+                        invalid_segments.add(left_id)
+                        invalid_segments.add(right_id)
+                        break
+                if any(item["left_segment_id"] == left_id and item["right_segment_id"] == right_id
+                       for item in result["cross_segment_intersections"]):
+                    break
+    for item in result["cross_segment_intersections"]:
+        result["errors"].append(
+            "route segments intersect without a shared endpoint junction: "
+            f"{item['left_segment_id']} / {item['right_segment_id']}"
+        )
+
     edges = raw_edges if isinstance(raw_edges, list) else []
     adjacency: dict[str, list[tuple[str, str]]] = {node_id: [] for node_id in nodes}
     accepted: dict[str, dict[str, Any]] = {}
