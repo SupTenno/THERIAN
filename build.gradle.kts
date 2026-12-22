@@ -46,11 +46,12 @@ tasks.register("testAll") {
 tasks.register("buildAll") {
     group = "build"
     description = "Build every first-party Paper plugin."
+    dependsOn("cleanAll")
     dependsOn(pluginBuilds.keys.map { "${it}Build" })
 }
 
 tasks.register("verifyAll") {
     group = "verification"
-    description = "Run the complete first-party plugin test and build suite."
-    dependsOn("testAll", "buildAll")
+    description = "Clean and build every first-party plugin, including its unit tests."
+    dependsOn("buildAll")
 }
