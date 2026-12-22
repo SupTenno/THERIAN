@@ -51,6 +51,7 @@
 - 07-cross-series-design-principles.md — межсерийный синтез с матрицей доказательств и проектными принципами THERIAN.
 
 ### Дополнительные извлечения по томам Re:Zero
+- ../collections/REZERO-library/arc-01/volume-01/10-evidence-and-open-questions.md — точечный аудит неподкреплённых формулировок и терминов в тематических заметках тома 1 Re:Zero; не заменяет повторную сверку FB2.
 - ../collections/REZERO-library/arc-02/volume-02-03-system-extraction.md — системные выводы по существующим заметкам томов 2–3.
 - ../collections/REZERO-library/arc-03/volume-04-05-09-system-extraction.md — системные выводы по существующим заметкам томов 4, 5 и 9. Это вторичный анализ обзора, а не повторное чтение FB2.
 
