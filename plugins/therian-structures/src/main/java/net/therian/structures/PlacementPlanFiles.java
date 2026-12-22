@@ -54,7 +54,7 @@ final class PlacementPlanFiles {
                 break;
             }
             if (count == 0) {
-                continue;
+                throw new IOException("Канал чтения не передал данные и не сообщил об окончании файла.");
             }
             if ((long) output.size() + count > maximumBytes) {
                 throw new IOException("Размер плана превышает лимит " + maximumBytes + " байт.");
