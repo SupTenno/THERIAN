@@ -177,10 +177,10 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         stream.write(cells.tobytes(order="C"))
 
     digest = hashlib.sha256(output_path.read_bytes()).hexdigest()
-    if "\\n" in output_path.name or "\\r" in output_path.name:
+    if "\n" in output_path.name or "\r" in output_path.name:
         raise ValueError("Terrain bundle filename cannot contain line breaks")
     checksum_path = output_path.with_suffix(output_path.suffix + ".sha256")
-    checksum_path.write_text(f"{digest}  {output_path.name}\\n", encoding="ascii")
+    checksum_path.write_text(f"{digest}  {output_path.name}\n", encoding="ascii")
     metadata = {
         "format": "THERIAN terrain bundle",
         "format_version": FORMAT_VERSION,

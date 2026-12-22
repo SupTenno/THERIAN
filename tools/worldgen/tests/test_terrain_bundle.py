@@ -94,7 +94,7 @@ class TerrainBundleTests(unittest.TestCase):
             self.assertEqual(metadata["sha256"], expected_digest)
             self.assertEqual(
                 sidecar.read_text(encoding="ascii"),
-                f"{expected_digest}  {output_path.name}\\n",
+                f"{expected_digest}  {output_path.name}\n",
             )
             self.assertLessEqual(sidecar.stat().st_size, 256)
             self.assertEqual(
