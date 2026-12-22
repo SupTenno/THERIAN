@@ -39,7 +39,7 @@ python -m tools.worldgen.settlements.planner \
   --output build/settlements/riverside-village-plan.json
 ```
 
-The current runtime accepts settlement plan schema version 2, including the required integer `site_radius` (at least 12 blocks) and a terrain Y value for every road point. The runtime independently checks every road point and the farthest footprint corner against that radius; QA booleans alone are not treated as proof of containment. Copy the newly generated JSON into `plugins/THERIANStructures/plans/`, then run from the server console or as an operator:
+The current runtime accepts settlement plan schema version 3, including the required integer `site_radius` (at least 12 blocks) and a terrain Y value for every road point. The runtime independently checks every road point and the farthest footprint corner against that radius; QA booleans alone are not treated as proof of containment. Copy the newly generated JSON into `plugins/THERIANStructures/plans/`, then run from the server console or as an operator:
 
 ```text
 therianstructures build therian riverside-village-plan.json
