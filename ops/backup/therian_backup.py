@@ -44,13 +44,23 @@ def _format_utc_timestamp(value: datetime) -> str:
 
 
 def _parse_utc_timestamp(value: Any) -> datetime:
-    """Parse only canonical UTC timestamps used by current backup manifests."""
-    if not isinstance(value, str) or not value.endswith("Z"):
-        raise BackupError("Поле created_utc должно быть в каноническом UTC-формате с суффиксом Z.")
+    """Parse current canonical UTC timestamps and legacy UTC +00:00 timestamps."""
+    if not isinstance(value, str):
+        raise BackupError("Некорректное поле created_utc в manifest.")
+    if value.endswith("Z"):
+        normalized = value[:-1] + "+00:00"
+    elif value.endswith("+00:00"):
+        # Earlier schema v1/v2 backups used datetime.isoformat() with this suffix.
+        normalized = value
+    else:
+        raise BackupError("Поле created_utc должно обозначать UTC-время в формате Z или +00:00.")
     try:
-        return datetime.fromisoformat(value[:-1] + "+00:00")
+        parsed = datetime.fromisoformat(normalized)
     except (ValueError, OverflowError) as exc:
         raise BackupError("Некорректное поле created_utc в manifest.") from exc
+    if parsed.utcoffset() != timezone.utc.utcoffset(parsed):
+        raise BackupError("Поле created_utc должно обозначать UTC-время.")
+    return parsed.astimezone(timezone.utc)
 
 
 def _open_source_file(path: Path) -> tuple[Any, os.stat_result]:
