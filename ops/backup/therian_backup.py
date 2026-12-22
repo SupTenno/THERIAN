@@ -2462,7 +2462,13 @@ def _unlink_verified_archive_at(
     if (
         _is_link_or_reparse_point(quarantined)
         or not stat.S_ISREG(quarantined.st_mode)
-        or (quarantined.st_dev, quarantined.st_ino) != expected_identity[:2]
+        or (
+            quarantined.st_dev,
+            quarantined.st_ino,
+            quarantined.st_size,
+            quarantined.st_mtime_ns,
+            quarantined.st_ctime_ns,
+        ) != expected_identity
     ):
         restore_original_name(
             "Архив был заменён непосредственно перед карантинным перемещением"
