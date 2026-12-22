@@ -1,6 +1,6 @@
 # THERIAN Settlements Generation — foundation
 
-Status: isolated settlement-generation prototype. It evaluates terrain, plans building footprints and A* road corridors, and emits JSON coordinates. Paper structure placement and in-client acceptance are not implemented.
+Status: terrain-aware settlement planner with a Paper/WorldEdit placement runtime in Draft integration. It evaluates terrain, plans building footprints and A* road corridors, and emits version-2 JSON plans. Automated Paper runtime acceptance and in-client visual acceptance remain pending.
 
 ## Ownership boundary
 
@@ -17,7 +17,7 @@ must be coordinated with its owner.
 ## First implemented component
 
 `site_evaluator.py` evaluates every terrain cell under a rectangular building
-footprint. It rejects missing cells, excessive height variation, excessive
+footprint. It rejects missing cells, any height variation across fixed-height building foundations, excessive
 adjacent-cell height steps, water/river intersections, flood-risk cells,
 non-buildable cells (including tree candidate cells), and disallowed biomes. It reports reasons instead of
 silently moving a building or inventing terrain values.
@@ -51,8 +51,8 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
-- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck elevation, bridge structures, road block palettes, and controlled terraforming are not implemented.
-- The Paper placement runtime consumes schema version 2 and places schematics/roads; see `plugins/therian-structures/README.md` for the command and operational limits.
+- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck engineering, bridge supports/railings, road block palettes, and controlled terraforming are not implemented. Until terraforming exists, fixed-height building footprints must be perfectly level.
+- The Paper placement runtime consumes schema version 2 and places schematics/roads; it additionally rejects any plan whose building base Y differs from the footprint's minimum or maximum terrain Y. See `plugins/therian-structures/README.md` for the command and operational limits.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
 
