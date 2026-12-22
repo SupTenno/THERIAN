@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from therian_backup import (
     BackupError,
+    BackupQuarantineError,
     MANIFEST_NAME,
     create_backup,
     prune_backups,
@@ -31,6 +32,8 @@ from therian_backup import (
     _read_manifest,
     _require_path_identity,
     _close_descriptors_once,
+    _rename_entry_noreplace_at,
+    _unlink_verified_archive_at,
 )
 
 
@@ -3222,6 +3225,7 @@ class TherianBackupTests(unittest.TestCase):
         quarantine_name = next(
             token for token in str(caught.exception).split()
             if token.startswith(".therian-prune-")
+        ).rstrip(",.;")
         )
         quarantine = backup_dir / quarantine_name
         self.assertEqual(quarantine.read_bytes(), expected)
