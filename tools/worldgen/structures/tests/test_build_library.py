@@ -112,6 +112,15 @@ class SchematicTests(unittest.TestCase):
    expected_floors=3 if spec[1] in {"watchtower","mage_tower"} else (2 if spec[1] in {"keep","townhouse","townhall"} else 1)
    self.assertEqual(entry["floors"],expected_floors,build.name)
 
+ def test_every_structure_retains_a_supported_interior_lantern(self):
+  for spec in lib.SPECS:
+   build=lib.make_build(spec)
+   position=(build.width-3,2,3)
+   self.assertEqual(build.blocks.get(position),
+    "minecraft:lantern[hanging=false]",spec[0])
+   self.assertEqual(build.blocks.get((position[0],1,position[2])),
+    "minecraft:spruce_planks",spec[0])
+
  def test_chapel_candle_is_not_overwritten_by_default_lighting(self):
   spec=next(spec for spec in lib.SPECS if spec[1]=="chapel")
   build=lib.make_build(spec)
