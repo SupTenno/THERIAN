@@ -90,6 +90,69 @@ class ProfileServiceTest {
     }
 
     @Test
+    void queuedLoadRemainsLoadingAfterPreviousUnloadCompletes() throws Exception {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicInteger loads = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
+        CountDownLatch unloadSaveStarted = new CountDownLatch(1);
+        CountDownLatch allowUnloadSave = new CountDownLatch(1);
+        CountDownLatch secondLoadStarted = new CountDownLatch(1);
+        CountDownLatch allowSecondLoad = new CountDownLatch(1);
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) throws IOException {
+                if (loads.incrementAndGet() == 2) {
+                    secondLoadStarted.countDown();
+                    try {
+                        if (!allowSecondLoad.await(2, TimeUnit.SECONDS)) {
+                            throw new IOException("Timed out waiting for second load release");
+                        }
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted", exception);
+                    }
+                }
+                return PlayerProfile.create(id, name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (saves.incrementAndGet() == 2) {
+                    unloadSaveStarted.countDown();
+                    try {
+                        if (!allowUnloadSave.await(2, TimeUnit.SECONDS)) {
+                            throw new IOException("Timed out waiting for unload save release");
+                        }
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                        throw new IOException("Interrupted", exception);
+                    }
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            CompletableFuture<Void> unloading = service.unload(playerId);
+            assertTrue(unloadSaveStarted.await(2, TimeUnit.SECONDS));
+
+            CompletableFuture<PlayerProfile> reloading = service.load(playerId, "Adventurer");
+            allowUnloadSave.countDown();
+            assertTrue(secondLoadStarted.await(2, TimeUnit.SECONDS));
+            assertEquals(ProfileState.LOADING, service.state(playerId));
+
+            allowSecondLoad.countDown();
+            unloading.join();
+            reloading.join();
+            assertEquals(ProfileState.READY, service.state(playerId));
+        } finally {
+            allowUnloadSave.countDown();
+            allowSecondLoad.countDown();
+            service.close();
+        }
+    }
+
+    @Test
     void failedLoadPublishesFailedState() {
         UUID playerId = UUID.randomUUID();
         ProfileRepository repository = new ProfileRepository() {
