@@ -75,9 +75,9 @@ final class SettlementBuildService {
                 throw new IllegalArgumentException("Файл прогресса не соответствует плану; удалите settlement-progress.yml после ручной проверки мира.");
             }
 
-            // A matching checkpoint means earlier placements may already have
-            // changed the surface. Validate only buildings after the in-progress
-            // building; that one is safely re-pasted and verified on resume.
+            // Completed buildings may have changed the surface. If the checkpoint
+            // marks a building in progress, re-paste and verify it; otherwise
+            // validate the next untouched building against the actual world.
             int firstTerrainCheckIndex = progress.started && progress.buildingInProgress
                     ? progress.nextBuilding + 1 : progress.nextBuilding;
             List<PreparedBuilding> buildings = prepareBuildings(world, plan, firstTerrainCheckIndex);
