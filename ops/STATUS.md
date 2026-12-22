@@ -80,12 +80,6 @@
 - Добавлен `test_plugin_inventory_closes_server_fd_when_plugins_fd_close_fails`: моделируется неоднозначный сбой после фактического закрытия `plugins_fd`; проверяется, что `server_fd` также закрывается и повторного `close()` нет.
 - Код `98e4d6cad1a561992d1d599e1468f023a779353a`, тест `c93462e2222135de827696658d484c2df66368fc`. Изменённые файлы перечитаны. Фактический запуск теста не подтверждён.
 - Backup и diagnostics directory-fsync обходы не повторяют `os.close()` после ошибки закрытия: результат `close()` неоднозначен, поэтому повторная попытка могла бы закрыть уже переиспользованный дескриптор. Добавлены `test_backup_parent_fsync_does_not_retry_close_after_close_error` и `test_report_parent_fsync_does_not_retry_close_after_close_error`; проверяют единственный вызов close после моделируемого фактического закрытия с последующим `OSError`. Файлы перечитаны; выполнение тестов не подтверждено.
-### Дополнительная проверка close semantics при fsync
-
-- В обоих fsync helpers владение дескриптором теперь снимается до вызова `os.close()`. Это предотвращает повторный `close()` при ошибке, когда системный вызов уже мог закрыть fd; повторное закрытие числового дескриптора могло затронуть другой ресурс после его переиспользования.
-- Добавлены два POSIX-регрессионных теста: `test_backup_parent_fsync_does_not_retry_close_after_close_error` и `test_report_parent_fsync_does_not_retry_close_after_close_error`.
-- Исходники и тесты перечитаны после записи; фактическое выполнение не подтверждено из-за отсутствия runner.
-
 ### Проверка доступности file identity в Windows fallback
 
 - Python os.stat_result.st_ino — platform-dependent; документация Python указывает, что он уникально идентифицирует объект в пределах st_dev, только если значение ненулевое. На Windows file index может быть недоступен. Path-based fallback раньше сравнивал (st_dev, st_ino) без проверки доступности file index, поэтому нулевые значения могли создать ложное впечатление проверки идентичности.
@@ -103,13 +97,11 @@
 
 ## Проверки CI и ограничения
 
-- Последние CI runs для кода HEAD `c93462e2222135de827696658d484c2df66368fc`: push `51132148283` и pull_request `51132160297` завершились failure до первого шага на Ubuntu и Windows. Raw Jobs API всех четырёх jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Новые тесты закрытия directory descriptors и полный набор не стартовали; результатов тестов нет. После этого были только документирующие коммиты `f137dee5a3b5af9bc7eba73479058b800dd05a16` и `6de1fbbbad075b349eca260c9fe9cb60c10ee5bc`, исходники и тесты не менялись. Причина неназначения runner не установлена.
+- Последние CI runs для кода HEAD `bbb7a48aad5783fe3510ad8b1d83b9491f9a23fa`: push `51133260644` и pull_request `51133276802` завершились failure до первого шага на Ubuntu и Windows. Raw Jobs API всех четырёх jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Тест fail-closed проверки Windows path identity и полный набор не стартовали; результатов тестов нет. После этого был только документирующий коммит `7f06627447fad814bc0cc5f519717b2981b0ec03`. Причина неназначения runner не установлена.
 - Локальный запуск тестов не подтверждён: рабочая среда не смогла получить исходники с GitHub из-за недоступности DNS `github.com`.
 - Реальный restore drill на отдельном Paper 1.21.11 / Java 21 не проводился.
 - Performance baseline на целевом хосте не измерялась.
 - Acceptance fixture проверяет файловую целостность на синтетических данных, но не запускает Paper и не подтверждает загрузку миров или plugin data.
-
-- Последний CI run `51133079249` для code HEAD `dc1724e4eed6de438976eeac4d83c77b4ac13951`: Ubuntu и Windows завершились failure до первого шага; raw Jobs API обоих jobs показывает `runner_id: 0`, пустой `runner_name`, `steps: []`. Новый Windows-only тест изменения корневого каталога сервера не запускался. Причина неназначения runner не установлена.
 
 ## Границы
 
