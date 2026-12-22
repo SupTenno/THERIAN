@@ -135,3 +135,5 @@
 - 47-publisher-catalog-snapshot-2026-12-22.md — снимок официальных англоязычных каталогов Seven Seas и Yen Press: состав основных серий, отдельные материалы, будущие выпуски и обнаруженная аномалия метаданных Grimgar Vol. 5.
 
 - 48-natural-region-continent-topology-and-raster-qa.md — проверка вершин природных регионов относительно контура континента, пересечений границ и новых растровых QA-счётчиков overlap/uncovered/outside-land.
+
+- 49-spatial-annotation-input-preflight.md — preflight heightmap/NPZ перед spatial annotations: размер, dtype, обязательные массивы, region codes и water masks относительно land.
