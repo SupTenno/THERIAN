@@ -322,6 +322,38 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(self.archive.exists())
         original_unlink(leftovers[0])
 
+    def test_backup_closes_temp_descriptor_when_identity_check_fails(self):
+        original_mkstemp = tempfile.mkstemp
+        original_fstat = os.fstat
+        temporary_descriptors = []
+
+        def capture_temp_descriptor(*args, **kwargs):
+            fd, name = original_mkstemp(*args, **kwargs)
+            temporary_descriptors.append(fd)
+            return fd, name
+
+        def fail_temp_identity(fd):
+            if fd in temporary_descriptors:
+                raise OSError("simulated temporary archive fstat failure")
+            return original_fstat(fd)
+
+        with patch("therian_backup.tempfile.mkstemp", side_effect=capture_temp_descriptor):
+            with patch("therian_backup.os.fstat", side_effect=fail_temp_identity):
+                with self.assertRaisesRegex(
+                    BackupError, "Не удалось определить владельца временного архива"
+                ) as raised:
+                    self.make_backup()
+
+        self.assertIn(".tmp", str(raised.exception))
+        self.assertFalse(self.archive.exists())
+        self.assertEqual(len(temporary_descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(temporary_descriptors[0])
+        leftovers = list(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(len(leftovers), 1)
+        self.assertTrue(leftovers[0].is_file())
+        leftovers[0].unlink()
+
     def test_backup_cleans_temporary_archive_when_interrupted(self):
         with patch("therian_backup.verify_archive", side_effect=KeyboardInterrupt):
             with self.assertRaises(KeyboardInterrupt):
