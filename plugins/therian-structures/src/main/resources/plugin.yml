@@ -3,7 +3,7 @@ version: '${version}'
 main: net.therian.structures.TherianStructuresPlugin
 api-version: '1.21'
 load: POSTWORLD
-softdepend: [WorldEdit]
+depend: [WorldEdit]
 author: SupTenno
 description: Controlled placement of THERIAN Sponge schematics through WorldEdit.
 commands:
