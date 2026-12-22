@@ -26,6 +26,8 @@ class SettlementPlannerTests(unittest.TestCase):
   invalid=[]
   s=self.site(); s["terrain_samples"]=[]; invalid.append(s)
   s=self.site(); s["type"]="unknown"; invalid.append(s)
+  s=self.site(); s["type"]=[]; invalid.append(s)
+  s=self.site(); s["terrain_samples"][0]["slope"]=-1; invalid.append(s)
   s=self.site(); s["building_count"]=0; invalid.append(s)
   s=self.site(); s["center"]["x"]=float("nan"); invalid.append(s)
   for site in invalid:
