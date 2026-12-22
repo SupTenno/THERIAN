@@ -77,6 +77,12 @@ class SpatialAnnotationInputTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "river_mask must contain boolean"):
             load_spatial_inputs(self.heightmap, self.layers)
 
+    def test_rejects_empty_land_mask(self) -> None:
+        self.write_layers(land=np.zeros((1200, 1200), dtype=bool))
+
+        with self.assertRaisesRegex(ValueError, "land mask contains no land"):
+            load_spatial_inputs(self.heightmap, self.layers)
+
     def test_rejects_water_masks_outside_land(self) -> None:
         land = self.land.copy()
         land[0, 0] = False
