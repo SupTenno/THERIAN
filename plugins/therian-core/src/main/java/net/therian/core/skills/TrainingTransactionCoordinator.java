@@ -3,6 +3,7 @@ package net.therian.core.skills;
 import net.therian.core.profile.ProfileService;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -100,9 +101,11 @@ public final class TrainingTransactionCoordinator implements Listener {
                     if (!reservation.matchesBefore(current.getInventory().getStorageContents())) {
                         return ReservationResult.NOT_RESERVED;
                     }
-                    return reservation.reserve(current)
-                            ? ReservationResult.RESERVED
-                            : ReservationResult.AMBIGUOUS;
+                    if (reservation.reserve(current)) return ReservationResult.RESERVED;
+                    ItemStack[] currentContents = current.getInventory().getStorageContents();
+                    if (reservation.matchesBefore(currentContents)) return ReservationResult.NOT_RESERVED;
+                    if (reservation.matchesAfter(currentContents)) return ReservationResult.RESERVED;
+                    return ReservationResult.AMBIGUOUS;
                 }))
                 .thenCompose(result -> {
                     if (result == ReservationResult.NOT_RESERVED) {
