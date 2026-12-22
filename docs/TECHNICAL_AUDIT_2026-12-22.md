@@ -14,7 +14,7 @@
 ## Состояние GitHub
 
 - 100 веток.
-- 81 открытый PR; все 81 находятся в Draft.
+- 84 открытых PR; все 84 находятся в Draft.
 - Все возвращённые GitHub refs имеют protected: false.
 - main остаётся минимальным каркасом: .gitignore, README.md, ops/STAGING_RUNBOOK.md, ops/TEST_ENVIRONMENT.md.
 - Документационный PR #83 предлагает привести README в main к фактическому дереву. Он открыт как Draft и не объединён.
@@ -143,3 +143,10 @@ Acceptance workflow теперь проверяет:
 - Planner пробует до 16 входов к площади; runtime отдельно проверяет точку старта дороги, непрерывность маршрута, отсутствие повторов и выход на периметр площади.
 
 Эти изменения интегрированы в код и unit tests. Фактическое прохождение тестов и Paper runtime по-прежнему не подтверждено: GitHub Actions jobs не получают runner (`runner_id: 0`, `steps: []`).
+
+
+## Дополнительное обновление runtime-кандидата
+
+В `integration/repository-stabilization` перенесены bounded schematic reader, no-follow plan/checkpoint reads, atomic checkpoint helper, fail-closed progress validation, per-build clipboard cache, decompressed-size limits и полная Bukkit BlockData verification из цепочки settlement runtime v2. Planner дополнен резервированием внутренней площади: дороги идут снаружи и заканчиваются только в выбранной точке периметра. Paper runtime независимо перепроверяет `schema_id`, `site_radius`, footprint и road geometry.
+
+Исходная ветка `integration/settlement-runtime-v2` и PR #93 не переписывались. PR #95 (общий Bukkit thread guard) отложен до переноса полной Core/skills/profile UI цепочки. Автоматическая и Paper runtime-проверка всё ещё pending из-за отсутствия GitHub Actions runner.
