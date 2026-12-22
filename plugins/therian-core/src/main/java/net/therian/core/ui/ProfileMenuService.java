@@ -81,11 +81,15 @@ public final class ProfileMenuService {
                                 plugin.getLogger().log(Level.SEVERE,
                                         "Attribute allocation failed for " + playerId, error);
                             }
-                            open(online);
+                            if (isProfileMenuOpen(online)) {
+                                open(online);
+                            }
                             return;
                         }
                         online.sendMessage(Component.text("Очко распределено: " + attributeName(attribute) + "."));
-                        online.openInventory(createInventory(profile));
+                        if (isProfileMenuOpen(online)) {
+                            online.openInventory(createInventory(profile));
+                        }
                     });
                 });
     }
@@ -151,6 +155,10 @@ public final class ProfileMenuService {
         meta.lore(lore.stream().map(Component::text).toList());
         stack.setItemMeta(meta);
         return stack;
+    }
+
+    private static boolean isProfileMenuOpen(Player player) {
+        return player.getOpenInventory().getTopInventory().getHolder(false) instanceof ProfileMenuHolder;
     }
 
     private void runOnMainThread(UUID playerId, java.util.function.Consumer<Player> action) {
