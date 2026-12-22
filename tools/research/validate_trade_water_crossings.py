@@ -82,8 +82,11 @@ def bridge_geometry_distance(point, geometry):
     if kind == "Point" and isinstance(coords, list) and len(coords) >= 2:
         return distance(point, coords[:2])
     if kind == "LineString" and isinstance(coords, list) and len(coords) >= 2:
-        return min(point_segment_distance(point, a, b)
-                   for a, b in zip(coords, coords[1:]))
+        segments = [(a, b) for a, b in zip(coords, coords[1:])
+                    if distance(a, b) > 1e-8]
+        if not segments:
+            return None
+        return min(point_segment_distance(point, a, b) for a, b in segments)
     return None
 
 
