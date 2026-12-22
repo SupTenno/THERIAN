@@ -36,7 +36,7 @@ The journal enforces:
 - updates perform exactly one legal state transition;
 - transaction identity, resource details and inventory snapshots cannot be changed after creation;
 - recovery scans include `RECOVERY_REQUIRED` and return records in deterministic creation order;
-- malformed schemas, mismatched file/record IDs, and non-regular journal paths fail closed;
+- malformed schemas, mismatched file/record IDs, symlinked directories/files and non-regular journal paths fail closed; journal reads use NOFOLLOW_LINKS, and temporary records are opened without following links before the required atomic move;
 - terminal records are retained as evidence; there is no delete operation.
 
 `TrainingTransactionJournal` methods perform blocking file I/O and must not be called on the Paper server thread. Live plugin code should use `TrainingTransactionService`, which owns one journal instance and serializes those calls on its worker. The journal does not store Bukkit objects. Snapshot bytes use an independent format version; the journal treats them as opaque strings. Capture, comparison and deserialization through the Paper adapter must stay on the server thread.
