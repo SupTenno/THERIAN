@@ -158,12 +158,12 @@ public final class ProfileService implements AutoCloseable {
             return runAsync(() -> {
                 PlayerProfile profile = cache.remove(playerId);
                 if (profile == null) {
-                    states.put(playerId, ProfileState.NOT_LOADED);
+                    states.remove(playerId);
                     return;
                 }
                 try {
                     storage.save(profile);
-                    states.put(playerId, ProfileState.NOT_LOADED);
+                    states.remove(playerId);
                 } catch (IOException | RuntimeException exception) {
                     cache.put(playerId, profile);
                     states.put(playerId, ProfileState.READY);
