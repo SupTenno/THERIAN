@@ -156,7 +156,8 @@ class TherianChunkGeneratorTest {
                 }
                 assertTrue(layers >= 1 && layers <= 4);
                 for (int depth = layers; depth < 5; depth++) {
-                    assertEquals(Material.AIR, firstPass[z][x][depth]);
+                    assertEquals(Material.STONE, firstPass[z][x][depth],
+                            "stone foundation must immediately follow bedrock");
                 }
                 assertArrayEquals(firstPass[z][x], secondPass[z][x]);
             }
