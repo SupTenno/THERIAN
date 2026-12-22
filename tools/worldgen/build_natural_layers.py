@@ -178,6 +178,33 @@ def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
     return stream, features
 
 
+def diagonal_flow_connectors(stream: np.ndarray, parent: np.ndarray,
+                             land: np.ndarray, elevation: np.ndarray):
+    """Add one land cell where a D8 stream edge would otherwise touch only diagonally."""
+    h, w = stream.shape
+    connectors = np.zeros((h, w), dtype=bool)
+    for z, x in zip(*np.nonzero(stream)):
+        p = int(parent[z, x])
+        if p < 0:
+            continue
+        pz, px = divmod(p, w)
+        if not stream[pz, px]:
+            continue
+        dx, dz = px - x, pz - z
+        if abs(dx) != 1 or abs(dz) != 1:
+            continue
+        # An existing orthogonal stream cell already provides block-face continuity.
+        if stream[z, px] or stream[pz, x]:
+            continue
+        options = [(x, pz), (px, z)]
+        valid = [(cx, cz) for cx, cz in options if land[cz, cx]]
+        if not valid:
+            continue
+        cx, cz = min(valid, key=lambda point: (float(elevation[point[1], point[0]]), point[1], point[0]))
+        connectors[cz, cx] = True
+    return connectors
+
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--heightmap",type=Path,default=Path("build/surface-first/therian-surface-first-heightmap-16bit.png"))
@@ -202,6 +229,8 @@ def main():
     river_radius=np.where(nearest_acc>=args.major_threshold,2.0,
                           np.where(nearest_acc>=8000,1.0,0.0))
     river_mask=land & (stream_distance<=river_radius)
+    river_connectors=diagonal_flow_connectors(stream,parent,land,height)
+    river_mask |= river_connectors
     depression=np.maximum(filled-height,0)
     lake_candidates=land & (depression>=2.5)
     lake_labels,count=label(lake_candidates,structure=np.ones((3,3),dtype=np.uint8))
@@ -303,7 +332,7 @@ def main():
                 uphill_violations+=1
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
-        "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
+        "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),\n        "diagonal_river_connectors":int(river_connectors.sum()),
         "river_segments":len(river_features),\n        "river_outlet_segments":len(outlet_features),
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
