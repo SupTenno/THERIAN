@@ -22,6 +22,7 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -113,7 +114,11 @@ final class StructuresCommand implements CommandExecutor {
         }
         try {
             File directory = plugin.getPlansDirectory().getCanonicalFile();
-            File plan = new File(directory, planName).getCanonicalFile();
+            File candidate = new File(directory, planName);
+            if (Files.isSymbolicLink(candidate.toPath())) {
+                throw new IOException("Settlement plan must not be a symbolic link.");
+            }
+            File plan = candidate.getCanonicalFile();
             if (!plan.getParentFile().equals(directory) || !plan.isFile()) {
                 sender.sendMessage(ChatColor.RED + "План не найден в plugins/THERIANStructures/plans: " + planName);
                 return;
