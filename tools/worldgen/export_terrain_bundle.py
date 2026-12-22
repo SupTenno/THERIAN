@@ -140,6 +140,78 @@ def validate_river_lake_water_transitions(
     }
 
 
+def validate_dry_land_shorelines(
+    land: np.ndarray,
+    river: np.ndarray,
+    lake: np.ndarray,
+    ground: np.ndarray,
+    water: np.ndarray,
+) -> dict:
+    """Check that dry land beside any water body rises to its water surface."""
+    arrays = (land, river, lake, ground, water)
+    if any(array.ndim != 2 for array in arrays) or any(
+        array.shape != land.shape for array in arrays
+    ) or not land.size:
+        raise ValueError("Shoreline inputs must be matching non-empty 2D arrays")
+    if any(array.dtype.kind != "b" for array in (land, river, lake)):
+        raise ValueError("Shoreline masks must use boolean dtypes")
+    if ground.dtype.kind not in "iu" or water.dtype.kind not in "iu":
+        raise ValueError("Shoreline elevations must use integer dtypes")
+    if np.any(river & ~land) or np.any(lake & ~land) or np.any(river & lake):
+        raise ValueError("River and lake shoreline masks must be disjoint subsets of land")
+
+    dry_land = land & ~river & ~lake
+    water_masks = {
+        "ocean": ~land,
+        "river": river,
+        "lake": lake,
+    }
+    boundary_pairs = {name: 0 for name in water_masks}
+    submerged_bank_pairs = {name: 0 for name in water_masks}
+    minimum_bank_clearance = {name: None for name in water_masks}
+
+    for dry_slice, wet_slice in (
+        ((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+        ((slice(1, None), slice(None)), (slice(None, -1), slice(None))),
+        ((slice(None), slice(None, -1)), (slice(None), slice(1, None))),
+        ((slice(None), slice(1, None)), (slice(None), slice(None, -1))),
+    ):
+        dry = dry_land[dry_slice]
+        if not np.any(dry):
+            continue
+        bank_y = ground[dry_slice][dry].astype(np.int64)
+        for name, mask in water_masks.items():
+            pairs = dry & mask[wet_slice]
+            if not np.any(pairs):
+                continue
+            bank = ground[dry_slice][pairs].astype(np.int64)
+            waterline = water[wet_slice][pairs].astype(np.int64)
+            clearance = bank - waterline
+            boundary_pairs[name] += int(pairs.sum())
+            submerged_bank_pairs[name] += int(np.count_nonzero(clearance < 0))
+            current_min = int(clearance.min())
+            previous_min = minimum_bank_clearance[name]
+            minimum_bank_clearance[name] = (
+                current_min if previous_min is None else min(previous_min, current_min)
+            )
+
+    violations = sum(submerged_bank_pairs.values())
+    return {
+        "shoreline_boundary_pairs": sum(boundary_pairs.values()),
+        "shoreline_submerged_bank_pairs": violations,
+        "shoreline_dry_land_above_water": violations == 0,
+        "shoreline_ocean_boundary_pairs": boundary_pairs["ocean"],
+        "shoreline_ocean_submerged_banks": submerged_bank_pairs["ocean"],
+        "shoreline_river_boundary_pairs": boundary_pairs["river"],
+        "shoreline_river_submerged_banks": submerged_bank_pairs["river"],
+        "shoreline_lake_boundary_pairs": boundary_pairs["lake"],
+        "shoreline_lake_submerged_banks": submerged_bank_pairs["lake"],
+        "shoreline_min_ocean_bank_clearance": minimum_bank_clearance["ocean"],
+        "shoreline_min_river_bank_clearance": minimum_bank_clearance["river"],
+        "shoreline_min_lake_bank_clearance": minimum_bank_clearance["lake"],
+    }
+
+
 def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     int32 = np.iinfo(np.int32)
     if any(value < int32.min or value > int32.max for value in (sea_level, min_y, max_y)):
@@ -245,6 +317,13 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     river_lake_transition_qa = validate_river_lake_water_transitions(
         river, lake, ground, water
     )
+    shoreline_qa = validate_dry_land_shorelines(
+        land, river, lake, ground, water
+    )
+    if not shoreline_qa["shoreline_dry_land_above_water"]:
+        raise ValueError(
+            "Dry land shoreline is below an adjacent ocean, river or lake water surface"
+        )
     if not river_lake_transition_qa["river_lake_water_columns_connected"]:
         raise ValueError(
             "River/lake boundary contains adjacent water columns with no shared water block"
@@ -267,6 +346,7 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
         "land": land, "river": river, "lake": lake, "trees": trees,
         "height": height, "filled": filled,
         "river_lake_transition_qa": river_lake_transition_qa,
+        "shoreline_qa": shoreline_qa,
     }
 
 
@@ -399,6 +479,7 @@ def export_bundle(layers_path: Path, output_path: Path, sea_level=63,
         "river_cells": int(masks["river"].sum()),
         "lake_cells": int(masks["lake"].sum()),
         **masks["river_lake_transition_qa"],
+        **masks["shoreline_qa"],
         "tree_candidates": int(masks["trees"].sum()),
         "runtime_safe_tree_candidates": runtime_safe_tree_candidates,
         "limitations": [
