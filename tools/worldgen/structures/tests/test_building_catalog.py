@@ -1,6 +1,7 @@
 import unittest
 
-from tools.worldgen.structures.building_catalog import ARCHETYPES, FOOTPRINTS
+from tools.worldgen.structures.building_catalog import ARCHETYPES, DIMENSIONS, FOOTPRINTS
+from tools.worldgen.structures.build_library import SPECS, make_build
 
 
 class BuildingCatalogTest(unittest.TestCase):
@@ -16,6 +17,15 @@ class BuildingCatalogTest(unittest.TestCase):
             with self.subTest(building_id=building_id):
                 self.assertEqual(len(footprint), 2)
                 self.assertTrue(all(type(value) is int and value > 0 for value in footprint))
+
+    def test_schematic_generator_uses_catalog_dimensions(self):
+        for spec in SPECS:
+            with self.subTest(building_id=spec[0]):
+                generated = make_build(spec)
+                self.assertEqual(
+                    (generated.width, generated.height, generated.length),
+                    DIMENSIONS[generated.name],
+                )
 
     def test_canonical_and_legacy_plan_schemas_are_distinguishable(self):
         from tools.worldgen.settlements.planner import plan_settlement as canonical_plan
