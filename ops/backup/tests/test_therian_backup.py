@@ -1687,6 +1687,25 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    def test_restore_fails_closed_on_windows_without_handle_relative_staging_io(self):
+        self.make_backup()
+        target = self.root / "windows-restore-disabled" / "restored"
+
+        # sys.platform selects the production Windows branch without changing
+        # os.name, which pathlib uses to construct native Path implementations.
+        with patch("therian_backup.sys.platform", "win32"):
+            with self.assertRaisesRegex(
+                BackupError, "handle-relative I/O ещё не реализована"
+            ):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.parent.exists())
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_stops_if_staging_root_is_replaced_before_extraction(self):
         import therian_backup
 
