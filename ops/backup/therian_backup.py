@@ -532,12 +532,27 @@ def _read_manifest(
     if manifest_info.file_size > MAX_MANIFEST_BYTES:
         raise BackupError("Manifest превышает допустимый размер.")
     try:
+        # Do not trust the ZIP central-directory size as a decompression limit:
+        # a malformed entry can declare a small size and expand much further.
+        manifest_bytes = bytearray()
+        with archive.open(manifest_info, "r") as manifest_stream:
+            while True:
+                remaining = MAX_MANIFEST_BYTES - len(manifest_bytes)
+                chunk = manifest_stream.read(min(1024 * 1024, remaining + 1))
+                if not chunk:
+                    break
+                manifest_bytes.extend(chunk)
+                if len(manifest_bytes) > MAX_MANIFEST_BYTES:
+                    raise BackupError("Manifest превышает допустимый размер после распаковки.")
         manifest = json.loads(
-            archive.read(manifest_info).decode("utf-8"),
+            bytes(manifest_bytes).decode("utf-8"),
             object_pairs_hook=_reject_duplicate_json_keys,
         )
+    except BackupError:
+        raise
     except (
-        UnicodeDecodeError, json.JSONDecodeError, OSError, RuntimeError, RecursionError, zlib.error,
+        UnicodeDecodeError, json.JSONDecodeError, OSError, RuntimeError,
+        RecursionError, EOFError, zipfile.BadZipFile, zlib.error,
     ) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict):
