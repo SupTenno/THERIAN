@@ -9,7 +9,7 @@ Type=oneshot
 User=therian
 Group=therian
 Environment=RCLONE_CONFIG=/etc/therian/rclone.conf
-ExecStart=/usr/bin/python3 /opt/therian/ops/backup/therian_restore_drill.py --backup-dir /srv/therian-backups --destination-root /srv/therian-restore-tests --paper-jar /opt/paper/paper-1.21.11.jar --report-dir /var/log/therian-restore-drill --network-isolated --require-plugin THERIAN
+ExecStart=/usr/bin/python3 /opt/therian/ops/backup/therian_restore_drill.py --backup-dir /srv/therian-backups --destination-root /srv/therian-restore-tests --paper-jar /opt/paper/paper-1.21.11.jar --report-dir /var/log/therian-restore-drill --network-isolated --require-plugin THERIAN --require-plugin THERIANWorldGen --require-plugin THERIANStructures
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
