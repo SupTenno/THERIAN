@@ -13,7 +13,7 @@ import random
 from pathlib import Path
 from typing import Mapping
 
-from tools.worldgen.settlements.road_router import RoadRules, find_road_route
+from tools.worldgen.settlements.road_router import RoadRoute, RoadRules, find_road_route
 from tools.worldgen.settlements.site_evaluator import (
     SiteRules, TerrainCell, assess_footprint,
 )
@@ -90,7 +90,7 @@ def _route_to_public_square(
     blocked_cells: set[tuple[int, int]],
     rules: RoadRules,
     site_radius: int,
-) -> tuple[object | None, str | None]:
+) -> tuple[RoadRoute | None, str | None]:
     """Try multiple plaza entrances before rejecting a viable building location."""
     route_found = False
     outside_radius = False
