@@ -44,6 +44,20 @@ class NpcServiceTest {
     }
 
     @Test
+    void failedUnbindRestoresNpcStateAndRetainsBindingForRetry() {
+        Fixture fixture = new Fixture(new EntityFlags(false, true, true, false));
+        fixture.service.bind(fixture.mob, "therian:npc/elder");
+        fixture.failNextAiChange.set(true);
+
+        assertThrows(IllegalStateException.class, () -> fixture.service.unbind(fixture.mob));
+
+        assertEquals(new EntityFlags(true, false, false, true), fixture.flags.get());
+        assertTrue(fixture.data.containsKey(new NamespacedKey(fixture.plugin, "npc_id")));
+        assertTrue(fixture.service.unbind(fixture.mob));
+        assertEquals(new EntityFlags(false, true, true, false), fixture.flags.get());
+    }
+
+    @Test
     void unbindRejectsIncompleteMetadataWithoutChangingEntity() {
         Fixture fixture = new Fixture(new EntityFlags(true, false, false, true));
         fixture.data.put(new NamespacedKey(fixture.plugin, "npc_id"), "therian:npc/elder");
