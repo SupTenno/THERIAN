@@ -245,14 +245,14 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         13,
-        16,
+        13,
         15
       ],
       "footprint": [
         13,
         15
       ],
-      "floors": 2,
+      "floors": 1,
       "region_tags": [
         "temperate"
       ],
@@ -300,14 +300,14 @@
       "format": "sponge_schematic_v2",
       "dimensions": [
         15,
-        17,
+        14,
         15
       ],
       "footprint": [
         15,
         15
       ],
-      "floors": 2,
+      "floors": 1,
       "region_tags": [
         "temperate",
         "urban"
