@@ -2,63 +2,70 @@ package net.therian.core.skills;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class SkillRegistryTest {
     @Test
-    void acceptsPrerequisitesThatWereRegisteredFirst() {
+    void acceptsForwardReferencesWithinOneRegistrationBatch() {
         SkillRegistry registry = new SkillRegistry();
-        SkillDefinition advanced = new SkillDefinition(
-                "therian:mage/advanced_bolt",
-                TrainingDiscipline.MAGE,
-                SkillSource.GUILD,
-                8, 0, 0, 14,
-                Set.of("therian:mage/arcane_bolt")
-        );
+        SkillDefinition advanced = definition(
+                "therian:mage/advanced_bolt", Set.of("therian:mage/basic_bolt"));
+        SkillDefinition basic = definition("therian:mage/basic_bolt", Set.of());
 
-        assertDoesNotThrow(() -> registry.register(advanced));
+        assertDoesNotThrow(() -> registry.registerAll(List.of(advanced, basic)));
         assertSame(advanced, registry.get(advanced.id()));
+        assertSame(basic, registry.get(basic.id()));
     }
 
     @Test
-    void rejectsUnknownPrerequisitesInsteadOfRegisteringUnlearnableSkill() {
+    void rejectsUnknownPrerequisitesWithoutRegisteringTheSkill() {
         SkillRegistry registry = new SkillRegistry();
-        SkillDefinition invalid = new SkillDefinition(
-                "therian:mage/unbound_bolt",
-                TrainingDiscipline.MAGE,
-                SkillSource.GUILD,
-                8, 0, 0, 14,
-                Set.of("therian:mage/missing_skill")
-        );
+        SkillDefinition invalid = definition(
+                "therian:mage/unbound_bolt", Set.of("therian:mage/missing_skill"));
 
         IllegalArgumentException error = assertThrows(
-                IllegalArgumentException.class,
-                () -> registry.register(invalid)
-        );
+                IllegalArgumentException.class, () -> registry.register(invalid));
 
         assertTrue(error.getMessage().contains("therian:mage/missing_skill"));
         assertNull(registry.get(invalid.id()));
     }
 
     @Test
+    void rejectsCyclicPrerequisitesWithoutPartiallyRegisteringBatch() {
+        SkillRegistry registry = new SkillRegistry();
+        SkillDefinition first = definition("therian:mage/first", Set.of("therian:mage/second"));
+        SkillDefinition second = definition("therian:mage/second", Set.of("therian:mage/first"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> registry.registerAll(List.of(first, second)));
+
+        assertNull(registry.get(first.id()));
+        assertNull(registry.get(second.id()));
+    }
+
+    @Test
     void rejectsDuplicateSkillIds() {
         SkillRegistry registry = new SkillRegistry();
-        SkillDefinition duplicate = new SkillDefinition(
-                "therian:mage/arcane_bolt",
-                TrainingDiscipline.MAGE,
-                SkillSource.GUILD,
-                10, 0, 0, 16,
-                Set.of()
-        );
+        SkillDefinition duplicate = definition("therian:mage/arcane_bolt", Set.of());
 
         assertThrows(IllegalArgumentException.class, () -> registry.register(duplicate));
     }
 
     @Test
-    void rejectsNullDefinitions() {
+    void rejectsNullDefinitionsAndBatches() {
         SkillRegistry registry = new SkillRegistry();
+
         assertThrows(IllegalArgumentException.class, () -> registry.register(null));
+        assertThrows(IllegalArgumentException.class, () -> registry.registerAll(null));
+    }
+
+    private static SkillDefinition definition(String id, Set<String> prerequisites) {
+        return new SkillDefinition(
+                id, TrainingDiscipline.MAGE, SkillSource.GUILD,
+                8, 0, 0, 14, prerequisites
+        );
     }
 }
