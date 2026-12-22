@@ -27,7 +27,7 @@ class TrainingTransactionServiceTest {
                     TrainingTransactionState.RESERVED, "resource reservation confirmed");
             service.update(reserved).join();
 
-            assertEquals(Optional.of(reserved), service.load(prepared.transactionId()).join());
+            assertEquals(Optional.of(reserved), service.load(prepared.playerId(), prepared.transactionId()).join());
             assertEquals(java.util.List.of(reserved), service.findUnresolved(prepared.playerId()).join());
         } finally {
             service.close();
@@ -46,7 +46,7 @@ class TrainingTransactionServiceTest {
         service.close();
 
         assertThrows(CompletionException.class,
-                () -> service.load(prepared.transactionId()).join());
+                () -> service.load(prepared.playerId(), prepared.transactionId()).join());
     }
 
     @Test
