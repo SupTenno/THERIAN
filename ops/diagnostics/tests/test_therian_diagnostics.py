@@ -1,0 +1,310 @@
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from therian_diagnostics import (
+    DiagnosticsError,
+    collect_report,
+    write_report,
+    _java_version,
+)
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    @patch("therian_diagnostics.subprocess.run", side_effect=FileNotFoundError("java not found"))
+    def test_java_version_reports_missing_runtime(self, _run):
+        self.assertEqual(_java_version(), {"available": False, "version_lines": []})
+
+    @patch("therian_diagnostics.subprocess.run", side_effect=PermissionError("java execution denied"))
+    def test_java_version_reports_execution_error_without_aborting(self, _run):
+        self.assertEqual(_java_version(), {"available": None, "version_lines": []})
+
+    @patch(
+        "therian_diagnostics.subprocess.run",
+        side_effect=subprocess.TimeoutExpired(["java", "-version"], 5),
+    )
+    def test_java_version_reports_timeout_without_aborting(self, _run):
+        self.assertEqual(_java_version(), {"available": None, "version_lines": []})
+
+    @patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []})
+    def test_report_contains_minimal_host_data(self, _java):
+        report = collect_report()
+        self.assertEqual(report["schema_version"], 1)
+        self.assertIn("logical_cpu_count", report["host"])
+        self.assertNotIn("environment", report)
+        self.assertNotIn("hostname", report)
+        self.assertNotIn("server_storage", report)
+        self.assertNotIn("tcp_probe", report)
+
+    @patch("therian_diagnostics._java_version", return_value={"available": True, "version_lines": ["openjdk version 21"]})
+    def test_server_storage_report_does_not_include_path(self, _java):
+        server = self.root / "server"
+        server.mkdir()
+        report = collect_report(server)
+        self.assertTrue(report["server_storage"]["directory_accessible"])
+        self.assertIn("disk_free_bytes", report["server_storage"])
+        self.assertNotIn(str(server), json.dumps(report))
+
+    def test_rejects_server_path_that_is_a_regular_file(self):
+        server_file = self.root / "server-file"
+        server_file.write_text("not a directory", encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsError, "обычным каталогом"):
+            collect_report(server_file)
+
+    def test_detects_server_directory_replacement_during_collection(self):
+        server = self.root / "server"
+        server.mkdir()
+        moved_server = self.root / "server-original"
+        original_disk_usage = shutil.disk_usage
+
+        def replace_server_directory(_path):
+            server.rename(moved_server)
+            server.mkdir()
+            return original_disk_usage(moved_server)
+
+        with patch("therian_diagnostics.shutil.disk_usage", side_effect=replace_server_directory):
+            with self.assertRaisesRegex(DiagnosticsError, "Каталог сервера был заменён"):
+                collect_report(server)
+
+
+    @patch("therian_diagnostics._java_version", return_value={"available": False, "version_lines": []})
+    @patch("therian_diagnostics.shutil.disk_usage", side_effect=PermissionError("disk usage denied"))
+    def test_disk_usage_failure_is_reported_as_diagnostics_error(self, _disk_usage, _java):
+        server = self.root / "server"
+        server.mkdir()
+        with self.assertRaisesRegex(DiagnosticsError, "дискового пространства"):
+            collect_report(server)
+
+
+    def test_plugin_inventory_lists_only_jar_names_and_sizes(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"plugin-jar")
+        (plugins / "readme.txt").write_text("not a plugin", encoding="utf-8")
+        report = collect_report(server)
+        inventory = report["plugin_inventory"]
+        self.assertEqual(inventory["jar_count"], 1)
+        self.assertEqual(inventory["jars"][0]["name"], "THERIAN-Core.jar")
+        self.assertEqual(inventory["jars"][0]["size_bytes"], len(b"plugin-jar"))
+        self.assertNotIn(str(server), json.dumps(report))
+        self.assertNotIn("readme.txt", json.dumps(report))
+
+    def test_rejects_plugin_directory_symlink(self):
+        server = self.root / "server"
+        server.mkdir()
+        external = self.root / "external-plugins"
+        external.mkdir()
+        link = server / "plugins"
+        try:
+            link.symlink_to(external, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(server)
+
+    def test_detects_plugin_directory_replacement_during_inventory(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"plugin")
+        external = self.root / "external-plugins"
+        external.mkdir()
+        (external / "external.jar").write_bytes(b"external")
+        original_iterdir = Path.iterdir
+        replaced = False
+
+        def replace_before_listing(path):
+            nonlocal replaced
+            if path == plugins and not replaced:
+                replaced = True
+                plugins.rename(server / "plugins-original")
+                try:
+                    plugins.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            return original_iterdir(path)
+
+        with patch.object(Path, "iterdir", autospec=True, side_effect=replace_before_listing):
+            with self.assertRaisesRegex(DiagnosticsError, "заменён во время инвентаризации"):
+                collect_report(server)
+
+
+    def test_rejects_plugin_jar_symlink(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        external_jar = self.root / "external.jar"
+        external_jar.write_bytes(b"outside-plugin-data")
+        link = plugins / "external.jar"
+        try:
+            link.symlink_to(external_jar)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(server)
+
+    def test_plugin_inventory_uses_lstat_after_symlink_check_race(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        external_jar = self.root / "external.jar"
+        external_jar.write_bytes(b"outside-plugin-data")
+        link = plugins / "external.jar"
+        try:
+            link.symlink_to(external_jar)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+
+        original_is_symlink = Path.is_symlink
+        original_is_file = Path.is_file
+        with (
+            patch.object(
+                Path,
+                "is_symlink",
+                autospec=True,
+                side_effect=lambda path: False if path == link else original_is_symlink(path),
+            ),
+            patch.object(
+                Path,
+                "is_file",
+                autospec=True,
+                side_effect=lambda path: True if path == link else original_is_file(path),
+            ),
+        ):
+            with self.assertRaises(DiagnosticsError):
+                collect_report(server)
+
+    def test_report_writer_rejects_symlink_without_touching_target(self):
+        target = self.root / "existing-report.json"
+        target.write_text('{"keep": true}', encoding="utf-8")
+        link = self.root / "report-link.json"
+        try:
+            link.symlink_to(target)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            write_report({"keep": False}, link)
+        self.assertEqual(target.read_text(encoding="utf-8"), '{"keep": true}')
+
+    def test_report_writer_rejects_broken_symlink(self):
+        link = self.root / "broken-report-link.json"
+        try:
+            link.symlink_to(self.root / "missing-report.json")
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            write_report({"unexpected": True}, link)
+        self.assertTrue(link.is_symlink())
+        self.assertFalse((self.root / "missing-report.json").exists())
+
+    def test_tcp_probe_reports_reachable_local_listener(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            port = listener.getsockname()[1]
+            report = collect_report(probe_host="127.0.0.1", probe_port=port)
+            self.assertEqual(report["tcp_probe"]["state"], "reachable")
+            self.assertEqual(report["tcp_probe"]["port"], port)
+            self.assertEqual(report["tcp_probe"]["host"], "127.0.0.1")
+
+    def test_tcp_probe_reports_closed_local_port(self):
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+        report = collect_report(probe_host="127.0.0.1", probe_port=port)
+        self.assertEqual(report["tcp_probe"]["state"], "unreachable")
+
+    @patch("therian_diagnostics.socket.create_connection", side_effect=socket.timeout)
+    def test_tcp_probe_reports_timeout(self, _connect):
+        report = collect_report(probe_host="127.0.0.1", probe_port=25565)
+        self.assertEqual(report["tcp_probe"]["state"], "timeout")
+
+    def test_tcp_probe_requires_host_and_port_together(self):
+        with self.assertRaises(DiagnosticsError):
+            collect_report(probe_host="127.0.0.1")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(probe_port=25565)
+
+    def test_tcp_probe_rejects_invalid_port(self):
+        for port in (0, 65536):
+            with self.subTest(port=port), self.assertRaises(DiagnosticsError):
+                collect_report(probe_host="127.0.0.1", probe_port=port)
+
+    def test_tcp_probe_rejects_hostnames_without_starting_dns_lookup(self):
+        with self.assertRaisesRegex(DiagnosticsError, "буквальный IPv4- или IPv6-адрес"):
+            collect_report(probe_host="localhost", probe_port=25565)
+
+    def test_report_writer_closes_descriptor_when_fdopen_fails(self):
+        output = self.root / "fdopen-failure.json"
+        opened_descriptors = []
+
+        def fail_fdopen(fd, *_args, **_kwargs):
+            opened_descriptors.append(fd)
+            raise OSError("simulated fdopen failure")
+
+        with patch("therian_diagnostics.os.fdopen", side_effect=fail_fdopen):
+            with self.assertRaisesRegex(OSError, "simulated fdopen failure"):
+                write_report({"safe": True}, output)
+
+        self.assertFalse(output.exists())
+        self.assertEqual(len(opened_descriptors), 1)
+        with self.assertRaises(OSError):
+            os.fstat(opened_descriptors[0])
+
+    def test_report_file_is_exclusive(self):
+        output = self.root / "report.json"
+        write_report({"safe": True}, output)
+        with self.assertRaises(DiagnosticsError):
+            write_report({"safe": False}, output)
+        self.assertTrue(json.loads(output.read_text(encoding="utf-8"))["safe"])
+
+    def test_report_writer_does_not_delete_replacement_after_write_failure(self):
+        if sys.platform == "win32":
+            self.skipTest("Open-file replacement semantics differ on Windows")
+        output = self.root / "report-replaced-during-write.json"
+
+        def replace_then_fail(_report, _stream, **_kwargs):
+            output.unlink()
+            output.write_text('{"replacement": true}', encoding="utf-8")
+            raise OSError("simulated write failure")
+
+        with patch("therian_diagnostics.json.dump", side_effect=replace_then_fail):
+            with self.assertRaisesRegex(OSError, "simulated write failure"):
+                write_report({"original": True}, output)
+
+        self.assertEqual(
+            output.read_text(encoding="utf-8"),
+            '{"replacement": true}',
+        )
+
+    def test_rejects_server_symlink(self):
+        server = self.root / "server"
+        server.mkdir()
+        link = self.root / "server-link"
+        try:
+            link.symlink_to(server, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+        with self.assertRaises(DiagnosticsError):
+            collect_report(link)
+
+
+if __name__ == "__main__":
+    unittest.main()
