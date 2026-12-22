@@ -42,7 +42,8 @@ plugins/
 
 The bundle and sidecar must be named exactly `terrain.bundle` and
 `terrain.bundle.sha256` inside the plugin data folder. The sidecar must contain
-the matching SHA-256 and bundle filename. Do not generate or replace either file
+the matching SHA-256 and bundle filename; it is limited to 256 bytes and read
+through one non-symlink file descriptor. Do not generate or replace either file
 while the server is running.
 
 The bundle must provide at least eight vertical blocks between `minY` and
