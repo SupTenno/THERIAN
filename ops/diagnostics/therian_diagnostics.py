@@ -392,6 +392,26 @@ def collect_report(
             plugin_jars: list[dict[str, Any]] = []
             plugin_file_snapshots: list[tuple[Path, tuple[int, int, int, int, int]]] = []
             try:
+                server_inventory_info = resolved.lstat()
+            except OSError as exc:
+                raise DiagnosticsError(
+                    f"Не удалось проверить каталог сервера перед инвентаризацией plugins: {exc}"
+                ) from exc
+            if (
+                _is_link_or_reparse_point(server_inventory_info)
+                or not stat.S_ISDIR(server_inventory_info.st_mode)
+                or (server_inventory_info.st_dev, server_inventory_info.st_ino) != candidate_identity
+            ):
+                raise DiagnosticsError(
+                    "Каталог сервера был заменён перед инвентаризацией plugins."
+                )
+            server_inventory_state = (
+                server_inventory_info.st_dev,
+                server_inventory_info.st_ino,
+                server_inventory_info.st_mtime_ns,
+                server_inventory_info.st_ctime_ns,
+            )
+            try:
                 plugins_info = plugins_dir.lstat()
             except FileNotFoundError:
                 plugins_info = None
@@ -469,6 +489,26 @@ def collect_report(
                     ) from exc
                 else:
                     raise DiagnosticsError("Каталог plugins появился во время инвентаризации.")
+                try:
+                    current_server_inventory_info = resolved.lstat()
+                except OSError as exc:
+                    raise DiagnosticsError(
+                        f"Не удалось повторно проверить каталог сервера после проверки plugins: {exc}"
+                    ) from exc
+                current_server_inventory_state = (
+                    current_server_inventory_info.st_dev,
+                    current_server_inventory_info.st_ino,
+                    current_server_inventory_info.st_mtime_ns,
+                    current_server_inventory_info.st_ctime_ns,
+                )
+                if (
+                    _is_link_or_reparse_point(current_server_inventory_info)
+                    or not stat.S_ISDIR(current_server_inventory_info.st_mode)
+                    or current_server_inventory_state != server_inventory_state
+                ):
+                    raise DiagnosticsError(
+                        "Каталог сервера изменился во время проверки отсутствующего plugins."
+                    )
         try:
             current_server_info = resolved.lstat()
         except OSError as exc:
