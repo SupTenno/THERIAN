@@ -163,7 +163,7 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #101: `51117796992`.
 - PR #102: `51131516671`, `51131516761`.
 - PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Current head `924f5eea` adds clear entrance-approach checks for all 15 structures and moves the chapel candle away from the doorway; run `51142859500`, job `157942906627`, stopped before the first step.
-- PR #106: `51141795122` (previous docs head; job `157939169160` завершился до первого шага). At the time of this snapshot, the latest docs head had no workflow run; see PR #106 for the current head and run status.
+- PR #106: `51142980293` (current docs head; job `157943326966` завершился до первого шага).
 - PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
 - PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
 - PR #129: `51138217850`, `51138217893` (both jobs stopped before the first step).
