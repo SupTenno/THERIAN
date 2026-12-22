@@ -138,7 +138,7 @@ Implemented:
 Earlier in this branch, before the live coordinator integration and per-player journal sharding, local Java 21 harnesses checked the standalone state/record/journal contracts, service lifecycle, and snapshot codec. Those harnesses have not been rerun against the latest integrated HEAD and must not be treated as verification of the current coordinator.
 
 Not yet implemented or verified:
-- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment. On the latest checked HEAD, Core build/Paper smoke run `51089771864` and repository quality run `51089771943` both failed before their first step; job steps were empty and logs unavailable, so the runner failure reason is unknown);
+- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment. On the latest checked HEAD `78e473392f52947f52dd8903ed1a6971bce738a7`, Core build/Paper smoke run `51090114165` and repository quality run `51090114196` both failed before their first step; job steps were empty and logs unavailable, so the runner failure reason is unknown);
 - Paper runtime validation of the shared coordinator and real NBT snapshot adapter;
 - automated crash-window tests covering process termination between every journal, inventory and profile boundary;
 - administrator tooling to inspect and resolve `RECOVERY_REQUIRED` records;
