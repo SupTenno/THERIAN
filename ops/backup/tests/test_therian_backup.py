@@ -289,6 +289,27 @@ class TherianBackupTests(unittest.TestCase):
             zf.writestr(MANIFEST_NAME, json.dumps(manifest))
         with self.assertRaisesRegex(BackupError, "родительский каталог"):
             verify_archive(archive)
+    def test_restores_legacy_schema_v1_archive(self):
+        legacy = self.root / "legacy-v1.zip"
+        payload = b"legacy-world"
+        manifest = {
+            "schema_version": 1,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{
+                "path": "world/level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest(),
+            }],
+        }
+        with zipfile.ZipFile(legacy, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("world/level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        target = self.root / "legacy-restored"
+        restore_backup(legacy, target)
+        self.assertEqual((target / "world" / "level.dat").read_bytes(), payload)
+        self.assertTrue((target / "world").is_dir())
     def test_prune_is_dry_run_by_default_and_deletes_only_verified_old_archives(self):
         backup_dir = self.root / "retention"
         backup_dir.mkdir()
