@@ -264,6 +264,40 @@ class SettlementPlannerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "radius must be an integer"):
             validate_site_bounds(site, (520, 520, 680, 680))
 
+    def test_rejects_site_ids_outside_the_paper_runtime_contract(self):
+        invalid_ids = (None, 7, "ABc", "../village", "ab", "x" * 81)
+        for site_id in invalid_ids:
+            with self.subTest(site_id=site_id):
+                site = {
+                    "id": site_id, "type": "village",
+                    "center": {"x": 0, "z": 0}, "radius": 48,
+                }
+                with self.assertRaisesRegex(ValueError, "site.id must contain"):
+                    plan_settlement(site, flat_window())
+
+    def test_rejects_malformed_allowed_biomes_before_planning(self):
+        invalid_values = ("code:1", ["code:1", 7], [""], None)
+        for allowed_biomes in invalid_values:
+            with self.subTest(allowed_biomes=allowed_biomes):
+                site = {
+                    "id": "invalid_biomes", "type": "village",
+                    "center": {"x": 0, "z": 0}, "radius": 48,
+                    "allowed_biomes": allowed_biomes,
+                }
+                with self.assertRaisesRegex(ValueError, "allowed_biomes must be an array"):
+                    plan_settlement(site, flat_window())
+
+    def test_accepts_explicit_allowed_biome_list(self):
+        site = {
+            "id": "allowed_biomes", "type": "village",
+            "center": {"x": 0, "z": 0}, "seed": 42,
+            "building_count": 1, "radius": 48,
+            "min_water_clearance": 2, "allowed_biomes": ["code:1"],
+        }
+        result = plan_settlement(site, flat_window())
+        self.assertGreater(result["qa"]["placed"], 0)
+        self.assertEqual(result["site_id"], "allowed_biomes")
+
     def test_rejects_non_object_site(self):
         with self.assertRaisesRegex(ValueError, "settlement site must be an object"):
             plan_settlement(None, flat_window())
