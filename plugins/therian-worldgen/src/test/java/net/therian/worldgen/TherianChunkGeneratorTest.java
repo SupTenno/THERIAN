@@ -117,13 +117,25 @@ class TherianChunkGeneratorTest {
     }
 
     private World testWorld() {
+        return testWorld(-64, 320);
+    }
+
+    private World testWorld(int minHeight, int maxHeight) {
         return (World) Proxy.newProxyInstance(World.class.getClassLoader(),
                 new Class<?>[] {World.class},
                 (proxy, method, args) -> switch (method.getName()) {
-                    case "getMinHeight" -> -64;
-                    case "getMaxHeight" -> 320;
+                    case "getMinHeight" -> minHeight;
+                    case "getMaxHeight" -> maxHeight;
                     default -> null;
                 });
+    }
+
+    @Test
+    void fixedSpawnFallsBackWhenActualWorldCannotContainPlayer() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+
+        assertEquals(84.0, generator.getFixedSpawnLocation(testWorld(-64, 320), new Random(1)).getY());
+        assertNull(generator.getFixedSpawnLocation(testWorld(-64, 80), new Random(1)));
     }
 
     @Test
