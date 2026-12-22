@@ -12,6 +12,43 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 from build_natural_layers import coastal_land_mask, priority_flood, region_mask_metrics
 from build_spatial_annotations import astar_land, sample_line, validate_spatial_inputs
 from validate_spatial_annotations import validate_output_provenance, validate_route_completeness
+from validate_surface_first_heightmap import validate as validate_surface_heightmap
+
+
+class SurfaceHeightmapValidatorEdgeCaseTests(unittest.TestCase):
+    def _write_inputs(self, directory, dtype, ring):
+        import json
+        from PIL import Image
+        heightmap = Path(directory) / "height.png"
+        outline = Path(directory) / "outline.json"
+        Image.fromarray(np.zeros((1200, 1200), dtype=dtype)).save(heightmap)
+        outline.write_text(json.dumps({"geometry": {"coordinates": [ring]}}), encoding="utf-8")
+        return heightmap, outline
+
+    def test_wrong_bit_depth_stops_before_terrain_statistics(self):
+        import tempfile
+        ring = [[100, 100], [1100, 100], [1100, 1100], [100, 1100], [100, 100]]
+        with tempfile.TemporaryDirectory() as directory:
+            heightmap, outline = self._write_inputs(directory, np.uint8, ring)
+            errors = validate_surface_heightmap(heightmap, outline)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("16-bit unsigned", errors[0])
+
+    def test_empty_land_mask_returns_clear_error(self):
+        import tempfile
+        ring = [[1300, 1300], [1400, 1300], [1400, 1400], [1300, 1400], [1300, 1300]]
+        with tempfile.TemporaryDirectory() as directory:
+            heightmap, outline = self._write_inputs(directory, np.uint16, ring)
+            errors = validate_surface_heightmap(heightmap, outline)
+        self.assertEqual(errors, ["Outline rasterizes to an empty land mask"])
+
+    def test_empty_ocean_mask_returns_clear_error(self):
+        import tempfile
+        ring = [[0, 0], [1199, 0], [1199, 1199], [0, 1199], [0, 0]]
+        with tempfile.TemporaryDirectory() as directory:
+            heightmap, outline = self._write_inputs(directory, np.uint16, ring)
+            errors = validate_surface_heightmap(heightmap, outline)
+        self.assertEqual(errors, ["Outline leaves no ocean pixels in 1200x1200 raster"])
 
 
 class SpatialOutputProvenanceTests(unittest.TestCase):
