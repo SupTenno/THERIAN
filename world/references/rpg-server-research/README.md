@@ -117,3 +117,5 @@
 - `22-hydrology-export-invariants-audit.md` — аудит river/lake masks, filled height, речных/озёрных уровней воды и post-export контроля непрерывности.
 
 - `23-exporter-vertical-indexing-and-recovery-audit.md` — аудит отрицательных Y, вертикальных секций, readback QA и восстановления после сбоя экспорта через staging.
+
+- `24-world-metadata-spawn-and-readback-audit.md` — аудит spawn, level.dat, точного покрытия 10 000 чанков, пустых масок и полноты readback QA.
