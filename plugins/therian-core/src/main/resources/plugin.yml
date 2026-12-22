@@ -10,5 +10,5 @@ commands:
     usage: /therian <menu|profile|skills|xp|cast|mentor|scroll|recovery>
 permissions:
   therian.admin:
-    description: Allows administrative THERIAN commands, including test XP grants, mentor creation and scroll distribution.
+    description: Allows administrative THERIAN commands, including test XP grants, mentor creation, scroll distribution and training journal inspection.
     default: op
