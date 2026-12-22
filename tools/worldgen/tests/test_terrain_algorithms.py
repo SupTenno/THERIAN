@@ -48,7 +48,7 @@ class RegionMaskMetricTests(unittest.TestCase):
         land[2, 2] = False
         metrics = region_mask_metrics([first, second], land)
         self.assertEqual(metrics["overlap_land_cells"], 1)
-        self.assertEqual(metrics["uncovered_land_cells"], 3)
+        self.assertEqual(metrics["uncovered_land_cells"], 2)
         self.assertEqual(metrics["polygon_cells_outside_land"], 1)
 
     def test_region_masks_must_match_land_shape(self):
