@@ -221,4 +221,12 @@ class WorldGenDataTest {
     void rejectsTruncatedBundle() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(true, false)));
     }
+
+    @Test
+    void rejectsBundleWithUnexpectedTrailingBytes() throws IOException {
+        Path file = writeBundle(true, true);
+        Files.write(file, new byte[] {0}, java.nio.file.StandardOpenOption.APPEND);
+        IOException error = assertThrows(IOException.class, () -> WorldGenData.load(file));
+        assertTrue(error.getMessage().contains("size does not match"));
+    }
 }
