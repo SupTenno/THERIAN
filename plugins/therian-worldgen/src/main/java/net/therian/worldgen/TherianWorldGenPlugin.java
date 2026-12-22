@@ -136,6 +136,27 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
             throw new IllegalStateException("tree trunk missing or incorrect at " + x + "," + y + "," + z
                     + ": expected " + expected + ", got " + actual);
         }
+
+        Material expectedLeaves = switch (data.treeSpeciesAt(x, z)) {
+            case 1 -> Material.SPRUCE_LEAVES;
+            case 3 -> Material.BIRCH_LEAVES;
+            default -> Material.OAK_LEAVES;
+        };
+        boolean canopyFound = false;
+        for (int dy = 2; dy <= 7 && !canopyFound; dy++) {
+            for (int dz = -2; dz <= 2 && !canopyFound; dz++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    if (world.getBlockAt(x + dx, y + dy, z + dz).getType() == expectedLeaves) {
+                        canopyFound = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!canopyFound) {
+            throw new IllegalStateException("tree canopy missing at " + x + "," + y + "," + z
+                    + ": expected " + expectedLeaves);
+        }
     }
 
     private GridResult verifyGrid(World world, int divisions) {
