@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - server/paper-rpg-1.21.11
+      - integration/platform-unified-baseline
     paths:
       - "plugins/therian-core/**"
       - ".github/workflows/therian-core-build.yml"
@@ -150,7 +151,7 @@ jobs:
           trap - EXIT
 
           grep -F "THERIAN Core 0.1.0-SNAPSHOT загружен." paper-smoke-test.log
-          grep -F "THERIAN Core 0.1.0-SNAPSHOT — Paper 1.21.11" paper-smoke-test.log
+          grep -E "This server is running Paper version 1\.21\.11-" paper-smoke-test.log
       - name: Upload plugin JAR and smoke-test log (optional)
         if: always()
         continue-on-error: true

@@ -7,7 +7,7 @@ It uses the public WorldEdit API; it does not use NMS or require client-side mod
 
 - Minecraft Java 1.21.11 / Paper 1.21.11
 - Java 21
-- WorldEdit Bukkit 7.4.6 or newer compatible with 1.21.11
+- WorldEdit Bukkit 7.3.19 (pinned for Java 21 and Paper 1.21.11)
 
 WorldEdit is an explicit server-plugin dependency for the paste command. The plugin
 can list local schematics without it, but refuses placement when WorldEdit is absent.
@@ -21,7 +21,7 @@ gradle --no-daemon -p plugins/therian-structures clean test build
 
 ## Install
 
-1. Install a WorldEdit Bukkit build compatible with Minecraft 1.21.11.
+1. Install WorldEdit Bukkit 7.3.19 (the version pinned by the shared Gradle catalog).
 2. Copy the built plugin JAR to the server plugins folder.
 3. Generate assets with `python tools/worldgen/structures/build_library.py`.
 4. Copy generated `.schem` files from `world-generation/structures/schematics/`

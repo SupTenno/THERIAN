@@ -12,7 +12,7 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 ## С чего начать
 
-Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок и фактические статусы готовности. Перед интеграцией веток смотри [план согласования](docs/BRANCH_RECONCILIATION.md).
+Новая точка входа для разработчика: [docs/PROJECT_START.md](docs/PROJECT_START.md). В ней собраны порядок чтения документов, команды проверок и фактические статусы готовности. Перед интеграцией веток смотри [план согласования](docs/BRANCH_RECONCILIATION.md) и [актуальную матрицу интеграции](docs/BRANCH_INTEGRATION_MATRIX.md).
 
 ## Главное задание Codex
 
@@ -25,6 +25,12 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 ### Разработка и качество
 - [Технический аудит репозитория](docs/CODEX_AUDIT.md)
 - [План согласования веток](docs/BRANCH_RECONCILIATION.md)
+- [Единая архитектура платформы](docs/PLATFORM_ARCHITECTURE.md)
+- [Контракты данных](docs/DATA_CONTRACTS.md)
+- [Матрица интеграции активных веток](docs/BRANCH_INTEGRATION_MATRIX.md)
+- [Порядок реализации](docs/IMPLEMENTATION_ORDER.md)
+- [Воспроизводимость сборки](BUILD_REPRODUCIBILITY.md)
+- [Gradle dependency locking](docs/build/gradle-dependency-locking.md)
 - [Автоматическая проверка Markdown-ссылок и JSON](tools/ci/validate_repository.py)
 - [Инструкции для ИИ-агентов](AGENTS.md)
 - [Правила разработки с использованием ИИ](AI_DEVELOPMENT_RULES.md)
@@ -57,13 +63,22 @@ THERIAN — проект RPG-сервера Minecraft Java Edition.
 
 Исходные карты и генераторы не удалять и не дублировать без аудита. Результаты генерации хранить отдельно от источников.
 
-## Сборка THERIAN Core
+## Общая сборка плагинов
 
-Требуется Java 21 и Gradle 8.14.3:
+Требуется Java 21. Gradle Wrapper 8.14.3 уже находится в репозитории. Из корня:
 
 ```bash
-cd plugins/therian-core
-gradle --no-daemon clean test build
+./gradlew --no-daemon verifyAll
+```
+
+Gradle Wrapper автоматически использует проверенную версию 8.14.3. Команда очищает и собирает THERIAN Core, WorldGen и Structures; сборка каждого модуля запускает его unit-тесты. Самостоятельные команды модулей сохранены ниже.
+
+## Сборка THERIAN Core
+
+Требуется Java 21. Из корня репозитория:
+
+```bash
+./gradlew --no-daemon -p plugins/therian-core clean test build
 ```
 
 Результат появится в `plugins/therian-core/build/libs/`. Сборка и unit-тесты не заменяют запуск на Paper 1.21.11. Для него в GitHub Actions предусмотрен отдельный smoke test. Не устанавливать непроверенные сборки на основной сервер.

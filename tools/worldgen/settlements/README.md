@@ -68,8 +68,15 @@ the full raster in a NumPy array before slicing, so this reduces Python-object
 overhead but does not yet avoid full-raster array processing or memory.
 
 Important limits of bundle v1:
-- The bundle does not contain a flood-risk field; adapter cells are marked
-  `flood_risk=False` as "not flagged", not as proof of flood safety.
+- Bundle v1 contains no flood-risk evidence. Adapter cells use
+  `FloodStatus.UNKNOWN`; unknown is not treated as safe and blocks placement
+  by default. An explicit site-level override permits only provisional
+  placement and leaves the plan marked as requiring flood review.
+- Requested terrain windows must be fully inside the source raster. The adapter
+  now rejects incomplete/out-of-bounds windows instead of silently clipping them.
+- The adapter can emit a source descriptor with the exact NPZ SHA-256, dimensions,
+  coordinate-contract version, origin and requested world bounds. The fingerprint
+  is computed by streaming the file and does not load a second copy into memory.
 - Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
   is not yet published as a Python contract.
 - Buildability here means land and not water only. Slope and footprint checks
@@ -80,8 +87,8 @@ Important limits of bundle v1:
   after agreeing the contract with that owner.
 
 The requested bounds must include the building footprints, road corridors and
-the complete water-search halo. The adapter clips bounds to the raster; callers
-must verify that the returned mapping covers the requested area before planning.
+the complete water-search halo. The adapter rejects bounds that are not fully covered by the raster; it never
+silently clips a requested planning window.
 
 Run adapter tests:
 
@@ -97,15 +104,27 @@ It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints are constrained to the configured site radius.
-It returns a JSON placement plan, including terrain QA and bridge-cell markers.
+It returns a schema-version-3 JSON placement plan, including terrain QA,
+bridge-cell markers and a tri-state flood assessment. Unknown flood status
+blocks placement by default.
 It does not instantiate schematics or modify a Minecraft world.
+
+The CLI input must declare the coordinate contract and use Minecraft block coordinates
+for its requested site centre and bounds. The generated plan is converted back to
+LOCAL_XZ and keeps the corresponding world coordinates for traceability. It also
+stores the exact natural-layer NPZ SHA-256 and raster origin/dimensions. A logical
+target-world key is recommended; it is not a substitute for runtime world UUID
+verification.
 
 Example input format:
 
 ```json
 {
+  "coordinate_contract_version": 1,
+  "coordinate_system": "MINECRAFT_BLOCK_XZ",
   "site": {
     "id": "riverside_village_01",
+    "target_world_key": "continent_01",
     "type": "village",
     "center": {"x": 600, "z": 600},
     "seed": 20261222,
@@ -116,6 +135,14 @@ Example input format:
   "bounds": [520, 520, 680, 680]
 }
 ```
+
+Validate an exported plan against schema v3, the coordinate contract and the exact NPZ fingerprint:
+
+```bash
+python tools/worldgen/settlements/validate_settlement_plan.py --plan build/settlement-plan.json --layers build/natural-layers/therian-natural-layers.npz --target-world-key continent_01
+```
+
+The validator is a preflight only. It does not authorize or perform Paper block placement.
 
 Run planner tests:
 

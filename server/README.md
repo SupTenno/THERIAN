@@ -29,7 +29,7 @@
 
 ## 3. Архитектура
 
-### THERIAN Core
+### Границы модулей\n\n- `therian-core` владеет профилем игрока и игровыми RPG-доменами.\n- `therian-worldgen` владеет terrain bundle и Paper ChunkGenerator.\n- `therian-structures` владеет каталогом schematics и контролируемой вставкой через WorldEdit.\n- WorldGen и Structures не должны импортировать классы Core или дублировать его модели.\n\nОбщая схема, направление зависимостей и контракты данных описаны в [PLATFORM_ARCHITECTURE](../docs/PLATFORM_ARCHITECTURE.md) и [DATA_CONTRACTS](../docs/DATA_CONTRACTS.md).\n\n### THERIAN Core
 
 Собственный плагин — точка интеграции уникальных систем проекта. Он отвечает за общие идентификаторы, конфигурацию, команды администратора, события жизненного цикла и будущие модули RPG.
 

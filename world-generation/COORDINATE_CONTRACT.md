@@ -64,7 +64,7 @@ A settlement input must carry:
 
 The planner must reject mixed coordinate systems, mismatched origin/dimensions, stale fingerprints, non-finite terrain values, and out-of-raster samples. It must not silently use an arbitrary nearest sample when no sample lies within an explicitly bounded sampling radius.
 
-The resulting plan stays in `LOCAL_XZ` until the placement adapter converts it using the bundle origin. The output must preserve both local and world coordinates or provide an unambiguous source/target declaration.
+The implemented settlement plan schema v3 stays in `LOCAL_XZ`. Its `x/z` values are local raster coordinates; `world_x/world_z` preserve the source Minecraft block coordinates. The same dual representation is used for site centre, placements, roads, bridge cells, and rejected candidates. The plan carries the exact natural-layer NPZ SHA-256, raster dimensions, origin, requested world bounds, and `target_world_key`. It remains `candidate_only`; `runtime_placement_enabled=false` until a Paper consumer validates the loaded world identity and bundle fingerprint.
 
 ## Runtime placement gate
 
