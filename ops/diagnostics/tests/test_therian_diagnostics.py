@@ -70,6 +70,33 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaises(DiagnosticsError):
             collect_report(server)
 
+    def test_detects_plugin_directory_replacement_during_inventory(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"plugin")
+        external = self.root / "external-plugins"
+        external.mkdir()
+        (external / "external.jar").write_bytes(b"external")
+        original_iterdir = Path.iterdir
+        replaced = False
+
+        def replace_before_listing(path):
+            nonlocal replaced
+            if path == plugins and not replaced:
+                replaced = True
+                plugins.rename(server / "plugins-original")
+                try:
+                    plugins.symlink_to(external, target_is_directory=True)
+                except (OSError, NotImplementedError) as exc:
+                    self.skipTest(f"Directory symlink creation is unavailable: {exc}")
+            return original_iterdir(path)
+
+        with patch.object(Path, "iterdir", autospec=True, side_effect=replace_before_listing):
+            with self.assertRaisesRegex(DiagnosticsError, "заменён во время инвентаризации"):
+                collect_report(server)
+
+
     def test_rejects_plugin_jar_symlink(self):
         server = self.root / "server"
         plugins = server / "plugins"
