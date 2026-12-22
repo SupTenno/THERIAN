@@ -201,6 +201,16 @@ class HydrologyTests(unittest.TestCase):
             normalize_region_weights(weights, ids, land)
 
 
+    def test_region_weights_reject_negative_values(self) -> None:
+        weights = np.zeros((2, 2, 2), dtype=np.float32)
+        weights[0, 0, 0] = -0.1
+        ids = np.zeros((2, 2), dtype=np.uint8)
+        land = np.ones((2, 2), dtype=bool)
+
+        with self.assertRaisesRegex(ValueError, "finite and non-negative"):
+            normalize_region_weights(weights, ids, land)
+
+
 class PathfindingTests(unittest.TestCase):
     def test_line_sampling_never_exceeds_requested_step(self) -> None:
         points = sample_line([[0, 0], [15, 0]], step=8.0)
