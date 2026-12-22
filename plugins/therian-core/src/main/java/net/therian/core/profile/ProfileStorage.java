@@ -122,16 +122,24 @@ public final class ProfileStorage implements ProfileRepository {
                     Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
                     moveReplace(backupTemporary, backup);
                 } catch (UnsupportedProfileSchemaException exception) {
-                    if (!Files.exists(backup)) {
-                        throw new IOException("Refusing to overwrite a profile with an unsupported schema "
-                                + "without a backup: " + profile.playerId(), exception);
-                    }
-                } catch (IOException exception) {
+                    throw new IOException("Refusing to overwrite a profile with an unsupported schema: "
+                            + profile.playerId(), exception);
+                } catch (IOException primaryFailure) {
                     if (!Files.exists(backup)) {
                         throw new IOException("Refusing to overwrite a damaged profile without a backup: "
-                                + profile.playerId(), exception);
+                                + profile.playerId(), primaryFailure);
+                    }
+                    try {
+                        readProfile(backup, profile.playerId(), profile.playerName());
+                    } catch (IOException backupFailure) {
+                        primaryFailure.addSuppressed(backupFailure);
+                        throw new IOException("Refusing to overwrite a damaged profile because its backup "
+                                + "is also unreadable: " + profile.playerId(), primaryFailure);
                     }
                 }
+            } else if (Files.exists(backup)) {
+                // Keep a valid backup intact when the primary file is missing.
+                readProfile(backup, profile.playerId(), profile.playerName());
             }
             moveReplace(temporary, target);
         } finally {
