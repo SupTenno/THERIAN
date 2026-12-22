@@ -43,13 +43,13 @@ public final class SkillMenuService {
     public void open(Player player, int requestedPage) {
         UUID playerId = player.getUniqueId();
         String playerName = player.getName();
-        long navigationRevision = navigation.begin(player);
+        long navigationRevision = navigation.begin(player.getUniqueId());
         profiles.snapshot(playerId, playerName).whenComplete((profile, error) -> {
             if (!plugin.isEnabled()) return;
             try {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     Player online = Bukkit.getPlayer(playerId);
-                    if (online == null || online != player || !navigation.isCurrent(online, navigationRevision)) return;
+                    if (online == null || online != player || !navigation.isCurrent(playerId, navigationRevision)) return;
                     if (error != null || profile == null) {
                         online.sendMessage(Component.text("Не удалось загрузить список навыков."));
                         plugin.getLogger().warning("Skill menu load failed for " + playerId + ": "
