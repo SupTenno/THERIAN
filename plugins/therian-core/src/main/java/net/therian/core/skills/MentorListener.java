@@ -212,7 +212,8 @@ public final class MentorListener implements Listener {
         try {
             scheduler.runTask(plugin, task);
         } catch (RuntimeException exception) {
-            logger.severe("Could not schedule mentor completion: " + exception.getMessage());
+            logger.severe("Could not schedule mentor completion: " + exception.getMessage()
+                    + "; any reserved emeralds require manual reconciliation.");
             // Bukkit state must not be touched from this completion thread.
             // The server is stopping or its scheduler is unavailable.
             pending.remove(playerId);
