@@ -116,12 +116,18 @@ def collect_report(
         }
 
         plugins_dir = resolved / "plugins"
-        if plugins_dir.is_symlink():
-            raise DiagnosticsError("Каталог plugins не должен быть символической ссылкой.")
         plugin_jars: list[dict[str, Any]] = []
-        if plugins_dir.exists():
-            if not plugins_dir.is_dir():
-                raise DiagnosticsError("Путь plugins существует, но не является каталогом.")
+        try:
+            plugins_info = plugins_dir.lstat()
+        except FileNotFoundError:
+            plugins_info = None
+        except OSError as exc:
+            raise DiagnosticsError(f"Не удалось проверить каталог plugins: {exc}") from exc
+
+        if plugins_info is not None:
+            if not stat.S_ISDIR(plugins_info.st_mode):
+                raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой.")
+            plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
             try:
                 for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
                     if jar.suffix.lower() != ".jar":
@@ -135,8 +141,14 @@ def collect_report(
                     if not stat.S_ISREG(jar_info.st_mode):
                         raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {jar.name}")
                     plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
+                current_plugins_info = plugins_dir.lstat()
             except OSError as exc:
                 raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
+            if (
+                not stat.S_ISDIR(current_plugins_info.st_mode)
+                or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
+            ):
+                raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
         report["plugin_inventory"] = {
             "jar_count": len(plugin_jars),
             "jars": plugin_jars,
