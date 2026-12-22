@@ -7,7 +7,12 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
+from validate_spatial_annotations import (
+    rasterize_polygon_ring,
+    validate_kingdom_centre_locations,
+)
 from build_spatial_annotations import (
     astar_land,
     kingdom_centre_candidate,
@@ -112,6 +117,35 @@ class SpatialAnnotationTests(unittest.TestCase):
             {"type": "Polygon", "coordinates": [ring]},
             score,
         ))
+
+    def test_qa_accepts_kingdom_centre_inside_source_polygon(self):
+        ring = [[2, 2], [6, 2], [6, 6], [2, 6], [2, 2]]
+        masks = {"KINGDOM-01": rasterize_polygon_ring(ring, 10)}
+        features = [{
+            "properties": {
+                "id": "KINGDOM-01-CENTRE-OPTION",
+                "annotation": "future_kingdom_centre",
+            },
+            "geometry": {"type": "Point", "coordinates": [3, 3]},
+        }]
+
+        self.assertEqual(validate_kingdom_centre_locations(features, masks), [])
+
+    def test_qa_rejects_kingdom_centre_outside_source_polygon(self):
+        ring = [[2, 2], [6, 2], [6, 6], [2, 6], [2, 2]]
+        masks = {"KINGDOM-01": rasterize_polygon_ring(ring, 10)}
+        features = [{
+            "properties": {
+                "id": "KINGDOM-01-CENTRE-OPTION",
+                "annotation": "future_kingdom_centre",
+            },
+            "geometry": {"type": "Point", "coordinates": [8, 8]},
+        }]
+
+        errors = validate_kingdom_centre_locations(features, masks)
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn("outside its source kingdom polygon", errors[0])
 
     def test_polygon_centroid_for_rectangle(self):
         ring = [[0, 0], [8, 0], [8, 6], [0, 6], [0, 0]]
