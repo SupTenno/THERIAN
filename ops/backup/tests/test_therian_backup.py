@@ -1855,8 +1855,8 @@ class TherianBackupTests(unittest.TestCase):
         target = self.root / "restore-interrupted-after-publication"
         original_publish = therian_backup._publish_directory_noreplace
 
-        def publish_then_interrupt(staging, destination):
-            original_publish(staging, destination)
+        def publish_then_interrupt(staging, destination, *, parent_fd=None):
+            original_publish(staging, destination, parent_fd=parent_fd)
             raise KeyboardInterrupt("simulated publication interrupt")
 
         with patch(
@@ -2294,11 +2294,11 @@ class TherianBackupTests(unittest.TestCase):
         target = self.root / "restore-race"
         original_publish = therian_backup._publish_directory_noreplace
 
-        def create_destination_then_publish(staging, destination):
+        def create_destination_then_publish(staging, destination, *, parent_fd=None):
             # An empty destination directory is the dangerous POSIX case:
             # plain os.rename may replace it.
             destination.mkdir()
-            original_publish(staging, destination)
+            original_publish(staging, destination, parent_fd=parent_fd)
 
         with patch(
             "therian_backup._publish_directory_noreplace",
@@ -2313,6 +2313,43 @@ class TherianBackupTests(unittest.TestCase):
             path.name.startswith(f".{target.name}.restore-")
             for path in self.root.iterdir()
         ))
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux descriptor-relative renameat2 is required")
+    def test_restore_publication_stays_in_open_parent_when_path_is_replaced(self):
+        import therian_backup
+
+        self.make_backup()
+        parent = self.root / "restore-parent"
+        parent.mkdir()
+        target = parent / "restored"
+        displaced_parent = self.root / "displaced-restore-parent"
+        original_publish = therian_backup._publish_directory_noreplace
+
+        def replace_parent_then_publish(staging, destination, *, parent_fd=None):
+            self.assertIsNotNone(parent_fd)
+            parent.rename(displaced_parent)
+            parent.mkdir()
+            return original_publish(staging, destination, parent_fd=parent_fd)
+
+        with patch(
+            "therian_backup._publish_directory_noreplace",
+            side_effect=replace_parent_then_publish,
+        ):
+            with self.assertRaisesRegex(BackupError, "Восстановление уже опубликовано"):
+                restore_backup(self.archive, target)
+
+        published = displaced_parent / target.name
+        self.assertEqual(
+            (published / "world" / "level.dat").read_bytes(),
+            b"world-state",
+        )
+        self.assertFalse(target.exists())
+        self.assertEqual(
+            list(displaced_parent.glob(f".{target.name}.restore-*")),
+            [],
+        )
+        shutil.rmtree(displaced_parent)
+        shutil.rmtree(parent)
 
     @unittest.skipUnless(sys.platform.startswith("linux"), "renameat2 is Linux-specific")
     def test_restore_publication_reports_filesystem_without_noreplace_support(self):
