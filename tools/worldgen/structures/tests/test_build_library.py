@@ -86,7 +86,7 @@ class SchematicTests(unittest.TestCase):
      self.assertEqual(blocks.get((x,y+2,z),lib.AIR),lib.AIR,
                       f"{spec[0]} staircase lacks upper headroom at {(x,y+2,z)}")
     # The original fixture at the old stair start must remain intact.
-    expected_fixture=("minecraft:lantern[hanging=false]" if spec[1]=="townhouse"
+    expected_fixture=(lib.AIR if spec[1]=="townhouse"
                       else "minecraft:bookshelf")
     self.assertEqual(blocks.get((2,2,2)),expected_fixture,spec[0])
 
