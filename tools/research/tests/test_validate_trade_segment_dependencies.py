@@ -86,6 +86,20 @@ class TradeSegmentDependencyTests(unittest.TestCase):
                                  [edge("E-AB", "A", "B", ["S-AB", "S-AB"])]), "A", "B")
         self.assertTrue(any("duplicate route_segment_refs" in e for e in result["errors"]))
 
+
+    def test_unknown_edge_status_is_rejected(self):
+        result = analyze(network(["A", "B"], ["S-AB"],
+                                 [edge("E-AB", "A", "B", ["S-AB"], "enabled")]), "A", "B")
+        self.assertTrue(any("unknown edge status" in e for e in result["errors"]))
+        self.assertEqual(0, result["active_trade_edge_count"])
+
+    def test_duplicate_edge_id_is_rejected_even_if_first_edge_invalid(self):
+        data = network(["A", "B"], ["S-AB"], [
+            edge("E-AB", "A", "MISSING", ["S-AB"]), edge("E-AB", "A", "B", ["S-AB"])])
+        result = analyze(data, "A", "B")
+        self.assertTrue(any("duplicate edge id" in e for e in result["errors"]))
+        self.assertEqual(0, result["active_trade_edge_count"])
+
     def test_missing_segment_registry_is_warning_not_success(self):
         result = analyze({"nodes": [], "edges": []}, "A", "B")
         self.assertFalse(result["segment_level_evaluated"])
