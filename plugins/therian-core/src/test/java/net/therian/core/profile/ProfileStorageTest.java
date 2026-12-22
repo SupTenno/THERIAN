@@ -229,21 +229,26 @@ class ProfileStorageTest {
 
         Path primary = directory.resolve(playerId + ".properties");
         Path backup = directory.resolve(playerId + ".properties.bak");
-        Path external = directory.resolve("external-profile.properties");
+        Path external = directory.getParent().resolve("external-" + playerId + ".properties");
         Files.copy(primary, external);
+        try {
+            Files.delete(primary);
+            Files.delete(backup);
+            Files.createSymbolicLink(primary, external);
 
-        Files.delete(primary);
-        Files.delete(backup);
-        Files.createSymbolicLink(primary, external);
+            assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+            assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
 
-        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
-        assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+            Files.delete(primary);
+            Files.createSymbolicLink(backup, external);
 
-        Files.delete(primary);
-        Files.createSymbolicLink(backup, external);
-
-        assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
-        assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+            assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
+            assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
+        } finally {
+            Files.deleteIfExists(primary);
+            Files.deleteIfExists(backup);
+            Files.deleteIfExists(external);
+        }
     }
 
     @Test
