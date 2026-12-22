@@ -19,7 +19,7 @@ must be coordinated with its owner.
 `site_evaluator.py` evaluates every terrain cell under a rectangular building
 footprint. It rejects missing cells, any height variation across fixed-height building foundations, excessive
 adjacent-cell height steps, water/river intersections, flood-risk cells,
-non-buildable cells (including tree candidate cells), and disallowed biomes. It reports reasons instead of
+non-buildable cells (including tree candidates and their two-block canopy clearance), and disallowed biomes. It reports reasons instead of
 silently moving a building or inventing terrain values.
 
 Water-clearance checks require the supplied terrain window to include the
@@ -78,7 +78,7 @@ Important limits of bundle v1:
   guarantee of flood safety and still needs regional review.
 - Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
   is not yet published as a Python contract.
-- Buildability here means land and not water only. Slope and footprint checks
+- Buildability here means land, not water, and outside the 5x5 clearance window around every generated tree candidate. Slope and footprint checks
   remain the evaluator's responsibility; richer buildability annotations are
   not silently inferred.
 - The adapter depends on the current `build_cells` helper in the core exporter.
