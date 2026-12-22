@@ -3,6 +3,8 @@ package net.therian.structures;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 
 public final class TherianStructuresPlugin extends JavaPlugin {
     private File schematicsDirectory;
@@ -30,7 +32,11 @@ public final class TherianStructuresPlugin extends JavaPlugin {
     }
 
     private boolean ensureDirectory(File directory) {
-        return directory.isDirectory() || directory.mkdirs();
+        var path = directory.toPath();
+        if (Files.isSymbolicLink(path)) return false;
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) return true;
+        if (Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return false;
+        return directory.mkdirs() && Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS);
     }
 
     File getSchematicsDirectory() { return schematicsDirectory; }
