@@ -305,3 +305,6 @@ PR #118 меняет ровно четыре файла (два listener, helper
 
 
 Дополнение к PR #118 после расширенной проверки GUI (22.12.2026): callback наставника теперь также захватывает исходный top Inventory. Закрытие окна разрешается только при совпадении исходной Player session и исходного Inventory object; если игрок в той же сессии успел заменить окно, новое окно не закрывается. Guard test расширен проверками исходного/заменённого Inventory и другой сессии. Текущий head PR #118: `034fa635070d5447ffdbb56dd0b3e3cf22362b5c`, 4 changed files, 88 additions / 9 deletions; PR остаётся Draft, mergeable=true. Изменённые helper, MentorListener и тест повторно перечитаны с GitHub; полный PR diff проверен.
+
+
+CI уточнение после последнего изменения PR #118: workflow run `51135456938` завершился failure; job `build-and-smoke-test` не содержит выполненных steps (Jobs API вернул пустой список). Это снова отсутствие фактического запуска Gradle/JUnit/Paper, а не подтверждённая ошибка исходников. PR остаётся Draft и mergeable=true.
