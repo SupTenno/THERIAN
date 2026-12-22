@@ -10,6 +10,8 @@ import net.therian.core.skills.SkillRegistry;
 import net.therian.core.skills.SkillScrollFactory;
 import net.therian.core.skills.SkillSource;
 import net.therian.core.skills.TrainingDiscipline;
+import net.therian.core.skills.TrainingTransactionRecord;
+import net.therian.core.skills.TrainingTransactionService;
 import net.therian.core.ui.MainMenuService;
 import net.therian.core.ui.ProfileMenuService;
 import net.therian.core.ui.SkillMenuService;
@@ -39,12 +41,14 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     private final ProfileMenuService profileMenus;
     private final MainMenuService mainMenus;
     private final SkillMenuService skillMenus;
+    private final TrainingTransactionService trainingTransactions;
     private final BukkitScheduler scheduler;
     private final Logger logger;
 
     public TherianCommand(JavaPlugin plugin, ProfileService profiles, SkillRegistry skills,
                           SkillCombatService combat, MentorListener mentors, SkillScrollFactory scrolls,
-                          ProfileMenuService profileMenus, MainMenuService mainMenus, SkillMenuService skillMenus) {
+                          ProfileMenuService profileMenus, MainMenuService mainMenus, SkillMenuService skillMenus,
+                          TrainingTransactionService trainingTransactions) {
         this.plugin = plugin;
         this.profiles = profiles;
         this.skills = skills;
@@ -54,6 +58,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         this.profileMenus = profileMenus;
         this.mainMenus = mainMenus;
         this.skillMenus = skillMenus;
+        this.trainingTransactions = trainingTransactions;
         this.scheduler = plugin.getServer().getScheduler();
         this.logger = plugin.getLogger();
     }
@@ -63,7 +68,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 0) {
             sender.sendMessage(Component.text("THERIAN Core " + plugin.getPluginMeta().getVersion()
                     + " — Paper 1.21.11"));
-            sender.sendMessage(Component.text("Использование: /therian <menu|profile|skills|xp|cast|mentor|scroll>"));
+            sender.sendMessage(Component.text("Использование: /therian <menu|profile|skills|xp|cast|mentor|scroll|recovery>"));
             return true;
         }
 
@@ -112,6 +117,45 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             grantExperience(player.getUniqueId(), player.getName(), amount);
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("recovery")) {
+            if (!sender.hasPermission("therian.admin")) {
+                sender.sendMessage(Component.text("Недостаточно прав."));
+                return true;
+            }
+            if (args.length != 2) {
+                sender.sendMessage(Component.text("Использование: /therian recovery <player-uuid>"));
+                return true;
+            }
+            UUID playerId;
+            try {
+                playerId = UUID.fromString(args[1]);
+            } catch (IllegalArgumentException exception) {
+                sender.sendMessage(Component.text("Укажите корректный UUID игрока."));
+                return true;
+            }
+            trainingTransactions.findUnresolved(playerId).whenComplete((records, error) ->
+                    runForSender(sender, () -> {
+                        if (error != null) {
+                            sender.sendMessage(Component.text("Не удалось прочитать журнал обучения."));
+                            logger.severe("Не удалось прочитать training journal " + playerId + ": " + rootMessage(error));
+                            return;
+                        }
+                        if (records.isEmpty()) {
+                            sender.sendMessage(Component.text("Для игрока " + playerId + " нет незавершённых транзакций."));
+                            return;
+                        }
+                        sender.sendMessage(Component.text("Незавершённые транзакции обучения: " + records.size()));
+                        for (TrainingTransactionRecord record : records) {
+                            sender.sendMessage(Component.text(
+                                    record.transactionId() + " | " + record.state() + " | " + record.skillId()
+                                            + " | " + record.source() + " | " + record.resourceKind()
+                                            + " x" + record.resourceAmount()));
+                            sender.sendMessage(Component.text("Причина: " + record.lastReason()));
+                        }
+                    }));
             return true;
         }
 
@@ -173,7 +217,7 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return List.of("menu", "profile", "skills", "xp", "cast", "mentor", "scroll").stream()
+            return List.of("menu", "profile", "skills", "xp", "cast", "mentor", "scroll", "recovery").stream()
                     .filter(value -> value.startsWith(args[0].toLowerCase(Locale.ROOT)))
                     .filter(value -> !List.of("xp", "mentor", "scroll").contains(value)
                             || sender.hasPermission("therian.admin"))
@@ -232,6 +276,14 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
                     online.sendMessage(Component.text("Начислено " + amount + " опыта."));
                     sendProfile(online, profile);
                 }));
+    }
+
+    private void runForSender(CommandSender sender, Runnable action) {
+        try {
+            scheduler.runTask(plugin, action);
+        } catch (RuntimeException exception) {
+            logger.warning("Не удалось отправить ответ командующему: " + rootMessage(exception));
+        }
     }
 
     private void runForOnlinePlayer(UUID id, java.util.function.Consumer<Player> action) {
