@@ -26,7 +26,6 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.io.File;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -72,20 +71,8 @@ final class SettlementPlacementService {
         }
         File planFile;
         try {
-            File directory = plugin.getPlansDirectory().getCanonicalFile();
-            File candidate = new File(directory, planId + ".json");
-            if (Files.isSymbolicLink(candidate.toPath())) {
-                throw new IOException("символические ссылки на JSON-планы запрещены");
-            }
-            File canonicalCandidate = candidate.getCanonicalFile();
-            if (!canonicalCandidate.getParentFile().equals(directory) || !canonicalCandidate.isFile()) {
-                activePlayers.remove(player.getUniqueId());
-                player.sendMessage(ChatColor.RED + "План поселения не найден: " + planId);
-                return;
-            }
-            // Keep the original in-directory path so PlacementPlanFiles can open it
-            // with NOFOLLOW_LINKS; do not erase a symlink by canonicalizing it away.
-            planFile = candidate;
+            planFile = PlacementPlanFiles.resolveRegularChild(
+                    plugin.getPlansDirectory().toPath(), planId + ".json").toFile();
             if (planFile.length() <= 0 || planFile.length() > MAX_PLAN_FILE_BYTES) {
                 activePlayers.remove(player.getUniqueId());
                 player.sendMessage(ChatColor.RED + "Размер JSON-плана должен быть от 1 байта до 1 MiB.");
@@ -244,8 +231,8 @@ final class SettlementPlacementService {
     }
 
     private File resolveSchematic(String id) throws IOException {
-        File directory = plugin.getSchematicsDirectory().getCanonicalFile();
-        return PlacementPlanFiles.resolveRegularChild(directory.toPath(), id + ".schem").toFile();
+        return PlacementPlanFiles.resolveRegularChild(
+                plugin.getSchematicsDirectory().toPath(), id + ".schem").toFile();
     }
 
     private static boolean insideWorldBorder(World world, PlacementGeometry.Bounds bounds) {

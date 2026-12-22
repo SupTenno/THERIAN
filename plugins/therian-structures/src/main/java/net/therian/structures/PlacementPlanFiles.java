@@ -22,18 +22,21 @@ final class PlacementPlanFiles {
     static byte[] read(Path path, long maximumBytes) throws IOException {
         Objects.requireNonNull(path, "path");
         validateLimit(maximumBytes);
+        rejectSymbolicLinksInPath(path);
 
         BasicFileAttributes before = attributes(path);
         requireAllowedFile(before, maximumBytes);
 
         try (SeekableByteChannel channel = Files.newByteChannel(
                 path, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS)) {
+            rejectSymbolicLinksInPath(path);
             BasicFileAttributes opened = attributes(path);
             if (!sameFile(before, opened) || channel.size() != opened.size()) {
                 throw new IOException("Файл плана изменился во время открытия.");
             }
 
             byte[] bytes = readBounded(channel, maximumBytes);
+            rejectSymbolicLinksInPath(path);
             BasicFileAttributes after = attributes(path);
             if (!sameFile(opened, after)
                     || channel.size() != opened.size()
@@ -88,6 +91,7 @@ final class PlacementPlanFiles {
     static Path resolveRegularChild(Path directory, String fileName) throws IOException {
         Objects.requireNonNull(directory, "directory");
         Objects.requireNonNull(fileName, "fileName");
+        rejectSymbolicLinksInPath(directory);
         Path name = Path.of(fileName);
         if (fileName.isBlank() || name.isAbsolute() || name.getNameCount() != 1
                 || !name.getFileName().toString().equals(fileName)) {
@@ -106,6 +110,21 @@ final class PlacementPlanFiles {
             throw new IOException("Файл выходит за пределы разрешённого каталога.");
         }
         return candidate;
+    }
+
+    static void rejectSymbolicLinksInPath(Path path) throws IOException {
+        Objects.requireNonNull(path, "path");
+        Path absolute = path.toAbsolutePath().normalize();
+        Path cursor = absolute.getRoot();
+        if (cursor == null) {
+            throw new IOException("Путь должен иметь корень файловой системы: " + absolute);
+        }
+        for (Path segment : absolute) {
+            cursor = cursor.resolve(segment);
+            if (Files.isSymbolicLink(cursor)) {
+                throw new IOException("Символические ссылки в путях размещения запрещены: " + cursor);
+            }
+        }
     }
 
     private static BasicFileAttributes attributes(Path path) throws IOException {

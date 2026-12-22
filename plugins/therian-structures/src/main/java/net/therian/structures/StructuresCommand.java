@@ -89,19 +89,13 @@ final class StructuresCommand implements CommandExecutor {
             sender.sendMessage(ChatColor.RED + "Y выходит за границы мира.");
             return true;
         }
-        final File schematicDirectory;
         final File file;
         try {
-            schematicDirectory = plugin.getSchematicsDirectory().getCanonicalFile();
             file = PlacementPlanFiles.resolveRegularChild(
-                    schematicDirectory.toPath(), id + ".schem").toFile();
+                    plugin.getSchematicsDirectory().toPath(), id + ".schem").toFile();
         } catch (IOException exception) {
             sender.sendMessage(ChatColor.RED + "Не удалось проверить каталог схем.");
             plugin.getLogger().warning("Could not resolve schematic path: " + exception.getMessage());
-            return true;
-        }
-        if (!file.getParentFile().equals(schematicDirectory) || !file.isFile()) {
-            sender.sendMessage(ChatColor.RED + "Схема не найдена: " + id);
             return true;
         }
         paste(player, world, file, x, y, z);
