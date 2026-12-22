@@ -87,24 +87,25 @@ class TherianChunkGeneratorTest {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
         Random random = new Random(1);
 
-        // Ocean floor is the solid seabed; surface and motion-blocking maps include water.
-        assertEquals(53, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR));
-        assertEquals(53, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR_WG));
+        // At the noise stage, stone ends one block below the future terrain surface.
+        // Ocean-floor maps exclude fluid; surface and motion-blocking maps include it.
+        assertEquals(52, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR));
+        assertEquals(52, generator.getBaseHeight(null, random, 0, 0, HeightMap.OCEAN_FLOOR_WG));
         assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE));
         assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.WORLD_SURFACE_WG));
         assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.MOTION_BLOCKING));
         assertEquals(63, generator.getBaseHeight(null, random, 0, 0, HeightMap.MOTION_BLOCKING_NO_LEAVES));
 
-        // Dry land has the same top block for all height maps.
+        // Dry land has stone up to groundY - 1 during noise generation.
         for (HeightMap map : HeightMap.values()) {
-            assertEquals(83, generator.getBaseHeight(null, random, 5, 5, map));
+            assertEquals(82, generator.getBaseHeight(null, random, 5, 5, map));
         }
 
-        // Freshwater is represented as water over land: ocean-floor maps use the bed,
-        // while surface and motion-blocking maps use the water surface.
-        assertEquals(83, generator.getBaseHeight(null, random, 6, 5, HeightMap.OCEAN_FLOOR));
+        // Freshwater is represented as water over land: ocean-floor maps use
+        // the noise-stage stone bed, while other maps include the water surface.
+        assertEquals(82, generator.getBaseHeight(null, random, 6, 5, HeightMap.OCEAN_FLOOR));
         assertEquals(88, generator.getBaseHeight(null, random, 6, 5, HeightMap.WORLD_SURFACE));
-        assertEquals(83, generator.getBaseHeight(null, random, 7, 5, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(82, generator.getBaseHeight(null, random, 7, 5, HeightMap.OCEAN_FLOOR_WG));
         assertEquals(87, generator.getBaseHeight(null, random, 7, 5, HeightMap.MOTION_BLOCKING));
     }
 
