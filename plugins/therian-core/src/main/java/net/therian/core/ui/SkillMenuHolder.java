@@ -7,11 +7,32 @@ import java.util.HashMap;
 import java.util.Map;
 
 public final class SkillMenuHolder implements InventoryHolder {
-    private final Map<Integer, String> skillsBySlot = new HashMap<>();
+    private final Map<Integer, SkillEntry> skillsBySlot = new HashMap<>();
     private Inventory inventory;
 
     public void bind(Inventory inventory) { this.inventory = inventory; }
-    public void add(int slot, String skillId) { skillsBySlot.put(slot, skillId); }
-    public String skillAt(int slot) { return skillsBySlot.get(slot); }
-    @Override public Inventory getInventory() { return inventory; }
+
+    public void add(int slot, String skillId, boolean learned, boolean requirementsMet) {
+        skillsBySlot.put(slot, new SkillEntry(skillId, learned, requirementsMet));
+    }
+
+    public String skillAt(int slot) {
+        SkillEntry entry = skillsBySlot.get(slot);
+        return entry == null ? null : entry.skillId();
+    }
+
+    public boolean isLearned(int slot) {
+        SkillEntry entry = skillsBySlot.get(slot);
+        return entry != null && entry.learned();
+    }
+
+    public boolean meetsRequirements(int slot) {
+        SkillEntry entry = skillsBySlot.get(slot);
+        return entry != null && entry.requirementsMet();
+    }
+
+    @Override
+    public Inventory getInventory() { return inventory; }
+
+    private record SkillEntry(String skillId, boolean learned, boolean requirementsMet) {}
 }
