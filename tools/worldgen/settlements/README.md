@@ -68,8 +68,13 @@ the full raster in a NumPy array before slicing, so this reduces Python-object
 overhead but does not yet avoid full-raster array processing or memory.
 
 Important limits of bundle v1:
-- The bundle does not contain a flood-risk field; adapter cells are marked
-  `flood_risk=False` as "not flagged", not as proof of flood safety.
+- The bundle does not contain an explicit flood-risk field. The adapter derives
+  a conservative screening heuristic from priority-flood depression depth and
+  proximity/elevation relative to the nearest ocean, river or lake surface.
+  The current heuristic flags depressions of at least 2 blocks and low ground
+  within 8 blocks of water when it is no more than 2 blocks above that surface.
+  This is not a hydrological flood simulation; an unflagged cell is not a
+  guarantee of flood safety and still needs regional review.
 - Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
   is not yet published as a Python contract.
 - Buildability here means land and not water only. Slope and footprint checks
