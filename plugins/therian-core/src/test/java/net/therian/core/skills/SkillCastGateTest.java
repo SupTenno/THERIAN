@@ -17,7 +17,9 @@ class SkillCastGateTest {
         assertNull(gate.begin(key));
 
         gate.complete(key, first);
-        assertNotNull(gate.begin(key));
+        Object reopened = gate.begin(key);
+        assertNotNull(reopened);
+        gate.complete(key, reopened);
     }
 
     @Test
@@ -53,9 +55,11 @@ class SkillCastGateTest {
         Object second = gate.begin(secondKey);
         gate.removePlayer(firstPlayer);
 
-        assertNotNull(gate.begin(firstKey));
+        Object reopenedFirst = gate.begin(firstKey);
+        assertNotNull(reopenedFirst);
         assertNull(gate.begin(secondKey));
 
+        gate.complete(firstKey, reopenedFirst);
         gate.complete(secondKey, second);
         gate.complete(firstKey, first);
     }
@@ -68,7 +72,9 @@ class SkillCastGateTest {
 
         gate.clear();
 
-        assertNotNull(gate.begin(key));
+        Object reopened = gate.begin(key);
+        assertNotNull(reopened);
+        gate.complete(key, reopened);
         gate.complete(key, request);
     }
 }
