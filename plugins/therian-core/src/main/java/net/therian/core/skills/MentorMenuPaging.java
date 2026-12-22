@@ -21,6 +21,14 @@ final class MentorMenuPaging {
         return new PageRange(start, end, requestedPage, pageCount);
     }
 
+    static int previousPage(PageRange page) {
+        return page.pageIndex() > 0 ? page.pageIndex() - 1 : -1;
+    }
+
+    static int nextPage(PageRange page) {
+        return page.pageIndex() + 1 < page.pageCount() ? page.pageIndex() + 1 : -1;
+    }
+
     record PageRange(int fromIndex, int toIndex, int pageIndex, int pageCount) {
     }
 }
