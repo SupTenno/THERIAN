@@ -129,6 +129,31 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue(created)
         self.assertTrue((plugins / "THERIAN-Core.jar").is_file())
 
+    def test_detects_plugin_jar_modified_during_inventory(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        jar = plugins / "THERIAN-Core.jar"
+        jar.write_bytes(b"initial")
+        original_lstat = Path.lstat
+        modified = False
+
+        def modify_after_initial_snapshot(path):
+            nonlocal modified
+            if path == jar and not modified:
+                info = original_lstat(path)
+                jar.write_bytes(b"changed-plugin-size")
+                modified = True
+                return info
+            return original_lstat(path)
+
+        with patch.object(Path, "lstat", autospec=True, side_effect=modify_after_initial_snapshot):
+            with self.assertRaisesRegex(DiagnosticsError, "JAR изменился во время инвентаризации"):
+                collect_report(server)
+
+        self.assertTrue(modified)
+        self.assertEqual(jar.read_bytes(), b"changed-plugin-size")
+
     def test_rejects_plugin_directory_symlink(self):
         server = self.root / "server"
         server.mkdir()
