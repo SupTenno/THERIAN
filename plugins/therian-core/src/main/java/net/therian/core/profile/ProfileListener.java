@@ -8,6 +8,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class ProfileListener implements Listener {
@@ -33,7 +34,7 @@ public final class ProfileListener implements Listener {
         String playerName = player.getName();
         profiles.load(playerId, playerName).whenComplete((profile, error) -> {
             if (error != null) {
-                logger.severe("Не удалось загрузить профиль " + playerId + ": " + rootMessage(error));
+                logger.log(Level.SEVERE, "Не удалось загрузить профиль " + playerId, error);
             }
         });
     }
@@ -43,16 +44,9 @@ public final class ProfileListener implements Listener {
         UUID playerId = event.getPlayer().getUniqueId();
         profiles.unload(playerId).whenComplete((ignored, error) -> {
             if (error != null) {
-                logger.severe("Не удалось выгрузить профиль " + playerId + ": " + rootMessage(error));
+                logger.log(Level.SEVERE, "Не удалось выгрузить профиль " + playerId, error);
             }
         });
     }
 
-    private static String rootMessage(Throwable throwable) {
-        Throwable current = throwable;
-        while (current.getCause() != null) {
-            current = current.getCause();
-        }
-        return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
-    }
 }
