@@ -8,6 +8,7 @@ import sys
 import time
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 import zipfile
 from datetime import datetime
@@ -28,10 +29,30 @@ from therian_backup import (
     _cleanup_staging,
     _open_zip_archive,
     _read_manifest,
+    _require_path_identity,
 )
 
 
 class TherianBackupTests(unittest.TestCase):
+    def test_path_identity_rejects_unavailable_file_index(self):
+        with self.assertRaisesRegex(
+            BackupError, "не предоставляет устойчивый идентификатор"
+        ):
+            _require_path_identity(
+                SimpleNamespace(st_dev=7, st_ino=0),
+                "временный ZIP-архив",
+            )
+
+    def test_path_identity_returns_device_and_file_index(self):
+        self.assertEqual(
+            _require_path_identity(
+                SimpleNamespace(st_dev=7, st_ino=1234),
+                "временный ZIP-архив",
+            ),
+            (7, 1234),
+        )
+
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
