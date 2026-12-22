@@ -305,6 +305,12 @@ public final class TrainingTransactionCoordinator implements Listener {
                 TrainingTransactionRecord reserved = record.transitionTo(
                         TrainingTransactionState.RESERVED, "recovery confirmed resource reservation");
                 return journal.update(reserved).thenCompose(ignored -> resolveReserved(reserved, playerName));
+            }).exceptionallyCompose(error -> {
+                Throwable cause = unwrap(error);
+                if (cause instanceof PlayerUnavailableException) {
+                    return CompletableFuture.completedFuture(false);
+                }
+                return CompletableFuture.failedFuture(error);
             });
             case RESERVED -> resolveReserved(record, playerName);
             case REFUND_PENDING -> resolveRefundPending(record, playerName);
