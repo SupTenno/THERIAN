@@ -33,7 +33,7 @@ def point_in_footprint(point,building):
 def nearest_sample(samples,x,z):
     return min(samples,key=lambda p:(p["x"]-x)**2+(p["z"]-z)**2)
 
-def route_to_square(building,cx,cz,half,obstacles):
+def route_to_square(building,cx,cz,half,obstacles,terrain_samples,max_slope,min_water_clearance):
     # Roads start just outside the building's front door and stop at the public-square edge.
     sx=building["x"]; sz=building["z"]-building["length"]//2-1
     tx=max(cx-half,min(cx+half,sx))
@@ -53,6 +53,9 @@ def route_to_square(building,cx,cz,half,obstacles):
             nxt=(point[0]+dx,point[1]+dz)
             if nxt in previous or nxt in blocked: continue
             if abs(nxt[0]-cx)>limit or abs(nxt[1]-cz)>limit: continue
+            terrain=nearest_sample(terrain_samples,nxt[0],nxt[1])
+            if terrain.get("slope",999)>max_slope: continue
+            if terrain.get("water_distance",999)<min_water_clearance: continue
             previous[nxt]=point; queue.append(nxt)
     if target not in previous: return []
     path=[]; point=target
@@ -100,7 +103,7 @@ def plan(site):
                 for ox in range(other["x"]-other["width"]//2-1,other["x"]+other["width"]//2+2):
                     for oz in range(other["z"]-other["length"]//2-1,other["z"]+other["length"]//2+2):
                         obstacles.add((ox,oz))
-            road=route_to_square(candidate,cx,cz,9,obstacles)
+            road=route_to_square(candidate,cx,cz,9,obstacles,samples,\n                site.get("max_road_slope",0.18),site.get("min_road_water_clearance",2))
             if not road:
                 rejected.append({"building":building,"x":x,"z":z,"reason":"road_blocked"}); continue
             candidate["road_connection"]=road
