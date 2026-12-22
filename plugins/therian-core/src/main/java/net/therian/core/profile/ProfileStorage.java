@@ -174,7 +174,7 @@ public final class ProfileStorage implements ProfileRepository {
                     // Never replace the primary if refreshing its backup fails.
                     backupTemporary = Files.createTempFile(directory,
                             profile.playerId() + ".", ".properties.bak.tmp");
-                    Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
+                    copyRegularFileWithoutFollowingLinks(target, backupTemporary);
                     moveReplace(backupTemporary, backup);
                 }
             } else if (Files.exists(backup, LinkOption.NOFOLLOW_LINKS)) {
@@ -189,6 +189,14 @@ public final class ProfileStorage implements ProfileRepository {
         }
     }
 
+
+
+    private static void copyRegularFileWithoutFollowingLinks(Path source, Path target) throws IOException {
+        try (InputStream input = Files.newInputStream(source, LinkOption.NOFOLLOW_LINKS);
+             OutputStream output = Files.newOutputStream(target)) {
+            input.transferTo(output);
+        }
+    }
 
     private void validateDirectory() throws IOException {
         if (Files.isSymbolicLink(directory)) {
@@ -213,7 +221,7 @@ public final class ProfileStorage implements ProfileRepository {
     private void restoreBackup(Path backup, Path target) throws IOException {
         Path temporary = Files.createTempFile(directory, target.getFileName().toString(), ".restore.tmp");
         try {
-            Files.copy(backup, temporary, StandardCopyOption.REPLACE_EXISTING, LinkOption.NOFOLLOW_LINKS);
+            copyRegularFileWithoutFollowingLinks(backup, temporary);
             moveReplace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
