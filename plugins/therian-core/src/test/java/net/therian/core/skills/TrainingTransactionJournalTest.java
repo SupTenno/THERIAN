@@ -119,6 +119,22 @@ class TrainingTransactionJournalTest {
     }
 
     @Test
+    void recoveryScanDoesNotReadAnotherPlayersJournalFiles() throws IOException {
+        TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
+        UUID playerId = UUID.randomUUID();
+        TrainingTransactionRecord own = record(UUID.randomUUID(), playerId, 100L);
+        TrainingTransactionRecord other = record(UUID.randomUUID(), UUID.randomUUID(), 50L);
+        journal.create(own);
+        journal.create(other);
+
+        Path otherFile = directory.resolve(other.playerId().toString())
+                .resolve(other.transactionId() + ".training.properties");
+        Files.writeString(otherFile, "schema=invalid\\n");
+
+        assertEquals(List.of(own), journal.findUnresolved(playerId));
+    }
+
+    @Test
     void rejectsNonPreparedInitialRecordsAndUnsupportedSchemaFiles() throws IOException {
         TrainingTransactionJournal journal = new TrainingTransactionJournal(directory);
         TrainingTransactionRecord prepared = record(UUID.randomUUID(), UUID.randomUUID(), 100L);
