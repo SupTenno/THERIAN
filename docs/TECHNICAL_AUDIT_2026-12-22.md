@@ -103,7 +103,7 @@ Workflow THERIAN integration содержит jobs:
 
 ## Доступы и ограничения
 
-Доступная GitHub-интеграция позволяет читать branch protection/rulesets, но не имеет административной записи этих настроек. Поэтому main и integration branch остаются unprotected. Требуется действие владельца с admin permission в GitHub Settings → Rules → Rulesets. Рекомендуемые обязательные checks перечислены в GITHUB_BRANCH_PROTECTION.md.
+GitHub branches API возвращает `protected: false` для всех refs; отдельный endpoint branch protection/rulesets в этой сессии отвечает 403, а доступного инструмента записи rulesets нет. Поэтому main и integration branch остаются unprotected. Требуется действие владельца с admin permission в GitHub Settings → Rules → Rulesets. Рекомендуемые обязательные checks перечислены в GITHUB_BRANCH_PROTECTION.md.
 
 Для live backup необходимо выбрать ОС, filesystem и snapshot provider. Без этого нельзя гарантировать консистентный snapshot работающего Paper. save-all flush сам по себе не заменяет атомарный filesystem snapshot.
 
