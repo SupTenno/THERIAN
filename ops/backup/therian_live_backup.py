@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,6 +24,14 @@ from ops.monitor.therian_monitor import RconClient
 
 class LiveBackupError(RuntimeError):
     pass
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _run_command(command: list[str], *, timeout: int = 120) -> str:
@@ -184,17 +194,30 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
         verified = verify_archive(archive_path)
         if verified.get("file_count") != manifest.get("file_count"):
             raise LiveBackupError("Backup verification file count does not match the created manifest")
+        archive_sha256 = _sha256(archive_path)
+        remote_archive = remote.rstrip("/") + "/" + archive_path.name
         subprocess.run(
-            [rclone, "copyto", str(archive_path), remote.rstrip("/") + "/" + archive_path.name],
+            [rclone, "copyto", str(archive_path), remote_archive],
             check=True, capture_output=True, text=True, timeout=int(config.get("upload_timeout_seconds", 1800)),
         )
+        # Download the uploaded object and verify the exact bytes, not only the upload exit code.
+        with tempfile.TemporaryDirectory(prefix="therian-remote-verify-") as temporary:
+            downloaded = Path(temporary) / archive_path.name
+            subprocess.run(
+                [rclone, "copyto", remote_archive, str(downloaded)],
+                check=True, capture_output=True, text=True,
+                timeout=int(config.get("upload_timeout_seconds", 1800)),
+            )
+            verify_archive(downloaded)
+            if _sha256(downloaded) != archive_sha256:
+                raise LiveBackupError("Downloaded remote archive SHA-256 does not match the local verified archive")
         local_rotation = prune_backups(local_root, local_keep, apply=True)
         remote_rotation = _remote_rotation(rclone, remote, remote_keep)
         return {
             "archive": archive_path.name,
             "files": manifest["file_count"],
-            "sha256": manifest.get("archive_sha256"),
-            "remote": remote.rstrip("/") + "/" + archive_path.name,
+            "sha256": archive_sha256,
+            "remote": remote_archive,
             "local_rotation": local_rotation,
             "remote_rotation": remote_rotation,
         }
