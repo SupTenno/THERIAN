@@ -1,7 +1,7 @@
 package net.therian.core.skills;
 
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
+import net.therian.core.BukkitThreadGuard;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
@@ -18,7 +18,7 @@ public final class SkillScrollFactory {
     }
 
     public ItemStack create(String skillId) {
-        SkillBukkitThreadGuard.requirePrimaryThread(Bukkit.isPrimaryThread());
+        BukkitThreadGuard.requirePrimaryThread("SkillScrollFactory");
         if (skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
             throw new IllegalArgumentException("Skill scroll ID must be a namespaced ID");
         }
