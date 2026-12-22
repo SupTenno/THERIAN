@@ -49,7 +49,7 @@ CI запускает эту команду на Paper 1.21.11. После ко�
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\\tools\\worldgen\\run-paper-acceptance.ps1 -AcceptMinecraftEula
+.\tools\worldgen\run-paper-acceptance.ps1 -AcceptMinecraftEula
 ```
 
 Скрипт создаёт отдельный временный сервер в `build/paper-worldgen-acceptance-*`,
