@@ -3,6 +3,9 @@ package net.therian.worldgen;
 import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -62,11 +65,28 @@ final class WorldGenData {
     }
 
     static WorldGenData load(Path path) throws IOException {
+        return load(path, null);
+    }
+
+    static WorldGenData load(Path path, byte[] expectedSha256) throws IOException {
         if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Terrain bundle must be a regular non-symlink file");
         }
-        try (DataInputStream input = new DataInputStream(new BufferedInputStream(
-                Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)))) {
+        if (expectedSha256 != null && expectedSha256.length != 32) {
+            throw new IOException("Expected terrain bundle SHA-256 must contain exactly 32 bytes");
+        }
+        MessageDigest digest = null;
+        if (expectedSha256 != null) {
+            try {
+                digest = MessageDigest.getInstance("SHA-256");
+            } catch (NoSuchAlgorithmException exception) {
+                throw new IOException("SHA-256 is unavailable in this Java runtime", exception);
+            }
+        }
+        var fileInput = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
+        var bufferedInput = new BufferedInputStream(fileInput);
+        var checkedInput = digest == null ? bufferedInput : new DigestInputStream(bufferedInput, digest);
+        try (DataInputStream input = new DataInputStream(checkedInput)) {
             byte[] magic = input.readNBytes(MAGIC.length);
             if (!Arrays.equals(magic, MAGIC)) {
                 throw new IOException("Invalid THERIAN terrain bundle signature");
@@ -172,6 +192,9 @@ final class WorldGenData {
             }
             if (input.read() != -1) {
                 throw new IOException("Terrain bundle contains unexpected trailing data");
+            }
+            if (expectedSha256 != null && !MessageDigest.isEqual(expectedSha256, digest.digest())) {
+                throw new IOException("Terrain bundle SHA-256 does not match its sidecar");
             }
             int spawnIndex = spawnZ * width + spawnX;
             int spawnFlags = Byte.toUnsignedInt(flags[spawnIndex]);
