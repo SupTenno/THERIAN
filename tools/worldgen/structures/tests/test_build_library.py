@@ -142,6 +142,23 @@ class SchematicTests(unittest.TestCase):
     self.assertEqual(build.blocks.get((smoker[0]-1,smoker[1],smoker[2]),lib.AIR),
      lib.AIR,f"{spec[0]} smoker front is obstructed")
 
+  mill=next(spec for spec in lib.SPECS if spec[1]=="mill")
+  build=lib.make_build(mill)
+  grindstone=(build.width-3,2,2)
+  self.assertEqual(build.blocks.get(grindstone),
+   "minecraft:grindstone[face=floor,facing=west]")
+  self.assertEqual(build.blocks.get((grindstone[0]-1,grindstone[1],grindstone[2]),lib.AIR),
+   lib.AIR,"mill grindstone front is obstructed")
+
+  for spec in lib.SPECS:
+   if spec[1] in {"watchtower","mage_tower","keep"}:
+    build=lib.make_build(spec)
+    chest=(2,2,2)
+    self.assertEqual(build.blocks.get(chest),
+     "minecraft:chest[facing=east,type=single]",spec[0])
+    self.assertEqual(build.blocks.get((chest[0]+1,chest[1],chest[2]),lib.AIR),
+     lib.AIR,f"{spec[0]} chest front is obstructed")
+
  def test_every_structure_retains_a_supported_storage_barrel(self):
   for spec in lib.SPECS:
    build=lib.make_build(spec)
