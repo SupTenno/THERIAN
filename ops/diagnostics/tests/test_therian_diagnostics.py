@@ -313,6 +313,46 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertTrue((plugins / "THERIAN-Core.jar").is_file())
 
     @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
+    def test_detects_transient_plugins_directory_created_and_removed_after_missing_lookup(self):
+        server = self.root / "server"
+        server.mkdir()
+        plugins = server / "plugins"
+        original_lstat = Path.lstat
+        lookups = 0
+        changed = False
+
+        def create_and_remove_between_missing_lookups(path):
+            nonlocal lookups, changed
+            if path == plugins:
+                lookups += 1
+                if lookups == 1:
+                    raise FileNotFoundError("simulated initial missing plugins directory")
+                if lookups == 2:
+                    changed = True
+                    plugins.mkdir()
+                    plugins.rmdir()
+                    server_info = original_lstat(server)
+                    os.utime(
+                        server,
+                        ns=(
+                            server_info.st_atime_ns,
+                            server_info.st_mtime_ns + 2_000_000_000,
+                        ),
+                    )
+            return original_lstat(path)
+
+        with patch.object(
+            Path, "lstat", autospec=True, side_effect=create_and_remove_between_missing_lookups
+        ):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "Каталог сервера изменился во время проверки отсутствующего plugins"
+            ):
+                collect_report(server)
+
+        self.assertTrue(changed)
+        self.assertFalse(plugins.exists())
+
+    @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
     def test_detects_plugin_jar_modified_during_inventory(self):
         server = self.root / "server"
         plugins = server / "plugins"
