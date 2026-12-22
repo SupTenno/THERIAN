@@ -8,4 +8,10 @@ final class SkillCallbackSessionGuard {
     static boolean isCurrentSession(Object expectedSession, Object currentSession) {
         return expectedSession != null && expectedSession == currentSession;
     }
+
+    static boolean isCurrentSessionAndView(
+            Object expectedSession, Object currentSession, Object expectedView, Object currentView) {
+        return isCurrentSession(expectedSession, currentSession)
+                && expectedView != null && expectedView == currentView;
+    }
 }
