@@ -30,9 +30,9 @@ class TherianBackupTests(unittest.TestCase):
         (self.source / "plugins").mkdir()
         (self.source / "plugins" / "config.yml").write_text("enabled: true\n", encoding="utf-8")
         (self.source / "plugins" / "empty-data").mkdir()
-        self.expected_empty_mtime = 1_700_000_000_123_456_789
+        self.expected_empty_mtime = 1_700_000_000_123_456_700
         os.utime(self.source / "plugins" / "empty-data", ns=(self.expected_empty_mtime, self.expected_empty_mtime))
-        self.expected_file_mtime = 1_700_000_100_123_456_789
+        self.expected_file_mtime = 1_700_000_100_123_456_700
         os.utime(self.source / "plugins" / "config.yml", ns=(self.expected_file_mtime, self.expected_file_mtime))
         if os.name == "posix":
             os.chmod(self.source / "plugins" / "config.yml", 0o640)
@@ -138,6 +138,7 @@ class TherianBackupTests(unittest.TestCase):
             "schema_version": 2,
             "created_utc": "2026-12-22T00:00:00+00:00",
             "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
             "file_count": 1,
             "directory_count": 0,
             "directories": [],
