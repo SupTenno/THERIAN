@@ -102,9 +102,22 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         int y = data.spawnGroundY();
         world.getChunkAt(x >> 4, z >> 4);
         Material ground = world.getBlockAt(x, y, z).getType();
-        Material air = world.getBlockAt(x, y + 1, z).getType();
-        if (ground.isAir() || ground == Material.WATER || !air.isAir()) {
-            throw new IllegalStateException("spawn column is not safe at " + x + "," + z);
+        Material head = world.getBlockAt(x, y + 1, z).getType();
+        Material aboveHead = world.getBlockAt(x, y + 2, z).getType();
+        if (!ground.isSolid() || !head.isAir() || !aboveHead.isAir()) {
+            throw new IllegalStateException("spawn column is not safe for a two-block player hitbox at " + x + "," + z
+                    + ": ground=" + ground + ", head=" + head + ", above=" + aboveHead);
+        }
+    }
+
+    private void verifyWaterColumn(World world, int x, int z, int groundY, int waterY, String label) {
+        if (waterY <= groundY) {
+            throw new IllegalStateException(label + " water surface is not above the terrain bed at " + x + "," + z);
+        }
+        for (int y = groundY + 1; y <= waterY; y++) {
+            if (world.getBlockAt(x, y, z).getType() != Material.WATER) {
+                throw new IllegalStateException(label + " water column has a gap at " + x + "," + y + "," + z);
+            }
         }
     }
 
@@ -112,11 +125,10 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         if (sample < 0) throw new IllegalStateException("terrain bundle does not contain a " + label + " sample");
         int x = data.sampleX(sample);
         int z = data.sampleZ(sample);
-        int y = data.seaLevel() + data.waterAt(x, z);
+        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int waterY = data.seaLevel() + data.waterAt(x, z);
         world.getChunkAt(x >> 4, z >> 4);
-        if (world.getBlockAt(x, y, z).getType() != Material.WATER) {
-            throw new IllegalStateException(label + " water block missing at " + x + "," + y + "," + z);
-        }
+        verifyWaterColumn(world, x, z, groundY, waterY, label);
     }
 
     private void verifyTreeSample(World world) {
@@ -198,17 +210,32 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         int groundY = data.seaLevel() + data.groundAt(x, z);
         int flags = data.flagsAt(x, z);
         boolean wet = (flags & WorldGenData.FLAG_WATER) != 0;
-        Material expectedSurface = TherianChunkGenerator.surfaceMaterial(data.biomeAt(x, z), wet);
+        int biomeCode = data.biomeAt(x, z);
+        Material expectedSurface = TherianChunkGenerator.surfaceMaterial(biomeCode, wet);
         Material actualSurface = world.getBlockAt(x, groundY, z).getType();
         if (actualSurface != expectedSurface) {
             throw new IllegalStateException("surface mismatch at " + x + "," + groundY + "," + z
                     + ": expected " + expectedSurface + ", got " + actualSurface);
         }
+
+        Material expectedFiller = wet ? (biomeCode == 7 ? Material.SAND : Material.GRAVEL) : Material.DIRT;
+        for (int depth = 1; depth <= 3 && groundY - depth > world.getMinHeight(); depth++) {
+            Material actualFiller = world.getBlockAt(x, groundY - depth, z).getType();
+            if (actualFiller != expectedFiller) {
+                throw new IllegalStateException("subsurface mismatch at " + x + "," + (groundY - depth) + "," + z
+                        + ": expected " + expectedFiller + ", got " + actualFiller);
+            }
+        }
+        if (groundY - 4 > world.getMinHeight()) {
+            Material actualStone = world.getBlockAt(x, groundY - 4, z).getType();
+            if (actualStone != Material.STONE) {
+                throw new IllegalStateException("stone foundation mismatch at " + x + "," + (groundY - 4) + "," + z
+                        + ": expected STONE, got " + actualStone);
+            }
+        }
         if (wet) {
             int waterY = data.seaLevel() + data.waterAt(x, z);
-            if (world.getBlockAt(x, waterY, z).getType() != Material.WATER) {
-                throw new IllegalStateException("water column mismatch at " + x + "," + waterY + "," + z);
-            }
+            verifyWaterColumn(world, x, z, groundY, waterY, "grid");
         }
         // Paper stores noise biomes per 4x4x4 quart and queries the provider
         // at QuartPos.toBlock coordinates (the lower block coordinate of the quart).
