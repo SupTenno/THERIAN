@@ -1197,7 +1197,7 @@ def _verify_directory_entry_identity(
 
 
 def _unlink_owned_temporary_archive_at(
-    name: str, directory_fd: int, expected_identity: tuple[int, int]
+    name: str, directory_fd: int, expected_identity: tuple[int, ...]
 ) -> None:
     try:
         _unlink_verified_archive_at(name, directory_fd, expected_identity)
@@ -1356,6 +1356,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     fd, temp_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
     temp_path = Path(temp_name)
     temp_identity: tuple[int, int] | None = None
+    temp_archive_identity: tuple[int, int, int, int, int] | None = None
     output_parent_fd = -1
     published = False
     publication_durable = os.name != "posix"
@@ -1455,7 +1456,21 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         # Verify the same temporary file that mkstemp created. A path swap
         # during verification must never be accepted for publication.
         _verify_temporary_archive_identity(temp_path, temp_identity)
+        temp_archive_identity = (
+            _file_identity_at(output_parent_fd, temp_path.name)
+            if output_parent_fd >= 0
+            else _file_identity(temp_path)
+        )
+        if temp_archive_identity[:2] != temp_identity:
+            raise BackupError("Временный ZIP изменился перед проверкой содержимого.")
         verify_archive(temp_path, directory_fd=output_parent_fd if output_parent_fd >= 0 else None)
+        verified_temp_identity = (
+            _file_identity_at(output_parent_fd, temp_path.name)
+            if output_parent_fd >= 0
+            else _file_identity(temp_path)
+        )
+        if verified_temp_identity != temp_archive_identity:
+            raise BackupError("Временный ZIP изменился во время проверки содержимого.")
         if output_parent_fd >= 0:
             _verify_directory_entry_identity(
                 temp_path.name, output_parent_fd, temp_identity, "Временный ZIP-архив"
@@ -1475,6 +1490,11 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             raise BackupError("Каталог исходного сервера изменился во время резервного копирования.")
         _verify_temporary_archive_identity(temp_path, temp_identity)
         if output_parent_fd >= 0:
+            current_temp_identity = _file_identity_at(
+                output_parent_fd, temp_path.name
+            )
+            if current_temp_identity[:4] != temp_archive_identity[:4]:
+                raise BackupError("Временный ZIP изменился перед публикацией.")
             _verify_directory_entry_identity(
                 temp_path.name, output_parent_fd, temp_identity, "Временный ZIP-архив"
             )
@@ -1507,6 +1527,9 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             _is_link_or_reparse_point(output_info)
             or not stat.S_ISREG(output_info.st_mode)
             or (output_info.st_dev, output_info.st_ino) != temp_identity
+            or (
+                output_info.st_size, output_info.st_mtime_ns
+            ) != temp_archive_identity[2:4]
         ):
             raise BackupError(
                 f"Конечный путь архива опубликован, но не ссылается на проверенный "
@@ -1522,7 +1545,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
         try:
             if output_parent_fd >= 0:
                 _unlink_owned_temporary_archive_at(
-                    temp_path.name, output_parent_fd, temp_identity
+                    temp_path.name, output_parent_fd,
+                    temp_archive_identity or temp_identity,
                 )
             else:
                 _unlink_owned_temporary_archive(temp_path, temp_identity)
@@ -1570,7 +1594,8 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
             try:
                 if output_parent_fd >= 0:
                     _unlink_owned_temporary_archive_at(
-                        temp_path.name, output_parent_fd, temp_identity
+                        temp_path.name, output_parent_fd,
+                        temp_archive_identity or temp_identity,
                     )
                 else:
                     _unlink_owned_temporary_archive(temp_path, temp_identity)
