@@ -17,7 +17,8 @@ class RegionContractTests(unittest.TestCase):
         return [feature(identifier) for identifier in REGION_IDS]
 
     def test_reordered_features_keep_stable_ids(self):
-        self.assertEqual(set(region_features_by_id(atlas(list(reversed(self.valid())))), set(REGION_IDS))
+        result = region_features_by_id(atlas(list(reversed(self.valid()))))
+        self.assertEqual(set(result), set(REGION_IDS))
 
     def test_duplicate_id_fails(self):
         with self.assertRaisesRegex(ValueError,"Duplicate natural region ID"):
