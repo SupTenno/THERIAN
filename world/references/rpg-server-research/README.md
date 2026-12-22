@@ -73,3 +73,6 @@
 
 - `tools/research/validate_polygon_topology.py` — warning-only проверка пересечений природных/политических полигонов и вершин, выходящих за draft-контур суши.
 - `tools/research/tests/test_validate_polygon_topology.py` — синтетические тесты пересечений, общих границ и выхода за контур.
+
+- `tools/research/validate_cross_layer_ids.py` — сверка стабильных ID между реестром поселений, атласом и подключёнными дополнительными слоями; предупреждает о лишних предложениях и блокирует approved/implemented без provenance.
+- `tools/research/tests/test_validate_cross_layer_ids.py` — шесть синтетических тестов для отсутствующих ID, межслойных дублей, provenance, candidate-only и отсутствующего необязательного слоя.
