@@ -83,6 +83,7 @@
 - `collections/REZERO-library/arc-02/volume-02-03-analysis.md` — обзор томов 2–3.
 - `collections/REZERO-library/arc-02/volume-02-03-system-extraction.md` — системное извлечение из имеющегося обзора; повторная сверка с FB2 не выполнялась.
 - `collections/REZERO-library/arc-03/volume-04-05-09-analysis.md` — обзор томов 4, 5 и 9; тома 6–8 отсутствуют.
+- `collections/REZERO-library/arc-03/volume-04-05-09-system-extraction.md` — системное извлечение из обзорных заметок; не повторное чтение FB2.
 - `collections/REZERO-library/arc-05/README.md` — оглавление EPUB арки 5; это реестр глав, не анализ.
 - `rpg-server-research/06-rezero-cross-volume-systems-synthesis.md` — системный синтез доступных материалов.
 
