@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 
 from tools.worldgen.raster_contract import (
     canonical_metadata,
@@ -108,6 +110,24 @@ class RasterContractTests(unittest.TestCase):
                 return np.zeros((1200, 1200), dtype=bool)
         _, errors = validate_npz_archive(Archive(), ("land", "river_mask"))
         self.assertIn("missing arrays: river_mask", errors)
+
+
+    def test_real_npz_round_trip_with_embedded_metadata(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "layers.npz"
+            np.savez_compressed(
+                path,
+                raster_metadata=np.asarray(metadata_json()),
+                land=np.zeros((1200, 1200), dtype=bool),
+                river_mask=np.zeros((1200, 1200), dtype=bool),
+                lake_mask=np.zeros((1200, 1200), dtype=bool),
+            )
+            with np.load(path, allow_pickle=False) as archive:
+                metadata, errors = validate_npz_archive(
+                    archive, ("land", "river_mask", "lake_mask")
+                )
+            self.assertEqual(canonical_metadata(), metadata)
+            self.assertEqual([], errors)
 
 
 if __name__ == "__main__":
