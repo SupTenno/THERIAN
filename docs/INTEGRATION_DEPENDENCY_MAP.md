@@ -7,7 +7,7 @@
 
 ## Снимок состояния
 
-- 89 веток; все возвращённые refs имеют `protected: false`.
+- 91 ветка; все возвращённые refs имеют `protected: false`.
 - 67 открытых Pull Request; все 67 находятся в Draft.
 - Ни один из этих PR не считается принятым или готовым к merge.
 - `main` содержит только минимальный корневой каркас; основная разработка находится в feature/integration ветках.
@@ -122,11 +122,13 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/close-backup-zip-stream-current`
 - `fix/deployment-portable-paths`
 - `fix/deployment-runbook-links`
+- `fix/mentor-requirement-preview`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
 - `fix/skill-menu-slot-layout`
 - `fix/ui-close-invalidates-menu-load`
 - `fix/worldgen-pin-atomic-publish`
+- `fix/worldgen-sidecar-bounded-read`
 - `integration/core-progression-ui`
 - `integration/repository-stabilization`
 - `main`
