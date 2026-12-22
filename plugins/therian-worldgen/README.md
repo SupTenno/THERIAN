@@ -128,7 +128,9 @@ checks that the supplied `depression_depth` raster equals
 `max(filled_height - height, 0)` within an absolute floating-point tolerance,
 and reports depression-cell count and maximum depth in bundle metadata.
 This prevents the depression signal used by lake extraction and QA from
-silently disagreeing with the terrain and filled-height rasters. The runtime
+silently disagreeing with the terrain and filled-height rasters. The exporter also rejects any river-mask cell
+farther than two raster cells from its nearest river centreline, preventing
+detached water patches from inheriting an unrelated river's surface profile. The runtime
 acceptance pipeline requires zero submerged dry-bank pairs. It also rejects a
 connected lake component whose exported water blocks contain more than one
 surface level; separate lakes may still have different levels. River centreline
