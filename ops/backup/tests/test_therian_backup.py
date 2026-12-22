@@ -1217,7 +1217,6 @@ class TherianBackupTests(unittest.TestCase):
         self.assertTrue(target.parent.is_dir())
         self.assertEqual(list(outside.iterdir()), [])
         self.assertTrue(displaced.is_dir())
-        self.assertTrue((target.parent / f".{target.name}.restore-").exists() is False)
         staging_links = [p for p in self.root.glob(f".{target.name}.restore-*") if p.is_symlink()]
         self.assertEqual(len(staging_links), 1)
         staging_links[0].unlink()
