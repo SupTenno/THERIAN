@@ -433,6 +433,14 @@ def main():
             pz,px=divmod(pidx,SIZE)
             if filled[pz,px] > filled[z,x] + 1e-5:
                 uphill_violations+=1
+    region_weight_sums=weights[:,land].sum(axis=0)
+    region_weights_valid=bool(
+        np.all(np.isfinite(weights))
+        and np.all(weights >= 0)
+        and np.allclose(region_weight_sums, 1.0, rtol=0.0, atol=1e-5)
+        and not np.any(weights[:,~land])
+        and np.all((region_ids >= 0) & (region_ids < len(REGIONS)))
+    )
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
@@ -444,7 +452,7 @@ def main():
         "tree_candidates":int(tree_mask.sum()),
         "lake_cells":int(lakes.sum()),"lake_candidate_components":lake_candidate_components,
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
-        "region_coverage_share":float(covered[land].mean()),
+        "region_coverage_share":float(covered[land].mean()),\n        "region_weights_valid":region_weights_valid,
         "river_mouths_reach_coast":river_mouths_reach_coast,
         "all_land_cells_have_drainage":all_land_have_drainage,
         "regions":[{"id":r[0],"name":r[1],"base_biome":r[2],
