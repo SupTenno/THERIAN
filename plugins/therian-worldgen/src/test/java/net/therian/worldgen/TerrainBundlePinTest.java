@@ -287,6 +287,47 @@ class TerrainBundlePinTest {
                 () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
     }
 
+    @Test
+    void concurrentPinCreationNeverOverwritesTheWinningDigest() throws Exception {
+        byte[] firstDigest = digest("bundle-v1");
+        byte[] secondDigest = digest("bundle-v2");
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> first = workers.submit(() -> {
+                start.await();
+                try {
+                    TerrainBundlePin.verifyOrCreate(directory, firstDigest);
+                    return true;
+                } catch (IOException exception) {
+                    return false;
+                }
+            });
+            Future<Boolean> second = workers.submit(() -> {
+                start.await();
+                try {
+                    TerrainBundlePin.verifyOrCreate(directory, secondDigest);
+                    return true;
+                } catch (IOException exception) {
+                    return false;
+                }
+            });
+
+            start.countDown();
+            assertTrue(first.get() ^ second.get(),
+                    "exactly one competing bundle digest may create the world pin");
+            Path pin = directory.resolve("therian-worldgen.bundle.sha256");
+            String actual = Files.readString(pin, StandardCharsets.US_ASCII);
+            assertTrue(actual.equals(java.util.HexFormat.of().formatHex(firstDigest) + "\n")
+                    || actual.equals(java.util.HexFormat.of().formatHex(secondDigest) + "\n"));
+            try (var entries = Files.newDirectoryStream(directory, ".therian-worldgen.bundle.sha256.*.tmp")) {
+                assertTrue(!entries.iterator().hasNext(), "temporary pin files must be cleaned up");
+            }
+        } finally {
+            workers.shutdownNow();
+        }
+    }
+
     private static final class StubDirectoryAttributes implements BasicFileAttributes {
         private final Object key;
         private final FileTime creationTime;
