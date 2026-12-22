@@ -84,7 +84,7 @@ class WorldGenDataTest {
                 int x = i % 16;
                 int z = i / 16;
                 boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
-                int ground = x == 0 ? -10 : (x == 15 ? -20 : 20);
+                int ground = ocean ? (x == 15 ? -20 : -10) : 20;
                 out.writeShort(ground);
                 out.writeShort(ocean ? 0 : Short.MIN_VALUE);
                 out.writeByte(ocean ? 0 : 1);
