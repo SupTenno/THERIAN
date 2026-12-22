@@ -241,7 +241,7 @@ Flood-risk остаётся unknown, но представлен как `False`;
 - PR #7: head `world/generation-pipeline-hardening`, SHA `aaf4fc46326eb75f55b3e995026b33ddc3fd2fb1`; base `docs/project-start-readiness`; Draft.
 - PR #10: head `feature/settlements-generation`, SHA `389f6cba5cba5120be351b4f39f398d69d8bf172`; base `world/generation-pipeline-hardening`; PR metadata сохраняет base SHA `fa2f908f39fcb858f12001f2f7a0236911658c6b`; сравнение актуальных branch tips: общий предок `1e3d3f8`, Core +59 commits not in Settlements, Settlements +51 commits not in Core; Draft.
 - Отдельная ветка `integration/worldgen-heightmap-fix`: HEAD `8315e513d514c520d9d138b22e2325557cfc01ac`; 11 коммитов впереди текущего Core без расхождения истории; содержит heightmap fix и bundle/structure hardening, но отдельного PR нет.
-- PR #12: head `integration/worldgen-shared-architecture`, SHA `326c7e2ebdbfeef1e66645ddf6399eb074430e51`; base `feature/settlements-generation`; PR metadata сохраняет base SHA `f657c39177b4e1ba8d86fc45f3f3247494469f82`; сравнение с текущим tip Settlements: интеграционная ветка +6 / -11 commits; Draft.
+- PR #12: head `integration/worldgen-shared-architecture`, SHA `c1d04e54f1ab5f1c5ddff7592702e06cf5fcb4fe`; base `feature/settlements-generation`; PR metadata сохраняет base SHA `f657c39177b4e1ba8d86fc45f3f3247494469f82`; сравнение с текущим tip Settlements: интеграционная ветка +7 / -11 commits; Draft.
 - Ветка `world/minecraft-buildable-terrain`: HEAD `058f041a457a277ef7f19c0c24647ef01d80f0b7`; относительно Core +82 / -131 commits; изменяет те же Paper WorldGen и workflow файлы, а также добавляет отдельный buildability/manifest pipeline. Не переносить ветку целиком без отдельного сравнения потребителей и контрактов.
 - Все три PR (#7, #10, #12) остаются Draft. GitHub metadata показывает mergeable=true, но mergeable_state=unstable; это не разрешение на интеграцию.
 
@@ -249,7 +249,7 @@ Flood-risk остаётся unknown, но представлен как `False`;
 - PR #7: `validate` и `generate-and-run` — failure.
 - PR #10: `validate`, `generate-and-run`, `settlement-tests` — failure.
 - `integration/worldgen-heightmap-fix`: `validate` и `generate-and-run` — failure.
-- PR #12 на предыдущем SHA `35c1e9e` получил `validate` — failure; на новом SHA `326c7e2` проверка `validate` поставлена в очередь и ещё не завершилась.
+- PR #12 на предыдущем SHA `35c1e9e` получил `validate` — failure; на текущем SHA `c1d04e5` проверка `validate` поставлена в очередь и ещё не завершилась.
 
 Jobs API не возвращает список шагов; получение job logs завершается `BlobNotFound`. Поэтому причины CI failures не установлены. Нельзя называть их ошибками кода или инфраструктуры без логов.
 Не выполнялись в этом документальном этапе:
