@@ -10,20 +10,25 @@ import java.util.UUID;
  * does not treat them as ordinary weapon hits.
  */
 public final class SkillDamageContext {
-    private static final ThreadLocal<Map<UUID, Integer>> ACTIVE_ATTACKERS =
-            ThreadLocal.withInitial(HashMap::new);
+    private static final ThreadLocal<Map<UUID, Integer>> ACTIVE_ATTACKERS = new ThreadLocal<>();
 
     private SkillDamageContext() {}
 
     public static Scope begin(UUID attackerId) {
         Objects.requireNonNull(attackerId, "attackerId");
-        ACTIVE_ATTACKERS.get().merge(attackerId, 1, Integer::sum);
+        Map<UUID, Integer> active = ACTIVE_ATTACKERS.get();
+        if (active == null) {
+            active = new HashMap<>();
+            ACTIVE_ATTACKERS.set(active);
+        }
+        active.merge(attackerId, 1, Integer::sum);
         return new Scope(attackerId, Thread.currentThread());
     }
 
     public static boolean isActive(UUID attackerId) {
         if (attackerId == null) return false;
-        return ACTIVE_ATTACKERS.get().containsKey(attackerId);
+        Map<UUID, Integer> active = ACTIVE_ATTACKERS.get();
+        return active != null && active.containsKey(attackerId);
     }
 
     public static final class Scope implements AutoCloseable {
