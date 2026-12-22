@@ -72,6 +72,7 @@ def sample_layers(size=32):
 
     return {
         "land": land, "height": height, "filled_height": filled,
+        "depression_depth": np.maximum(filled - height, 0.0).astype(np.float32),
         "river_mask": river, "lake_mask": lake, "river_centerline": centerline,
         "flow_accumulation": accumulation, "biome_code": biome,
         "tree_mask": tree, "tree_species": species,
@@ -140,6 +141,20 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertEqual(qa["lake_surface_components"], 2)
         self.assertEqual(qa["lake_surface_nonflat_components"], 0)
         self.assertEqual(qa["lake_surface_max_internal_step"], 0)
+
+    def test_depression_depth_must_match_filled_minus_terrain(self):
+        layers = sample_layers()
+        layers["depression_depth"][9, 9] += 1.0
+
+        with self.assertRaisesRegex(ValueError, "does not match filled_height"):
+            build_cells(layers)
+
+    def test_depression_depth_must_not_be_negative(self):
+        layers = sample_layers()
+        layers["depression_depth"][9, 9] = -0.5
+
+        with self.assertRaisesRegex(ValueError, "cannot be negative"):
+            build_cells(layers)
 
     def test_dry_land_shoreline_must_be_above_ocean_water(self):
         layers = sample_layers()
