@@ -1,6 +1,6 @@
 # THERIAN Settlements Generation — foundation
 
-Status: isolated settlement-generation prototype. It evaluates terrain, plans building footprints and A* road corridors, and emits JSON coordinates. Paper structure placement and in-client acceptance are not implemented.
+Status: integrated planning and Paper runtime placement path. Python evaluates canonical terrain, plans building footprints and A* road corridors; THERIANStructures consumes the versioned JSON plan and places verified schematics in Paper 1.21.11. Human visual acceptance is still pending.
 
 ## Ownership boundary
 
@@ -52,8 +52,8 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
 - Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
 - A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck elevation, bridge structures, road block palettes, and controlled terraforming are not implemented.
-- No automatic schematic placement in Paper.
-- No permanent Minecraft save or in-client visual acceptance.
+- Bridge supports/decks and controlled terraforming are not implemented; canonical plans reject water crossings.
+- Human in-client visual acceptance of the generated settlement and road appearance is still required.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
 
 ## Adapter to the existing World Generation Core layers
@@ -100,9 +100,29 @@ python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter 
 It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
-north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints and road paths are constrained to the configured site radius. The CLI rejects terrain windows that do not cover the complete site radius and the relevant water-search halo.
-It returns a JSON placement plan, including terrain QA and bridge-cell markers.
-It does not instantiate schematics or modify a Minecraft world.
+north-facing entrance to the public-square perimeter using terrain-aware routes.
+For each building it tries up to 16 deterministic access points distributed
+across all four sides of the square. Building footprints and road paths are
+constrained to the configured site radius. The CLI rejects terrain windows that
+do not cover the complete site radius and the relevant water-search halo.
+
+The canonical output is `schema_id=therian:settlement-plan`,
+`schema_version=2`. It includes terrain QA, canonical ground elevation for every
+road cell, bridge-cell markers (currently required to be empty), and SHA-256
+provenance for both the source NPZ and exact Paper `terrain.bundle`. The Paper
+runtime checks the same bundle digest before accepting the plan. Coordinates,
+bounds and numeric settings must be actual JSON integers; floats, strings and
+booleans are rejected. `building_count` is limited to 1–40 to match the runtime.
+Building foundations require a flat footprint, and the planner rejects
+non-zero `max_height_delta`.
+
+The planner does not itself modify a Minecraft world. The separate
+`THERIANStructures` Paper plugin consumes the canonical plan, pastes and
+verifies every schematic block, lays the supported road material, and writes a
+restart-safe progress checkpoint. The integration workflow runs both plugins
+on Paper 1.21.11; its successful completion is not yet established because
+GitHub Actions currently fails before runner assignment. Human visual acceptance
+remains required.
 
 The checked-in bounded example is
 `world-generation/settlements/examples/riverside-village-site.json`. It is a
