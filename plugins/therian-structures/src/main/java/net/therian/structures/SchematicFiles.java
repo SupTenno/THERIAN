@@ -5,6 +5,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.io.UncheckedIOException;
+
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 
 final class SchematicFiles {
 
@@ -21,6 +25,20 @@ final class SchematicFiles {
             throw new IOException("file must be a regular file directly inside the schematic directory");
         }
         return canonicalFile;
+    }
+
+    static ClipboardFormat findFormat(File file) throws IOException {
+        try {
+            return ClipboardFormats.findByInputStream(() -> {
+                try {
+                    return open(file);
+                } catch (IOException exception) {
+                    throw new UncheckedIOException(exception);
+                }
+            });
+        } catch (UncheckedIOException exception) {
+            throw exception.getCause();
+        }
     }
 
     static InputStream open(File file) throws IOException {
