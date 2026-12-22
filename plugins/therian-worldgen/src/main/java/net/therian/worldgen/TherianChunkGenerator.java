@@ -35,7 +35,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
             for (int x = 0; x < 16; x++) {
                 int worldX = chunkX * 16 + x;
                 int worldZ = chunkZ * 16 + z;
-                int groundY = clamp(data.seaLevel() + data.groundAt(worldX, worldZ), minY + 1, maxY - 1);
+                int groundY = groundY(worldX, worldZ, minY, maxY);
                 if (groundY > minY + 1) {
                     chunkData.setRegion(x, minY + 1, z, x + 1, groundY, z + 1, Material.STONE);
                 }
@@ -95,7 +95,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
         int minY = Math.max(worldInfo.getMinHeight(), data.minY());
         int maxY = Math.min(worldInfo.getMaxHeight(), data.maxY());
-        int groundY = clamp(data.seaLevel() + data.groundAt(x, z), minY + 1, maxY - 1);
+        int groundY = groundY(x, z, minY, maxY);
         int flags = data.flagsAt(x, z);
         boolean hasWater = (flags & WorldGenData.FLAG_WATER) != 0;
         boolean solidFloor = heightMap == org.bukkit.HeightMap.OCEAN_FLOOR
@@ -131,6 +131,12 @@ final class TherianChunkGenerator extends ChunkGenerator {
     public Location getFixedSpawnLocation(@NotNull World world, @NotNull Random random) {
         return new Location(world, data.worldSpawnX() + 0.5,
                 data.spawnGroundY() + 1.0, data.worldSpawnZ() + 0.5);
+    }
+
+    private int groundY(int x, int z, int minY, int maxY) {
+        boolean wet = (data.flagsAt(x, z) & WorldGenData.FLAG_WATER) != 0;
+        int highestGroundY = wet ? maxY - 2 : maxY - 1;
+        return clamp(data.seaLevel() + data.groundAt(x, z), minY + 1, highestGroundY);
     }
 
     static boolean treeCanopyFitsChunk(int x, int z) {
