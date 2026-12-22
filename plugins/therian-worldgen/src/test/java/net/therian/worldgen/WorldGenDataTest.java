@@ -111,6 +111,28 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsOceanBiomeCodeOnLandCell() throws IOException {
+        Path file = writeBundle(true, true);
+        long biomeOffset = 44L + (5L * 16L + 5L) * 8L + 4L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(biomeOffset);
+            random.writeByte(0);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
+    void rejectsLandBiomeCodeOnOceanCell() throws IOException {
+        Path file = writeBundle(true, true);
+        long biomeOffset = 44L + (5L * 16L) * 8L + 4L;
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(biomeOffset);
+            random.writeByte(1);
+        }
+        assertThrows(IOException.class, () -> WorldGenData.load(file));
+    }
+
+    @Test
     void rejectsInvalidSignature() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(false, true)));
     }
