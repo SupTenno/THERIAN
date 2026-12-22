@@ -1504,6 +1504,42 @@ class TherianBackupTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "POSIX symlink replacement behavior is required")
     @unittest.skipUnless(os.name == "posix", "POSIX descriptor capability is required")
+    @unittest.skipUnless(os.name == "posix", "POSIX staging directory descriptors are required")
+    def test_open_staging_directory_fd_closes_root_and_intermediate_descriptors(self):
+        import therian_backup
+
+        staging = self.root / "staging-descriptor-ownership"
+        (staging / "a" / "b").mkdir(parents=True)
+        expected = staging.stat()
+        original_open = os.open
+        original_fstat = os.fstat
+        original_close = os.close
+        descriptors = {}
+
+        def capture_open(path, flags, *args, **kwargs):
+            descriptor = original_open(path, flags, *args, **kwargs)
+            parent_fd = kwargs.get("dir_fd")
+            if Path(path) == staging and parent_fd is None:
+                descriptors["root"] = descriptor
+            elif path == "a" and parent_fd == descriptors.get("root"):
+                descriptors["a"] = descriptor
+            elif path == "b" and parent_fd == descriptors.get("a"):
+                descriptors["final"] = descriptor
+            return descriptor
+
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            final_fd = therian_backup._open_staging_directory_fd(
+                staging, (expected.st_dev, expected.st_ino), "a/b"
+            )
+
+        self.assertEqual(set(descriptors), {"root", "a", "final"})
+        self.assertEqual(final_fd, descriptors["final"])
+        for key in ("root", "a"):
+            with self.subTest(descriptor=key), self.assertRaises(OSError):
+                original_fstat(descriptors[key])
+        self.assertTrue(stat.S_ISDIR(original_fstat(final_fd).st_mode))
+        original_close(final_fd)
+
     def test_restore_fails_closed_without_descriptor_relative_staging_io(self):
         self.make_backup()
         target = self.root / "missing-parent" / "descriptor-io-unavailable"
