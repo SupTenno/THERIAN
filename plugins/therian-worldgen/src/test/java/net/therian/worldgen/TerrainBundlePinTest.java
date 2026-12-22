@@ -223,6 +223,19 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void detectsWorldFolderReplacedAfterItsPinWasCached() throws Exception {
+        Path world = Files.createDirectory(directory.resolve("world"));
+        BasicFileAttributes original = Files.readAttributes(
+                world, BasicFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        Path moved = directory.resolve("world-before-replacement");
+        Files.move(world, moved);
+        Files.createDirectory(world);
+
+        assertFalse(TerrainBundlePin.isSameWorldFolder(world, original));
+        assertTrue(TerrainBundlePin.isSameWorldFolder(moved, original));
+    }
+
+    @Test
     void usesCreationTimeWhenDirectoryFileKeysAreUnavailable() {
         FileTime created = FileTime.fromMillis(1234L);
         BasicFileAttributes same = new StubDirectoryAttributes(null, created);
