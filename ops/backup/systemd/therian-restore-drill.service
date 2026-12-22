@@ -4,6 +4,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+OnFailure=therian-alert@%n.service
 Type=oneshot
 User=therian
 Group=therian
