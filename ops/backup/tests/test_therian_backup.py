@@ -3102,7 +3102,7 @@ class TherianBackupTests(unittest.TestCase):
         def replace_path_before_relative_prune(name, directory_fd, expected_identity):
             nonlocal replaced
             if (
-                kwargs.get("dir_fd") in opened_backup_fds
+                directory_fd in opened_backup_fds
                 and name == older.name
                 and not replaced
             ):
