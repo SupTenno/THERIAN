@@ -188,3 +188,5 @@
 - `52-hydrology-coastline-crosscheck.md` — положение семи hydrology candidates относительно чернового coastline outline v0.3.
 
 - `53-continent-outline-geometry-integrity.md` — замыкание, нулевые рёбра, самопересечения и площадь draft outline v0.3.
+
+- `53-coastline-representation-version-audit.md` — точная сверка геометрии SVG/GeoJSON v0.3 и несогласованность имён v0.1/v0.2.
