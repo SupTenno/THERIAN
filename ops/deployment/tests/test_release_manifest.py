@@ -76,6 +76,15 @@ class ReleaseManifestTests(unittest.TestCase):
             with self.subTest(name=name), self.assertRaises(ManifestError):
                 validate_manifest(broken)
 
+    def test_rejects_dot_and_empty_path_components_before_normalization(self) -> None:
+        for name in ("artifacts/./paper.jar", "artifacts//paper.jar"):
+            broken = copy.deepcopy(self.manifest)
+            broken["artifacts"][0]["name"] = name
+            with self.subTest(name=name), self.assertRaisesRegex(
+                ManifestError, "unsafe path component"
+            ):
+                validate_manifest(broken)
+
     def test_rejects_placeholder_values(self) -> None:
         broken = copy.deepcopy(self.manifest)
         broken["runtime"]["paper_build"] = "REPLACE_WITH_BUILD"
