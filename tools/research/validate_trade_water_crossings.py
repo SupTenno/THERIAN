@@ -119,7 +119,7 @@ def audit_trade_water_crossings(atlas: Any, bridge_tolerance: float = 8.0) -> di
             "route_ids": set(),
             "river_ids": set(),
             "crossing_count": 0,
-            "is_confirmed": bridge_index[bridge_id].get("status") in {"approved", "implemented"},
+            "bridge_status_confirmed": bridge_index[bridge_id].get("status") in {"approved", "implemented"},
         })
         dependency["route_ids"].add(crossing["route_id"])
         dependency["river_ids"].add(crossing["river_id"])
