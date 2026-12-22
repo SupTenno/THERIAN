@@ -109,6 +109,21 @@ class TherianBackupTests(unittest.TestCase):
         restore_backup(archive, target)
         self.assertEqual((target / "world" / "region" / "level.dat").read_bytes(), payload)
 
+    def test_rejects_boolean_manifest_schema_version(self):
+        manifest = {
+            "schema_version": True,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "file_count": 1,
+            "files": [{"path": "level.dat", "size": 1, "sha256": hashlib.sha256(b"x").hexdigest()}],
+        }
+        archive = self.root / "boolean-schema.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", b"x")
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+        with self.assertRaisesRegex(BackupError, "версия manifest"):
+            verify_archive(archive)
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
