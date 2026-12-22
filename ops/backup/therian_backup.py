@@ -585,10 +585,12 @@ def _apply_metadata(
 
 
 def _make_staging_tree_writable(directory_fd: int) -> bool:
-    """Relax staging directory modes; return false if child-fd ownership becomes ambiguous."""
+    """Preflight every nested directory and close its fd before destructive cleanup."""
     try:
         os.fchmod(directory_fd, 0o700)
     except OSError:
+        # A directory that is already traversable needs no mode change. If it
+        # is not traversable, scandir below fails and the preflight aborts.
         pass
     try:
         with os.scandir(directory_fd) as entries:
@@ -618,16 +620,14 @@ def _make_staging_tree_writable(directory_fd: int) -> bool:
         try:
             child_fd = os.open(name, open_flags, dir_fd=directory_fd)
         except PermissionError:
-            # Restored metadata may have made a nested directory unreadable
-            # (for example mode 000). Its parent is still open and writable,
-            # so relax that one entry relative to the parent descriptor without
-            # following a replacement symlink, then verify the identity before
-            # descending into it.
+            # Restored metadata may have made a nested directory unreadable.
             if not relative_nofollow_chmod:
+                descriptors_closed = False
                 continue
             try:
                 before = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
                 if _is_link_or_reparse_point(before) or not stat.S_ISDIR(before.st_mode):
+                    descriptors_closed = False
                     continue
                 expected_identity = (before.st_dev, before.st_ino)
                 os.chmod(
@@ -639,19 +639,23 @@ def _make_staging_tree_writable(directory_fd: int) -> bool:
                     or not stat.S_ISDIR(after.st_mode)
                     or (after.st_dev, after.st_ino) != expected_identity
                 ):
+                    descriptors_closed = False
                     continue
                 child_fd = os.open(name, open_flags, dir_fd=directory_fd)
             except (OSError, NotImplementedError):
+                descriptors_closed = False
                 continue
         except OSError:
+            descriptors_closed = False
             continue
         try:
             opened_info = os.fstat(child_fd)
-            if stat.S_ISDIR(opened_info.st_mode):
-                if not _make_staging_tree_writable(child_fd):
-                    descriptors_closed = False
+            if not stat.S_ISDIR(opened_info.st_mode):
+                descriptors_closed = False
+            elif not _make_staging_tree_writable(child_fd):
+                descriptors_closed = False
         except OSError:
-            continue
+            descriptors_closed = False
         finally:
             closing_child_fd = child_fd
             child_fd = -1
