@@ -53,6 +53,35 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertEqual(CELL.itemsize, 8)
         self.assertEqual(HEADER.size, 44)
 
+    def test_river_water_surface_follows_nearest_centerline_profile(self):
+        layers = sample_layers()
+        cells, _ = build_cells(layers)
+        expected_water = np.rint(layers["filled_height"][16, 4:28]).astype(np.int16)
+        expected_bed = np.floor(layers["filled_height"][16, 4:28] - 2.0).astype(np.int16)
+
+        np.testing.assert_array_equal(
+            cells["water"][15:18, 4:28],
+            np.broadcast_to(expected_water, (3, 24)),
+        )
+        np.testing.assert_array_equal(
+            cells["ground"][15:18, 4:28],
+            np.broadcast_to(expected_bed, (3, 24)),
+        )
+
+    def test_major_river_channel_uses_three_block_carved_bed(self):
+        layers = sample_layers()
+        layers["flow_accumulation"][layers["river_centerline"]] = 18000
+        cells, _ = build_cells(layers)
+        expected_bed = np.floor(layers["filled_height"][16, 4:28] - 3.0).astype(np.int16)
+
+        np.testing.assert_array_equal(
+            cells["ground"][15:18, 4:28],
+            np.broadcast_to(expected_bed, (3, 24)),
+        )
+        self.assertTrue(np.all(
+            cells["water"][15:18, 4:28] > cells["ground"][15:18, 4:28]
+        ))
+
     def test_water_and_terrain_flags_are_consistent(self):
         cells, _ = build_cells(sample_layers())
         self.assertTrue(np.all((cells["flags"][:, 0] & FLAG_WATER) != 0))
