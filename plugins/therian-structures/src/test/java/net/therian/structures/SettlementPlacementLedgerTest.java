@@ -83,6 +83,41 @@ class SettlementPlacementLedgerTest {
     }
 
     @Test
+    void rejectsSymlinkedLedgerRecordWithoutReadingOrOverwritingItsTarget() throws Exception {
+        UUID worldId = UUID.randomUUID();
+        SettlementPlacementLedger ledger = new SettlementPlacementLedger(temporaryDirectory);
+        Path target = Files.writeString(temporaryDirectory.resolve("external-ledger.txt"),
+                "external record must remain untouched");
+        Path record = temporaryDirectory.resolve(worldId + "-village_001.ledger");
+        try {
+            Files.createSymbolicLink(record, target);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class, () -> ledger.find(worldId, "village_001"));
+        assertThrows(IOException.class, () -> ledger.begin(worldId, "village_001", PLAN_HASH));
+        assertEquals("external record must remain untouched", Files.readString(target));
+    }
+
+    @Test
+    void refusesLedgerDirectoryThatIsASymbolicLink() throws Exception {
+        Path target = Files.createDirectory(temporaryDirectory.resolve("external-ledger-directory"));
+        Path link = temporaryDirectory.resolve("ledger-link");
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(false,
+                    "Directory symbolic links are unavailable in this environment.");
+            return;
+        }
+
+        assertThrows(IOException.class, () -> new SettlementPlacementLedger(link));
+    }
+
+    @Test
     void rejectsUnsafeSiteIdsAndInvalidPlanHashes() throws Exception {
         SettlementPlacementLedger ledger = new SettlementPlacementLedger(temporaryDirectory);
         UUID worldId = UUID.randomUUID();
