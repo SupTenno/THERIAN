@@ -3,7 +3,6 @@ package net.therian.core.ui;
 import net.kyori.adventure.text.Component;
 import net.therian.core.skills.SkillDefinition;
 import net.therian.core.skills.SkillRegistry;
-import net.therian.core.skills.SkillSource;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -34,13 +33,24 @@ public final class SkillMenuListener implements Listener {
             return;
         }
         if (!(event.getWhoClicked() instanceof Player player)) return;
-        String skillId = holder.skillAt(event.getRawSlot());
+        int slot = event.getRawSlot();
+        String skillId = holder.skillAt(slot);
         if (skillId == null) return;
         SkillDefinition skill = skills.get(skillId);
         if (skill == null) {
             player.sendMessage(Component.text("Это умение больше не зарегистрировано."));
             return;
         }
+        if (holder.isLearned(slot)) {
+            player.sendMessage(Component.text(SkillMenuService.skillName(skill.id()) + ": это умение уже изучено."));
+            return;
+        }
+        if (!holder.meetsRequirements(slot)) {
+            player.sendMessage(Component.text(SkillMenuService.skillName(skill.id())
+                    + ": требования для изучения пока не выполнены. Проверьте характеристики и уровень в описании."));
+            return;
+        }
+
         String acquisition = switch (skill.source()) {
             case GUILD -> "Его можно изучить у наставника направления "
                     + SkillMenuService.disciplineName(skill.discipline()) + ".";
