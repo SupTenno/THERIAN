@@ -204,6 +204,82 @@ class ProfileServiceTest {
     }
 
     @Test
+    void persistedReadFindsSkillWhenRepositoryWriteCompletedBeforeReportingFailure() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated ambiguous post-write failure");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            assertThrows(CompletionException.class,
+                    () -> service.learnSkill(playerId, "Adventurer", "therian:mage/arcane_bolt").join());
+
+            assertFalse(service.snapshot(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+            assertTrue(service.readPersisted(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void persistedReadConfirmsSkillWasNotWrittenWhenSaveFailsBeforeCommit() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failBeforeWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                if (failBeforeWrite.getAndSet(false)) {
+                    throw new IOException("Simulated pre-write failure");
+                }
+                persisted.set(profile);
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failBeforeWrite.set(true);
+
+            assertThrows(CompletionException.class,
+                    () -> service.learnSkill(playerId, "Adventurer", "therian:mage/arcane_bolt").join());
+
+            assertFalse(service.readPersisted(playerId, "Adventurer").join().learnedSkills()
+                    .contains("therian:mage/arcane_bolt"));
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void failedExperienceSaveKeepsCachedProfileReadyForRetry() {
         UUID playerId = UUID.randomUUID();
         java.util.concurrent.atomic.AtomicInteger saves = new java.util.concurrent.atomic.AtomicInteger();
