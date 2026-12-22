@@ -725,7 +725,7 @@ def _open_zip_archive(archive_path: Path) -> Iterator[zipfile.ZipFile]:
         descriptor = -1
         try:
             archive = zipfile.ZipFile(stream, "r")
-        except (zipfile.BadZipFile, ValueError) as exc:
+        except (zipfile.BadZipFile, ValueError, OSError, EOFError) as exc:
             raise BackupError(f"Некорректный ZIP-архив: {exc}") from exc
 
         try:
