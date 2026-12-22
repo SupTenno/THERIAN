@@ -16,6 +16,11 @@ on:
   pull_request:
     paths:
       - "plugins/therian-core/**"
+      - "gradle/**"
+      - "gradlew"
+      - "gradlew.bat"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
       - ".github/workflows/therian-core-build.yml"
 
 permissions:
