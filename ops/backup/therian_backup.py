@@ -2010,6 +2010,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
     staging: Path | None = None
     staging_identity: tuple[int, int] | None = None
     destination_parent_fd = -1
+    publication_durable = False
     destination_parent_identity: tuple[int, int] | None = None
     try:
         # Verification and extraction share one open descriptor, so replacing
@@ -2138,6 +2139,9 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                                 )
                         if "mode" in item and "mtime_ns" in item:
                             _apply_metadata(target, item, descriptor=file_fd)
+                        # Persist the restored payload and the metadata applied
+                        # above before this file can be part of a published tree.
+                        os.fsync(file_fd)
                         current_file_info = os.stat(
                             safe_path.name, dir_fd=parent_fd, follow_symlinks=False
                         )
@@ -2180,28 +2184,55 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
             for relative in sorted(expected_directories, key=lambda value: (value.count("/"), value), reverse=True):
                 _verify_staging_path(staging, staging_identity, relative, leaf_type="directory")
                 item = directory_items.get(relative)
-                if item is not None:
-                    directory_path = staging.joinpath(*_safe_relative_path(relative).parts)
-                    if descriptor_staging_io:
-                        directory_fd = _open_staging_directory_fd(
-                            staging, staging_identity, relative
-                        )
-                        try:
+                directory_path = staging.joinpath(*_safe_relative_path(relative).parts)
+                if descriptor_staging_io:
+                    directory_fd = _open_staging_directory_fd(
+                        staging, staging_identity, relative
+                    )
+                    try:
+                        if item is not None:
                             _apply_metadata(directory_path, item, descriptor=directory_fd)
-                        finally:
-                            os.close(directory_fd)
-                    else:
-                        _apply_metadata(directory_path, item)
+                        # This traversal is deepest-first: file and child
+                        # directory entries are durable before their parent.
+                        os.fsync(directory_fd)
+                    finally:
+                        close_error = _close_descriptors_once((directory_fd,))
+                        if close_error is not None:
+                            active_error = sys.exc_info()[1]
+                            if active_error is not None:
+                                raise BackupError(
+                                    f"Не удалось закрыть каталог staging после fsync "
+                                    f"{relative}: {close_error}; исходная ошибка: {active_error}"
+                                ) from active_error
+                            raise BackupError(
+                                f"Не удалось закрыть каталог staging после fsync "
+                                f"{relative}: {close_error}"
+                            ) from close_error
+                elif item is not None:
+                    _apply_metadata(directory_path, item)
             if "root_metadata" in manifest:
                 _verify_staging_identity(staging, staging_identity)
-                if descriptor_staging_io:
-                    root_fd = _open_staging_directory_fd(staging, staging_identity, "")
-                    try:
+            if descriptor_staging_io:
+                root_fd = _open_staging_directory_fd(staging, staging_identity, "")
+                try:
+                    if "root_metadata" in manifest:
                         _apply_metadata(staging, manifest["root_metadata"], descriptor=root_fd)
-                    finally:
-                        os.close(root_fd)
-                else:
-                    _apply_metadata(staging, manifest["root_metadata"])
+                    # Sync the root last, after every nested directory.
+                    os.fsync(root_fd)
+                finally:
+                    close_error = _close_descriptors_once((root_fd,))
+                    if close_error is not None:
+                        active_error = sys.exc_info()[1]
+                        if active_error is not None:
+                            raise BackupError(
+                                "Не удалось закрыть корень staging после fsync: "
+                                f"{close_error}; исходная ошибка: {active_error}"
+                            ) from active_error
+                        raise BackupError(
+                            f"Не удалось закрыть корень staging после fsync: {close_error}"
+                        ) from close_error
+            elif "root_metadata" in manifest:
+                _apply_metadata(staging, manifest["root_metadata"])
         if staging is None or staging_identity is None:
             raise BackupError("Не удалось подготовить временный каталог восстановления.")
         # Revalidate after metadata changes and immediately before publication.
@@ -2248,6 +2279,14 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                         "Восстановление опубликовано в исходном открытом каталоге, "
                         "но путь родительского каталога был заменён; требуется ручная проверка."
                     )
+                # Persist the published destination name and its parent chain
+                # before reporting that restore completed successfully.
+                _fsync_parent_directory(
+                    parent,
+                    destination_parent_identity,
+                    directory_fd=destination_parent_fd,
+                )
+                publication_durable = True
         except FileExistsError as exc:
             raise BackupError(
                 f"Каталог назначения появился во время восстановления: {destination}"
@@ -2288,6 +2327,12 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                         "Восстановление опубликовано в исходном открытом каталоге, "
                         "но путь родительского каталога изменён. Найдите опубликованный "
                         "каталог в исходном расположении родителя и проверьте его вручную."
+                    ) from original_error
+                if not publication_durable:
+                    raise BackupError(
+                        f"Восстановление опубликовано: {destination}, но сохранение "
+                        f"записи каталога назначения не подтверждено. Проверьте каталог "
+                        f"вручную. Причина: {original_error}"
                     ) from original_error
                 raise BackupError(
                     f"Восстановление уже опубликовано: {destination}. "
