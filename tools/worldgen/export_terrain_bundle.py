@@ -147,8 +147,8 @@ def build_cells(data, sea_level=63, min_y=-64, max_y=320):
     # A water column must contain at least one full water block above its bed.
     wet = ocean | river | lake
     ground[wet] = np.minimum(ground[wet], water[wet] - 1)
-    ground_y = sea_level + ground
-    water_y = sea_level + water[wet]
+    ground_y = sea_level + ground.astype(np.int64)
+    water_y = sea_level + water[wet].astype(np.int64)
     if np.any(ground_y < min_y + 1) or np.any(ground_y >= max_y - 1):
         raise ValueError("Terrain ground lies outside the configured Minecraft height range")
     if np.any(water_y < min_y + 1) or np.any(water_y >= max_y):
