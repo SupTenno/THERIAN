@@ -368,6 +368,14 @@ final class SettlementBuildService {
         String siteId = string(root, "site_id");
         if (!SAFE_ID.matcher(siteId).matches()) throw new IllegalArgumentException("Недопустимый site_id.");
         String type = string(root, "type");
+        JsonObject center = object(root, "center");
+        int centerX = integer(center, "x");
+        int centerZ = integer(center, "z");
+        JsonObject publicSquare = object(root, "public_square");
+        if (integer(publicSquare, "x") != centerX || integer(publicSquare, "z") != centerZ
+                || integer(publicSquare, "clear_radius") != SettlementRoadContract.PLAZA_RADIUS) {
+            throw new IllegalArgumentException("public_square должен совпадать с center и иметь clear_radius=9.");
+        }
         JsonArray placements = array(root, "placements");
         if (placements.isEmpty() || placements.size() > 40) {
             throw new IllegalArgumentException("План должен содержать от 1 до 40 построек.");
@@ -414,6 +422,7 @@ final class SettlementBuildService {
             JsonArray route = array(item, "road_connection");
             JsonArray elevations = array(item, "road_elevations");
             if (route.isEmpty()) throw new IllegalArgumentException("У постройки отсутствует соединение с дорожной сетью.");
+            List<SettlementRoadContract.Point> routePoints = new ArrayList<>();
             if (route.size() > MAX_ROAD_BLOCKS) {
                 throw new IllegalArgumentException("Дорожный маршрут превышает лимит " + MAX_ROAD_BLOCKS + " клеток.");
             }
@@ -428,6 +437,7 @@ final class SettlementBuildService {
                 }
                 int x = integer(coords, 0);
                 int z = integer(coords, 1);
+                routePoints.add(new SettlementRoadContract.Point(x, z));
                 int elevationX = integer(elevation, 0);
                 int elevationZ = integer(elevation, 1);
                 int surfaceY = integer(elevation, 2);
@@ -455,6 +465,8 @@ final class SettlementBuildService {
                             + MAX_ROAD_BLOCKS + " уникальных клеток.");
                 }
             }
+            SettlementRoadContract.validateRoute(
+                    building.x, building.z, building.length, centerX, centerZ, routePoints);
             JsonArray bridgeCells = array(item, "bridge_cells");
             if (!bridgeCells.isEmpty()) {
                 throw new IllegalArgumentException("План требует мост, но мостовые опоры и настил ещё не реализованы. Перестройте маршрут по суше.");
