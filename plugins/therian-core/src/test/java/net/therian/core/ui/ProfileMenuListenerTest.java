@@ -8,6 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProfileMenuListenerTest {
     @Test
+    void rejectsAsynchronousProfileMenuOperations() {
+        IllegalStateException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalStateException.class,
+                () -> ProfileMenuService.requirePrimaryThread(false));
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "Profile menu operations must run on the server thread", exception.getMessage());
+    }
+
+    @Test
+    void acceptsPrimaryThreadProfileMenuOperations() {
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(
+                () -> ProfileMenuService.requirePrimaryThread(true));
+    }
+
+    @Test
     void acceptsOnlyDirectLeftAndRightClicks() {
         assertTrue(ProfileMenuListener.isExplicitMenuClick(ClickType.LEFT));
         assertTrue(ProfileMenuListener.isExplicitMenuClick(ClickType.RIGHT));
