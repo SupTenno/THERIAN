@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest
+from tools.worldgen.raster_contract import canonical_metadata, sha256_file, validate_npz_archive, validate_source_fingerprint, generation_manifest_from_archive, validate_generation_manifest, validate_runtime_versions
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "build/natural-layers/spatial-annotations.geojson"
@@ -112,6 +112,7 @@ def main() -> int:
                 generation_manifest,
                 {"heightmap": HEIGHTMAP, "outline": OUTLINE, "atlas": ATLAS},
             ))
+            archive_errors.extend(validate_runtime_versions(generation_manifest))
         if archive_errors:
             print("Invalid natural-layer NPZ: " + "; ".join(archive_errors))
             return 1
