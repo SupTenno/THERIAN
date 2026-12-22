@@ -25,6 +25,7 @@
 - [50 — Система проектирования контента и лора v0.1](50-content-design-framework-v0.1.md)
 - [51 — Контентный пакет Города авантюристов v0.1](51-adventurers-city-content-package-v0.1.md)
 - [52 — Сравнительная матрица четырёх ранобэ и выводы для THERIAN](52-four-ranobe-content-synthesis-v0.1.md)
+- [53 — Сеть NPC и стартовая сюжетная структура Города авантюристов](53-adventurers-city-npc-and-story-network-v0.1.md)
 - [Единый GeoJSON-атлас v0.2](maps/world-atlas-v0.2.geojson)
 - [Визуализация атласа v0.2](maps/world-atlas-v0.2.svg)
 - [Рендерер атласа](../tools/worldgen/render_world_atlas.py)
