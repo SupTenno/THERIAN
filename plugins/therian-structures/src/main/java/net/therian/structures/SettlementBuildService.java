@@ -329,7 +329,7 @@ final class SettlementBuildService {
     private void pasteAndVerify(World world, PreparedBuilding building) throws WorldEditException {
         try (EditSession session = WorldEdit.getInstance().newEditSession(BukkitAdapter.adapt(world))) {
             Operation operation = new ClipboardHolder(building.clipboard).createPaste(session)
-                    .to(building.targetOrigin).ignoreAirBlocks(false).build();
+                    .to(building.targetOrigin).ignoreAirBlocks(false).copyEntities(false).build();
             Operations.complete(operation);
         }
 
