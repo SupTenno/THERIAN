@@ -34,6 +34,8 @@ class TherianChunkGeneratorTest {
                 TherianChunkGenerator.validateEnvironment(World.Environment.NETHER));
         assertThrows(IllegalStateException.class, () ->
                 TherianChunkGenerator.validateEnvironment(World.Environment.THE_END));
+        assertThrows(IllegalStateException.class, () ->
+                TherianChunkGenerator.validateEnvironment(World.Environment.CUSTOM));
     }
 
     @Test
