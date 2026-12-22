@@ -140,6 +140,24 @@ class TherianChunkGeneratorTest {
     }
 
     @Test
+    void terrainAndSpawnStayAboveBedrockWhenPaperMinimumHeightDiffers() throws IOException {
+        TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
+        WorldInfo shiftedWorldInfo = testWorldInfo(80, 320);
+        World shiftedWorld = testWorld(80, 320);
+
+        // The source ocean floor is Y=53, below this world's five-block foundation.
+        // The generator raises it to Y=85 and keeps the water column above it.
+        assertEquals(84, generator.getBaseHeight(
+                shiftedWorldInfo, new Random(1), 0, 0, HeightMap.OCEAN_FLOOR));
+        assertEquals(86, generator.getBaseHeight(
+                shiftedWorldInfo, new Random(1), 0, 0, HeightMap.WORLD_SURFACE));
+
+        // The source spawn is Y=83, so it must not be placed inside the bedrock band.
+        assertFalse(generator.canSpawn(shiftedWorld, 5, 5));
+        assertNull(generator.getFixedSpawnLocation(shiftedWorld, new Random(1)));
+    }
+
+    @Test
     void bedrockReplacesVanillaLayerWithOneToFourDeterministicLayers() throws IOException {
         TherianChunkGenerator generator = new TherianChunkGenerator(WorldGenData.load(writeTerrainBundle()));
         Material[][][] firstPass = vanillaBedrockBlocks();
