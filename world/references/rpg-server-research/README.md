@@ -113,3 +113,5 @@
 - `20-biome-layer-export-contract-audit.md` — сопоставление `biome_code`/`region_weights` с Amulet exporter: weights не экспортируются, 4×4 majority включает ocean cells в смешанных береговых quart patches.
 
 - `21-vegetation-generation-export-audit.md` — согласованность tree mask/species, chunk-safe margin, проверки NPZ и диагностика фактически поставленных крон.
+
+- `22-hydrology-export-invariants-audit.md` — аудит river/lake masks, filled height, речных/озёрных уровней воды и post-export контроля непрерывности.
