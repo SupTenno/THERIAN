@@ -75,6 +75,11 @@ returned; this prevents an already-pinned world's chunk storage from being
 redirected after initial setup. The world folder itself and the pin file are
 also required to be non-symlink paths.
 
+The pin is part of the world backup contract. A restored world is accepted only
+when its copied pin matches the exact terrain bundle digest; a different bundle
+is refused even if the region files and pin were copied together.
+
+
 World folder names are validated as a single direct-child path component before
 any directory is created. Absolute paths, blank names, nested paths and
 parent-directory traversal are rejected.
