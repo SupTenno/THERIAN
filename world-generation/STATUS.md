@@ -655,3 +655,20 @@ Push run `51084919400` для HEAD `48157b3` после Paper API audit такж
 runner: job `generate-and-run` завершился без шагов (`steps=null`,
 `logs_url=null`). Поэтому результаты новых JUnit тестов и Paper runtime
 не подтверждены исполнением.
+
+## Последняя сверка HEAD 934dadb
+
+- `TherianChunkGenerator.java`: общая высотная функция вызывается из noise и
+  surface; `getBaseHeight` использует те же границы через `WorldInfo`.
+- Влажная колонка резервирует место для воды ниже exclusive maxHeight.
+- `canSpawn` и `getFixedSpawnLocation` проверяют реальный диапазон мира и
+  два свободных блока над фиксированным/случайным местом.
+- В тестовом файле 13 уникальных методов, дубликатов нет, все вызовы
+  `getBaseHeight` передают `WorldInfo`.
+- Статусный документ содержит все три последних исправления.
+
+Actions run `51094630009` завершился до первого шага: job `generate-and-run`
+имеет `steps=null`, `logs_url=null`. Это не результат сборки или тестирования.
+Локальный Windows runner в текущей среде не исполнялся. Не объявлять runtime
+приёмку успешной; PR остаётся Draft.
+
