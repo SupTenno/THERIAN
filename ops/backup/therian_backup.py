@@ -474,8 +474,12 @@ def _safe_relative_path(value: str) -> PurePosixPath:
             or device_name in reserved_windows_names
         ):
             raise BackupError(f"Недопустимый для Windows путь: {value!r}")
-    if value == MANIFEST_NAME:
-        raise BackupError("Имя manifest зарезервировано")
+    if (
+        len(raw_parts) == 1
+        and unicodedata.normalize("NFC", value).casefold()
+        == unicodedata.normalize("NFC", MANIFEST_NAME).casefold()
+    ):
+        raise BackupError("Имя manifest зарезервировано без учёта регистра и Unicode-нормализации")
     return path
 
 
