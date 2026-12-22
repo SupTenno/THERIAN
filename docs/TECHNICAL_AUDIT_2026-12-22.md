@@ -212,3 +212,16 @@ Acceptance workflow теперь проверяет:
 
 На PR #19 head check runs `51083073842` / `51083073836`; на PR #100 head — `51114532763` / `51114532628`. Проверка job steps для всех четырёх check-run IDs вернула пустые массивы. Следовательно, сборка и runtime не запускались; статус failure нельзя трактовать как исходниковый failure или как успешную проверку.
 
+### Уточнение по PR #98 — исправления уже присутствуют в более поздней ветке
+
+Проверена ветка `fix/mentor-shutdown-thread-guard` @ `5b824439ac0ecf0900fc6d2cd6523b86c609bfd4`, которая на 168 коммитов опережает PR #19 head.
+
+- Новый `PathSafety.rejectSymbolicLinks(Path)` проходит от корня файловой системы по всем существующим компонентам абсолютного нормализованного пути.
+- `ProfileStorage.validateDirectory()` и `validateProfileFile()` вызывают общий helper; `ItemCatalogLoader` также использует его.
+- `PathSafetyTest.rejectsSymbolicLinkInAncestorOfTarget` и `rejectsSymbolicLinkAtFinalPath` покрывают родительскую и конечную ссылки.
+- `TherianPlugin.onDisable()` в PR #98 хранит ссылки на scroll/mentor listeners, дожидается завершения ProfileService, затем вызывает оба cleanup-метода даже при ошибке drain/save. Cleanup остаётся на server thread.
+
+Таким образом, замечания о проверке только конечного каталога и отсутствии escrow cleanup относятся к более раннему HEAD PR #19; в PR #98 они уже закрыты. Не переносить эти исправления повторно. При дальнейшем переносе сохранить `PathSafety`, его тесты и обновлённый shutdown lifecycle как обязательную часть Core baseline.
+
+Остаётся отдельный дефект проверки GUI из PR #100: `allocateAttribute()` не фиксирует исходный Inventory и не использует `isSameSessionAndView` перед refresh. Исправление должно быть сделано поверх актуального PR #98, после синхронизации его базы.
+
