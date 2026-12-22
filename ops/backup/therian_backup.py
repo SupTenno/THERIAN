@@ -976,6 +976,22 @@ def _cleanup_staging(
             # entire tree before deleting its first entry.
             if not _make_staging_tree_writable(directory_fd):
                 return False
+            # The root name may have been replaced while the non-destructive
+            # preflight relaxed permissions. Do not delete the opened tree if
+            # it is no longer the object still named by the staging entry.
+            after_preflight = os.stat(
+                path.name, dir_fd=parent_fd, follow_symlinks=False
+            )
+            if _is_link_or_reparse_point(after_preflight):
+                os.unlink(path.name, dir_fd=parent_fd)
+                closing_parent_fd = parent_fd
+                parent_fd = -1
+                return _close_descriptors_once((closing_parent_fd,)) is None
+            if (
+                not stat.S_ISDIR(after_preflight.st_mode)
+                or (after_preflight.st_dev, after_preflight.st_ino) != expected
+            ):
+                return False
             if not _remove_directory_contents_fd(directory_fd):
                 return False
             closing_fd = directory_fd
