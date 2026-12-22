@@ -14,7 +14,7 @@ The shared `TrainingTransactionCoordinator` is now wired into both `MentorListen
 6. If profile learning reports an error, read the persisted profile directly. If the skill exists, commit the transaction; if it does not, persist `REFUND_PENDING`, restore the exact before-snapshot only when the affected slots still match the recorded after-snapshot, verify the restore, and persist `ABORTED`.
 7. If the player is offline, the journal remains unresolved for the next join. If the inventory matches neither snapshot or the profile cannot be verified, move to `RECOVERY_REQUIRED` and block further training.
 
-The profile file and player inventory remain separate persistence systems. The journal and snapshot comparisons provide an idempotent recovery protocol, not a single atomic database transaction.
+The profile file and player inventory remain separate persistence systems. The journal and snapshot comparisons provide an idempotent recovery protocol, not a single atomic database transaction. Journal file contents are forced before atomic rename, but the parent directory entry is not explicitly fsynced on every supported platform; power-loss durability therefore still depends on the filesystem and operating system.
 
 ## 2. Implemented transaction model
 
@@ -54,7 +54,7 @@ The record stores the encoded snapshot strings. The Paper adapter now captures s
 
 | State | Meaning |
 |---|---|
-| `PREPARED` | Durable intent written; inventory has not yet been mutated by the transaction. |
+| `PREPARED` | Journal intent atomically written; inventory has not yet been mutated by the transaction. |
 | `RESERVED` | Resource removal was confirmed and the post-reservation snapshot was recorded. |
 | `PROFILE_COMMITTED` | The profile contains the learned skill and its save completed successfully. |
 | `REFUND_PENDING` | The profile is verified not to contain the skill; restore the exact before-snapshot only while the current slots still match the after-snapshot. |
@@ -96,7 +96,7 @@ The comparison is intentionally limited to affected inventory slots so unrelated
 
 - Bukkit inventory reads/mutations, entity lookups and item drops stay on the server thread.
 - Journal I/O and profile I/O stay off the server thread.
-- The journal write of `PREPARED` must complete before removing any resource.
+- The journal write of `PREPARED` must complete before removing any resource. Power-loss durability of the directory entry remains filesystem-dependent.
 - Before inventory mutation, resolve the current online player by UUID and re-check the exact affected-slot before-snapshot.
 - A durable state transition must complete before the next transaction stage is considered committed.
 - A player with an unresolved transaction cannot start another mentor/scroll transaction.
