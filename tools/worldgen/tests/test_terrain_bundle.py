@@ -151,6 +151,13 @@ class TerrainBundleTests(unittest.TestCase):
         self.assertEqual(qa["lake_surface_nonflat_components"], 0)
         self.assertEqual(qa["lake_surface_max_internal_step"], 0)
 
+    def test_depression_depth_is_required(self):
+        layers = sample_layers()
+        del layers["depression_depth"]
+
+        with self.assertRaisesRegex(ValueError, "Missing required array: depression_depth"):
+            build_cells(layers)
+
     def test_depression_depth_must_match_filled_minus_terrain(self):
         layers = sample_layers()
         layers["depression_depth"][9, 9] += 1.0
@@ -508,6 +515,19 @@ class TerrainBundleTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "requires at least one runtime-safe tree"):
                 export_bundle(layers_path, output_path)
             self.assertFalse(output_path.exists())
+
+    def test_export_bundle_reports_depression_depth_qa(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+
+            metadata = export_bundle(layers_path, output_path)
+
+        self.assertTrue(metadata["depression_depth_consistent"])
+        self.assertGreater(metadata["depression_depth_cells"], 0)
+        self.assertGreater(metadata["depression_depth_max_blocks"], 0.0)
 
     def test_export_bundle_reports_runtime_safe_tree_candidate_count(self):
         layers = sample_layers()
