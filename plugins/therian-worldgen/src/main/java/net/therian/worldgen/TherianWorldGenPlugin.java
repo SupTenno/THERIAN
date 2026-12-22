@@ -58,10 +58,6 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
                 throw new IllegalStateException("Cannot initialize THERIAN world generator", exception);
             }
         }
-        if (id != null && !id.isBlank() && !id.equalsIgnoreCase("continent-01")) {
-            getLogger().warning("Unknown generator id '" + id + "' for world '" + worldName + "'.");
-            return null;
-        }
         return generator;
     }
 
