@@ -103,7 +103,16 @@ def assess_footprint(
         reasons.append("biome_not_allowed")
 
     water_cells = [cell for cell in terrain.values() if cell.water or cell.river]
-    water_distance = _distance_to_water(center_x, center_z, water_cells)
+    # Clearance is measured from the nearest footprint cell, not its centre:
+    # large buildings must not overlap the shoreline while passing this check.
+    if water_cells:
+        water_distance = min(
+            hypot(water.x - x, water.z - z)
+            for x, z in coords
+            for water in water_cells
+        )
+    else:
+        water_distance = float("inf")
     if water_distance < rules.min_water_clearance:
         reasons.append("water_clearance_too_small")
     if water_distance > rules.max_water_distance:
