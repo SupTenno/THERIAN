@@ -119,12 +119,11 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/close-backup-zip-stream-current`
 - `fix/deployment-portable-paths`
 - `fix/deployment-runbook-links`
-- `fix/schematic-decompression-limits`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
-- `fix/skill-cooldown-after-accepted-damage`
 - `fix/skill-menu-slot-layout`
 - `fix/ui-close-invalidates-menu-load`
+- `fix/weapon-mastery-profile-ready-gate`
 - `integration/core-progression-ui`
 - `integration/repository-stabilization`
 - `main`
