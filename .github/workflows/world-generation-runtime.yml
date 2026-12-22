@@ -134,6 +134,32 @@ jobs:
           assert qa["all_roads_inside_site_radius"] is True
           print(f"Settlement planner accepted {qa['placed']}/{qa['requested']} placements")
           PY
+      - name: Plan settlement with automatic center against canonical terrain
+        run: |
+          python -m tools.worldgen.settlements.planner \\
+            --input world-generation/settlements/examples/auto-center-riverside-village-site.json \\
+            --layers build/natural-layers/therian-natural-layers.npz \\
+            --output build/settlements/auto-riverside-village-plan.json \\
+            --origin-x 0 --origin-z 0 --sea-level 63 \\
+            --auto-center --selection-radius 24 --candidate-step 8 --min-center-spacing 64
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          plan = json.loads(Path("build/settlements/auto-riverside-village-plan.json").read_text())
+          selection = plan["site_selection"]
+          qa = plan["qa"]
+          assert isinstance(selection["x"], int) and isinstance(selection["z"], int)
+          assert selection["required_site_radius"] == 48
+          assert selection["required_water_halo"] == 24
+          assert plan["center"] == {"x": selection["x"], "z": selection["z"]}
+          assert qa["requested"] == 8
+          assert qa["all_footprints_inside_terrain"] is True
+          assert qa["all_footprints_inside_site_radius"] is True
+          assert qa["all_placements_non_overlapping"] is True
+          assert qa["roads_avoid_building_footprints"] is True
+          assert qa["all_roads_inside_site_radius"] is True
+          print(f"Automatic site center accepted at ({selection['x']}, {selection['z']}): {qa['placed']}/{qa['requested']} buildings")
+          PY
       - name: Build and test Paper 1.21.11 generator plugin
         run: gradle --no-daemon -p plugins/therian-worldgen clean test build
       - name: Build THERIAN structure placement plugin against WorldEdit 7.3.19
