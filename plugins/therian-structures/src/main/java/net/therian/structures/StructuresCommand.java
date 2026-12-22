@@ -184,6 +184,7 @@ final class StructuresCommand implements CommandExecutor {
                 continue;
             }
             try {
+                SchematicFiles.validateGzipSize(file, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
                 ClipboardFormat format = SchematicFiles.findFormat(file);
                 if (format == null) {
                     sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
@@ -220,6 +221,7 @@ final class StructuresCommand implements CommandExecutor {
             return;
         }
         try {
+            SchematicFiles.validateGzipSize(file, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
             ClipboardFormat format = SchematicFiles.findFormat(file);
             if (format == null) {
                 player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
