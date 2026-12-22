@@ -43,6 +43,30 @@ public final class PaperInventorySnapshotAdapter {
     }
 
     /**
+     * Applies the exact selected-slot contents represented by a snapshot.
+     * Call only on the server thread and only after the caller has verified
+     * that overwriting these slots is safe.
+     */
+    public static void apply(
+            org.bukkit.inventory.PlayerInventory inventory,
+            TrainingInventorySnapshot snapshot
+    ) {
+        if (inventory == null || snapshot == null) {
+            throw new IllegalArgumentException("inventory and snapshot are required");
+        }
+        ItemStack[] contents = inventory.getStorageContents();
+        ItemStack[] selected = deserializeItems(snapshot);
+        for (int index = 0; index < snapshot.slots().size(); index++) {
+            int slot = snapshot.slots().get(index);
+            if (slot >= contents.length) {
+                throw new IllegalArgumentException("Snapshot slot is outside current inventory: " + slot);
+            }
+            contents[slot] = selected[index] == null ? null : selected[index].clone();
+        }
+        inventory.setStorageContents(contents);
+    }
+
+    /**
      * Returns the captured items in the same order as snapshot.slots().
      * The caller is responsible for applying them only after recovery policy
      * has confirmed that an automatic restore is safe.
