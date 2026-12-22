@@ -9,7 +9,7 @@ description: Controlled placement of THERIAN Sponge schematics through WorldEdit
 commands:
   therianstructures:
     description: Inspect and place approved THERIAN structures.
-    usage: /therianstructures <list|paste <id> <x> <y> <z>>
+    usage: /therianstructures <list|validate|paste <id> <x> <y> <z>>
     permission: therian.structures.admin
 permissions:
   therian.structures.admin:
