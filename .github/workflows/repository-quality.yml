@@ -20,6 +20,7 @@ on:
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "tools/resource_pack/**"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
 
