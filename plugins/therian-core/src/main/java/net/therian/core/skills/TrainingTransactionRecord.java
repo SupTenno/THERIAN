@@ -42,6 +42,9 @@ public record TrainingTransactionRecord(
         if (resourceAmount <= 0 || createdAtEpochMillis < 0) {
             throw new IllegalArgumentException("resourceAmount must be positive and timestamp non-negative");
         }
+        if (resourceKind == ResourceKind.SKILL_SCROLL && resourceAmount != 1) {
+            throw new IllegalArgumentException("A skill-scroll reservation must consume exactly one scroll");
+        }
         if (schemaVersion != CURRENT_SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported transaction schema version: " + schemaVersion);
         }
