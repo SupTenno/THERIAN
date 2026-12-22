@@ -171,6 +171,15 @@ def plan_settlement(
                     rejected.append({"building_id": building_id, "x": x, "z": z,
                                      "reasons": ["road_route_outside_site_radius"]})
                 continue
+            if any(
+                (terrain[(px, pz)].water or terrain[(px, pz)].river)
+                and terrain[(px, pz)].water_surface is None
+                for px, pz in route.points
+            ):
+                if len(rejected) < 500:
+                    rejected.append({"building_id": building_id, "x": x, "z": z,
+                                     "reasons": ["bridge_surface_missing"]})
+                continue
             if set(route.points) & (occupied | cells):
                 continue
             chosen = {
