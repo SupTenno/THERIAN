@@ -352,6 +352,38 @@ class DiagnosticsTests(unittest.TestCase):
             collect_report(server)
 
     @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
+    def test_detects_plugin_entry_added_after_directory_listing(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        (plugins / "THERIAN-Core.jar").write_bytes(b"plugin")
+        late_jar = plugins / "Late-Plugin.jar"
+        original_iterdir = Path.iterdir
+        changed = False
+
+        def add_jar_after_listing(path):
+            nonlocal changed
+            entries = list(original_iterdir(path))
+            if path == plugins and not changed:
+                changed = True
+                late_jar.write_bytes(b"late-plugin")
+                info = plugins.stat()
+                os.utime(
+                    plugins,
+                    ns=(info.st_atime_ns, info.st_mtime_ns + 2_000_000_000),
+                )
+            return iter(entries)
+
+        with patch.object(Path, "iterdir", autospec=True, side_effect=add_jar_after_listing):
+            with self.assertRaisesRegex(
+                DiagnosticsError, "Каталог plugins был заменён или изменён"
+            ):
+                collect_report(server)
+
+        self.assertTrue(changed)
+        self.assertTrue(late_jar.is_file())
+
+    @unittest.skipUnless(os.name == "nt", "Windows path-based diagnostics fallback")
     def test_detects_plugin_directory_replacement_during_inventory(self):
         server = self.root / "server"
         plugins = server / "plugins"
