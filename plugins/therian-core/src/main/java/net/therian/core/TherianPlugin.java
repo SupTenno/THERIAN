@@ -23,6 +23,7 @@ import java.util.logging.Level;
 
 public final class TherianPlugin extends JavaPlugin {
     private ProfileService profiles;
+    private SkillCombatService combat;
 
     @Override
     public void onEnable() {
@@ -80,7 +81,7 @@ public final class TherianPlugin extends JavaPlugin {
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
         MentorListener mentors = new MentorListener(this, profiles, skills);
-        SkillCombatService combat = new SkillCombatService(this, profiles);
+        combat = new SkillCombatService(this, profiles);
         SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
         WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
         ProfileMenuService profileMenus = new ProfileMenuService(this, profiles);
@@ -105,6 +106,9 @@ public final class TherianPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (combat != null) {
+            combat.close();
+        }
         if (profiles == null) return;
         try {
             profiles.close();
