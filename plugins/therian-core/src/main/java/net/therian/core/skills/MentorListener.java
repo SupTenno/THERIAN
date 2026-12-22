@@ -200,59 +200,59 @@ public final class MentorListener implements Listener {
                 logger.log(Level.WARNING, "Could not read profile for mentor training", error);
             }
             runOnServer(() -> {
-            Player online = Bukkit.getPlayer(playerId);
-            if (online == null || online != player) {
-                pending.remove(playerId);
-                return;
-            }
-            if (error != null || profile == null
-                    || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
-                online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
-                pending.remove(playerId);
-                return;
-            }
-            if (!removeEmeralds(online, PRICE_EMERALDS)) {
-                online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
-                pending.remove(playerId);
-                return;
-            }
+                Player online = Bukkit.getPlayer(playerId);
+                if (online == null || online != player) {
+                    pending.remove(playerId);
+                    return;
+                }
+                if (error != null || profile == null
+                        || !SkillLearningRules.canLearnFromMentor(profile, skill, holder.discipline(), profile.learnedSkills())) {
+                    online.sendMessage(Component.text("Пока вы не соответствуете требованиям или уже знаете это умение."));
+                    pending.remove(playerId);
+                    return;
+                }
+                if (!removeEmeralds(online, PRICE_EMERALDS)) {
+                    online.sendMessage(Component.text("Нужно " + PRICE_EMERALDS + " изумрудов."));
+                    pending.remove(playerId);
+                    return;
+                }
 
-            EmeraldReservation reservation = new EmeraldReservation(online.getLocation().clone());
-            reservations.put(playerId, reservation);
-            profiles.learnSkill(playerId, online.getName(), skillId, currentProfile ->
-                    SkillLearningRules.canLearnFromMentor(
-                            currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
-                    .whenComplete((updated, saveError) -> {
-                        reservation.state.complete(saveError == null);
-                        if (saveError != null) {
-                            if (isSkillLearningRejected(saveError)) {
-                                logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
-                            } else {
-                                logger.log(Level.SEVERE, "Skill learning save failed for " + playerId, saveError);
-                            }
-                        }
-                        runOnServer(() -> {
-                            Player current = Bukkit.getPlayer(playerId);
-                            boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
+                EmeraldReservation reservation = new EmeraldReservation(online.getLocation().clone());
+                reservations.put(playerId, reservation);
+                profiles.learnSkill(playerId, online.getName(), skillId, currentProfile ->
+                        SkillLearningRules.canLearnFromMentor(
+                                currentProfile, skill, holder.discipline(), currentProfile.learnedSkills()))
+                        .whenComplete((updated, saveError) -> {
+                            reservation.state.complete(saveError == null);
                             if (saveError != null) {
-                                refundEmeralds(current, reservation.location);
                                 if (isSkillLearningRejected(saveError)) {
-                                    if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
+                                    logger.warning("Mentor learning rejected after eligibility recheck for " + playerId);
                                 } else {
-                                    if (currentSession) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                                    logger.log(Level.SEVERE, "Skill learning save failed for " + playerId, saveError);
                                 }
-                            } else if (currentSession) {
-                                current.sendMessage(Component.text("Изучено умение: " + skillId));
                             }
-                            reservations.remove(playerId, reservation);
-                            pending.remove(playerId);
-                            if (SkillCallbackSessionGuard.isCurrentSessionAndView(
-                                    player, current, requestedInventory,
-                                    current == null ? null : current.getOpenInventory().getTopInventory())) {
-                                current.closeInventory();
-                            }
+                            runOnServer(() -> {
+                                Player current = Bukkit.getPlayer(playerId);
+                                boolean currentSession = SkillCallbackSessionGuard.isCurrentSession(player, current);
+                                if (saveError != null) {
+                                    refundEmeralds(current, reservation.location);
+                                    if (isSkillLearningRejected(saveError)) {
+                                        if (currentSession) current.sendMessage(Component.text("Требования изменились до завершения обучения. Изумруды возвращены."));
+                                    } else {
+                                        if (currentSession) current.sendMessage(Component.text("Не удалось сохранить обучение. Изумруды возвращены."));
+                                    }
+                                } else if (currentSession) {
+                                    current.sendMessage(Component.text("Изучено умение: " + skillId));
+                                }
+                                reservations.remove(playerId, reservation);
+                                pending.remove(playerId);
+                                if (SkillCallbackSessionGuard.isCurrentSessionAndView(
+                                        player, current, requestedInventory,
+                                        current == null ? null : current.getOpenInventory().getTopInventory())) {
+                                    current.closeInventory();
+                                }
+                            });
                         });
-                    });
             });
         });
     }
