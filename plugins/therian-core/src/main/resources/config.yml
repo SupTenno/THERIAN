@@ -1,0 +1,6 @@
+# THERIAN Core configuration
+profiles:
+  # Relative to plugins/THERIAN. Absolute paths and paths escaping this directory are rejected.
+  directory: players
+  # Maximum time allowed for queued profile writes during plugin shutdown.
+  shutdown-timeout-seconds: 30
