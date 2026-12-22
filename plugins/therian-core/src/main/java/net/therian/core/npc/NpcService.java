@@ -14,6 +14,7 @@ public final class NpcService {
     private final NamespacedKey npcIdKey;
     private final NamespacedKey previousPersistenceKey;
     private final NamespacedKey previousDespawnKey;
+    private final NamespacedKey mentorKey;
 
     public NpcService(Plugin plugin, NpcRegistry registry) {
         if (plugin == null || registry == null) {
@@ -23,6 +24,7 @@ public final class NpcService {
         this.npcIdKey = new NamespacedKey(plugin, "npc_id");
         this.previousPersistenceKey = new NamespacedKey(plugin, "npc_previous_persistence");
         this.previousDespawnKey = new NamespacedKey(plugin, "npc_previous_despawn");
+        this.mentorKey = new NamespacedKey(plugin, "mentor_discipline");
     }
 
     public NpcDefinition bind(Mob mob, String id) {
@@ -34,6 +36,9 @@ public final class NpcService {
             throw new IllegalArgumentException("Unknown NPC ID: " + id);
         }
         var data = mob.getPersistentDataContainer();
+        if (data.has(mentorKey, PersistentDataType.STRING)) {
+            throw new IllegalStateException("Mentor entities are managed by the mentor subsystem");
+        }
         if (data.has(npcIdKey, PersistentDataType.STRING)) {
             throw new IllegalStateException("This entity is already bound to an NPC definition");
         }
@@ -63,7 +68,9 @@ public final class NpcService {
 
     public NpcDefinition resolve(Entity entity) {
         if (entity == null || !entity.isValid()) return null;
-        String id = entity.getPersistentDataContainer().get(npcIdKey, PersistentDataType.STRING);
+        var data = entity.getPersistentDataContainer();
+        if (data.has(mentorKey, PersistentDataType.STRING)) return null;
+        String id = data.get(npcIdKey, PersistentDataType.STRING);
         return registry.get(id);
     }
 
