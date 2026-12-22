@@ -479,7 +479,7 @@ def main():
         "lake_candidates_detail":lake_features,
         "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
                  "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
-                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending."]}
+                 "Regional weights and biome codes are derived from the draft atlas; in-game visual QA remains pending."]}
     (args.output/"natural-layers-qa.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
