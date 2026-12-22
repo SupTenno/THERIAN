@@ -244,9 +244,15 @@ def _read_manifest(
         manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError, OSError) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
-    if not isinstance(manifest, dict) or manifest.get("schema_version") not in (1, SCHEMA_VERSION):
+    if not isinstance(manifest, dict):
         raise BackupError("Неподдерживаемая версия manifest.")
-    schema_version = manifest["schema_version"]
+    schema_version = manifest.get("schema_version")
+    if (
+        not isinstance(schema_version, int)
+        or isinstance(schema_version, bool)
+        or schema_version not in (1, SCHEMA_VERSION)
+    ):
+        raise BackupError("Неподдерживаемая версия manifest.")
     if schema_version == 2:
         _validate_metadata(manifest.get("root_metadata", {}), "<root>")
     else:
