@@ -80,7 +80,7 @@ review the Minecraft EULA and run PowerShell with:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
-.\\tools\\worldgen\\run-paper-acceptance.ps1 -AcceptMinecraftEula
+.\tools\worldgen\run-paper-acceptance.ps1 -AcceptMinecraftEula
 ```
 
 The script creates an isolated QA server under `build/paper-worldgen-acceptance-*`,
