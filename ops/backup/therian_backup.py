@@ -33,6 +33,27 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _hash_file(path: Path) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            size += len(chunk)
+            digest.update(chunk)
+    return size, digest.hexdigest()
+
+
+def _hash_stream(stream: Any, output: Any | None = None) -> tuple[int, str]:
+    digest = hashlib.sha256()
+    size = 0
+    while chunk := stream.read(1024 * 1024):
+        size += len(chunk)
+        digest.update(chunk)
+        if output is not None:
+            output.write(chunk)
+    return size, digest.hexdigest()
+
+
 def _is_excluded(relative: str, patterns: list[str]) -> bool:
     path = PurePosixPath(relative)
     if any(part in DEFAULT_EXCLUDED_DIRS for part in path.parts):
@@ -120,12 +141,12 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     try:
         with zipfile.ZipFile(temp_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
             for file_path, relative in files:
-                data = file_path.read_bytes()
-                archive.writestr(relative, data)
+                archive.write(file_path, arcname=relative)
+                size, digest = _hash_file(file_path)
                 manifest["files"].append({
                     "path": relative,
-                    "size": len(data),
-                    "sha256": sha256_bytes(data),
+                    "size": size,
+                    "sha256": digest,
                 })
             archive.writestr(
                 MANIFEST_NAME,
@@ -204,11 +225,12 @@ def verify_archive(archive_path: Path) -> dict[str, Any]:
             manifest, expected = _read_manifest(archive)
             manifest_items = {item["path"]: item for item in manifest["files"]}
             for relative, info in expected.items():
-                data = archive.read(info)
                 item = manifest_items[relative]
-                if len(data) != item["size"]:
+                with archive.open(info, "r") as stream:
+                    size, digest = _hash_stream(stream)
+                if size != item["size"]:
                     raise BackupError(f"Размер не совпадает: {relative}")
-                if sha256_bytes(data) != item["sha256"]:
+                if digest != item["sha256"]:
                     raise BackupError(f"SHA-256 не совпадает: {relative}")
             return manifest
     except zipfile.BadZipFile as exc:
@@ -231,12 +253,11 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                 safe_path = _safe_relative_path(relative)
                 target = staging.joinpath(*safe_path.parts)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                data = archive.read(info)
                 item = items[relative]
-                if len(data) != item["size"] or sha256_bytes(data) != item["sha256"]:
+                with archive.open(info, "r") as source_stream, target.open("xb") as target_stream:
+                    size, digest = _hash_stream(source_stream, target_stream)
+                if size != item["size"] or digest != item["sha256"]:
                     raise BackupError(f"Проверка файла во время восстановления не пройдена: {relative}")
-                with target.open("xb") as stream:
-                    stream.write(data)
         # destination is required to be absent; rename stays on the same filesystem.
         os.rename(staging, destination)
     except Exception:
