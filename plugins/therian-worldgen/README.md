@@ -17,8 +17,10 @@ python tools/ci/validate_spatial_annotations.py
 python tools/worldgen/export_terrain_bundle.py
 ```
 
-The result is `build/worldgen/terrain.bundle` plus a JSON manifest containing
-its SHA-256, dimensions, origin, spawn candidate and feature counts.
+The result is `build/worldgen/terrain.bundle`, the required `terrain.bundle.sha256`
+sidecar, and a JSON manifest containing its SHA-256, dimensions, origin, spawn
+candidate and feature counts. The Paper plugin verifies the sidecar before loading
+the bundle; do not copy the bundle without its matching checksum file.
 
 ## Build the plugin
 
@@ -35,10 +37,13 @@ plugins/
   therian-worldgen-0.1.0-SNAPSHOT.jar
   THERIANWorldGen/
     terrain.bundle
+    terrain.bundle.sha256
 ```
 
-The bundle must be named exactly `terrain.bundle` inside the plugin data folder.
-Do not generate or replace it while the server is running.
+The bundle and sidecar must be named exactly `terrain.bundle` and
+`terrain.bundle.sha256` inside the plugin data folder. The sidecar must contain
+the matching SHA-256 and bundle filename. Do not generate or replace either file
+while the server is running.
 
 ## Configure a dedicated world
 
