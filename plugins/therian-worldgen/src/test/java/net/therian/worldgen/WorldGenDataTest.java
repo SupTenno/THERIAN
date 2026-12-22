@@ -234,6 +234,20 @@ class WorldGenDataTest {
     }
 
     @Test
+    void loadsBundleWithMatchingSidecarDigestOnTheParsingStream() throws Exception {
+        Path file = writeBundle(true, true);
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
+        Path checksum = file.resolveSibling(file.getFileName() + ".sha256");
+        Files.writeString(checksum,
+                HexFormat.of().formatHex(digest) + "  " + file.getFileName() + "\n",
+                StandardCharsets.US_ASCII);
+
+        byte[] expected = TerrainBundleIntegrity.readExpectedDigest(file);
+        WorldGenData data = WorldGenData.load(file, expected);
+        assertEquals(83, data.spawnGroundY());
+    }
+
+    @Test
     void rejectsBundleChangedAfterSidecarDigestWasRead() throws Exception {
         Path file = writeBundle(true, true);
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file));
