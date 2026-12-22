@@ -572,3 +572,15 @@ Candidate-only/proposed статусы сохранены. Код чужой в�
   SET-ADV→KINGDOM-03; SET-CITY-WEST→KINGDOM-01; SET-CITY-CENTRAL→KINGDOM-02; SET-PORT-EAST→KINGDOM-03; SET-VILLAGE-01→KINGDOM-01.
 
 Это выборочная геометрическая оценка, не точное измерение площади и не юридическое утверждение владения. Неизвестно, должны ли пробелы быть нейтральными землями или дефектом покрытия. Исходные карты не менялись.
+
+
+## 48. Аудит прохождения торговых маршрутов через политические территории (22.12.2026)
+
+Три proposed trade routes трассированы с шагом около одной local unit относительно трёх proposed political polygons. Добавлен `30-trade-route-political-jurisdiction-audit.md`.
+
+- ROUTE-01: KINGDOM-01 → KINGDOM-02 → KINGDOM-03 (2 перехода).
+- ROUTE-02: KINGDOM-02 → KINGDOM-03 (1 переход).
+- ROUTE-03: KINGDOM-03 → KINGDOM-02 → KINGDOM-01 (2 перехода).
+- Все sampled points попали ровно в один политический полигон; unassigned/multi-assigned samples на линиях не обнаружены.
+
+Результаты относятся только к текущей дискретной геометрии; не подтверждают границы, договоры, пошлины, права прохода или безопасность. Исходный atlas не менялся.
