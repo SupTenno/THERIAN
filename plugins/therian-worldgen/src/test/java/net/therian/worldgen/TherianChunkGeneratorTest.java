@@ -68,6 +68,12 @@ class TherianChunkGeneratorTest {
         assertEquals(0, TherianWorldGenPlugin.nearestChunkBoundary(-1));
         assertEquals(-16, TherianWorldGenPlugin.nearestChunkBoundary(-8));
         assertEquals(-16, TherianWorldGenPlugin.nearestChunkBoundary(-9));
+        assertEquals(Integer.MIN_VALUE,
+                TherianWorldGenPlugin.nearestChunkBoundary(Integer.MIN_VALUE));
+        assertEquals(2_147_483_632,
+                TherianWorldGenPlugin.nearestChunkBoundary(Integer.MAX_VALUE));
+        assertEquals(2_147_483_632,
+                TherianWorldGenPlugin.nearestChunkBoundary(Integer.MAX_VALUE - 6));
     }
 
     @Test
