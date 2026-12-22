@@ -29,6 +29,10 @@ public final class NpcCatalogLoader {
             throw new IOException("NPC catalogue must stay inside the THERIAN data directory");
         }
 
+        if (Files.isSymbolicLink(root)
+                || !Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("NPC catalogue root must be a real directory, not a symbolic link: " + root);
+        }
         Path realRoot = root.toRealPath();
         Path cursor = root;
         for (Path segment : root.relativize(normalizedFile)) {
