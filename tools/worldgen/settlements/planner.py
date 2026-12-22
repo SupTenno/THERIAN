@@ -105,7 +105,11 @@ def plan_settlement(
     kind = site["type"]
     if kind not in ARCHETYPES:
         raise ValueError(f"unsupported settlement type: {kind}")
-    cx, cz = int(site["center"]["x"]), int(site["center"]["z"])
+    center = site.get("center")
+    if not isinstance(center, Mapping):
+        raise ValueError("center must be an object with integer x and z")
+    cx = _require_int(center.get("x"), "center.x")
+    cz = _require_int(center.get("z"), "center.z")
     seed = int(site.get("seed", 0))
     radius = int(site.get("radius", 48))
     requested = int(site.get("building_count", len(ARCHETYPES[kind])))
