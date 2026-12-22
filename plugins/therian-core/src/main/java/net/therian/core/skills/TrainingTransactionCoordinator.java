@@ -240,6 +240,9 @@ public final class TrainingTransactionCoordinator implements Listener {
     public void recover(Player player) {
         if (player == null) return;
         UUID playerId = player.getUniqueId();
+        // A live transaction owns this player's journal record until its flow
+        // finishes. Recovery must not inspect or mutate the same record in parallel.
+        if (pending.containsKey(playerId)) return;
         if (!recovering.add(playerId)) return;
         recoveryBlocked.add(playerId);
         String playerName = player.getName();
