@@ -153,6 +153,17 @@ class WorldGenDataTest {
     }
 
     @Test
+    void rejectsOceanCellWithLandBiomeCode() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        int oceanIndex = 1;
+        bytes[44 + oceanIndex * 8 + 4] = 1;
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
     void rejectsOceanBorderCellsWithoutWaterClassification() throws IOException {
         Path bundle = writeBundle(true, true);
         byte[] bytes = Files.readAllBytes(bundle);
