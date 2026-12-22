@@ -83,6 +83,37 @@ class DiagnosticsTests(unittest.TestCase):
         with self.assertRaises(DiagnosticsError):
             collect_report(server)
 
+    def test_plugin_inventory_uses_lstat_after_symlink_check_race(self):
+        server = self.root / "server"
+        plugins = server / "plugins"
+        plugins.mkdir(parents=True)
+        external_jar = self.root / "external.jar"
+        external_jar.write_bytes(b"outside-plugin-data")
+        link = plugins / "external.jar"
+        try:
+            link.symlink_to(external_jar)
+        except (OSError, NotImplementedError):
+            self.skipTest("Symlink creation is not permitted in this environment")
+
+        original_is_symlink = Path.is_symlink
+        original_is_file = Path.is_file
+        with (
+            patch.object(
+                Path,
+                "is_symlink",
+                autospec=True,
+                side_effect=lambda path: False if path == link else original_is_symlink(path),
+            ),
+            patch.object(
+                Path,
+                "is_file",
+                autospec=True,
+                side_effect=lambda path: True if path == link else original_is_file(path),
+            ),
+        ):
+            with self.assertRaises(DiagnosticsError):
+                collect_report(server)
+
     def test_report_writer_rejects_symlink_without_touching_target(self):
         target = self.root / "existing-report.json"
         target.write_text('{"keep": true}', encoding="utf-8")
