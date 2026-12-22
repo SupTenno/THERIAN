@@ -109,7 +109,8 @@ class SchematicTests(unittest.TestCase):
     build=lib.make_build(spec)
     ladders=[pos for pos,block in build.blocks.items() if block.startswith("minecraft:ladder[")]
     self.assertEqual(len(ladders),expected[spec[1]],spec[0])
-    self.assertEqual(build.blocks[(build.width//2,4,build.length//2)],lib.AIR,spec[0])
+    ladder_z=build.length-3
+    self.assertTrue(build.blocks[(build.width//2,4,ladder_z)].startswith("minecraft:ladder["),spec[0])
 
  def test_manifest_dimensions_match_build_specs(self):
   for spec in lib.SPECS:
