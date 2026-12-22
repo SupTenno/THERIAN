@@ -22,6 +22,7 @@ import org.bukkit.scheduler.BukkitScheduler;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Logger;
 
@@ -112,8 +113,9 @@ public final class WeaponMasteryListener implements Listener {
                 || !BukkitCombatTargetPolicy.canGrantWeaponMastery(event.getEntity())) return;
         if (!sessions.containsKey(id)) return;
         long session = sessions.getOrDefault(id, -1L);
-        Map<String, Integer> values = mastery.get(id);
-        int current = values == null ? 0 : values.getOrDefault(family.id(), 0);
+        OptionalInt loadedMastery = loadedMastery(mastery.get(id), family.id());
+        if (loadedMastery.isEmpty()) return;
+        int current = loadedMastery.getAsInt();
         event.setDamage(event.getDamage() * WeaponMasteryRules.damageMultiplier(current));
 
         // A capped family still applies its damage bonus, but must not enqueue
@@ -158,6 +160,11 @@ public final class WeaponMasteryListener implements Listener {
             }
         }
         return WeaponFamily.from(weapon.getType());
+    }
+
+    static OptionalInt loadedMastery(Map<String, Integer> values, String familyId) {
+        if (values == null) return OptionalInt.empty();
+        return OptionalInt.of(values.getOrDefault(familyId, 0));
     }
 
     static boolean gainIntervalElapsed(long now, long previousGain) {
