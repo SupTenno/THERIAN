@@ -64,6 +64,12 @@ world folder for a different terrain bundle; do not delete or rewrite the pin
 for a world that already contains generated chunks. Include the pin file in
 world backups.
 
+The Java tests also simulate a restart between the surface and bedrock stages:
+they preserve the intermediate chunk blocks, recreate the generator from the
+same bundle, resume bedrock generation, and compare the final block map with
+an uninterrupted generation pass. This protects the documented Paper stage
+order from accidental changes in the plugin's stage-specific behavior.
+
 ## Configure a dedicated world
 
 Add this to the server's `bukkit.yml`:
