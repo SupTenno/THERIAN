@@ -418,9 +418,20 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 f"Резервная копия создана и проверена: {output}. "
                 f"Не удалось удалить временный файл {temp_path.name}: {exc}"
             ) from exc
-    except Exception:
+    except Exception as original_error:
         if not published:
-            temp_path.unlink(missing_ok=True)
+            try:
+                temp_path.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                raise BackupError(
+                    f"Резервная копия не опубликована; временный архив не удалось удалить: "
+                    f"{temp_path}. Исходная ошибка: {original_error}; ошибка очистки: {cleanup_error}"
+                ) from original_error
+            if os.path.lexists(temp_path):
+                raise BackupError(
+                    f"Резервная копия не опубликована; временный архив остался на диске: "
+                    f"{temp_path}. Исходная ошибка: {original_error}"
+                ) from original_error
         raise
     return manifest
 
