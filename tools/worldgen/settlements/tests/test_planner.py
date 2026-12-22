@@ -119,6 +119,7 @@ class SettlementPlannerTests(unittest.TestCase):
         self.assertTrue(result["qa"]["all_roads_inside_site_radius"])
         self.assertEqual(result["schema_id"], "therian:settlement-plan")
         self.assertEqual(result["schema_version"], 2)
+        self.assertEqual(result["site_radius"], site["radius"])
         self.assertEqual(result["roads"]["connections"], result["qa"]["placed"])
         for placement in result["placements"]:
             self.assertEqual(len(placement["road_connection"]), len(placement["road_elevations"]))
