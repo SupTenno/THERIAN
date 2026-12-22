@@ -20,7 +20,8 @@ public record EquipmentStats(int strength, int vitality, int agility, int intell
     }
 
     public EquipmentStats plus(Map<CharacterAttribute, Integer> bonuses) {
-        if (bonuses == null || bonuses.isEmpty()) return this;
+        if (bonuses == null) throw new IllegalArgumentException("Bonuses cannot be null");
+        if (bonuses.isEmpty()) return this;
         return new EquipmentStats(
                 Math.addExact(strength, bonuses.getOrDefault(CharacterAttribute.STRENGTH, 0)),
                 Math.addExact(vitality, bonuses.getOrDefault(CharacterAttribute.VITALITY, 0)),
