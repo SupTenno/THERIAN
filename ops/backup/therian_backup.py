@@ -323,6 +323,28 @@ def _cleanup_staging(path: Path) -> bool:
                     pass
                 finally:
                     os.close(directory_fd)
+    # Do not let cleanup delete a different directory that replaced staging
+    # while permissions were being relaxed. A late symlink is unlinked as an
+    # entry; a different ordinary directory is left untouched for inspection.
+    try:
+        current_info = path.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    if stat.S_ISLNK(current_info.st_mode):
+        try:
+            path.unlink()
+        except OSError:
+            return False
+        return not os.path.lexists(path)
+    if (
+        not stat.S_ISDIR(current_info.st_mode)
+        or (current_info.st_dev, current_info.st_ino)
+        != (initial_info.st_dev, initial_info.st_ino)
+    ):
+        return False
+
     try:
         shutil.rmtree(path)
     except OSError:
