@@ -132,6 +132,10 @@ assert bundle["lake_surface_nonflat_components"] == 0
 assert bundle["depression_depth_consistent"]
 assert bundle["depression_depth_cells"] > 0
 assert bundle["depression_depth_max_blocks"] > 0
+assert bundle["river_mask_supported_by_centerline"]
+assert bundle["river_mask_cells_checked"] > 0
+assert bundle["river_mask_unsupported_cells"] == 0
+assert bundle["river_mask_max_centerline_distance"] <= 2.0
 assert bundle["lake_surface_components"] > 0
 checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii").strip()
 digest, filename = checksum.split("  ", 1)
