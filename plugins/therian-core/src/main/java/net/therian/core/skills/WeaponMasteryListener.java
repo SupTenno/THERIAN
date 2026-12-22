@@ -5,6 +5,7 @@ import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.entity.Projectile;
@@ -144,17 +145,31 @@ public final class WeaponMasteryListener implements Listener {
     }
 
     private WeaponHit resolveHit(EntityDamageByEntityEvent event) {
-        // Skill effects call LivingEntity#damage(amount, player), which exposes
-        // the player as the damager too. They must not count as weapon hits.
-        if (event.getDamager() instanceof Player direct
-                && direct.hasMetadata(SkillCombatService.SKILL_DAMAGE_METADATA)) return null;
-        if (event.getDamager() instanceof Player direct) {
+        // Prefer Paper's explicit damage source. Its direct entity identifies the
+        // weapon/projectile, while its causing entity identifies the responsible player.
+        Entity directEntity = event.getDamageSource().getDirectEntity();
+        if (directEntity == null) directEntity = event.getDamager();
+        Entity causingEntity = event.getDamageSource().getCausingEntity();
+
+        if (directEntity instanceof Player direct) {
+            // Skill effects call LivingEntity#damage(amount, player), which exposes
+            // the player as the direct and causing entity too.
+            if (direct.hasMetadata(SkillCombatService.SKILL_DAMAGE_METADATA)) return null;
             if (!WeaponMasteryRules.canEarnMastery(direct.getGameMode())) return null;
             WeaponFamily family = resolveFamily(direct.getInventory().getItemInMainHand());
             return family == null ? null : new WeaponHit(direct, family);
         }
-        if (event.getDamager() instanceof Projectile projectile
-                && projectile.getShooter() instanceof Player shooter) {
+        if (directEntity instanceof Projectile projectile) {
+            Player shooter;
+            if (causingEntity instanceof Player player) {
+                shooter = player;
+            } else if (causingEntity == null && projectile.getShooter() instanceof Player player) {
+                // Some custom sources may omit the causing entity; use the projectile
+                // owner only when the damage source does not contradict it.
+                shooter = player;
+            } else {
+                return null;
+            }
             if (!WeaponMasteryRules.canEarnMastery(shooter.getGameMode())) return null;
             String familyId = projectile.getPersistentDataContainer()
                     .get(projectileFamilyKey, PersistentDataType.STRING);
