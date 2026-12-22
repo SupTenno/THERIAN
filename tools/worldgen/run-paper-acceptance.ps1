@@ -109,6 +109,9 @@ assert qa["region_weights_valid"] is True
 assert qa["lake_candidate_components"] >= qa["accepted_lakes"]
 assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0 and bundle["tree_candidates"] > 0
 assert bundle["runtime_safe_tree_candidates"] > 0
+checksum = Path("build/worldgen/terrain.bundle.sha256").read_text(encoding="ascii").strip()
+digest, filename = checksum.split("  ", 1)
+assert digest == bundle["sha256"] and filename == "terrain.bundle"
 assert bundle["spawn"]["status"] == "algorithmic_safe_spawn_candidate_not_lore_approved"
 print(json.dumps({"sha256":bundle["sha256"],"spawn":bundle["spawn"],
                   "river_cells":bundle["river_cells"],"lake_cells":bundle["lake_cells"]},
@@ -157,6 +160,7 @@ Copy-Item $wePath (Join-Path $pluginsDir "worldedit-bukkit.jar")
 Copy-Item "plugins/therian-worldgen/build/libs/therian-worldgen-0.1.0-SNAPSHOT.jar" (Join-Path $pluginsDir "therian-worldgen.jar")
 Copy-Item "plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" (Join-Path $pluginsDir "therian-structures.jar")
 Copy-Item "build/worldgen/terrain.bundle" (Join-Path $worldgenDataDir "terrain.bundle")
+Copy-Item "build/worldgen/terrain.bundle.sha256" (Join-Path $worldgenDataDir "terrain.bundle.sha256")
 Copy-Item "build/structures/*.schem" $schematicsDir -Force
 Set-Content -Path (Join-Path $serverRoot "eula.txt") -Value "eula=true" -Encoding ascii
 @"
