@@ -2168,8 +2168,14 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
                             duplicate_fd = os.dup(file_fd)
                             try:
                                 target_stream = os.fdopen(duplicate_fd, "wb")
-                            except BaseException:
-                                os.close(duplicate_fd)
+                            except BaseException as open_error:
+                                close_error = _close_descriptors_once((duplicate_fd,))
+                                if close_error is not None:
+                                    raise BackupError(
+                                        f"Не удалось закрыть дублированный дескриптор "
+                                        f"файла staging: {close_error}; исходная ошибка: "
+                                        f"{open_error}"
+                                    ) from open_error
                                 raise
                             with target_stream:
                                 size, digest = _hash_stream(
