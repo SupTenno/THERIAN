@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.GZIPOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,6 +42,30 @@ class SchematicFilesTest {
 
         assertThrows(IOException.class, input::readAllBytes);
         assertThrows(IOException.class, input::close);
+    }
+
+    @Test
+    void countsDecompressedGzipBytesWithinLimit() throws IOException {
+        Path schematic = tempDirectory.resolve("small.schem");
+        byte[] payload = "bounded schematic payload".getBytes(StandardCharsets.UTF_8);
+        try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(schematic))) {
+            output.write(payload);
+        }
+
+        assertEquals(payload.length,
+                SchematicFiles.validateGzipSize(schematic.toFile(), payload.length));
+    }
+
+    @Test
+    void rejectsGzipExpansionAboveLimit() throws IOException {
+        Path schematic = tempDirectory.resolve("expanded.schem");
+        byte[] payload = new byte[4096];
+        try (GZIPOutputStream output = new GZIPOutputStream(Files.newOutputStream(schematic))) {
+            output.write(payload);
+        }
+
+        assertThrows(IOException.class,
+                () -> SchematicFiles.validateGzipSize(schematic.toFile(), 1024));
     }
 
     @Test
