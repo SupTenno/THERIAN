@@ -14,13 +14,17 @@ public final class MainMenuService {
     private static final int MENU_SIZE = 45;
     private final ProfileMenuService profileMenus;
     private final SkillMenuService skillMenus;
+    private final MenuNavigationTracker navigation;
 
-    public MainMenuService(ProfileMenuService profileMenus, SkillMenuService skillMenus) {
+    public MainMenuService(ProfileMenuService profileMenus, SkillMenuService skillMenus,
+                           MenuNavigationTracker navigation) {
         this.profileMenus = profileMenus;
         this.skillMenus = skillMenus;
+        this.navigation = navigation;
     }
 
     public void open(Player player) {
+        navigation.begin(player);
         MainMenuHolder holder = new MainMenuHolder();
         Inventory inventory = Bukkit.createInventory(holder, MENU_SIZE,
                 Component.text("THERIAN | Путешествие"));
