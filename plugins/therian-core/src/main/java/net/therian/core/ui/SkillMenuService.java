@@ -45,7 +45,7 @@ public final class SkillMenuService {
             try {
                 Bukkit.getScheduler().runTask(plugin, () -> {
                     Player online = Bukkit.getPlayer(playerId);
-                    if (online == null) return;
+                    if (online == null || online != player) return;
                     if (error != null || profile == null) {
                         online.sendMessage(Component.text("Не удалось загрузить список навыков."));
                         plugin.getLogger().warning("Skill menu load failed for " + playerId + ": "
