@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.abort;
@@ -60,7 +61,7 @@ class TerrainBundleIntegrityTest {
         String longName = "b".repeat(189);
         Path bundle = directory.resolve(longName);
         Files.writeString(bundle, "payload", StandardCharsets.UTF_8);
-        String sidecar = sha256(bundle) + "  " + bundle.getFileName() + "\\n";
+        String sidecar = sha256(bundle) + "  " + bundle.getFileName() + "\n";
         assertEquals(256, sidecar.getBytes(StandardCharsets.UTF_8).length);
         Path checksum = bundle.resolveSibling(bundle.getFileName() + ".sha256");
         Files.writeString(checksum, sidecar, StandardCharsets.UTF_8);
