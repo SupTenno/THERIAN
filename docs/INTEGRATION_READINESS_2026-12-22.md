@@ -153,3 +153,65 @@ Run `51015812785` завершился успешно. Jobs API показыва
 8. Только после реальных успешных логов снимать Draft и обсуждать merge.
 
 До выполнения этих пунктов THERIAN остаётся в состоянии активной разработки, а не release-ready.
+
+
+## 8. Повторная сверка — 22.12.2026, 22:50 МСК
+
+### 8.1. Обновлённая инвентаризация
+
+- Branch Search: **196 веток** (100 + 96, следующая страница пуста).
+- REST API открытых PR: **154 PR** (100 + 54, третья страница пуста); все возвращённые открытые PR имеют статус Draft.
+- Следовательно, прежняя цифра 186 веток устарела. Инвентаризацию следует обновлять перед каждым новым интеграционным решением.
+
+### 8.2. Новые линии сборки и интеграции
+
+| PR | Ветка / base | Что добавляет | Вывод |
+|---|---|---|---|
+| #172 | `integration/platform-unified-baseline` / `integration/worldgen-overworld-only-guard` | Composite Gradle build Core, WorldGen и Structures, общий version catalog, platform workflow | Кандидат на общий build graph |
+| #170 | `build/platform-unified-wrapper-v3` / `integration/platform-unified-baseline` | Wrapper 8.14.3 с SHA-256 distribution pin, Temurin 21.0.13, Paper build 133 с SHA-256 pin, запуск `./gradlew verifyAll`, combined Core + WorldGen smoke | Хорошее продолжение #172; остаётся Draft до реального запуска |
+| #171 | `build/enable-gradle-dependency-locking-v1` / `integration/platform-architecture-baseline` | Включает dependency locking в трёх самостоятельных Gradle builds и добавляет задачу разрешения конфигураций | Lock-файлы ещё не сгенерированы. Ветка основана на другой платформенной линии |
+| #173 | `integration/core-worldgen-staging` / `fix/worldgen-world-folder-helper-integration` | Совместный Paper smoke Core + WorldGen + Structures, Wrapper и отдельная сборка каждого модуля | Полезная runtime-интеграция, но на этой линии нет корневых `settings.gradle.kts` и `build.gradle.kts`; единого Gradle graph она не заменяет |
+| #174 | `build/audit-worldgen-python-dependencies-v1` / `integration/platform-architecture-baseline` | Проверяет соответствие Python imports файлу requirements.txt | Дополнительный quality gate; результат пока не подтверждён запуском CI |
+
+### 8.3. Нельзя механически объединить платформенные линии
+
+GitHub compare показал:
+- `integration/platform-architecture-baseline` и `integration/platform-unified-baseline` разошлись: 69 commits ahead / 29 behind в сравнении направлений.
+- `integration/core-worldgen-staging` и `integration/platform-unified-baseline` также разошлись: 737 ahead / 124 behind.
+- PR #171 поэтому нельзя просто поставить следующим PR поверх #170. Его locking changes нужно переносить в выбранную платформенную базу отдельным проверяемым изменением; не переносить всю расходящуюся историю.
+- Аналогично, из #173 следует отдельно проверить и перенести нужные WorldGen world-folder safety/runtime изменения, а не сливать всю ветку целиком.
+
+### 8.4. Повторно подтверждённый CI blocker
+
+Для PR #170 run `51152753285` Jobs API вернул:
+- job завершился за 6 секунд;
+- `runner_id=0`, `runner_name=""`;
+- `steps=[]`;
+- логов выполнения шагов нет.
+
+Та же картина наблюдается у Core, WorldGen и repository-quality runs этого SHA, а также у четырёх jobs PR #165 (run `51150778655`). Следовательно, пустой `with:` в #163 действительно исправлен в #165, но он не объясняет текущие общие отказы. Код сборки и тесты не стартовали. Переключение `runs-on` или дальнейшие правки Gradle не устранят подтверждённый runner allocation blocker.
+
+### 8.5. Решение по архитектуре и сборке
+
+Целевая граница остаётся следующей:
+- Core — профиль игрока, прогрессия, навыки, транзакции и lifecycle.
+- WorldGen — terrain bundle, его проверка/закрепление за миром, ChunkGenerator и BiomeProvider.
+- Structures/Settlements — потребители terrain/plan contracts; не создают второй источник рельефа и не меняют формат bundle самостоятельно.
+
+В качестве **кандидата** для единого build graph предпочтительна линия #172 → #170: она содержит корневой composite build и общий version catalog. Это пока не окончательный выбор runtime-базы: нужно сравнить WorldGen world-folder safety и актуальные Core transaction/lifecycle fixes с #173 и соответствующими feature-ветками до переноса.
+
+Воспроизводимость остаётся частичной:
+- Wrapper distribution, Java и Paper server build закреплены.
+- Paper API всё ещё задан mutable координатой `1.21.11-R0.1-SNAPSHOT`.
+- В #171 есть только механизм locking; фактические lock-файлы и verification metadata отсутствуют.
+- Python requirements пока не представлены полным hash-locked транзитивным lock-файлом; #174 проверяет только соответствие импортов декларациям.
+
+### 8.6. Следующие действия
+
+1. Владелец репозитория проверяет GitHub Actions runner availability, billing limits и repository/organization Actions policy. До этого CI нельзя использовать как источник результатов.
+2. Продолжить статическую сверку #172/#170 против #173: проверить, какие конкретные WorldGen и Core исправления отсутствуют в платформенной базе.
+3. Перенести только необходимые изменения world-folder safety, Core lifecycle/transaction и dependency locking в одну выбранную интеграционную линию.
+4. После восстановления runner выполнить общий Wrapper build, Python tests, отдельные и combined Paper 1.21.11 smoke tests.
+5. Только после успешных разрешений зависимостей сгенерировать и проверить Gradle lockfiles и dependency verification metadata; отдельно закрепить Python transitive dependencies и hashes.
+
+Ни один из перечисленных PR не объединён этим обновлением. `main` и чужие ветки не изменялись.
