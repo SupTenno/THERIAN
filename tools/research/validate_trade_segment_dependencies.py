@@ -76,7 +76,8 @@ def analyze(data: Any = None, source_id: str | None = None,
     invalid_junctions: set[str] = set()
     for junction_id, junction in junctions.items():
         if junction.get("status") != "approved":
-            result["warnings"].append(f"route junction {junction_id}: status is not approved")
+            result["errors"].append(f"route junction {junction_id}: status must be approved for active trade use")
+            invalid_junctions.add(junction_id)
         if local_point(junction.get("local_position")) is None:
             result["errors"].append(f"route junction {junction_id}: invalid local_position in LOCAL_XZ_1200")
             invalid_junctions.add(junction_id)
