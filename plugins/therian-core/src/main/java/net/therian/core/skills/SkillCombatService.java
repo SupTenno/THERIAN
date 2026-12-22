@@ -111,6 +111,15 @@ public final class SkillCombatService implements Listener {
                 entry -> entry.getValue().getUniqueId().equals(deadEntityId));
     }
 
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onSkillDamageStart(EntityDamageByEntityEvent event) {
+        if (!(event.getDamager() instanceof Player attacker)) return;
+        UUID attackerId = attacker.getUniqueId();
+        if (!SkillDamageContext.isActive(attackerId)) return;
+        SkillDamageContext.observeDamageEvent(
+                attackerId, event.getEntity().getUniqueId(), event);
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onSkillDamageResult(EntityDamageByEntityEvent event) {
         if (!(event.getDamager() instanceof Player attacker)) return;
@@ -119,6 +128,7 @@ public final class SkillCombatService implements Listener {
         SkillDamageContext.recordDamageResult(
                 attackerId,
                 event.getEntity().getUniqueId(),
+                event,
                 !event.isCancelled() && event.getFinalDamage() > 0.0);
     }
 
