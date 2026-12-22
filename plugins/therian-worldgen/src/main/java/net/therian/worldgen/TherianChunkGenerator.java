@@ -129,7 +129,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     }
 
     static int baseHeightAt(WorldGenData data, int x, int z, org.bukkit.HeightMap heightMap) {
-        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int groundY = data.seaLevel() + data.groundAt(x, z) - 1;
         int flags = data.flagsAt(x, z);
         return switch (heightMap) {
             case OCEAN_FLOOR, OCEAN_FLOOR_WG -> groundY;
