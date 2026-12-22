@@ -223,6 +223,26 @@ class TerrainBundlePinTest {
     }
 
     @Test
+    void detectsWorldFolderReplacedAfterItsPinWasCached() throws Exception {
+        Path world = Files.createDirectory(directory.resolve("world"));
+        byte[] digest = digest("bundle-v1");
+        TerrainBundlePin.verifyOrCreate(world, digest);
+        BasicFileAttributes original = Files.readAttributes(
+                world, BasicFileAttributes.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+
+        Path moved = directory.resolve("world-before-replacement");
+        Files.move(world, moved);
+        Files.createDirectory(world);
+        Path region = Files.createDirectory(world.resolve("region"));
+        Files.writeString(region.resolve("r.0.0.mca"), "existing chunks");
+
+        assertFalse(TerrainBundlePin.isSameWorldFolder(world, original));
+        assertTrue(TerrainBundlePin.isSameWorldFolder(moved, original));
+        assertThrows(IOException.class, () -> TerrainBundlePin.verifyOrCreate(world, digest));
+        assertFalse(Files.exists(world.resolve("therian-worldgen.bundle.sha256")));
+    }
+
+    @Test
     void usesCreationTimeWhenDirectoryFileKeysAreUnavailable() {
         FileTime created = FileTime.fromMillis(1234L);
         BasicFileAttributes same = new StubDirectoryAttributes(null, created);

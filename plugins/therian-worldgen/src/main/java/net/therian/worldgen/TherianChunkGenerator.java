@@ -10,8 +10,9 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Random;
-import java.util.Set;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 final class TherianChunkGenerator extends ChunkGenerator {
@@ -19,7 +20,7 @@ final class TherianChunkGenerator extends ChunkGenerator {
     private final TherianBiomeProvider biomeProvider;
     private final Path worldContainer;
     private final byte[] bundleDigest;
-    private final Set<String> pinnedWorlds = ConcurrentHashMap.newKeySet();
+    private final Map<String, BasicFileAttributes> pinnedWorlds = new ConcurrentHashMap<>();
     private final Object pinLock = new Object();
 
     TherianChunkGenerator(WorldGenData data, Path worldContainer, byte[] bundleDigest) {
@@ -30,21 +31,26 @@ final class TherianChunkGenerator extends ChunkGenerator {
     }
 
     void pinWorld(String worldName) {
-        if (pinnedWorlds.contains(worldName)) {
-            return;
-        }
-        synchronized (pinLock) {
-            if (pinnedWorlds.contains(worldName)) {
+        try {
+            Path worldFolder = TerrainBundlePin.resolveWorldFolder(worldContainer, worldName);
+            BasicFileAttributes pinnedFolder = pinnedWorlds.get(worldName);
+            if (pinnedFolder != null && TerrainBundlePin.isSameWorldFolder(worldFolder, pinnedFolder)) {
                 return;
             }
-            try {
-                Path worldFolder = TerrainBundlePin.resolveWorldFolder(worldContainer, worldName);
+            synchronized (pinLock) {
+                worldFolder = TerrainBundlePin.resolveWorldFolder(worldContainer, worldName);
+                pinnedFolder = pinnedWorlds.get(worldName);
+                if (pinnedFolder != null && TerrainBundlePin.isSameWorldFolder(worldFolder, pinnedFolder)) {
+                    return;
+                }
                 TerrainBundlePin.verifyOrCreate(worldFolder, bundleDigest);
-                pinnedWorlds.add(worldName);
-            } catch (IOException exception) {
-                throw new IllegalStateException(
-                        "Cannot verify terrain bundle pin for world '" + worldName + "'", exception);
+                pinnedWorlds.put(worldName,
+                        java.nio.file.Files.readAttributes(worldFolder, BasicFileAttributes.class,
+                                java.nio.file.LinkOption.NOFOLLOW_LINKS));
             }
+        } catch (IOException exception) {
+            throw new IllegalStateException(
+                    "Cannot verify terrain bundle pin for world '" + worldName + "'", exception);
         }
     }
 

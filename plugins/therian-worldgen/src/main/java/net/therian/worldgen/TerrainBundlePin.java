@@ -174,6 +174,10 @@ final class TerrainBundlePin {
         }
     }
 
+    static boolean isSameWorldFolder(Path worldFolder, BasicFileAttributes expectedAttributes) throws IOException {
+        return sameDirectoryIdentity(expectedAttributes, verifyWorldFolder(worldFolder));
+    }
+
     private static BasicFileAttributes verifyWorldFolder(Path worldFolder) throws IOException {
         TerrainBundlePathSafety.rejectSymbolicLinks(worldFolder);
         BasicFileAttributes attributes = Files.readAttributes(
