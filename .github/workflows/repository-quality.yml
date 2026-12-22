@@ -22,6 +22,8 @@ on:
       - "**.geojson"
       - "**.mcmeta"
       - "tools/ci/**"
+      - "tools/worldgen/**/*.py"
+      - "tools/worldgen/requirements.txt"
       - "resource-pack/**"
       - ".github/workflows/repository-quality.yml"
 
