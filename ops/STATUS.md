@@ -20,7 +20,7 @@
 
 ## CI
 
-Workflow `THERIAN operations tests`, run [51067033596](https://github.com/SupTenno/THERIAN/actions/runs/51067033596), запускался дважды. Оба запуска завершились как failure, но GitHub Actions API вернул пустой список шагов, а получение логов job завершилось `404 BlobNotFound`. Поэтому это не доказательство ошибки тестов или Python-кода, но и не подтверждение их успешного выполнения.
+Workflow `THERIAN operations tests` запускался на трёх push-событиях: [51067033596](https://github.com/SupTenno/THERIAN/actions/runs/51067033596), [51067210086](https://github.com/SupTenno/THERIAN/actions/runs/51067210086) и [51067332662](https://github.com/SupTenno/THERIAN/actions/runs/51067332662). Все три завершились как failure до появления доступных шагов: GitHub Actions API вернул пустой список steps, а получение логов job — `404 BlobNotFound`. Это не доказательство ошибки тестов или Python-кода, но и не подтверждение их успешного выполнения. Workflow настроен на Linux и Windows; реальные результаты обеих платформ пока отсутствуют.
 
 ## Ограничения первой версии
 
