@@ -20,6 +20,7 @@ on:
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
+      - "world-generation/settlements/**"
       - "plugins/therian-worldgen/**"
       - "plugins/therian-structures/**"
       - "world/maps/continent-outline-v0.3.geojson"
