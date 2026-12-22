@@ -10,14 +10,16 @@ from __future__ import annotations
 import argparse
 import heapq
 import json
+import random
 from pathlib import Path
 
 import numpy as np
+import scipy
 from PIL import Image, ImageDraw
 from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 try:
-    from tools.worldgen.raster_contract import build_generation_manifest, canonical_metadata, metadata_json, sha256_file, validate_raster_array
+    from tools.worldgen.raster_contract import build_generation_manifest, canonical_metadata, metadata_json, runtime_versions, sha256_file, validate_raster_array
 except ModuleNotFoundError:  # direct script execution from tools/worldgen
     from raster_contract import build_generation_manifest, canonical_metadata, metadata_json, sha256_file, validate_raster_array
 
@@ -300,6 +302,8 @@ def main():
         "major_threshold": args.major_threshold,
         "drainage_algorithm": "priority_flood_D8",
         "rasterization": "python_round_nearest_integer",
+        "runtime": runtime_versions(),
+        "random_seed": None,
     }
     generation_manifest = build_generation_manifest(
         {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas},
