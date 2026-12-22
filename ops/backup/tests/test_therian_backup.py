@@ -170,6 +170,9 @@ class TherianBackupTests(unittest.TestCase):
         with patch("therian_backup.os.open", side_effect=capture_nested_open):
             with patch("therian_backup.os.close", side_effect=fail_after_closing_nested_child):
                 with patch("therian_backup.shutil.rmtree") as rmtree:
+                    # Simulate a POSIX rmtree implementation that would
+                    # otherwise be eligible for fd-based recursive deletion.
+                    rmtree.avoids_symlink_attacks = True
                     removed = _cleanup_staging(staging, expected)
 
         self.assertFalse(removed)
