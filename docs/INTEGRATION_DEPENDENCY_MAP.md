@@ -126,7 +126,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/settlement-progress-validation-v2`
 - `fix/skill-menu-slot-layout`
 - `fix/ui-close-invalidates-menu-load`
-- `fix/weapon-mastery-profile-ready-gate`
+- `fix/worldgen-pin-atomic-publish`
 - `integration/core-progression-ui`
 - `integration/repository-stabilization`
 - `main`
@@ -136,6 +136,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `ops/deployment-artifact-tree-fix`
 - `ops/restore-delay-parent-creation`
 - `research/ranobe-to-worldgen`
+- `tmp/schematic-decompression-rebase`
 - `world/lore-and-geography-tz2`
 - `world/minecraft-buildable-terrain`
 
