@@ -57,7 +57,7 @@ class DiagnosticsTests(unittest.TestCase):
             ["java", "-version"], 0, "", "openjdk version 21"
         ),
     )
-    def test_java_version_uses_replacement_for_unexpected_output_bytes(self, run):
+    def test_java_version_requests_replacement_for_decode_errors(self, run):
         self.assertEqual(
             _java_version(),
             {"available": True, "version_lines": ["openjdk version 21"]},
