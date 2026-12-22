@@ -1,5 +1,7 @@
 package net.therian.core.skills;
 
+import net.therian.core.storage.StoragePathLocks;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -41,15 +43,17 @@ public final class TrainingTransactionJournal {
      * Persists the initial intent before the caller mutates the inventory.
      */
     public synchronized void create(TrainingTransactionRecord record) throws IOException {
-        if (record == null) throw new IllegalArgumentException("record cannot be null");
-        if (record.state() != TrainingTransactionState.PREPARED) {
-            throw new IllegalArgumentException("A new transaction must start in PREPARED");
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
+            if (record == null) throw new IllegalArgumentException("record cannot be null");
+            if (record.state() != TrainingTransactionState.PREPARED) {
+                throw new IllegalArgumentException("A new transaction must start in PREPARED");
+            }
+            Path target = path(record.playerId(), record.transactionId());
+            if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Training transaction already exists: " + record.transactionId());
+            }
+            writeAtomically(record, target, false);
         }
-        Path target = path(record.playerId(), record.transactionId());
-        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Training transaction already exists: " + record.transactionId());
-        }
-        writeAtomically(record, target, false);
     }
 
     /**
@@ -57,55 +61,59 @@ public final class TrainingTransactionJournal {
      * and inventory snapshots cannot be replaced by an update.
      */
     public synchronized void update(TrainingTransactionRecord updated) throws IOException {
-        if (updated == null) throw new IllegalArgumentException("updated record cannot be null");
-        if (!validateRootDirectory()) {
-            throw new IOException("Training journal directory does not exist: " + directory);
-        }
-        Path playerDirectory = playerDirectory(updated.playerId());
-        if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Player training journal directory is missing or unsafe: " + playerDirectory);
-        }
-        Path target = path(updated.playerId(), updated.transactionId());
-        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Training transaction does not exist: " + updated.transactionId());
-        }
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
+            if (updated == null) throw new IllegalArgumentException("updated record cannot be null");
+            if (!validateRootDirectory()) {
+                throw new IOException("Training journal directory does not exist: " + directory);
+            }
+            Path playerDirectory = playerDirectory(updated.playerId());
+            if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Player training journal directory is missing or unsafe: " + playerDirectory);
+            }
+            Path target = path(updated.playerId(), updated.transactionId());
+            if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Training transaction does not exist: " + updated.transactionId());
+            }
 
-        TrainingTransactionRecord current = readFile(target);
-        if (!sameReservation(current, updated)) {
-            throw new IOException("Immutable training transaction data cannot be changed: "
-                    + updated.transactionId());
+            TrainingTransactionRecord current = readFile(target);
+            if (!sameReservation(current, updated)) {
+                throw new IOException("Immutable training transaction data cannot be changed: "
+                        + updated.transactionId());
+            }
+            if (current.equals(updated)) return;
+            try {
+                current.state().transitionTo(updated.state());
+            } catch (IllegalStateException exception) {
+                throw new IOException("Invalid training transaction update for " + updated.transactionId(), exception);
+            }
+            writeAtomically(updated, target, true);
         }
-        if (current.equals(updated)) return;
-        try {
-            current.state().transitionTo(updated.state());
-        } catch (IllegalStateException exception) {
-            throw new IOException("Invalid training transaction update for " + updated.transactionId(), exception);
-        }
-        writeAtomically(updated, target, true);
     }
 
     public synchronized Optional<TrainingTransactionRecord> load(UUID playerId, UUID transactionId)
             throws IOException {
-        if (playerId == null || transactionId == null) {
-            throw new IllegalArgumentException("playerId and transactionId are required");
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
+            if (playerId == null || transactionId == null) {
+                throw new IllegalArgumentException("playerId and transactionId are required");
+            }
+            if (!validateRootDirectory()) return Optional.empty();
+            Path playerDirectory = playerDirectory(playerId);
+            if (Files.notExists(playerDirectory, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
+            if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Player training journal path is not a directory: " + playerDirectory);
+            }
+            Path target = path(playerId, transactionId);
+            if (Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
+            if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Training transaction path is not a regular file: " + transactionId);
+            }
+            TrainingTransactionRecord record = readFile(target);
+            if (!record.transactionId().equals(transactionId) || !record.playerId().equals(playerId)) {
+                throw new IOException("Training transaction identity does not match its player directory or file name: "
+                        + transactionId);
+            }
+            return Optional.of(record);
         }
-        if (!validateRootDirectory()) return Optional.empty();
-        Path playerDirectory = playerDirectory(playerId);
-        if (Files.notExists(playerDirectory, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
-        if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Player training journal path is not a directory: " + playerDirectory);
-        }
-        Path target = path(playerId, transactionId);
-        if (Files.notExists(target, LinkOption.NOFOLLOW_LINKS)) return Optional.empty();
-        if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Training transaction path is not a regular file: " + transactionId);
-        }
-        TrainingTransactionRecord record = readFile(target);
-        if (!record.transactionId().equals(transactionId) || !record.playerId().equals(playerId)) {
-            throw new IOException("Training transaction identity does not match its player directory or file name: "
-                    + transactionId);
-        }
-        return Optional.of(record);
     }
 
     /**
@@ -113,32 +121,34 @@ public final class TrainingTransactionJournal {
      * RECOVERY_REQUIRED records are intentionally included.
      */
     public synchronized List<TrainingTransactionRecord> findUnresolved(UUID playerId) throws IOException {
-        if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
-        if (!validateRootDirectory()) return List.of();
-        Path playerDirectory = playerDirectory(playerId);
-        if (Files.notExists(playerDirectory, LinkOption.NOFOLLOW_LINKS)) return List.of();
-        if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Player training journal path is not a directory: " + playerDirectory);
-        }
-
-        List<TrainingTransactionRecord> result = new ArrayList<>();
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(playerDirectory, "*" + FILE_SUFFIX)) {
-            for (Path file : files) {
-                if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
-                    throw new IOException("Training transaction path is not a regular file: " + file);
-                }
-                TrainingTransactionRecord record = readFile(file);
-                if (!file.getFileName().toString().equals(record.transactionId() + FILE_SUFFIX)
-                        || !record.playerId().equals(playerId)) {
-                    throw new IOException("Training transaction identity does not match its player directory or file name: "
-                            + file);
-                }
-                if (record.isUnresolved()) result.add(record);
+        try (var pathLock = StoragePathLocks.acquire(directory)) {
+            if (playerId == null) throw new IllegalArgumentException("playerId cannot be null");
+            if (!validateRootDirectory()) return List.of();
+            Path playerDirectory = playerDirectory(playerId);
+            if (Files.notExists(playerDirectory, LinkOption.NOFOLLOW_LINKS)) return List.of();
+            if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Player training journal path is not a directory: " + playerDirectory);
             }
+
+            List<TrainingTransactionRecord> result = new ArrayList<>();
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(playerDirectory, "*" + FILE_SUFFIX)) {
+                for (Path file : files) {
+                    if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                        throw new IOException("Training transaction path is not a regular file: " + file);
+                    }
+                    TrainingTransactionRecord record = readFile(file);
+                    if (!file.getFileName().toString().equals(record.transactionId() + FILE_SUFFIX)
+                            || !record.playerId().equals(playerId)) {
+                        throw new IOException("Training transaction identity does not match its player directory or file name: "
+                                + file);
+                    }
+                    if (record.isUnresolved()) result.add(record);
+                }
+            }
+            result.sort(Comparator.comparingLong(TrainingTransactionRecord::createdAtEpochMillis)
+                    .thenComparing(record -> record.transactionId().toString()));
+            return List.copyOf(result);
         }
-        result.sort(Comparator.comparingLong(TrainingTransactionRecord::createdAtEpochMillis)
-                .thenComparing(record -> record.transactionId().toString()));
-        return List.copyOf(result);
     }
 
     private void writeAtomically(TrainingTransactionRecord record, Path target, boolean replace)
