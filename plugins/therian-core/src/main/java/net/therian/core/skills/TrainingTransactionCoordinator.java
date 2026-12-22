@@ -248,6 +248,7 @@ public final class TrainingTransactionCoordinator implements Listener {
                 .whenComplete((remaining, error) -> {
                     if (error != null) {
                         ownership.finishRecovery(playerId, false);
+                        retryRecoveryForReplacementSession(playerId, player);
                         logger.log(Level.SEVERE, "Could not recover training transactions for " + playerId,
                                 unwrap(error));
                         notifyRecovery(playerId, player, "Не удалось восстановить обучение. Обратитесь к администрации.");
@@ -255,9 +256,11 @@ public final class TrainingTransactionCoordinator implements Listener {
                     }
                     if (remaining.isEmpty()) {
                         ownership.finishRecovery(playerId, true);
+                        retryRecoveryForReplacementSession(playerId, player);
                         notifyRecovery(playerId, player, "Проверка незавершённого обучения завершена.");
                     } else {
                         ownership.finishRecovery(playerId, false);
+                        retryRecoveryForReplacementSession(playerId, player);
                         notifyRecovery(playerId, player,
                                 "Есть незавершённая операция обучения. Новое обучение временно недоступно; обратитесь к администрации.");
                     }
@@ -430,6 +433,23 @@ public final class TrainingTransactionCoordinator implements Listener {
             });
         } catch (RuntimeException exception) {
             logger.log(Level.SEVERE, "Could not schedule training completion for " + playerId, exception);
+        }
+    }
+
+    /**
+     * A reconnect can arrive while the previous session still owns recovery.
+     * Once that attempt releases ownership, retry against the replacement Player
+     * instance so its inventory is checked rather than silently skipping recovery.
+     */
+    private void retryRecoveryForReplacementSession(UUID playerId, Player expectedPlayer) {
+        try {
+            scheduler.runTask(plugin, () -> {
+                Player current = Bukkit.getPlayer(playerId);
+                if (current != null && current != expectedPlayer) recover(current);
+            });
+        } catch (RuntimeException exception) {
+            logger.log(Level.WARNING, "Could not retry training recovery after reconnect for " + playerId,
+                    exception);
         }
     }
 
