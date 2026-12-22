@@ -1259,6 +1259,25 @@ class TherianBackupTests(unittest.TestCase):
         ))
 
     @unittest.skipUnless(os.name == "posix", "POSIX symlink replacement behavior is required")
+    @unittest.skipUnless(os.name == "posix", "POSIX descriptor capability is required")
+    def test_restore_fails_closed_without_descriptor_relative_staging_io(self):
+        self.make_backup()
+        target = self.root / "descriptor-io-unavailable"
+
+        with patch(
+            "therian_backup._supports_staging_directory_descriptors",
+            return_value=False,
+        ):
+            with self.assertRaisesRegex(BackupError, "безопасное восстановление через"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(target.is_symlink())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_stops_if_staging_root_is_replaced_before_extraction(self):
         import therian_backup
 
