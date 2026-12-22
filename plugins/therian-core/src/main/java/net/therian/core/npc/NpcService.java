@@ -14,6 +14,8 @@ public final class NpcService {
     private final NamespacedKey npcIdKey;
     private final NamespacedKey previousPersistenceKey;
     private final NamespacedKey previousDespawnKey;
+    private final NamespacedKey previousAiKey;
+    private final NamespacedKey previousInvulnerabilityKey;
     private final NamespacedKey mentorKey;
 
     public NpcService(Plugin plugin, NpcRegistry registry) {
@@ -24,6 +26,8 @@ public final class NpcService {
         this.npcIdKey = new NamespacedKey(plugin, "npc_id");
         this.previousPersistenceKey = new NamespacedKey(plugin, "npc_previous_persistence");
         this.previousDespawnKey = new NamespacedKey(plugin, "npc_previous_despawn");
+        this.previousAiKey = new NamespacedKey(plugin, "npc_previous_ai");
+        this.previousInvulnerabilityKey = new NamespacedKey(plugin, "npc_previous_invulnerability");
         this.mentorKey = new NamespacedKey(plugin, "mentor_discipline");
     }
 
@@ -45,9 +49,13 @@ public final class NpcService {
 
         data.set(previousPersistenceKey, PersistentDataType.BYTE, (byte) (mob.isPersistent() ? 1 : 0));
         data.set(previousDespawnKey, PersistentDataType.BYTE, (byte) (mob.getRemoveWhenFarAway() ? 1 : 0));
+        data.set(previousAiKey, PersistentDataType.BYTE, (byte) (mob.hasAI() ? 1 : 0));
+        data.set(previousInvulnerabilityKey, PersistentDataType.BYTE, (byte) (mob.isInvulnerable() ? 1 : 0));
         data.set(npcIdKey, PersistentDataType.STRING, definition.id());
         mob.setPersistent(true);
         mob.setRemoveWhenFarAway(false);
+        mob.setAI(false);
+        mob.setInvulnerable(true);
         return definition;
     }
 
@@ -58,11 +66,17 @@ public final class NpcService {
 
         Byte previousPersistence = data.get(previousPersistenceKey, PersistentDataType.BYTE);
         Byte previousDespawn = data.get(previousDespawnKey, PersistentDataType.BYTE);
+        Byte previousAi = data.get(previousAiKey, PersistentDataType.BYTE);
+        Byte previousInvulnerability = data.get(previousInvulnerabilityKey, PersistentDataType.BYTE);
         data.remove(npcIdKey);
         data.remove(previousPersistenceKey);
         data.remove(previousDespawnKey);
+        data.remove(previousAiKey);
+        data.remove(previousInvulnerabilityKey);
         if (previousPersistence != null) mob.setPersistent(previousPersistence == 1);
         if (previousDespawn != null) mob.setRemoveWhenFarAway(previousDespawn == 1);
+        if (previousAi != null) mob.setAI(previousAi == 1);
+        if (previousInvulnerability != null) mob.setInvulnerable(previousInvulnerability == 1);
         return true;
     }
 
