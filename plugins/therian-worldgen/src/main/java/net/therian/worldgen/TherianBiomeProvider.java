@@ -25,7 +25,10 @@ final class TherianBiomeProvider extends BiomeProvider {
 
     @Override
     public Biome getBiome(WorldInfo worldInfo, int x, int y, int z) {
-        int code = data.biomeAt(x, z);
+        return biomeForCode(data.biomeAt(x, z));
+    }
+
+    static Biome biomeForCode(int code) {
         return BY_CODE[code >= 0 && code < BY_CODE.length ? code : 0];
     }
 
