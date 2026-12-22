@@ -79,6 +79,16 @@ def analyze(rivers_data: Any, outline_data: Any):
         result["errors"].append("outline exterior ring: invalid or not closed")
         return result
     ring = list(ring)
+    if any(distance(ring[i], ring[i+1]) <= 1e-9 for i in range(len(ring)-1)):
+        result["errors"].append("outline exterior ring: zero-length edge")
+        return result
+    for i in range(len(ring)-1):
+        for j in range(i+1, len(ring)-1):
+            if j == i+1 or (i == 0 and j == len(ring)-2):
+                continue
+            if segment_intersection(ring[i], ring[i+1], ring[j], ring[j+1]) is not None:
+                result["errors"].append(f"outline exterior ring: self-intersection between edges {i} and {j}")
+                return result
     features = rivers_data.get("features")
     if not isinstance(features, list):
         result["errors"].append("rivers.features: expected array")
