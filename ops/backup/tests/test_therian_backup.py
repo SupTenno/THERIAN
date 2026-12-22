@@ -1,4 +1,5 @@
 import hashlib
+import shutil
 import json
 import os
 import stat
@@ -6,6 +7,7 @@ import sys
 import time
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from pathlib import Path
 
@@ -140,6 +142,32 @@ class TherianBackupTests(unittest.TestCase):
         self.assertEqual(target.stat().st_mtime_ns, self.expected_root_mtime)
         if os.name == "posix":
             self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o750)
+
+    @unittest.skipUnless(os.name == "posix", "Replacing an open archive is platform-dependent")
+    def test_restore_uses_the_same_archive_after_validation(self):
+        self.make_backup()
+        replacement_source = self.root / "replacement-server"
+        shutil.copytree(self.source, replacement_source)
+        (replacement_source / "world" / "level.dat").write_bytes(b"replacement-world-state")
+        replacement_archive = self.root / "replacement.zip"
+        create_backup(replacement_source, replacement_archive, [], server_stopped=True)
+
+        import therian_backup
+        original_verify = therian_backup._verify_open_archive
+
+        def verify_then_replace_open_path(archive):
+            manifest = original_verify(archive)
+            os.replace(replacement_archive, self.archive)
+            return manifest
+
+        target = self.root / "same-open-file-restored"
+        with patch("therian_backup._verify_open_archive", side_effect=verify_then_replace_open_path):
+            restore_backup(self.archive, target)
+
+        self.assertEqual(
+            (target / "world" / "level.dat").read_bytes(),
+            b"world-state",
+        )
 
     def test_restore_refuses_existing_destination(self):
         self.make_backup()
