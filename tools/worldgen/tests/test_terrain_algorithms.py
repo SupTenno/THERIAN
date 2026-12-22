@@ -9,7 +9,12 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "ci"))
 
-from build_natural_layers import coastal_land_mask, priority_flood
+from build_natural_layers import (
+    coastal_land_mask,
+    drainage_accumulation,
+    priority_flood,
+    trace_rivers,
+)
 from build_spatial_annotations import astar_land, sample_line
 from validate_spatial_annotations import validate_route_completeness
 
@@ -35,6 +40,64 @@ class HydrologyTests(unittest.TestCase):
         self.assertEqual(order.size, int(land.sum()))
         self.assertTrue(np.all(rank.flat[parent.flat[children]] < rank.flat[children]))
         self.assertTrue(np.all(filled[land] >= elevation[land]))
+
+    def test_drainage_accumulation_sums_branching_upstream_cells(self) -> None:
+        land = np.zeros((4, 4), dtype=bool)
+        land[1, 1] = land[1, 2] = land[2, 1] = land[2, 2] = True
+        parent = np.full((4, 4), -1, dtype=np.int32)
+        parent[1, 2] = 1 * 4 + 1
+        parent[2, 1] = 1 * 4 + 1
+        parent[2, 2] = 1 * 4 + 2
+        order = np.array([5, 6, 9, 10], dtype=np.int32)
+
+        accumulation = drainage_accumulation(parent, order, land)
+
+        self.assertEqual(int(accumulation[1, 1]), 4)
+        self.assertEqual(int(accumulation[1, 2]), 2)
+        self.assertEqual(int(accumulation[2, 1]), 1)
+        self.assertEqual(int(accumulation[2, 2]), 1)
+        self.assertEqual(int(accumulation[~land].sum()), 0)
+
+    def test_trace_rivers_follows_parent_chain_to_coastal_outlet(self) -> None:
+        land = np.zeros((10, 10), dtype=bool)
+        land[1:9, 1:9] = True
+        parent = np.full((10, 10), -1, dtype=np.int32)
+        accumulation = np.zeros((10, 10), dtype=np.uint32)
+        for z in range(1, 8):
+            parent[z, 4] = (z + 1) * 10 + 4
+            accumulation[z, 4] = z + 9
+        accumulation[8, 4] = 17
+
+        stream, features = trace_rivers(
+            accumulation, parent, land, threshold=10, major_threshold=15
+        )
+
+        self.assertEqual(int(stream.sum()), 8)
+        self.assertEqual(len(features), 1)
+        feature = features[0]
+        self.assertEqual(feature["properties"]["class"], "major")
+        self.assertEqual(feature["properties"]["peak_accumulation_cells"], 17)
+        self.assertEqual(feature["geometry"]["coordinates"][0], [4, 1])
+        self.assertEqual(feature["geometry"]["coordinates"][-1], [4, 8])
+        self.assertEqual(int(parent[8, 4]), -1)
+        self.assertTrue(all(land[z, x] for x, z in feature["geometry"]["coordinates"]))
+
+    def test_trace_rivers_classifies_below_major_threshold_as_tributary(self) -> None:
+        land = np.zeros((10, 10), dtype=bool)
+        land[1:9, 1:9] = True
+        parent = np.full((10, 10), -1, dtype=np.int32)
+        accumulation = np.zeros((10, 10), dtype=np.uint32)
+        for z in range(1, 8):
+            parent[z, 4] = (z + 1) * 10 + 4
+            accumulation[z, 4] = z + 9
+        accumulation[8, 4] = 17
+
+        _, features = trace_rivers(
+            accumulation, parent, land, threshold=10, major_threshold=18
+        )
+
+        self.assertEqual(len(features), 1)
+        self.assertEqual(features[0]["properties"]["class"], "tributary")
 
 
 class PathfindingTests(unittest.TestCase):
