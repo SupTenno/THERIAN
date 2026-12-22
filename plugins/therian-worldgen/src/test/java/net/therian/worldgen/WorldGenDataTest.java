@@ -5,6 +5,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -73,6 +75,44 @@ class WorldGenDataTest {
     void rejectsDigestWithWrongLength() throws IOException {
         Path bundle = writeBundle(true, true);
         assertThrows(IOException.class, () -> WorldGenData.load(bundle, new byte[31]));
+    }
+
+    @Test
+    void rejectsVerticalRangeWhoseSubtractionWouldOverflow() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        ByteBuffer header = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
+        header.putInt(16, 0);
+        header.putInt(20, Integer.MIN_VALUE);
+        header.putInt(24, Integer.MAX_VALUE);
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
+    void rejectsRasterCoordinatesThatOverflowWorldBlockCoordinates() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        ByteBuffer header = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
+        header.putInt(28, Integer.MAX_VALUE - 3);
+        Files.write(bundle, bytes);
+
+        assertThrows(IOException.class, () -> WorldGenData.load(bundle));
+    }
+
+    @Test
+    void handlesQueriesOutsideRasterWithoutIntegerSubtractionOverflow() throws IOException {
+        Path bundle = writeBundle(true, true);
+        byte[] bytes = Files.readAllBytes(bundle);
+        ByteBuffer header = ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN);
+        header.putInt(28, Integer.MAX_VALUE - 15);
+        Files.write(bundle, bytes);
+
+        WorldGenData data = WorldGenData.load(bundle);
+        assertFalse(data.inside(Integer.MIN_VALUE, 5));
+        assertEquals(data.groundAt(Integer.MAX_VALUE, 5),
+                data.groundAt(Integer.MIN_VALUE, 5));
     }
 
     @Test
