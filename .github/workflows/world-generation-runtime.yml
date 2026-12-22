@@ -136,11 +136,11 @@ jobs:
           PY
       - name: Plan settlement with automatic center against canonical terrain
         run: |
-          python -m tools.worldgen.settlements.planner \\
-            --input world-generation/settlements/examples/auto-center-riverside-village-site.json \\
-            --layers build/natural-layers/therian-natural-layers.npz \\
-            --output build/settlements/auto-riverside-village-plan.json \\
-            --origin-x 0 --origin-z 0 --sea-level 63 \\
+          python -m tools.worldgen.settlements.planner \
+            --input world-generation/settlements/examples/auto-center-riverside-village-site.json \
+            --layers build/natural-layers/therian-natural-layers.npz \
+            --output build/settlements/auto-riverside-village-plan.json \
+            --origin-x 0 --origin-z 0 --sea-level 63 \
             --auto-center --selection-radius 24 --candidate-step 8 --min-center-spacing 64
           python - <<'PY'
           import json
