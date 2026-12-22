@@ -78,9 +78,13 @@ class SchematicTests(unittest.TestCase):
    if spec[1] in {"townhouse","townhall"}:
     blocks=lib.make_build(spec).blocks
     expected=lib.stair("oak","south")
-    for position in ((3,2,2),(3,3,3),(3,4,4)):
-     self.assertEqual(blocks.get(position),expected,
-                      f"{spec[0]} staircase missing at {position}")
+    for x,y,z in ((3,2,2),(3,3,3),(3,4,4)):
+     self.assertEqual(blocks.get((x,y,z)),expected,
+                      f"{spec[0]} staircase missing at {(x,y,z)}")
+     self.assertEqual(blocks.get((x,y+1,z),lib.AIR),lib.AIR,
+                      f"{spec[0]} staircase lacks lower headroom at {(x,y+1,z)}")
+     self.assertEqual(blocks.get((x,y+2,z),lib.AIR),lib.AIR,
+                      f"{spec[0]} staircase lacks upper headroom at {(x,y+2,z)}")
     # The original fixture at the old stair start must remain intact.
     expected_fixture=("minecraft:lantern[hanging=false]" if spec[1]=="townhouse"
                       else "minecraft:bookshelf")
