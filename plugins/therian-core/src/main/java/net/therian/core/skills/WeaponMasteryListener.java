@@ -165,8 +165,7 @@ public final class WeaponMasteryListener implements Listener {
         if (item == null || item.getType().isAir()) return null;
         String familyId = item.getPersistentDataContainer()
                 .get(itemFamilyKey, PersistentDataType.STRING);
-        WeaponFamily customFamily = WeaponFamily.fromId(familyId);
-        return customFamily == null ? WeaponFamily.from(item.getType()) : customFamily;
+        return WeaponFamily.resolve(item.getType(), familyId);
     }
 
     private static WeaponFamily familyFromId(String id) {
