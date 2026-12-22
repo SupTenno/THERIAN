@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import tomllib
 from pathlib import Path
@@ -28,6 +29,38 @@ MODULES = {
 
 def validate(root: Path) -> list[str]:
     errors: list[str] = []
+
+    wrapper_properties = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
+    wrapper_jar = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+    wrapper_scripts = (root / "gradlew", root / "gradlew.bat")
+    try:
+        properties = dict(
+            line.split("=", 1)
+            for line in wrapper_properties.read_text(encoding="utf-8").splitlines()
+            if line and not line.startswith("#") and "=" in line
+        )
+    except OSError as exc:
+        return [f"Cannot read Gradle Wrapper properties: {exc}"]
+
+    expected_distribution = "https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip"
+    expected_distribution_sha256 = "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531"
+    expected_wrapper_sha256 = "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172"
+    if properties.get("distributionUrl") != expected_distribution:
+        errors.append("Gradle Wrapper must use the pinned Gradle 8.14.3 binary distribution")
+    if properties.get("distributionSha256Sum") != expected_distribution_sha256:
+        errors.append("Gradle Wrapper distribution SHA-256 does not match the official Gradle 8.14.3 checksum")
+    try:
+        actual_wrapper_sha256 = hashlib.sha256(wrapper_jar.read_bytes()).hexdigest()
+    except OSError as exc:
+        errors.append(f"Cannot read Gradle Wrapper JAR: {exc}")
+    else:
+        if actual_wrapper_sha256 != expected_wrapper_sha256:
+            errors.append("Gradle Wrapper JAR SHA-256 does not match the official Gradle 8.14.3 checksum")
+    for script in wrapper_scripts:
+        if not script.is_file():
+            errors.append(f"Gradle Wrapper script is missing: {script.name}")
+    if errors:
+        return errors
     catalog_path = root / "gradle" / "libs.versions.toml"
     try:
         catalog = tomllib.loads(catalog_path.read_text(encoding="utf-8"))
