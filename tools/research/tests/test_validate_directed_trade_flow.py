@@ -132,6 +132,7 @@ class DirectedTradeFlowTests(unittest.TestCase):
         self.assertEqual(2, result["edge_disjoint_path_count"])
         self.assertEqual("trade_edge_ids_only", result["edge_disjoint_path_scope"])
         self.assertFalse(result["physical_route_independence_proven"])
+        self.assertTrue(result["shared_route_dependency_detected"])
         self.assertEqual(["ROUTE-1"], result["shared_route_refs_in_minimum_cut"])
         self.assertTrue(any("do not prove independent physical routes" in item
                             for item in result["warnings"]))
@@ -144,7 +145,8 @@ class DirectedTradeFlowTests(unittest.TestCase):
             edge("TRADE-CD", "C", "D", route="ROUTE-4"),
         ])
         result = analyze(data, "A", "D")
-        self.assertTrue(result["physical_route_independence_proven"])
+        self.assertFalse(result["physical_route_independence_proven"])
+        self.assertFalse(result["shared_route_dependency_detected"])
         self.assertEqual([], result["shared_route_refs_in_minimum_cut"])
 
     def test_unreachable_target_has_zero_edge_disjoint_paths(self):
