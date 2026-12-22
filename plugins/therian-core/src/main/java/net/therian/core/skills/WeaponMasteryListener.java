@@ -2,6 +2,7 @@ package net.therian.core.skills;
 
 import net.therian.core.profile.ProfileService;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -31,7 +32,10 @@ public final class WeaponMasteryListener implements Listener {
 
     @EventHandler
     public void onDamage(EntityDamageByEntityEvent event) {
-        if (!(event.getDamager() instanceof Player player)) return;
+        Player player;
+        if (event.getDamager() instanceof Player direct) player = direct;
+        else if (event.getDamager() instanceof Projectile projectile && projectile.getShooter() instanceof Player shooter) player = shooter;
+        else return;
         WeaponFamily family = WeaponFamily.from(player.getInventory().getItemInMainHand().getType());
         if (family == null) return;
         Map<String, Integer> values = mastery.get(player.getUniqueId());
