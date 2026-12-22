@@ -60,6 +60,35 @@ class WorldGenDataTest {
     }
 
     @Test
+    void selectsTreeCandidateUsingNegativeWorldCoordinates() throws IOException {
+        Path file = writeBundle(true, true);
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(28L);
+            random.writeInt(-6);
+            random.seek(32L);
+            random.writeInt(-6);
+        }
+
+        WorldGenData data = WorldGenData.load(file);
+        assertEquals(2, data.sampleX(data.treeSample()));
+        assertEquals(2, data.sampleZ(data.treeSample()));
+    }
+
+    @Test
+    void rejectsTreeCandidateWhoseCanopyWouldCrossChunkBoundary() throws IOException {
+        Path file = writeBundle(true, true);
+        try (var random = new java.io.RandomAccessFile(file.toFile(), "rw")) {
+            random.seek(28L);
+            random.writeInt(8);
+            random.seek(32L);
+            random.writeInt(8);
+        }
+
+        WorldGenData data = WorldGenData.load(file);
+        assertEquals(-1, data.treeSample());
+    }
+
+    @Test
     void rejectsInvalidSignature() throws IOException {
         assertThrows(IOException.class, () -> WorldGenData.load(writeBundle(false, true)));
     }
