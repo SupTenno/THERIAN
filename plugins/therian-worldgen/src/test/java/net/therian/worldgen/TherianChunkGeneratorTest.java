@@ -48,4 +48,20 @@ class TherianChunkGeneratorTest {
                 TherianChunkGenerator.validateGenerationHeightBounds(-64, 320, 40, 43));
     }
 
+    @Test
+    void acceptsSpawnWithGroundAndTwoClearanceBlocksInsideWorld() {
+        assertDoesNotThrow(() -> TherianChunkGenerator.validateSpawnHeight(63, -64, 320));
+        assertDoesNotThrow(() -> TherianChunkGenerator.validateSpawnHeight(317, -64, 320));
+    }
+
+    @Test
+    void rejectsSpawnBelowWorldOrWithoutTwoBlocksOfHeadroom() {
+        assertThrows(IllegalStateException.class,
+                () -> TherianChunkGenerator.validateSpawnHeight(-65, -64, 320));
+        assertThrows(IllegalStateException.class,
+                () -> TherianChunkGenerator.validateSpawnHeight(318, -64, 320));
+        assertThrows(IllegalStateException.class,
+                () -> TherianChunkGenerator.validateSpawnHeight(63, 0, 64));
+    }
+
 }
