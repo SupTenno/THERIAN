@@ -1021,7 +1021,6 @@ class TherianBackupTests(unittest.TestCase):
         self.assertFalse(missing_parent.exists())
         self.assertFalse(target.exists())
 
-    @unittest.skipUnless(sys.platform.startswith("linux"), "renameat2 race test is Linux-specific")
     def test_restore_does_not_replace_destination_created_before_publication(self):
         import therian_backup
 
