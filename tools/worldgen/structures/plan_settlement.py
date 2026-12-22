@@ -30,8 +30,53 @@ def point_in_footprint(point,building):
     return (building["x"]-building["width"]//2 <= x <= building["x"]+building["width"]//2 and
             building["z"]-building["length"]//2 <= z <= building["z"]+building["length"]//2)
 
-def nearest_sample(samples,x,z):
-    return min(samples,key=lambda p:(p["x"]-x)**2+(p["z"]-z)**2)
+def validate_site(site):
+    if not isinstance(site,dict):
+        raise ValueError("site must be an object")
+    if site.get("type") not in ARCHETYPES:
+        raise ValueError(f"unsupported settlement type: {site.get('type')!r}")
+    if not isinstance(site.get("id"),str) or not site["id"].strip():
+        raise ValueError("site id must be a non-empty string")
+    center=site.get("center")
+    if not isinstance(center,dict) or any(type(center.get(k)) is not int for k in ("x","z")):
+        raise ValueError("site center must contain integer x and z")
+    samples=site.get("terrain_samples")
+    if not isinstance(samples,list) or not samples:
+        raise ValueError("terrain_samples must be a non-empty list")
+    seen=set()
+    for index,sample in enumerate(samples):
+        if not isinstance(sample,dict):
+            raise ValueError(f"terrain sample {index} must be an object")
+        if any(type(sample.get(k)) is not int for k in ("x","z")):
+            raise ValueError(f"terrain sample {index} must contain integer x and z")
+        key=(sample["x"],sample["z"])
+        if key in seen:
+            raise ValueError(f"duplicate terrain sample at {key}")
+        seen.add(key)
+        for key in ("height","slope","water_distance"):
+            value=sample.get(key)
+            if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value):
+                raise ValueError(f"terrain sample {index} has invalid {key}")
+        if sample["slope"] < 0 or sample["water_distance"] < 0:
+            raise ValueError(f"terrain sample {index} has negative slope or water distance")
+    max_distance=site.get("max_sample_distance",12)
+    if isinstance(max_distance,bool) or not isinstance(max_distance,(int,float)) or not math.isfinite(max_distance) or max_distance <= 0:
+        raise ValueError("max_sample_distance must be a finite positive number")
+    count=site.get("building_count",len(ARCHETYPES[site["type"]]))
+    radius=site.get("radius",42)
+    if type(count) is not int or count < 1 or count > 64:
+        raise ValueError("building_count must be an integer from 1 to 64")
+    if isinstance(radius,bool) or not isinstance(radius,(int,float)) or not math.isfinite(radius) or radius <= 0:
+        raise ValueError("radius must be a finite positive number")
+    return max_distance
+
+
+def nearest_sample(samples,x,z,max_distance):
+    sample=min(samples,key=lambda p:(p["x"]-x)**2+(p["z"]-z)**2)
+    distance=math.hypot(sample["x"]-x,sample["z"]-z)
+    if distance > max_distance:
+        raise ValueError(f"nearest terrain sample is {distance:.2f} blocks away (limit {max_distance})")
+    return sample
 
 def route_to_square(building,cx,cz,half,obstacles):
     # Roads start just outside the building's front door and stop at the public-square edge.
@@ -62,6 +107,7 @@ def route_to_square(building,cx,cz,half,obstacles):
     return list(reversed(path))
 
 def plan(site):
+    max_sample_distance=validate_site(site)
     kind=site["type"]; cx=site["center"]["x"]; cz=site["center"]["z"]
     samples=site["terrain_samples"]; rng=random.Random(site.get("seed",0))
     ids=list(ARCHETYPES[kind]); rng.shuffle(ids)
@@ -79,8 +125,12 @@ def plan(site):
         w,l=FOOTPRINTS[building]; chosen=None
         for x,z in candidates:
             if math.hypot(x-cx,z-cz)>radius: continue
-            sample=nearest_sample(samples,x,z)
-            if sample.get("slope",999)>site.get("max_slope",0.12):
+            try:
+                sample=nearest_sample(samples,x,z,max_sample_distance)
+            except ValueError:
+                rejected.append({"building":building,"x":x,"z":z,"reason":"terrain_sample_too_far"})
+                continue
+            if sample["slope"]>site.get("max_slope",0.12):
                 rejected.append({"building":building,"x":x,"z":z,"reason":"slope"}); continue
             water_distance=sample.get("water_distance",999)
             if water_distance<site.get("min_water_clearance",5) and building!="watermill_riverside_a":
