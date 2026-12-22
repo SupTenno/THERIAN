@@ -17,7 +17,7 @@
 1. Прочитать [AGENTS.md](../AGENTS.md) и [CODEX_TASK.md](../CODEX_TASK.md). Первый задаёт правила работы, второй — общий объём и порядок задач.
 2. Сверить [DECISIONS.md](../DECISIONS.md), [COMPATIBILITY.md](../COMPATIBILITY.md) и [QUALITY_GATES.md](../QUALITY_GATES.md). При конфликте не выбирать вариант молча.
 3. Посмотреть [технический аудит](CODEX_AUDIT.md), [план согласования веток](BRANCH_RECONCILIATION.md) и актуальные CI-проверки. Старые записи в аудите являются историческими снимками; более поздние результаты приведены в дополнениях.
-4. Для серверной работы открыть [архитектуру](../server/README.md), [дорожную карту](../server/ROADMAP.md) и [THERIAN Core](../plugins/therian-core/README.md).
+4. Для серверной работы открыть [архитектуру](../server/README.md), [дорожную карту](../server/ROADMAP.md), [THERIAN Core](../plugins/therian-core/README.md) и [Paper WorldGen](../plugins/therian-worldgen/README.md).
 5. Для географии начать с [индекса документации мира](../world/21-world-documentation-master-index.md) и [реестра решений](../world/20-glossary-and-decision-register.md). Затем изучить [задание генерации](../world-generation/CODEX_BRIEF.md) и [статус генерации](../world-generation/STATUS.md).
 6. Для клиентских ресурсов использовать только [resource-pack/](../resource-pack/README.md).
 7. Перед изменениями выполнить проверки из раздела ниже и сохранить исходный статус.
@@ -51,8 +51,8 @@ CI дополнительно проверяет запуск собранног
 | Сборка и unit-тесты плагина | Проверены в CI |
 | Запуск плагина на Paper 1.21.11 | Smoke test CI пройден на commit `e48e5d3` |
 | Географическая документация | Есть, часть данных остаётся draft/proposed |
-| Генераторы рельефа и природных слоёв | Проходят автоматический QA в CI |
-| Полноценное Minecraft-сохранение | Не создано и не принято |
+| Генераторы рельефа и природных слоёв | Проходят автоматический QA в CI; добавлен Paper ChunkGenerator и bundle-exporter |
+| Полноценное Minecraft-сохранение | Временный мир генерируется в Paper CI; постоянный save ещё не принят |
 | Resource pack | Структура и metadata есть; игровые ассеты и готовый ZIP отсутствуют |
 | RPG-системы | Большая часть ещё не реализована |
 
