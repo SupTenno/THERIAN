@@ -143,8 +143,9 @@ public final class ProfileService implements AutoCloseable {
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
+                    PlayerProfile cached = cache.get(playerId);
                     PlayerProfile profile = currentProfile(playerId, playerName);
-                    if (!cache.containsKey(playerId) || !profile.playerName().equals(playerName)) {
+                    if (cached == null || !cached.playerName().equals(playerName)) {
                         storage.save(profile);
                     }
                     cache.put(playerId, profile);
