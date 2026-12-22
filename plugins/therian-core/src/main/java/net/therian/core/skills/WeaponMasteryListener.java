@@ -170,17 +170,19 @@ public final class WeaponMasteryListener implements Listener {
             return family == null ? null : new WeaponHit(direct, family);
         }
         if (directEntity instanceof Projectile projectile) {
-            Player shooter;
-            if (causingEntity instanceof Player player) {
-                shooter = player;
-            } else if (causingEntity == null && projectile.getShooter() instanceof Player player) {
-                // Some custom sources may omit the causing entity; use the projectile
-                // owner only when the damage source does not contradict it.
-                shooter = player;
-            } else {
-                return null;
-            }
-            if (!WeaponMasteryRules.canEarnMastery(shooter.getGameMode())) return null;
+            Entity projectileSource = projectile.getShooter() instanceof Entity entity ? entity : null;
+            Player projectileShooter = projectileSource instanceof Player player ? player : null;
+            Player causingPlayer = causingEntity instanceof Player player ? player : null;
+            if (!WeaponMasteryRules.isConsistentProjectileAttribution(
+                    projectileShooter == null ? null : projectileShooter.getUniqueId(),
+                    projectileSource != null,
+                    causingEntity != null,
+                    causingPlayer == null ? null : causingPlayer.getUniqueId())) return null;
+
+            // Prefer the projectile's recorded owner. Fall back to Paper's
+            // causing player only when the projectile has no owner at all.
+            Player shooter = projectileShooter == null ? causingPlayer : projectileShooter;
+            if (shooter == null || !WeaponMasteryRules.canEarnMastery(shooter.getGameMode())) return null;
             String familyId = projectile.getPersistentDataContainer()
                     .get(projectileFamilyKey, PersistentDataType.STRING);
             WeaponFamily family = familyFromId(familyId);
