@@ -30,6 +30,31 @@ class SiteEvaluatorTests(unittest.TestCase):
         result = assess_footprint(0, 0, 5, 5, terrain)
         self.assertIn("height_variation_exceeded", result.reasons)
 
+    def test_rejects_height_step_on_each_footprint_boundary(self):
+        boundary_steps = {
+            "north": (0, -2),
+            "south": (0, 2),
+            "west": (-2, 0),
+            "east": (2, 0),
+        }
+        for side, position in boundary_steps.items():
+            with self.subTest(side=side):
+                terrain = flat_terrain()
+                terrain[position] = TerrainCell(
+                    position[0], position[1], 66, "plains"
+                )
+                result = assess_footprint(
+                    0, 0, 3, 3, terrain,
+                    SiteRules(max_adjacent_height_delta=1),
+                )
+                self.assertIn("local_slope_exceeded", result.reasons)
+
+    def test_rejects_missing_neighbor_at_footprint_boundary(self):
+        terrain = flat_terrain()
+        del terrain[(0, -2)]
+        result = assess_footprint(0, 0, 3, 3, terrain)
+        self.assertIn("terrain_data_missing", result.reasons)
+
     def test_rejects_river_crossing_inside_footprint(self):
         terrain = flat_terrain()
         terrain[(0, 0)] = TerrainCell(0, 0, 64, "plains", river=True)
