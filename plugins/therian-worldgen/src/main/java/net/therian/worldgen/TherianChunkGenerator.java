@@ -93,17 +93,19 @@ final class TherianChunkGenerator extends ChunkGenerator {
     @Override
     public int getBaseHeight(@NotNull WorldInfo worldInfo, @NotNull Random random,
                              int x, int z, @NotNull org.bukkit.HeightMap heightMap) {
-        int groundY = data.seaLevel() + data.groundAt(x, z);
+        int minY = Math.max(worldInfo.getMinHeight(), data.minY());
+        int maxY = Math.min(worldInfo.getMaxHeight(), data.maxY());
+        int groundY = clamp(data.seaLevel() + data.groundAt(x, z), minY + 1, maxY - 1);
         int flags = data.flagsAt(x, z);
         boolean hasWater = (flags & WorldGenData.FLAG_WATER) != 0;
         boolean solidFloor = heightMap == org.bukkit.HeightMap.OCEAN_FLOOR
                 || heightMap == org.bukkit.HeightMap.OCEAN_FLOOR_WG;
-        // getBaseHeight describes the noise stage, before generateSurface writes
-        // the terrain top block and filler layers at groundY.
+        // Match generateNoise's clamped vertical range. Surface and filler blocks
+        // are written later at groundY by generateSurface.
         if (solidFloor || !hasWater) {
             return groundY - 1;
         }
-        return data.seaLevel() + data.waterAt(x, z);
+        return clamp(data.seaLevel() + data.waterAt(x, z), groundY + 1, maxY - 1);
     }
 
     @Override
