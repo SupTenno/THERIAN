@@ -24,7 +24,7 @@ import java.util.logging.Logger;
 
 /** Executes the first server-side skill effects and owns per-player cooldowns. */
 public final class SkillCombatService implements Listener {
-    private static final long COOLDOWN_MILLIS = 5_000L;
+    private static final long COOLDOWN_NANOS = 5_000_000_000L;
     private final Plugin plugin;
     private final ProfileService profiles;
     private final EquipmentService equipment;
@@ -50,10 +50,12 @@ public final class SkillCombatService implements Listener {
             return;
         }
         String key = key(player.getUniqueId(), skill.id());
-        long now = System.currentTimeMillis();
-        long until = cooldowns.getOrDefault(key, 0L);
-        if (until > now) {
-            player.sendMessage(Component.text("Умение восстановится через " + ((until - now + 999) / 1000) + " сек."));
+        long now = System.nanoTime();
+        Long until = cooldowns.get(key);
+        if (until != null && isCoolingDown(now, until)) {
+            long remainingNanos = until - now;
+            long remainingSeconds = (remainingNanos + 999_999_999L) / 1_000_000_000L;
+            player.sendMessage(Component.text("Умение восстановится через " + remainingSeconds + " сек."));
             return;
         }
 
@@ -101,9 +103,10 @@ public final class SkillCombatService implements Listener {
 
     private void execute(Player player, SkillDefinition skill, PlayerProfile profile) {
         CharacterStats stats = equipment.effectiveStats(player, profile);
-        long now = System.currentTimeMillis();
+        long now = System.nanoTime();
         String key = key(player.getUniqueId(), skill.id());
-        if (cooldowns.getOrDefault(key, 0L) > now) return;
+        Long until = cooldowns.get(key);
+        if (until != null && isCoolingDown(now, until)) return;
 
         if (skill.id().equals("therian:summoner/wolf_call")) {
             Wolf existing = activeSummons.get(player.getUniqueId());
@@ -118,7 +121,7 @@ public final class SkillCombatService implements Listener {
             wolf.customName(Component.text("Призванный волк"));
             wolf.setCustomNameVisible(true);
             activeSummons.put(player.getUniqueId(), wolf);
-            cooldowns.put(key, now + COOLDOWN_MILLIS);
+            cooldowns.put(key, now + COOLDOWN_NANOS);
             player.sendMessage(Component.text("Духовный спутник откликнулся на зов."));
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 if (wolf.isValid()) wolf.remove();
@@ -129,9 +132,9 @@ public final class SkillCombatService implements Listener {
 
         RayTraceResult trace = player.getWorld().rayTraceEntities(
                 player.getEyeLocation(), player.getEyeLocation().getDirection(),
-                20.0, 0.6, entity -> entity instanceof LivingEntity && entity != player);
+                20.0, 0.6, BukkitCombatTargetPolicy::canBeSkillTarget);
         Entity hit = trace == null ? null : trace.getHitEntity();
-        if (!(hit instanceof LivingEntity target)) {
+        if (!(hit instanceof LivingEntity target) || !BukkitCombatTargetPolicy.canBeSkillTarget(target)) {
             player.sendMessage(Component.text("Нет цели перед вами."));
             return;
         }
@@ -147,9 +150,16 @@ public final class SkillCombatService implements Listener {
             player.sendMessage(Component.text("Для этого умения пока не настроен боевой эффект."));
             return;
         }
-        cooldowns.put(key, now + COOLDOWN_MILLIS);
-        target.damage(damage, player);
+        cooldowns.put(key, now + COOLDOWN_NANOS);
+        try (SkillDamageContext.Scope ignored = SkillDamageContext.begin(player.getUniqueId())) {
+            target.damage(damage, player);
+        }
         player.sendMessage(Component.text("Вы применили " + skill.id() + "."));
+    }
+
+    static boolean isCoolingDown(long now, long cooldownUntil) {
+        // Subtraction preserves monotonic ordering across System.nanoTime() wraparound.
+        return now - cooldownUntil < 0;
     }
 
     private static String key(UUID playerId, String skillId) {

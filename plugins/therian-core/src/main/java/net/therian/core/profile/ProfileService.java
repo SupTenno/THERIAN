@@ -14,6 +14,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Predicate;
 
 /**
  * Owns profile lifecycle and serializes all storage/cache access away from the
@@ -210,17 +211,37 @@ public final class ProfileService implements AutoCloseable {
         }
     }
 
-    public CompletableFuture<PlayerProfile> learnSkill(UUID playerId, String playerName, String skillId) {
+    /**
+     * Internal convenience for profile-package tests and migrations. Runtime
+     * learning entry points must use the eligibility-checked overload.
+     */
+    CompletableFuture<PlayerProfile> learnSkill(UUID playerId, String playerName, String skillId) {
+        return learnSkill(playerId, playerName, skillId, profile -> true);
+    }
+
+    /**
+     * Rechecks domain eligibility against the latest serialized profile before
+     * persisting the skill. The predicate must be pure and must not access Bukkit.
+     */
+    public CompletableFuture<PlayerProfile> learnSkill(
+            UUID playerId, String playerName, String skillId, Predicate<PlayerProfile> eligibility) {
         if (playerId == null || playerName == null || playerName.isBlank()
-                || skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
-            return failed(new IllegalArgumentException("playerId, playerName and a namespaced skillId are required"));
+                || skillId == null || !skillId.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")
+                || eligibility == null) {
+            return failed(new IllegalArgumentException(
+                    "playerId, playerName, namespaced skillId and eligibility are required"));
         }
         synchronized (lifecycleLock) {
             if (closing) return failed(new IllegalStateException("Profile service is shutting down"));
             registerOperation(playerId);
             return supplyAsync(() -> {
                 try {
-                    PlayerProfile updated = currentProfile(playerId, playerName).learnSkill(skillId);
+                    PlayerProfile current = currentProfile(playerId, playerName);
+                    if (!eligibility.test(current)) {
+                        throw new SkillLearningRejectedException(
+                                "Current profile no longer meets the skill requirements");
+                    }
+                    PlayerProfile updated = current.learnSkill(skillId);
                     storage.save(updated);
                     cache.put(playerId, updated);
                     return updated;
@@ -230,6 +251,12 @@ public final class ProfileService implements AutoCloseable {
                     completeOperation(playerId, ProfileState.FAILED);
                 }
             });
+        }
+    }
+
+    public static final class SkillLearningRejectedException extends RuntimeException {
+        public SkillLearningRejectedException(String message) {
+            super(message);
         }
     }
 
