@@ -97,3 +97,63 @@ PR #11 построен поверх ветки PR #6. PR #13 построен �
 До появления доступных логов нельзя считать красный статус доказательством ошибки исходников или зелёным статусом — успешной сборкой. Требуется повторный запуск и разбор фактических логов.
 
 Ни один из интеграционных PR не объединён. Финальное объединение в `main` выполняется только после прохождения критериев приёмки и отдельного согласования.
+
+
+## Координационный срез — 22.12.2026
+
+### Общая линия интеграции
+
+Общий исходный фундамент — `server/paper-rpg-1.21.11`. От него развивались две основные линии:
+
+- Core: `integration/core-skills-foundation`, PR #11. Включает profile/progression base и skills foundation.
+- WorldGen: `world/worldgen-acceptance-and-runtime`, PR #17. Включает генерацию terrain bundle, Paper runtime acceptance и structures integration.
+
+Линии развивались параллельно и разошлись на 588 commits ahead / 122 behind. При этом пересечение изменённых файлов ограничено в основном README, compatibility/startup/roadmap и CI/docs; исходники `plugins/therian-core` и `plugins/therian-worldgen` не конфликтуют напрямую. Для проверки совместимости создана отдельная draft-ветка `integration/core-worldgen-staging`; существующие рабочие ветки не перезаписывались.
+
+Staging включает:
+- Core skills foundation;
+- WorldGen acceptance branch и последующие pin/path hardening изменения;
+- safe world-folder integration и NORMAL-only environment guard;
+- Gradle Wrapper 8.14.3, Java 21.0.13 и Paper 1.21.11 build 133 с SHA-256 pin;
+- optional QA artifact uploads после подтверждённого отказа GitHub из-за исчерпанной artifact storage quota;
+- документированный контракт независимости Core и WorldGen.
+
+### Ветки, которые нельзя сливать напрямую
+
+- PR #19 (character progression) и PR #21 (connected RPG UI) — параллельные расширения от Core skills foundation. #19 отстаёт от актуальной базы на один commit и имеет 133 собственных commits; #21 — отдельная ветка с 331 commit. Перед объединением нужно сравнить изменения общих profile/plugin файлов и выбрать последовательность интеграции.
+- PR #149 (startup/shutdown guards) основан на устаревшем состоянии UI branch: head имеет 1 собственный commit и отстаёт от актуальной UI базы на 10 commits. Нужен rebase/reconciliation после стабилизации #21.
+- PR #148–#152 — линейная hardening-цепочка на отдельной WorldGen ветке, но она расходится с текущей WorldGen acceptance линией на 115 / 490 commits. Не объединять цепочку целиком. Полезные изменения нужно переносить выборочно: interrupted-pin recovery и entities/poi storage проверки уже перенесены; same-size bundle mutation test уже присутствует в текущем WorldGen test suite; NORMAL-only guard перенесён в staging.
+- `integration/platform-architecture-baseline` и `integration/repository-stabilization` — две альтернативные root-build архитектуры, обе без PR и с существенным расхождением от текущей WorldGen линии. Не объединять их одновременно. Текущий staging использует общий checksum-pinned Gradle Wrapper и независимые module builds; root multi-project/composite build остаётся отдельным решением.
+- `build/reproducible-gradle-8-14-3` — отдельная ветка без PR; в её `distributionUrl` обнаружено двойное экранирование обратной косой черты. Не использовать её wrapper properties без исправления.
+
+### Что CI действительно подтвердил
+
+- Core build + Paper 1.21.11 smoke: run #50869235072 на `e48e5d38` и run #51015812785 на `fe2ead95` завершились успешно. Они подтверждают базовую загрузку плагина и команду, но не все новые progression/skills сценарии.
+- WorldGen terrain bundle + Paper runtime acceptance: run #51010122016 на `ffdc7a7b` завершился успешно. Последующие изменения WorldGen и объединённый staging этим run не покрыты.
+- Surface-first terrain QA: run #50869234658 успешен, но это не Paper runtime test.
+- В run #51015812785 artifact upload получил явную ошибку исчерпания GitHub Actions artifact storage quota. PR #153 делает только artifact uploads best-effort; compile, unit tests, terrain QA и Paper assertions остаются обязательными.
+- Последние jobs в нескольких независимых workflows завершаются до первого шага: `runner_id=0`, пустые `steps`, нет логов. Это не ошибка компиляции или тестов. Глобальная GitHub Status page на момент аудита показывала operational; точная причина runner allocation не доступна через job logs. Нужно проверить Actions billing/usage limits и детали job annotation в настройках владельца репозитория.
+
+### Воспроизводимость сборки
+
+Закреплены:
+- Gradle Wrapper 8.14.3 и SHA-256 дистрибутива;
+- официальный wrapper JAR с проверенным SHA-256;
+- Temurin Java 21.0.13 в Core и WorldGen workflows;
+- Paper 1.21.11 build 133 и SHA-256 скачанного JAR;
+- optional artifact upload behavior при исчерпанной quota.
+
+Не закреплён весь dependency graph: `paper-api:1.21.11-R0.1-SNAPSHOT` остаётся изменяемой Maven snapshot-зависимостью; dependency lockfiles и Gradle verification metadata ещё не сгенерированы из успешного реального build. Поэтому сборка пока не является полностью byte-for-byte reproducible.
+
+### Блокеры допуска
+
+1. Восстановить GitHub-hosted runner allocation и получить реальные Gradle/JUnit/Paper runs на текущем staging HEAD.
+2. Сгенерировать и закоммитить dependency locks и verification metadata после успешного wrapper build.
+3. Выполнить один combined Paper 1.21.11 acceptance с обоими JAR, проверкой Core profile persistence и WorldGen `/therianworldgen verify`.
+4. Разобрать Core progression/UI ветки #19/#21/#149 до merge.
+5. Разобрать отдельную WorldGen hardening цепочку #148–#152; не сливать её целиком.
+6. Выбрать один root build strategy вместо двух расходящихся integration branches.
+7. Устранить или принять документированный TOCTOU-риск portable Java NIO при замене world container между проверкой родителя и созданием каталога.
+8. Выполнить Windows local Paper acceptance script; он пока не запускался на Windows host.
+
+Текущий staging остаётся draft. Ни успешные исторические runs, ни локальные isolated harnesses не заменяют проверки текущего объединённого HEAD.
