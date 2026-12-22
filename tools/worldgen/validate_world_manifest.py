@@ -21,7 +21,7 @@ def validate_schema(manifest: dict, schema_path: Path) -> list[str]:
 
     validator = Draft202012Validator(schema)
     errors = []
-    for error in sorted(validator.iter_errors(manifest), key=lambda item: list(item.absolute_path)):
+    for error in sorted(validator.iter_errors(manifest), key=lambda item: str(list(item.absolute_path))):
         location = ".".join(str(part) for part in error.absolute_path) or "$"
         errors.append(f"JSON Schema violation at {location}: {error.message}")
     return errors
