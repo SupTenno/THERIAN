@@ -501,6 +501,31 @@ class TherianBackupTests(unittest.TestCase):
         next(self.archive.parent.glob(f".{self.archive.name}.*.tmp")).unlink()
         displaced.unlink()
 
+    @unittest.skipUnless(os.name == "posix", "POSIX directory fsync is required")
+    def test_backup_keeps_temp_link_when_parent_directory_fsync_fails(self):
+        import therian_backup
+
+        original_fsync = os.fsync
+
+        def fail_only_directory_fsync(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError("simulated backup parent directory fsync failure")
+            return original_fsync(fd)
+
+        with patch("therian_backup.os.fsync", side_effect=fail_only_directory_fsync):
+            with self.assertRaisesRegex(
+                BackupError, "сохранение записи каталога не подтверждено"
+            ) as raised:
+                self.make_backup()
+
+        self.assertIn("simulated backup parent directory fsync failure", str(raised.exception))
+        self.assertTrue(self.archive.is_file())
+        self.assertEqual(verify_archive(self.archive)["file_count"], 2)
+        temporary = next(self.archive.parent.glob(f".{self.archive.name}.*.tmp"))
+        self.assertEqual(temporary.stat().st_ino, self.archive.stat().st_ino)
+        self.archive.unlink()
+        temporary.unlink()
+
     def test_backup_reports_published_archive_if_temp_cleanup_fails(self):
         original_unlink = Path.unlink
 
