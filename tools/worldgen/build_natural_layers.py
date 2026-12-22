@@ -331,7 +331,8 @@ def main():
         height=height,land=land,filled_height=filled,parent=parent,
         flow_accumulation=accumulation,river_mask=river_mask,river_centerline=stream,lake_mask=lakes,
         depression_depth=depression,region_id=region_ids,region_weights=weights,
-        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species,\n        settlement_site_candidates=settlement_sites,water_distance=water_distance)
+        biome_code=biome_codes,tree_mask=tree_mask,tree_species=tree_species,
+        settlement_site_candidates=settlement_sites,water_distance=water_distance)
     # Review rasters: flow accumulation, rivers/lakes, and five regions.
     flow=np.zeros((SIZE,SIZE),dtype=np.uint8)
     flow[land]=np.clip(np.log1p(accumulation[land])/np.log1p(accumulation[land].max())*255,0,255).astype(np.uint8)
@@ -379,7 +380,10 @@ def main():
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "river_segments":len(river_features),
-        "tree_candidates":int(tree_mask.sum()),\n        "settlement_site_candidate_cells":int(settlement_sites.sum()),\n        "settlement_site_candidate_patches":len(settlement_site_features),\n        "settlement_site_candidates":settlement_site_features,
+        "tree_candidates":int(tree_mask.sum()),
+        "settlement_site_candidate_cells":int(settlement_sites.sum()),
+        "settlement_site_candidate_patches":len(settlement_site_features),
+        "settlement_site_candidates":settlement_site_features,
         "lake_cells":int(lakes.sum()),"lake_candidates":int(count),
         "accepted_lakes":len(lake_features),"largest_accumulation":int(accumulation.max()),
         "region_coverage_share":float(covered[land].mean()),
@@ -390,7 +394,8 @@ def main():
         "lake_candidates_detail":lake_features,
         "notes":["Existing four atlas rivers and seven low-confidence candidate lines are references only; derived drainage follows terrain and may not coincide.",
                  "Depression fill depth is a lake-candidate signal, not automatic proof of a natural lake.",
-                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",\n                 "Settlement-site masks are exploratory terrain candidates, not approved settlement locations or buildability guarantees."]}
+                 "Biome codes are a draft regional layer; exporter integration and in-game visual QA remain pending.",
+                 "Settlement-site masks are exploratory terrain candidates, not approved settlement locations or buildability guarantees."]}
     (args.output/"natural-layers-qa.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(report,ensure_ascii=False,indent=2))
 
