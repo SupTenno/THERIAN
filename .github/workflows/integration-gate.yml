@@ -1,0 +1,93 @@
+name: THERIAN integration
+
+on:
+  push:
+    branches:
+      - integration/repository-stabilization
+    paths:
+      - "plugins/**"
+      - "tools/worldgen/**"
+      - "tools/ci/**"
+      - "world-generation/structures/**"
+      - "world/maps/**"
+      - "resource-pack/**"
+      - "*.gradle.kts"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/integration-gate.yml"
+  pull_request:
+    branches:
+      - integration/repository-stabilization
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: therian-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repository-quality:
+    name: repository-quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+      - name: Validate repository links and structured resources
+        run: python tools/ci/validate_repository.py
+      - name: Validate resource pack
+        run: python tools/ci/validate_resource_pack.py
+
+  gradle-build:
+    name: gradle-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - name: Set up Java 21
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle 8.14.3
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+        with:
+          gradle-version: "8.14.3"
+      - name: Build and test all Paper modules
+        run: gradle --no-daemon clean buildAll
+
+  worldgen-python:
+    name: worldgen-python
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/worldgen/requirements.txt
+      - name: Install pinned world-generation dependencies
+        run: python -m pip install -r tools/worldgen/requirements.txt
+      - name: Compile Python tools
+        run: python -m compileall -q tools
+      - name: Run WorldGen and settlement tests
+        run: |
+          python -m unittest discover -s tools/worldgen/tests -v
+          python -m unittest discover -s tools/worldgen/structures/tests -v
+          python -m unittest discover -s tools/worldgen/settlements/tests -v
