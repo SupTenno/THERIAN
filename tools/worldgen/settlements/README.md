@@ -1,6 +1,6 @@
 # THERIAN Settlements Generation — foundation
 
-Status: isolated settlement-generation prototype. The adapter reads the current natural-layer NPZ contract, but there is no settlement planner or Paper placement integration yet.
+Status: isolated settlement-generation prototype. It evaluates terrain, plans building footprints and A* road corridors, and emits JSON coordinates. Paper structure placement and in-client acceptance are not implemented.
 
 ## Ownership boundary
 
@@ -50,8 +50,8 @@ python -m unittest tools.worldgen.settlements.tests.test_road_router -v
 ## Known limitations
 
 - Adapter currently calls Core's Python `build_cells` helper; it materializes only the requested area as Python objects, but Core's NumPy cell encoding still processes the full NPZ raster.
-- No settlement archetype planner yet.
-- No terrain-cost road routing, bridge placement, or controlled terraforming.
+- Archetypes and footprints are reused from the existing structure catalog; regional zoning, settlement ranking, and distinct layout rules per archetype are not implemented yet.
+- A* accounts for dry-terrain grade cost and marks bounded water crossings. Bridge deck elevation, bridge structures, road block palettes, and controlled terraforming are not implemented.
 - No automatic schematic placement in Paper.
 - No permanent Minecraft save or in-client visual acceptance.
 - The adjacent-cell height-step threshold is a preliminary rule, not a calibrated production threshold.
@@ -96,7 +96,7 @@ python -m unittest tools.worldgen.settlements.tests.test_terrain_bundle_adapter 
 It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
-north-facing entrance to the public-square perimeter using terrain-aware routes.
+north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints are constrained to the configured site radius.
 It returns a JSON placement plan, including terrain QA and bridge-cell markers.
 It does not instantiate schematics or modify a Minecraft world.
 
