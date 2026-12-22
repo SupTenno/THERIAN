@@ -27,7 +27,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -132,10 +131,7 @@ final class SettlementPlacementService {
     }
 
     private PreparedPlan readPlan(File file, World world) throws IOException {
-        byte[] planBytes = Files.readAllBytes(file.toPath());
-        if (planBytes.length <= 0 || planBytes.length > MAX_PLAN_FILE_BYTES) {
-            throw new IllegalArgumentException("Размер JSON-плана должен быть от 1 байта до 1 MiB.");
-        }
+        byte[] planBytes = PlacementPlanFiles.read(file.toPath(), MAX_PLAN_FILE_BYTES);
         JsonObject root;
         try {
             JsonElement parsed = JsonParser.parseString(new String(planBytes, StandardCharsets.UTF_8));
