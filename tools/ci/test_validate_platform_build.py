@@ -18,7 +18,7 @@ class PlatformBuildValidationTest(unittest.TestCase):
         wrapper_dir.mkdir()
         (wrapper_dir / "gradle-wrapper.jar").write_bytes(b"test-wrapper-jar")
         (wrapper_dir / "gradle-wrapper.properties").write_text(
-            "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\\n"
+            "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip" + chr(10)
             "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531" + chr(10),
             encoding="utf-8",
         )
