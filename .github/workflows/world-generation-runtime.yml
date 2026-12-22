@@ -126,6 +126,8 @@ jobs:
           from pathlib import Path
           plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
           qa = plan["qa"]
+          assert plan["schema_version"] == 2
+          assert all(len(item["road_connection"]) == len(item["road_elevations"]) for item in plan["placements"])
           assert qa["requested"] == 8
           assert 0 < qa["placed"] <= qa["requested"], "settlement planner produced no buildable structures"
           assert qa["all_footprints_inside_terrain"] is True
