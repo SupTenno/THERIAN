@@ -102,8 +102,10 @@ def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]
         raise ManifestError("release_id contains an invalid calendar date") from exc
 
     created = _string(manifest["created_utc"], "created_utc")
+    if not created.endswith("Z"):
+        raise ManifestError("created_utc must use the canonical UTC Z suffix")
     try:
-        created_dt = datetime.fromisoformat(created.replace("Z", "+00:00"))
+        created_dt = datetime.fromisoformat(created[:-1] + "+00:00")
     except ValueError as exc:
         raise ManifestError("created_utc must be an ISO-8601 timestamp") from exc
     if created_dt.tzinfo is None or created_dt.utcoffset() != timezone.utc.utcoffset(created_dt):
