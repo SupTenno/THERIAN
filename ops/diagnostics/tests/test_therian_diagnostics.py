@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from diagnostics.therian_diagnostics import (
+from therian_diagnostics import (
     DiagnosticsError,
     collect_report,
     write_report,
