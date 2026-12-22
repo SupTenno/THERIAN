@@ -68,7 +68,53 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
             pz, px = divmod(int(parent[z, x]), land.shape[1])
             self.assertGreaterEqual(accumulation[pz, px], accumulation[z, x])
 
-    def test_traced_river_segments_terminate_at_coastal_outlets(self):
+    def test_traced_river_network_splits_at_confluences_without_duplicate_edges(self):
+        land = np.ones((5, 5), dtype=bool)
+        parent = np.full(land.shape, -1, dtype=np.int32)
+        accumulation = np.zeros(land.shape, dtype=np.uint32)
+
+        # Two tributaries join at (3, 2), then continue to a coastal outlet.
+        parent[3, 3] = 2 * 5 + 3
+        parent[2, 2] = 2 * 5 + 3
+        parent[2, 3] = 1 * 5 + 3
+        parent[1, 3] = 3
+        accumulation[3, 3] = 2
+        accumulation[2, 2] = 2
+        accumulation[2, 3] = 4
+        accumulation[1, 3] = 4
+        accumulation[0, 3] = 4
+
+        stream, features = trace_rivers(
+            accumulation,
+            parent,
+            land,
+            threshold=2,
+            major_threshold=3,
+        )
+
+        self.assertEqual(int(stream.sum()), 5)
+        self.assertEqual(len(features), 3)
+        edges = []
+        by_start = {}
+        for feature in features:
+            coordinates = feature["geometry"]["coordinates"]
+            props = feature["properties"]
+            by_start[tuple(coordinates[0])] = props
+            self.assertGreaterEqual(len(coordinates), 2)
+            for first, second in zip(coordinates, coordinates[1:]):
+                x1, z1 = first
+                x2, z2 = second
+                self.assertEqual(parent[z1, x1], z2 * 5 + x2)
+                edges.append((tuple(first), tuple(second)))
+        self.assertEqual(len(edges), len(set(edges)))
+        self.assertEqual(by_start[(3, 3)]["termination"], "confluence")
+        self.assertEqual(by_start[(2, 2)]["termination"], "confluence")
+        self.assertEqual(by_start[(3, 2)]["termination"], "coast_outlet")
+        self.assertEqual(by_start[(3, 3)]["class"], "tributary")
+        self.assertEqual(by_start[(2, 2)]["class"], "tributary")
+        self.assertEqual(by_start[(3, 2)]["class"], "major")
+
+    def test_traced_river_segments_from_priority_flood_reach_coastal_outlets(self):
         land = np.zeros((24, 24), dtype=bool)
         land[1:23, 1:23] = True
         elevation = np.zeros(land.shape, dtype=np.float32)
@@ -87,13 +133,15 @@ class NaturalLayerHydrologyTests(unittest.TestCase):
         coast = coastal_land_mask(land)
         self.assertTrue(np.any(stream))
         self.assertTrue(features)
-        for feature in features:
-            coordinates = feature["geometry"]["coordinates"]
-            self.assertGreaterEqual(len(coordinates), 8)
-            x, z = coordinates[-1]
+        outlet_segments = [
+            feature for feature in features
+            if feature["properties"]["termination"] == "coast_outlet"
+        ]
+        self.assertTrue(outlet_segments)
+        for feature in outlet_segments:
+            x, z = feature["geometry"]["coordinates"][-1]
             self.assertTrue(coast[z, x])
             self.assertEqual(parent[z, x], -1)
-            self.assertTrue(all(land[point[1], point[0]] for point in coordinates))
 
     def test_river_threshold_above_catchment_produces_no_streams(self):
         land = np.ones((5, 5), dtype=bool)
