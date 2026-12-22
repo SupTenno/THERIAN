@@ -1,0 +1,31 @@
+package net.therian.core.items;
+
+import net.therian.core.profile.CharacterAttribute;
+
+import java.util.Map;
+
+/** Immutable equipment contribution to a character's four base attributes. */
+public record EquipmentStats(int strength, int vitality, int agility, int intelligence) {
+    public static EquipmentStats empty() {
+        return new EquipmentStats(0, 0, 0, 0);
+    }
+
+    public int bonus(CharacterAttribute attribute) {
+        return switch (attribute) {
+            case STRENGTH -> strength;
+            case VITALITY -> vitality;
+            case AGILITY -> agility;
+            case INTELLIGENCE -> intelligence;
+        };
+    }
+
+    public EquipmentStats plus(Map<CharacterAttribute, Integer> bonuses) {
+        if (bonuses == null || bonuses.isEmpty()) return this;
+        return new EquipmentStats(
+                Math.addExact(strength, bonuses.getOrDefault(CharacterAttribute.STRENGTH, 0)),
+                Math.addExact(vitality, bonuses.getOrDefault(CharacterAttribute.VITALITY, 0)),
+                Math.addExact(agility, bonuses.getOrDefault(CharacterAttribute.AGILITY, 0)),
+                Math.addExact(intelligence, bonuses.getOrDefault(CharacterAttribute.INTELLIGENCE, 0))
+        );
+    }
+}
