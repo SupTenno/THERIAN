@@ -95,13 +95,15 @@ def analyze(data: Any) -> dict[str, Any]:
         return result
 
     route_index = {}
+    seen_route_ids: set[str] = set()
     for i, item in enumerate(segments):
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"]:
             result["errors"].append(f"route_segments[{i}]: expected object with non-empty id")
             continue
-        if item["id"] in route_index:
+        if item["id"] in seen_route_ids:
             result["errors"].append(f"route_segments[{i}]: duplicate id {item['id']!r}")
             continue
+        seen_route_ids.add(item["id"])
         geometry = {"type": "LineString", "coordinates": item.get("coordinates")}
         points = line_coordinates(geometry)
         if points is None:
@@ -113,15 +115,20 @@ def analyze(data: Any) -> dict[str, Any]:
         route_index[item["id"]] = points
 
     rivers, bridges = [], []
+    seen_feature_ids: set[str] = set()
     for i, feature in enumerate(atlas["features"]):
         if not isinstance(feature, dict):
             result["errors"].append(f"atlas.features[{i}]: expected object")
             continue
         props = feature.get("properties")
         geom = feature.get("geometry")
-        if not isinstance(props, dict) or not isinstance(props.get("id"), str):
-            result["errors"].append(f"atlas.features[{i}]: missing properties.id")
+        if not isinstance(props, dict) or not isinstance(props.get("id"), str) or not props["id"]:
+            result["errors"].append(f"atlas.features[{i}]: missing non-empty properties.id")
             continue
+        if props["id"] in seen_feature_ids:
+            result["errors"].append(f"atlas.features[{i}]: duplicate feature id {props['id']!r}")
+            continue
+        seen_feature_ids.add(props["id"])
         if props.get("type") == "river":
             points = line_coordinates(geom)
             if points is None:
