@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class WeaponMasteryProfileReadinessTest {
     @Test
     void missingSnapshotDoesNotPretendMasteryIsZero() {
-        assertEquals(OptionalInt.empty(), WeaponMasteryListener.loadedMastery(null, "therian:sword"));
+        assertEquals(OptionalInt.empty(), WeaponMasteryReadiness.loadedMastery(null, "therian:sword"));
     }
 
     @Test
