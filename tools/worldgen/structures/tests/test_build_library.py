@@ -53,6 +53,7 @@ class SchematicTests(unittest.TestCase):
    with self.subTest(name=spec[0]):
     b=lib.make_build(spec);name,root=decode(lib.encode(b))
     self.assertEqual(name,"Schematic");self.assertEqual(root["Version"],2)
+    self.assertEqual(root["DataVersion"],4671)
     self.assertEqual((root["Width"],root["Length"],root["Height"]),(b.width,b.length,b.height))
     palette=root["Palette"];self.assertIn("minecraft:air",palette)
     self.assertEqual(root["PaletteMax"],len(palette))
