@@ -146,7 +146,7 @@ final class SettlementPlacementService {
 
         List<Placement> result = new ArrayList<>();
         Set<String> placementIds = new HashSet<>();
-        List<Bounds> occupied = new ArrayList<>();
+        List<PlacementGeometry.Bounds> occupied = new ArrayList<>();
         for (int index = 0; index < array.size(); index++) {
             JsonElement element = array.get(index);
             if (!element.isJsonObject()) {
