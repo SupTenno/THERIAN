@@ -1,7 +1,7 @@
 import unittest
 import json
 from pathlib import Path
-from tools.research.validate_trade_water_crossings import audit_trade_water_crossings, validate_bridge_span_endpoints
+from tools.research.validate_trade_water_crossings import audit_trade_water_crossings, validate_bridge_span_endpoints, validate_bridge_approaches
 
 def feature(fid, kind, coords, status="proposed", geom="LineString"):
     return {"type":"Feature","properties":{"id":fid,"type":kind,"status":status},"geometry":{"type":geom,"coordinates":coords}}
@@ -255,6 +255,76 @@ class TradeWaterCrossingTests(unittest.TestCase):
                 {"type":"LineString","coordinates":[[0,0],[1,1]]},
                 [[True,True],[True]]
             )
+
+
+    def _bridge_approach_fixture(self):
+        bridge={"id":"BRIDGE-A","geometry":{"type":"LineString","coordinates":[[2,5],[8,5]]}}
+        routes=[{"id":"ROUTE-A","geometry":{"type":"LineString","coordinates":[[0,5],[1,5]]}},
+                {"id":"ROUTE-B","geometry":{"type":"LineString","coordinates":[[9,5],[10,5]]}}]
+        approaches=[
+            {"type":"Feature","properties":{"id":"APPROACH-A","bridge_id":"BRIDGE-A","route_id":"ROUTE-A","bank":"start"},
+             "geometry":{"type":"LineString","coordinates":[[2,5],[1,5]]}},
+            {"type":"Feature","properties":{"id":"APPROACH-B","bridge_id":"BRIDGE-A","route_id":"ROUTE-B","bank":"end"},
+             "geometry":{"type":"LineString","coordinates":[[8,5],[9,5]]}},
+        ]
+        return bridge, approaches, routes, [[True]*12 for _ in range(12)]
+
+    def test_both_bridge_approaches_connect_to_banks_and_routes(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertTrue(result["valid"])
+        self.assertEqual(2,len(result["approaches"]))
+        self.assertEqual([],result["errors"])
+
+    def test_approach_start_disconnected_from_bridge_bank_is_invalid(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        approaches[0]["geometry"]["coordinates"][0]=[3,5]
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable,0.25,1)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("disconnected from bridge bank" in x for x in result["errors"]))
+
+    def test_approach_end_disconnected_from_referenced_route_is_invalid(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        approaches[0]["geometry"]["coordinates"][-1]=[4,5]
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable,1,0.25)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("disconnected from referenced route" in x for x in result["errors"]))
+
+    def test_missing_referenced_route_is_invalid(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        approaches[0]["properties"]["route_id"]="ROUTE-MISSING"
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("route does not exist" in x for x in result["errors"]))
+
+    def test_approach_crossing_water_is_invalid(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        walkable[5][1]=False
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("non-walkable" in x for x in result["errors"]))
+
+    def test_both_bridge_banks_require_approaches(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        result=validate_bridge_approaches(bridge,approaches[:1],routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("both bridge banks" in x for x in result["errors"]))
+
+    def test_duplicate_approach_for_same_bank_is_invalid(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        duplicate=dict(approaches[0])
+        duplicate["properties"]=dict(approaches[0]["properties"],id="APPROACH-DUP")
+        approaches.append(duplicate)
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("duplicate approach" in x for x in result["errors"]))
+
+    def test_approach_for_another_bridge_is_ignored(self):
+        bridge, approaches, routes, walkable=self._bridge_approach_fixture()
+        approaches[0]["properties"]["bridge_id"]="BRIDGE-OTHER"
+        result=validate_bridge_approaches(bridge,approaches,routes,walkable)
+        self.assertFalse(result["valid"])
+        self.assertEqual(1,len(result["approaches"]))
 
 if __name__ == "__main__":
     unittest.main()
