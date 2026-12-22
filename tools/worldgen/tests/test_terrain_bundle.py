@@ -84,6 +84,41 @@ class TerrainBundleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contained by land"):
             build_cells(layers)
 
+    def test_export_bundle_rejects_non_binary_land_mask(self):
+        layers = sample_layers()
+        layers["land"] = layers["land"].astype(np.uint8)
+        layers["land"][10, 10] = 2
+        with self.assertRaisesRegex(ValueError, "land mask.*binary"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_non_binary_river_mask(self):
+        layers = sample_layers()
+        layers["river_mask"] = layers["river_mask"].astype(np.uint8)
+        layers["river_mask"][12, 12] = 2
+        with self.assertRaisesRegex(ValueError, "river_mask.*binary"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_non_binary_lake_mask(self):
+        layers = sample_layers()
+        layers["lake_mask"] = layers["lake_mask"].astype(np.uint8)
+        layers["lake_mask"][12, 12] = 2
+        with self.assertRaisesRegex(ValueError, "lake_mask.*binary"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_non_binary_tree_mask(self):
+        layers = sample_layers()
+        layers["tree_mask"] = layers["tree_mask"].astype(np.uint8)
+        layers["tree_mask"][12, 12] = 2
+        with self.assertRaisesRegex(ValueError, "tree_mask.*binary"):
+            build_cells(layers)
+
+    def test_export_bundle_rejects_non_binary_river_centerline(self):
+        layers = sample_layers()
+        layers["river_centerline"] = layers["river_centerline"].astype(np.uint8)
+        layers["river_centerline"][12, 12] = 2
+        with self.assertRaisesRegex(ValueError, "river_centerline.*binary"):
+            build_cells(layers)
+
     def test_export_bundle_rejects_tree_without_species(self):
         layers = sample_layers()
         layers["tree_species"][20, 20] = 0
