@@ -129,6 +129,14 @@ def region_map(atlas: dict, land: np.ndarray):
     return ids, weights, covered
 
 
+def validate_river_thresholds(threshold: int, major_threshold: int) -> None:
+    """Reject invalid accumulation thresholds before expensive terrain processing."""
+    if threshold < 1:
+        raise ValueError("River threshold must be a positive cell count")
+    if major_threshold < threshold:
+        raise ValueError("Major river threshold must be greater than or equal to river threshold")
+
+
 def trace_rivers(acc: np.ndarray, parent: np.ndarray, land: np.ndarray,
                  threshold: int, major_threshold: int):
     h,w=acc.shape
@@ -176,6 +184,10 @@ def main():
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
     args=ap.parse_args()
+    try:
+        validate_river_thresholds(args.river_threshold,args.major_threshold)
+    except ValueError as exc:
+        ap.error(str(exc))
     height=read_heightmap(args.heightmap)
     outline=json.loads(args.outline.read_text(encoding="utf-8"))
     atlas=json.loads(args.atlas.read_text(encoding="utf-8"))
