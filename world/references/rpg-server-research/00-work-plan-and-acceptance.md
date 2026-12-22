@@ -646,3 +646,14 @@ Producer/exporter biome codes 0..8 согласованы по mapping. Это �
 Biome code mapping 0..8 согласован между producer/exporter; biome quart patch выбирается majority vote 4×4, поэтому мелкие переходные/водные области могут исчезать. Exporter report правильно сохраняет complete=false и first_person_verified=false.
 
 Исходники не менялись; producer/exporter и in-game проверки не запускались.
+
+
+## 53. Контракт природных запасов и добычи (22.12.2026)
+
+После аудита природных слоёв добавлен `35-resource-stock-and-harvesting-contract.md`.
+
+Разделены terrain suitability, resource occurrence, measurable stock и harvesting. Зафиксированы сущности ResourceRegion, ResourceOccurrence, ResourceStock, ExtractionSite, HarvestOperation, ResourceLot и RegenerationEvent.
+
+Ключевые инварианты: единицы измерения обязательны; available stock неотрицателен; добыча атомарна/idempotent; нельзя добыть больше остатка; невозобновляемые ресурсы не регенерируют по умолчанию; occurrence без подтверждённого stock не становится товаром; права доступа не выводятся из геологического наличия.
+
+Реальные типы ресурсов, количества, цены, скорость добычи и регенерация остаются открытыми решениями. Это проектный контракт, не реализация сервиса.
