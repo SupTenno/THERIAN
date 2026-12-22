@@ -133,6 +133,22 @@ def _apply_metadata(path: Path, metadata: dict[str, Any]) -> None:
     os.utime(path, ns=(metadata["mtime_ns"], metadata["mtime_ns"]))
 
 
+
+def _cleanup_staging(path: Path) -> None:
+    if not path.exists():
+        return
+    if os.name == "posix":
+        # Restored directory modes may intentionally be read-only or 000.
+        # Re-open the staging tree for cleanup after a failed restore.
+        os.chmod(path, 0o700)
+        for root, dirs, _ in os.walk(path, topdown=True, followlinks=False):
+            for name in dirs:
+                candidate = Path(root) / name
+                if not candidate.is_symlink():
+                    os.chmod(candidate, 0o700)
+    shutil.rmtree(path, ignore_errors=True)
+
+
 def create_backup(source: Path, output: Path, exclude: list[str], server_stopped: bool) -> dict[str, Any]:
     if not server_stopped:
         raise BackupError("Остановите Paper и повторите команду с --server-stopped.")
@@ -430,7 +446,7 @@ def restore_backup(archive_path: Path, destination: Path) -> Path:
         # Staging is on the same filesystem, so directory rename is atomic.
         os.rename(staging, destination)
     except Exception:
-        shutil.rmtree(staging, ignore_errors=True)
+        _cleanup_staging(staging)
         raise
     return destination
 
