@@ -91,6 +91,21 @@ def validate(root: Path) -> list[str]:
         if 'version = libs.versions.plugin.get()' not in build_text:
             errors.append(f"{module}: plugin version must use the shared version catalog")
 
+    wrapper_properties = root / "gradle" / "wrapper" / "gradle-wrapper.properties"
+    wrapper_jar = root / "gradle" / "wrapper" / "gradle-wrapper.jar"
+    unix_wrapper = root / "gradlew"
+    windows_wrapper = root / "gradlew.bat"
+    if not wrapper_properties.exists() or not wrapper_jar.exists():
+        errors.append("Pinned Gradle Wrapper JAR and properties are required")
+    else:
+        properties_text = wrapper_properties.read_text(encoding="utf-8")
+        if "distributionUrl=https\\\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip" not in properties_text:
+            errors.append("Gradle Wrapper distribution must be pinned to 8.14.3")
+        if "distributionSha256Sum=bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531" not in properties_text:
+            errors.append("Gradle Wrapper distribution SHA-256 is missing or incorrect")
+    if not unix_wrapper.exists() or not windows_wrapper.exists():
+        errors.append("Both Unix and Windows Gradle Wrapper scripts are required")
+
     root_build = root / "build.gradle.kts"
     if root_build.exists():
         build_text = root_build.read_text(encoding="utf-8")
