@@ -27,6 +27,16 @@ class DiagnosticsError(Exception):
     """Expected diagnostic collection error."""
 
 
+def _is_link_or_reparse_point(info: os.stat_result) -> bool:
+    """Reject symbolic links and Windows reparse points, including junctions."""
+    if stat.S_ISLNK(info.st_mode):
+        return True
+    if os.name != "nt":
+        return False
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(getattr(info, "st_file_attributes", 0) & reparse_flag)
+
+
 def _java_version() -> dict[str, Any]:
     try:
         result = subprocess.run(
@@ -101,8 +111,8 @@ def collect_report(
             candidate_info = candidate.lstat()
         except OSError as exc:
             raise DiagnosticsError(f"Не удалось проверить каталог сервера: {exc}") from exc
-        if not stat.S_ISDIR(candidate_info.st_mode):
-            raise DiagnosticsError("Каталог сервера должен быть обычным каталогом, не ссылкой.")
+        if _is_link_or_reparse_point(candidate_info) or not stat.S_ISDIR(candidate_info.st_mode):
+            raise DiagnosticsError("Каталог сервера должен быть обычным каталогом, не ссылкой или reparse point.")
         candidate_identity = (candidate_info.st_dev, candidate_info.st_ino)
         try:
             resolved = candidate.resolve(strict=True)
@@ -110,7 +120,8 @@ def collect_report(
         except OSError as exc:
             raise DiagnosticsError(f"Не удалось открыть каталог сервера: {exc}") from exc
         if (
-            not stat.S_ISDIR(resolved_info.st_mode)
+            _is_link_or_reparse_point(resolved_info)
+            or not stat.S_ISDIR(resolved_info.st_mode)
             or (resolved_info.st_dev, resolved_info.st_ino) != candidate_identity
         ):
             raise DiagnosticsError("Каталог сервера был заменён во время проверки пути.")
@@ -138,8 +149,8 @@ def collect_report(
             raise DiagnosticsError(f"Не удалось проверить каталог plugins: {exc}") from exc
 
         if plugins_info is not None:
-            if not stat.S_ISDIR(plugins_info.st_mode):
-                raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой.")
+            if _is_link_or_reparse_point(plugins_info) or not stat.S_ISDIR(plugins_info.st_mode):
+                raise DiagnosticsError("Путь plugins должен быть обычным каталогом, не ссылкой или reparse point.")
             plugins_identity = (plugins_info.st_dev, plugins_info.st_ino)
             try:
                 for jar in sorted(plugins_dir.iterdir(), key=lambda item: item.name.casefold()):
@@ -151,8 +162,10 @@ def collect_report(
                         raise DiagnosticsError(
                             f"Не удалось проверить запись в каталоге plugins: {jar.name}: {exc}"
                         ) from exc
-                    if not stat.S_ISREG(jar_info.st_mode):
-                        raise DiagnosticsError(f"Неподдерживаемая запись в каталоге plugins: {jar.name}")
+                    if _is_link_or_reparse_point(jar_info) or not stat.S_ISREG(jar_info.st_mode):
+                        raise DiagnosticsError(
+                            f"Неподдерживаемая запись в каталоге plugins: {jar.name}"
+                        )
                     plugin_jars.append({"name": jar.name, "size_bytes": jar_info.st_size})
                     plugin_file_snapshots.append((
                         jar,
@@ -178,13 +191,18 @@ def collect_report(
                         current_jar_info.st_mtime_ns,
                         current_jar_info.st_ctime_ns,
                     )
-                    if not stat.S_ISREG(current_jar_info.st_mode) or current_identity != expected_identity:
+                    if (
+                        _is_link_or_reparse_point(current_jar_info)
+                        or not stat.S_ISREG(current_jar_info.st_mode)
+                        or current_identity != expected_identity
+                    ):
                         raise DiagnosticsError(f"JAR изменился во время инвентаризации: {jar.name}")
                 current_plugins_info = plugins_dir.lstat()
             except OSError as exc:
                 raise DiagnosticsError(f"Не удалось прочитать каталог plugins: {exc}") from exc
             if (
-                not stat.S_ISDIR(current_plugins_info.st_mode)
+                _is_link_or_reparse_point(current_plugins_info)
+                or not stat.S_ISDIR(current_plugins_info.st_mode)
                 or (current_plugins_info.st_dev, current_plugins_info.st_ino) != plugins_identity
             ):
                 raise DiagnosticsError("Каталог plugins был заменён во время инвентаризации.")
@@ -206,7 +224,8 @@ def collect_report(
         except OSError as exc:
             raise DiagnosticsError(f"Не удалось повторно проверить каталог сервера: {exc}") from exc
         if (
-            not stat.S_ISDIR(current_server_info.st_mode)
+            _is_link_or_reparse_point(current_server_info)
+            or not stat.S_ISDIR(current_server_info.st_mode)
             or (current_server_info.st_dev, current_server_info.st_ino) != candidate_identity
         ):
             raise DiagnosticsError("Каталог сервера был заменён во время сбора диагностики.")
@@ -219,7 +238,15 @@ def collect_report(
 
 def write_report(report: dict[str, Any], output: Path) -> Path:
     output = output.expanduser()
-    if output.exists() or output.is_symlink():
+    try:
+        output_info = output.lstat()
+    except FileNotFoundError:
+        output_info = None
+    except OSError as exc:
+        raise DiagnosticsError(f"Не удалось проверить путь отчёта: {exc}") from exc
+    if output_info is not None:
+        if _is_link_or_reparse_point(output_info):
+            raise DiagnosticsError(f"Файл отчёта не должен быть ссылкой или reparse point: {output}")
         raise DiagnosticsError(f"Файл отчёта уже существует: {output}")
     output.parent.mkdir(parents=True, exist_ok=True)
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
