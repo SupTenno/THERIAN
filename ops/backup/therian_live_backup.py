@@ -161,6 +161,13 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
         _run_command(create_command, timeout=int(snapshot_config.get("timeout_seconds", 180)))
         if not snapshot_path.is_dir() or snapshot_path.is_symlink():
             raise LiveBackupError("Snapshot provider did not create a normal directory at snapshot_path")
+        verify_command = _render_command(snapshot_config["verify_command"], values)
+        verification_output = _run_command(
+            verify_command, timeout=int(snapshot_config.get("timeout_seconds", 180))
+        )
+        expected_marker = str(snapshot_config.get("verify_output_contains", "")).strip()
+        if not expected_marker or expected_marker not in verification_output:
+            raise LiveBackupError("Filesystem snapshot did not pass its configured read-only verification")
         snapshot_created = True
     except Exception as exc:
         primary_error = exc
@@ -190,7 +197,7 @@ def run_live_backup(config_path: Path) -> dict[str, Any]:
         raise LiveBackupError("Snapshot was not created; backup aborted")
 
     try:
-        manifest = create_backup(snapshot_path, archive_path, [], server_stopped=True)
+        manifest = create_backup(snapshot_path, archive_path, [], server_stopped=False, snapshot_verified=True)
         verified = verify_archive(archive_path)
         if verified.get("file_count") != manifest.get("file_count"):
             raise LiveBackupError("Backup verification file count does not match the created manifest")
