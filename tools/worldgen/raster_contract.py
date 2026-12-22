@@ -9,6 +9,8 @@ from typing import Any
 import math
 import hashlib
 from pathlib import Path
+import platform
+from importlib.metadata import PackageNotFoundError, version
 
 GRID_ID = "LOCAL_XZ_1200"
 GRID_WIDTH = 1200
@@ -144,8 +146,19 @@ def validate_source_fingerprint(metadata: Any, expected_sha256: str) -> list[str
     return []
 
 
+def runtime_fingerprint() -> dict[str, Any]:
+    """Return exact interpreter and numerical/image dependency versions."""
+    packages = {}
+    for package in ("numpy", "scipy", "Pillow"):
+        try:
+            packages[package] = version(package)
+        except PackageNotFoundError as exc:
+            raise RuntimeError(f"Required generation package is not installed: {package}") from exc
+    return {"python": platform.python_version(), "packages": packages}
+
+
 def build_generation_manifest(source_files: dict[str, str | Path], parameters: dict[str, Any]) -> dict[str, Any]:
-    """Build deterministic provenance from named input-file hashes and parameters."""
+    """Build deterministic provenance from input hashes, parameters and runtime."""
     import json
 
     sources = {name: sha256_file(path) for name, path in sorted(source_files.items())}
@@ -154,6 +167,7 @@ def build_generation_manifest(source_files: dict[str, str | Path], parameters: d
         "grid": canonical_metadata(),
         "sources": sources,
         "parameters": parameters,
+        "runtime": runtime_fingerprint(),
     }
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return {**payload, "manifest_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest()}
@@ -163,13 +177,14 @@ def validate_generation_manifest(
     manifest: Any,
     expected_sources: dict[str, str | Path] | None = None,
     expected_parameters: dict[str, Any] | None = None,
+    expected_runtime: bool = False,
 ) -> list[str]:
     """Validate manifest structure, self-hash, and optional current source inputs."""
     import json
 
     if not isinstance(manifest, dict):
         return ["generation manifest must be an object"]
-    required = {"schema_version", "grid", "sources", "parameters", "manifest_sha256"}
+    required = {"schema_version", "grid", "sources", "parameters", "runtime", "manifest_sha256"}
     missing = sorted(required - set(manifest))
     if missing:
         return ["generation manifest missing fields: " + ", ".join(missing)]
@@ -179,7 +194,13 @@ def validate_generation_manifest(
         return ["generation manifest grid does not match canonical raster contract"]
     if not isinstance(manifest["sources"], dict) or not isinstance(manifest["parameters"], dict):
         return ["generation manifest sources and parameters must be objects"]
-    payload = {key: manifest[key] for key in ("schema_version", "grid", "sources", "parameters")}
+    runtime = manifest["runtime"]
+    if (not isinstance(runtime, dict) or not isinstance(runtime.get("python"), str)
+            or not runtime["python"] or not isinstance(runtime.get("packages"), dict)
+            or set(runtime["packages"]) != {"numpy", "scipy", "Pillow"}
+            or any(not isinstance(value, str) or not value for value in runtime["packages"].values())):
+        return ["generation manifest runtime fingerprint is missing or invalid"]
+    payload = {key: manifest[key] for key in ("schema_version", "grid", "sources", "parameters", "runtime")}
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     if manifest["manifest_sha256"] != digest:

@@ -294,15 +294,18 @@ def main():
     ap.add_argument("--output",type=Path,default=Path("build/natural-layers"))
     ap.add_argument("--river-threshold",type=int,default=2600)
     ap.add_argument("--major-threshold",type=int,default=18000)
+    ap.add_argument("--tree-seed",type=int,default=20261212)
     args=ap.parse_args()
     generation_parameters = {
         "river_threshold": args.river_threshold,
         "major_threshold": args.major_threshold,
         "drainage_algorithm": "priority_flood_D8",
         "rasterization": "python_round_nearest_integer",
+        "tree_seed": args.tree_seed,
     }
     generation_manifest = build_generation_manifest(
-        {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas},
+        {"heightmap": args.heightmap, "outline": args.outline, "atlas": args.atlas,
+         "generator": Path(__file__), "raster_contract": Path(__file__).with_name("raster_contract.py")},
         generation_parameters,
     )
     source_heightmap_sha256=generation_manifest["sources"]["heightmap"]
@@ -337,7 +340,7 @@ def main():
     wet=river_mask | lakes
     biome_codes[wet & (height<38)]=8  # river/lake corridor
     # Deterministic natural tree cover, limited by region, slope and water buffers.
-    tree_mask,tree_species,slope=build_tree_layers(height,land,region_ids,river_mask,lakes)
+    tree_mask,tree_species,slope=build_tree_layers(height,land,region_ids,river_mask,lakes,seed=args.tree_seed)
     settlement_sites,settlement_site_features,water_distance=build_settlement_suitability(
         height,land,slope,river_mask,lakes
     )
