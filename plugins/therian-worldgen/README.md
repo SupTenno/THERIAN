@@ -188,10 +188,12 @@ surroundings in Minecraft before promoting the result.
 При первом создании pin плагин теперь проверяет папку `region`. Если pin отсутствует, а в ней уже есть файлы регионов, загрузка отклоняется: это может быть мир, ранее созданный другой версией terrain bundle. Пустая папка `region` допускается для нового мира. Символическая ссылка или объект неправильного типа на месте каталога регионов также отклоняются. Это предотвращает молчаливое продолжение старого мира с новой картой; автоматическая миграция старых миров не выполняется.
 
 Добавлены тесты для нового мира с пустым каталогом регионов, старого мира с существующим region-файлом и небезопасного symlink-каталога.
-New world pins are written to a temporary file in the world folder, flushed
-through the file channel, and moved into place only after the complete digest
-has been written. A competing initializer cannot replace an existing pin with
-a different digest; leftover temporary files are cleaned up on normal failure.
+New world pins are written to a temporary file in the world folder and
+flushed through the file channel. The completed file is published with an
+exclusive hard-link creation, so a competing initializer cannot replace an
+existing pin with a different digest or expose a partial pin. The filesystem
+must support hard links; otherwise WorldGen fails closed. Temporary files are
+cleaned up after normal completion or failure.
 
 The pin is part of the world backup contract. A restore is accepted only when
 the copied pin matches the exact terrain bundle digest; a different bundle is
