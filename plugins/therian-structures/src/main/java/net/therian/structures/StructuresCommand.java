@@ -217,6 +217,11 @@ final class StructuresCommand implements CommandExecutor {
             long maxX = (long) x + regionMax.getX() - clipboardOrigin.getX();
             long maxY = (long) y + regionMax.getY() - clipboardOrigin.getY();
             long maxZ = (long) z + regionMax.getZ() - clipboardOrigin.getZ();
+            if (!fitsInt(minX) || !fitsInt(minY) || !fitsInt(minZ)
+                    || !fitsInt(maxX) || !fitsInt(maxY) || !fitsInt(maxZ)) {
+                player.sendMessage(ChatColor.RED + "Координаты схемы выходят за диапазон Minecraft int.");
+                return;
+            }
             if (minY < world.getMinHeight() || maxY >= world.getMaxHeight()) {
                 player.sendMessage(ChatColor.RED + "Схема выходит за вертикальные границы мира.");
                 return;
@@ -239,5 +244,9 @@ final class StructuresCommand implements CommandExecutor {
             plugin.getLogger().severe("Could not paste schematic " + file.getName() + ": " + ex.getMessage());
             player.sendMessage(ChatColor.RED + "Не удалось разместить схему. Подробности записаны в журнал сервера.");
         }
+    }
+
+    static boolean fitsInt(long value) {
+        return value >= Integer.MIN_VALUE && value <= Integer.MAX_VALUE;
     }
 }
