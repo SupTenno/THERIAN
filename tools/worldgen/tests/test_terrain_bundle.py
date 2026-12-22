@@ -232,6 +232,16 @@ class TerrainBundleTests(unittest.TestCase):
                 export_bundle(layers_path, output_path, origin_x=10, origin_z=10)
             self.assertFalse(output_path.exists())
 
+    def test_export_bundle_rejects_tree_candidates_too_close_to_world_ceiling(self):
+        layers = sample_layers()
+        with TemporaryDirectory() as temp:
+            layers_path = Path(temp) / "layers.npz"
+            output_path = Path(temp) / "terrain.bundle"
+            np.savez_compressed(layers_path, **layers)
+            with self.assertRaisesRegex(ValueError, "No tree candidate fits Paper chunk-local"):
+                export_bundle(layers_path, output_path, max_y=90)
+            self.assertFalse(output_path.exists())
+
 
 if __name__ == "__main__":
     unittest.main()
