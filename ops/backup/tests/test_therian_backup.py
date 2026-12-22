@@ -60,8 +60,6 @@ class TherianBackupTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "posix", "POSIX permission behavior is not available")
     def test_cleanup_staging_does_not_mask_errors_when_chmod_fails(self):
-        import therian_backup
-
         staging = self.root / "staging-cleanup"
         (staging / "nested").mkdir(parents=True)
         with patch("therian_backup.os.chmod", side_effect=[None, PermissionError("permission reset failed")]):
