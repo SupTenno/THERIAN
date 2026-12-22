@@ -141,6 +141,23 @@ class TerrainBundlePinTest {
                 () -> TerrainBundlePin.verifyOrCreate(directory, digest("bundle-v1")));
     }
 
+    @Test
+    void rejectsWorldFolderInsideSymlinkedParentDirectory() throws Exception {
+        Path realParent = Files.createDirectory(directory.resolve("real-world-parent"));
+        Path realWorld = Files.createDirectory(realParent.resolve("world"));
+        Path linkedParent = directory.resolve("linked-world-parent");
+        try {
+            Files.createSymbolicLink(linkedParent, realParent);
+        } catch (IOException | UnsupportedOperationException | SecurityException exception) {
+            org.junit.jupiter.api.Assumptions.abort(
+                    "Directory symbolic links are unavailable in this environment: " + exception.getMessage());
+        }
+
+        assertThrows(IOException.class,
+                () -> TerrainBundlePin.verifyOrCreate(linkedParent.resolve("world"), digest("bundle-v1")));
+        assertFalse(Files.exists(realWorld.resolve("therian-worldgen.bundle.sha256")));
+    }
+
     private static byte[] digest(String value) throws Exception {
         return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
     }
