@@ -1,13 +1,14 @@
 package net.therian.structures;
 
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormat;
+import com.sk89q.worldedit.extent.clipboard.io.ClipboardReader;
 import com.sk89q.worldedit.extent.clipboard.io.ClipboardFormats;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
@@ -15,8 +16,10 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.zip.GZIPInputStream;
 
 final class SchematicFiles {
+    static final long MAX_UNCOMPRESSED_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
 
     private SchematicFiles() {}
@@ -34,18 +37,61 @@ final class SchematicFiles {
         return canonicalFile;
     }
 
-    static ClipboardFormat findFormat(File file) throws IOException {
-        try {
-            return ClipboardFormats.findByInputStream(() -> {
-                try {
-                    return open(file);
-                } catch (IOException exception) {
-                    throw new UncheckedIOException(exception);
-                }
-            });
-        } catch (UncheckedIOException exception) {
-            throw exception.getCause();
+    /**
+     * Captures one stable, compressed file image. All format detection and parsing
+     * must use this same byte array so a path replacement cannot bypass the
+     * decompressed-size check between validation and WorldEdit parsing.
+     */
+    static byte[] readSnapshot(File file) throws IOException {
+        try (InputStream input = open(file)) {
+            return input.readAllBytes();
         }
+    }
+
+    static long validateGzipSize(File file, long maxUncompressedBytes) throws IOException {
+        return validateGzipSize(readSnapshot(file), maxUncompressedBytes);
+    }
+
+    static long validateGzipSize(byte[] compressedBytes, long maxUncompressedBytes) throws IOException {
+        if (compressedBytes == null) {
+            throw new IllegalArgumentException("compressedBytes cannot be null");
+        }
+        if (maxUncompressedBytes <= 0) {
+            throw new IllegalArgumentException("maxUncompressedBytes must be positive");
+        }
+
+        try (GZIPInputStream input = new GZIPInputStream(new ByteArrayInputStream(compressedBytes))) {
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                if (read > maxUncompressedBytes - total) {
+                    throw new IOException("uncompressed schematic data exceeds "
+                            + maxUncompressedBytes + " bytes");
+                }
+                total += read;
+            }
+            return total;
+        }
+    }
+
+    static ClipboardFormat findFormat(File file) throws IOException {
+        return findFormat(readSnapshot(file));
+    }
+
+    static ClipboardFormat findFormat(byte[] compressedBytes) throws IOException {
+        if (compressedBytes == null || compressedBytes.length == 0) {
+            throw new IOException("schematic snapshot is empty");
+        }
+        return ClipboardFormats.findByInputStream(
+                () -> new ByteArrayInputStream(compressedBytes));
+    }
+
+    static ClipboardReader reader(ClipboardFormat format, byte[] compressedBytes) throws IOException {
+        if (format == null || compressedBytes == null) {
+            throw new IllegalArgumentException("format and compressedBytes are required");
+        }
+        return format.getReader(new ByteArrayInputStream(compressedBytes));
     }
 
     static InputStream open(File file) throws IOException {

@@ -184,14 +184,15 @@ final class StructuresCommand implements CommandExecutor {
                 continue;
             }
             try {
-                ClipboardFormat format = SchematicFiles.findFormat(file);
+                byte[] snapshot = SchematicFiles.readSnapshot(file);
+                SchematicFiles.validateGzipSize(snapshot, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
+                ClipboardFormat format = SchematicFiles.findFormat(snapshot);
                 if (format == null) {
                     sender.sendMessage(ChatColor.RED + "Неизвестный формат: " + file.getName());
                     failed = true;
                     continue;
                 }
-                try (var input = SchematicFiles.open(file);
-                     ClipboardReader reader = format.getReader(input)) {
+                try (ClipboardReader reader = SchematicFiles.reader(format, snapshot)) {
                     Clipboard clipboard = reader.read();
                     long volume = clipboard.getRegion().getVolume();
                     if (volume <= 0 || volume > MAX_VOLUME) {
@@ -220,13 +221,14 @@ final class StructuresCommand implements CommandExecutor {
             return;
         }
         try {
-            ClipboardFormat format = SchematicFiles.findFormat(file);
+            byte[] snapshot = SchematicFiles.readSnapshot(file);
+            SchematicFiles.validateGzipSize(snapshot, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
+            ClipboardFormat format = SchematicFiles.findFormat(snapshot);
             if (format == null) {
                 player.sendMessage(ChatColor.RED + "WorldEdit не распознал формат схемы.");
                 return;
             }
-            try (var input = SchematicFiles.open(file);
-                 ClipboardReader reader = format.getReader(input)) {
+            try (ClipboardReader reader = SchematicFiles.reader(format, snapshot)) {
                 Clipboard clipboard = reader.read();
                 long volume = clipboard.getRegion().getVolume();
                 if (volume <= 0 || volume > MAX_VOLUME) {

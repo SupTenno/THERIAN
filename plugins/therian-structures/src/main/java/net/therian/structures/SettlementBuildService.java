@@ -47,6 +47,7 @@ final class SettlementBuildService {
     private static final long MAX_VOLUME = 8_000L;
     private static final long MAX_FILE_BYTES = 32L * 1024L * 1024L;
     private static final long MAX_PLAN_BYTES = 2L * 1024L * 1024L;
+    private static final long MAX_TOTAL_UNCOMPRESSED_SCHEMATIC_BYTES = 32L * 1024L * 1024L;
     private static final int MAX_ROAD_BLOCKS = 25_000;
     private static final int ROADS_PER_TICK = 128;
 
@@ -161,6 +162,7 @@ final class SettlementBuildService {
         // This cache is deliberately scoped to one build request: repeated placements
         // reuse an immutable-in-practice clipboard without retaining files across builds.
         LinkedHashMap<String, LoadedSchematic> loadedSchematics = new LinkedHashMap<>();
+        long totalUncompressedSchematicBytes = 0L;
         for (int index = 0; index < plan.buildings.size(); index++) {
             Building building = plan.buildings.get(index);
             if (!SAFE_ID.matcher(building.schematicId).matches()) {
@@ -174,12 +176,20 @@ final class SettlementBuildService {
 
             LoadedSchematic loaded = loadedSchematics.get(building.schematicId);
             if (loaded == null) {
-                ClipboardFormat format = SchematicFiles.findFormat(file);
+                byte[] snapshot = SchematicFiles.readSnapshot(file);
+                long uncompressedBytes = SchematicFiles.validateGzipSize(
+                        snapshot, SchematicFiles.MAX_UNCOMPRESSED_BYTES);
+                if (uncompressedBytes > MAX_TOTAL_UNCOMPRESSED_SCHEMATIC_BYTES
+                        - totalUncompressedSchematicBytes) {
+                    throw new IllegalArgumentException("Суммарный объём распакованных схем превышает 32 MiB.");
+                }
+                totalUncompressedSchematicBytes += uncompressedBytes;
+
+                ClipboardFormat format = SchematicFiles.findFormat(snapshot);
                 if (format == null) throw new IllegalArgumentException("WorldEdit не распознал " + file.getName());
 
                 Clipboard clipboard;
-                try (var input = SchematicFiles.open(file);
-                     ClipboardReader reader = format.getReader(input)) {
+                try (ClipboardReader reader = SchematicFiles.reader(format, snapshot)) {
                     clipboard = reader.read();
                 }
                 var loadedRegion = clipboard.getRegion();
