@@ -218,7 +218,6 @@ jobs:
           cp "${{ github.workspace }}/plugins/therian-structures/build/libs/therian-structures-0.1.0-SNAPSHOT.jar" plugins/therian-structures.jar
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle" plugins/THERIANWorldGen/terrain.bundle
           cp "${{ github.workspace }}/build/worldgen/terrain.bundle.sha256" plugins/THERIANWorldGen/terrain.bundle.sha256
-          cp "${{ github.workspace }}/build/worldgen/terrain.bundle.sha256" plugins/THERIANWorldGen/terrain.bundle.sha256
       - name: Start Paper, verify WorldGen and place the canonical settlement plan
         working-directory: ${{ runner.temp }}
         run: |
@@ -300,7 +299,7 @@ jobs:
           assert int(values.get("next_road", "-1")) == len(expected_roads)
           pin_path = Path("therian/therian-worldgen.bundle.sha256")
           assert pin_path.is_file(), "WorldGen did not pin the bundle digest to the generated world"
-          assert pin_path.read_text(encoding="ascii") == plan["terrain_source"]["bundle_sha256"] + "\\n"
+          assert pin_path.read_text(encoding="ascii") == plan["terrain_source"]["bundle_sha256"] + "\n"
           regions = list(Path("therian/region").glob("*.mca"))
           assert regions, "Paper did not persist generated settlement chunks"
           log = Path("paper-worldgen.log").read_text(encoding="utf-8", errors="replace")
