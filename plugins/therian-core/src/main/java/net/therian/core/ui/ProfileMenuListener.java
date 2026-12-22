@@ -7,6 +7,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 
 public final class ProfileMenuListener implements Listener {
+    private static final int SKILLS_SLOT = 29;
     private static final int BACK_SLOT = 36;
     private static final int CLOSE_SLOT = 40;
     private final MainMenuService mainMenus;
@@ -23,7 +24,9 @@ public final class ProfileMenuListener implements Listener {
 
         // Keep the screen read-only, including shift-click, hotbar swaps and creative clicks.
         event.setCancelled(true);
-        if (event.getRawSlot() == BACK_SLOT && event.getWhoClicked() instanceof Player player) {
+        if (event.getWhoClicked() instanceof Player player && event.getRawSlot() == SKILLS_SLOT) {
+            mainMenus.openSkills(player);
+        } else if (event.getRawSlot() == BACK_SLOT && event.getWhoClicked() instanceof Player player) {
             mainMenus.open(player);
         } else if (event.getRawSlot() == CLOSE_SLOT) {
             event.getWhoClicked().closeInventory();
