@@ -89,8 +89,9 @@ def make_build(spec):
     for floor in range(1,floors):
         y=1+floor*3
         b.fill(1,y,1,w-2,y,l-2,"minecraft:spruce_planks")
-        # Keep a central stair/ladder shaft clear.
+        # Keep a central stair/ladder shaft clear through every intermediate floor.
         if tower or keep:
+            b.set(cx,y,cz,AIR)
             b.set(cx,y+1,cz,"minecraft:ladder[facing=north,waterlogged=false]")
             b.set(cx,y+2,cz,"minecraft:ladder[facing=north,waterlogged=false]")
         else:
@@ -161,6 +162,10 @@ def make_build(spec):
         for z in range(l):
             b.set(left,y,z,stair(roof_stair_material,"east"))
             b.set(right,y,z,stair(roof_stair_material,"west"))
+        if layer:
+            for x in range(left+1,right):
+                b.set(x,y,0,wall)
+                b.set(x,y,l-1,wall)
     # Ridge cap; block types that do not have stair variants get full blocks.
     for z in range(l):
         b.set(cx,roof_base+(w//2),z,roof)
