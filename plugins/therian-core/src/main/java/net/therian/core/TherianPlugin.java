@@ -4,6 +4,12 @@ import net.therian.core.command.TherianCommand;
 import net.therian.core.profile.ProfileListener;
 import net.therian.core.profile.ProfileService;
 import net.therian.core.profile.ProfileStorage;
+import net.therian.core.skills.MentorListener;
+import net.therian.core.skills.SkillCombatService;
+import net.therian.core.skills.SkillRegistry;
+import net.therian.core.skills.SkillScrollFactory;
+import net.therian.core.skills.SkillScrollListener;
+import net.therian.core.skills.WeaponMasteryListener;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -43,12 +49,24 @@ public final class TherianPlugin extends JavaPlugin {
                 Duration.ofSeconds(shutdownTimeout)
         );
 
+        SkillRegistry skills = new SkillRegistry();
+        SkillScrollFactory scrolls = new SkillScrollFactory(this);
+        MentorListener mentors = new MentorListener(this, profiles, skills);
+        SkillCombatService combat = new SkillCombatService(this, profiles);
+        SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
+        WeaponMasteryListener masteryListener = new WeaponMasteryListener(this, profiles);
+
         getServer().getPluginManager().registerEvents(new ProfileListener(this, profiles), this);
+        getServer().getPluginManager().registerEvents(mentors, this);
+        getServer().getPluginManager().registerEvents(combat, this);
+        getServer().getPluginManager().registerEvents(scrollListener, this);
+        getServer().getPluginManager().registerEvents(masteryListener, this);
+
         PluginCommand command = getCommand("therian");
         if (command == null) {
             throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
         }
-        TherianCommand handler = new TherianCommand(this, profiles);
+        TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
 
@@ -57,9 +75,7 @@ public final class TherianPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        if (profiles == null) {
-            return;
-        }
+        if (profiles == null) return;
         try {
             profiles.close();
             getLogger().info("THERIAN Core остановлен.");

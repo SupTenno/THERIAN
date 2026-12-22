@@ -7,14 +7,19 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * File storage implementation. Call from a worker thread, never the server thread.
+ * Versioned file storage with a last-known-good backup.
+ * All methods must run off the Paper server thread.
  */
 public final class ProfileStorage implements ProfileRepository {
-    private static final int SCHEMA_VERSION = 1;
+    private static final int SCHEMA_VERSION = 2;
     private final Path directory;
 
     public ProfileStorage(Path directory) {
@@ -23,25 +28,23 @@ public final class ProfileStorage implements ProfileRepository {
 
     @Override
     public PlayerProfile load(UUID playerId, String playerName) throws IOException {
-        Path file = profilePath(playerId);
+        Path primary = profilePath(playerId);
         Path backup = backupPath(playerId);
 
-        if (Files.exists(file)) {
+        if (Files.exists(primary)) {
             try {
-                return readProfile(file, playerId, playerName);
+                return readProfile(primary, playerId, playerName);
             } catch (UnsupportedProfileSchemaException exception) {
                 throw exception;
             } catch (IOException primaryFailure) {
-                if (!Files.exists(backup)) {
-                    throw primaryFailure;
-                }
+                if (!Files.exists(backup)) throw primaryFailure;
                 try {
                     PlayerProfile recovered = readProfile(backup, playerId, playerName);
-                    restoreBackup(backup, file);
+                    restoreBackup(backup, primary);
                     return recovered;
                 } catch (IOException backupFailure) {
                     primaryFailure.addSuppressed(backupFailure);
-                    throw new IOException("Primary and backup profile are unreadable for " + playerId,
+                    throw new IOException("Primary and backup profiles are unreadable for " + playerId,
                             primaryFailure);
                 }
             }
@@ -49,7 +52,7 @@ public final class ProfileStorage implements ProfileRepository {
 
         if (Files.exists(backup)) {
             PlayerProfile recovered = readProfile(backup, playerId, playerName);
-            restoreBackup(backup, file);
+            restoreBackup(backup, primary);
             return recovered;
         }
         return PlayerProfile.create(playerId, playerName);
@@ -67,7 +70,7 @@ public final class ProfileStorage implements ProfileRepository {
         } catch (NumberFormatException exception) {
             throw new IOException("Invalid profile schema for " + playerId, exception);
         }
-        if (schema != SCHEMA_VERSION) {
+        if (schema < 1 || schema > SCHEMA_VERSION) {
             throw new UnsupportedProfileSchemaException(
                     "Unsupported profile schema " + schema + " for " + playerId);
         }
@@ -77,16 +80,24 @@ public final class ProfileStorage implements ProfileRepository {
             if (!storedId.equals(playerId)) {
                 throw new IOException("Profile UUID does not match its file name: " + playerId);
             }
+
+            Set<String> skills = schema >= 2 ? parseSkills(data.getProperty("skills", "")) : Set.of();
+            Map<String, Integer> mastery = schema >= 2
+                    ? parseMastery(data.getProperty("weapon_mastery", "")) : Map.of();
+
+            // Schema v1 profiles are migrated in memory; the next successful save writes v2.
             return new PlayerProfile(
                     storedId,
-                    required(data, "name"),
+                    playerName,
                     Integer.parseInt(required(data, "level")),
                     Long.parseLong(required(data, "experience")),
                     Integer.parseInt(required(data, "strength")),
                     Integer.parseInt(required(data, "vitality")),
                     Integer.parseInt(required(data, "agility")),
-                    Integer.parseInt(required(data, "intelligence"))
-            ).withName(playerName);
+                    Integer.parseInt(required(data, "intelligence")),
+                    skills,
+                    mastery
+            );
         } catch (IllegalArgumentException exception) {
             throw new IOException("Invalid profile data for " + playerId, exception);
         }
@@ -96,7 +107,7 @@ public final class ProfileStorage implements ProfileRepository {
     public void save(PlayerProfile profile) throws IOException {
         Files.createDirectories(directory);
         Path target = profilePath(profile.playerId());
-        Path temporary = directory.resolve(profile.playerId() + ".properties.tmp");
+        Path temporary = Files.createTempFile(directory, profile.playerId() + ".", ".properties.tmp");
         Path backup = backupPath(profile.playerId());
         Path backupTemporary = null;
 
@@ -110,6 +121,12 @@ public final class ProfileStorage implements ProfileRepository {
         data.setProperty("vitality", Integer.toString(profile.vitality()));
         data.setProperty("agility", Integer.toString(profile.agility()));
         data.setProperty("intelligence", Integer.toString(profile.intelligence()));
+        data.setProperty("skills", profile.learnedSkills().stream().sorted()
+                .collect(java.util.stream.Collectors.joining(",")));
+        data.setProperty("weapon_mastery", profile.weaponMastery().entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                .collect(java.util.stream.Collectors.joining(",")));
 
         try {
             try (OutputStream output = Files.newOutputStream(temporary)) {
@@ -140,23 +157,21 @@ public final class ProfileStorage implements ProfileRepository {
                 }
 
                 if (primaryIsValid) {
-                    // Use a unique temp file so stale paths cannot redirect the backup copy.
+                    // Never replace the primary if refreshing its backup fails.
                     backupTemporary = Files.createTempFile(directory,
                             profile.playerId() + ".", ".properties.bak.tmp");
-                    // If the current valid file cannot be backed up, do not replace it.
                     Files.copy(target, backupTemporary, StandardCopyOption.REPLACE_EXISTING);
                     moveReplace(backupTemporary, backup);
                 }
             } else if (Files.exists(backup)) {
-                // Keep a valid backup intact when the primary file is missing.
+                // Preserve and validate the backup before creating a missing primary.
                 readProfile(backup, profile.playerId(), profile.playerName());
             }
+
             moveReplace(temporary, target);
         } finally {
             Files.deleteIfExists(temporary);
-            if (backupTemporary != null) {
-                Files.deleteIfExists(backupTemporary);
-            }
+            if (backupTemporary != null) Files.deleteIfExists(backupTemporary);
         }
     }
 
@@ -170,10 +185,40 @@ public final class ProfileStorage implements ProfileRepository {
         }
     }
 
+    private static Set<String> parseSkills(String raw) {
+        if (raw.isBlank()) return Set.of();
+        Set<String> result = new HashSet<>();
+        for (String id : raw.split(",", -1)) {
+            if (!isNamespacedId(id) || !result.add(id)) {
+                throw new IllegalArgumentException("Invalid or duplicate learned skill ID: " + id);
+            }
+        }
+        return Set.copyOf(result);
+    }
+
+    private static Map<String, Integer> parseMastery(String raw) {
+        if (raw.isBlank()) return Map.of();
+        Map<String, Integer> result = new HashMap<>();
+        for (String pair : raw.split(",", -1)) {
+            int separator = pair.lastIndexOf('=');
+            if (separator < 1) throw new IllegalArgumentException("Invalid weapon mastery entry");
+            String id = pair.substring(0, separator);
+            int value = Integer.parseInt(pair.substring(separator + 1));
+            if (!isNamespacedId(id) || value < 0 || value > 100
+                    || result.putIfAbsent(id, value) != null) {
+                throw new IllegalArgumentException("Invalid or duplicate weapon mastery entry: " + pair);
+            }
+        }
+        return Map.copyOf(result);
+    }
+
+    private static boolean isNamespacedId(String value) {
+        return value != null && value.matches("[a-z0-9_.-]+:[a-z0-9_./-]+");
+    }
+
     private static void moveReplace(Path source, Path target) throws IOException {
         try {
-            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (AtomicMoveNotSupportedException exception) {
             Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
@@ -189,9 +234,7 @@ public final class ProfileStorage implements ProfileRepository {
 
     private static String required(Properties data, String key) throws IOException {
         String value = data.getProperty(key);
-        if (value == null || value.isBlank()) {
-            throw new IOException("Missing profile property: " + key);
-        }
+        if (value == null || value.isBlank()) throw new IOException("Missing profile property: " + key);
         return value;
     }
 
