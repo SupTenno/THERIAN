@@ -40,8 +40,10 @@ def lake_mask_invariants(
     if minimum_area < 1 or np.any(lake_mask & ~land) or np.any(lake_mask & river_mask):
         return False
     components, count = label(lake_mask, structure=np.ones((3, 3), dtype=np.uint8))
-    return all(int(np.count_nonzero(components == component)) >= minimum_area
-               for component in range(1, count + 1))
+    if count == 0:
+        return True
+    component_sizes = np.bincount(components.ravel())[1:]
+    return bool(np.all(component_sizes >= minimum_area))
 
 
 def read_heightmap(path: Path) -> np.ndarray:
