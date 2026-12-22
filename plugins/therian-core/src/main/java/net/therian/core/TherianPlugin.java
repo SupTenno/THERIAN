@@ -79,11 +79,6 @@ public final class TherianPlugin extends JavaPlugin {
             shutdownTimeout = 30;
         }
 
-        profiles = new ProfileService(
-                new ProfileStorage(storagePath),
-                Duration.ofSeconds(shutdownTimeout)
-        );
-
         saveResource("items.yml", false);
         try {
             itemRegistry = ItemCatalogLoader.load(
@@ -93,9 +88,22 @@ public final class TherianPlugin extends JavaPlugin {
         }
         itemIdentity = new ItemIdentityService(this, itemRegistry);
 
+        // Resolve required plugin metadata and validate in-memory catalogues before
+        // starting the profile storage executor. Failed enable must not leak a worker.
+        PluginCommand command = getCommand("therian");
+        if (command == null) {
+            throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
+        }
+
         EquipmentService equipment = new EquipmentService(itemIdentity);
         SkillRegistry skills = new SkillRegistry();
         SkillScrollFactory scrolls = new SkillScrollFactory(this);
+
+        profiles = new ProfileService(
+                new ProfileStorage(storagePath),
+                Duration.ofSeconds(shutdownTimeout)
+        );
+
         MentorListener mentors = new MentorListener(this, profiles, skills);
         combat = new SkillCombatService(this, profiles, equipment);
         SkillScrollListener scrollListener = new SkillScrollListener(this, profiles, skills, scrolls);
@@ -109,10 +117,6 @@ public final class TherianPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(masteryListener, this);
         getServer().getPluginManager().registerEvents(new ProfileMenuListener(profileMenus), this);
 
-        PluginCommand command = getCommand("therian");
-        if (command == null) {
-            throw new IllegalStateException("Command 'therian' is missing from plugin.yml");
-        }
         TherianCommand handler = new TherianCommand(this, profiles, skills, combat, mentors, scrolls, profileMenus);
         command.setExecutor(handler);
         command.setTabCompleter(handler);
