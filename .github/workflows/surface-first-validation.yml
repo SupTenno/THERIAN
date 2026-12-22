@@ -55,6 +55,8 @@ jobs:
         run: python tools/worldgen/build_natural_layers.py
       - name: Build kingdom and exploration annotations
         run: python tools/worldgen/build_spatial_annotations.py
+      - name: Test spatial annotation raster validation
+        run: python tools/ci/test_validate_spatial_annotations.py
       - name: Validate settlement and route annotations
         run: python tools/ci/validate_spatial_annotations.py
       - name: Validate drainage and regional layer invariants
