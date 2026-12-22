@@ -1,5 +1,6 @@
 package net.therian.core.profile;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -220,6 +221,19 @@ class ProfileStorageTest {
                 () -> new ProfileStorage(directory).load(playerId, "Player"));
     }
 
+
+    private static void createSymbolicLinkOrSkip(Path link, Path target) throws IOException {
+        try {
+            Files.createSymbolicLink(link, target);
+        } catch (UnsupportedOperationException | SecurityException exception) {
+            Assumptions.abort("Symbolic links are not supported by this test environment: "
+                    + exception.getMessage());
+        } catch (IOException exception) {
+            Assumptions.abort("Could not create a symbolic link in this test environment: "
+                    + exception.getMessage());
+        }
+    }
+
     @Test
     void rejectsSymbolicLinksForPrimaryAndBackupFiles() throws IOException {
         UUID playerId = UUID.randomUUID();
@@ -234,13 +248,13 @@ class ProfileStorageTest {
         try {
             Files.delete(primary);
             Files.delete(backup);
-            Files.createSymbolicLink(primary, external);
+            createSymbolicLinkOrSkip(primary, external);
 
             assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
             assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
 
             Files.delete(primary);
-            Files.createSymbolicLink(backup, external);
+            createSymbolicLinkOrSkip(backup, external);
 
             assertThrows(IOException.class, () -> storage.load(playerId, "Adventurer"));
             assertThrows(IOException.class, () -> storage.save(original.addExperience(10)));
@@ -256,7 +270,7 @@ class ProfileStorageTest {
         Path realDirectory = directory.resolve("real");
         Files.createDirectories(realDirectory);
         Path linkedDirectory = directory.resolve("linked");
-        Files.createSymbolicLink(linkedDirectory, realDirectory);
+        createSymbolicLinkOrSkip(linkedDirectory, realDirectory);
 
         ProfileStorage storage = new ProfileStorage(linkedDirectory);
         UUID playerId = UUID.randomUUID();
