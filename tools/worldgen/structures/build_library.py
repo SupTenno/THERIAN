@@ -78,7 +78,9 @@ def make_build(spec):
     for x in range(3,w-3,3):
         for y in (3,6,9):
             if y<wall_top:
-                b.set(x,y,1,"minecraft:glass_pane")
+                # Never let a facade window replace the upper half of the entrance door.
+                if not (x==cx and y==3):
+                    b.set(x,y,1,"minecraft:glass_pane")
                 b.set(x,y,l-2,"minecraft:glass_pane")
     for z in range(3,l-3,3):
         for y in (3,6,9):
@@ -98,13 +100,17 @@ def make_build(spec):
         elif kind in {"townhouse","townhall"}:
             # Three-step internal stair connects the ground floor to the upper floor.
             for step in range(3):
-                b.set(2,y-2+step,2+step,
+                b.set(3,y-2+step,2+step,
                       stair("oak","south"))
+                # Carve two blocks of headroom; the upper floor otherwise seals the stairs.
+                b.set(3,y-1+step,2+step,AIR)
+                b.set(3,y+step,2+step,AIR)
         else:
             b.fill(2,y+1,l//2,2,y+2,l-3,"minecraft:oak_planks")
     # Room function blocks.
-    b.set(2,2,2,"minecraft:lantern[hanging=false]")
-    b.set(w-3,2,l-3,"minecraft:barrel[facing=up,open=false]")
+    b.set(w-3,2,3,"minecraft:lantern[hanging=false]")
+    # Keep a generic storage barrel in a fixture-free interior bay for every building type.
+    b.set(2,2,3,"minecraft:barrel[facing=up,open=false]")
     if kind in {"house","townhouse"}:
         b.set(w-3,2,2,"minecraft:crafting_table")
         b.set(2,2,l-3,"minecraft:bookshelf")
@@ -113,17 +119,17 @@ def make_build(spec):
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
         for x in range(cx-1,cx+2):
             b.set(x,2,l-4,"minecraft:oak_slab[type=bottom,waterlogged=false]")
-        b.set(w-3,2,2,"minecraft:smoker[facing=east,lit=false]")
+        b.set(w-3,2,2,"minecraft:smoker[facing=west,lit=false]")
         b.set(cx,2,2,"minecraft:lantern[hanging=false]")
     elif kind=="blacksmith":
-        b.set(2,2,l-3,"minecraft:blast_furnace[facing=east,lit=false]")
+        b.set(2,2,l-3,"minecraft:blast_furnace[facing=north,lit=false]")
         b.set(3,2,l-3,"minecraft:anvil")
         b.set(w-3,2,l-3,"minecraft:smithing_table")
         b.set(w-4,2,l-3,"minecraft:water_cauldron[level=3]")
         b.set(2,2,2,"minecraft:chain")
     elif kind=="mill":
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
-        b.set(w-3,2,2,"minecraft:grindstone[face=floor,facing=north]")
+        b.set(w-3,2,2,"minecraft:grindstone[face=floor,facing=west]")
         b.set(cx,2,l-3,"minecraft:crafting_table")
         # Decorative external mill sails.
         for y in range(4,min(h-1,9)):
@@ -135,8 +141,8 @@ def make_build(spec):
         b.set(2,2,l-3,"minecraft:barrel[facing=up,open=false]")
     elif kind=="chapel":
         b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
-        b.set(cx,2,2,"minecraft:candle[candles=3,lit=true,waterlogged=false]")
-        b.set(cx,wall_top,cz,"minecraft:bell[attachment=floor,facing=north,powered=false]")
+        b.set(cx-2,2,3,"minecraft:candle[candles=3,lit=true,waterlogged=false]")
+        b.set(cx,2,cz,"minecraft:bell[attachment=floor,facing=north,powered=false]")
     elif kind=="townhall":
         b.set(cx,2,l-3,"minecraft:lectern[has_book=false,facing=north]")
         b.set(2,2,2,"minecraft:bookshelf")
@@ -145,7 +151,7 @@ def make_build(spec):
         ladder_z=l-3  # Rear wall provides support for every ladder block.
         b.set(cx,2,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
         b.set(cx,3,ladder_z,"minecraft:ladder[facing=north,waterlogged=false]")
-        b.set(2,2,2,"minecraft:chest[facing=north,type=single]")
+        b.set(2,2,2,"minecraft:chest[facing=east,type=single]")
         if kind=="mage_tower":
             b.set(2,2,l-3,"minecraft:enchanting_table")
             b.set(w-3,2,l-3,"minecraft:brewing_stand[has_bottle_0=false,has_bottle_1=false,has_bottle_2=false]")
@@ -184,8 +190,7 @@ def make_build(spec):
             for z in range(l):
                 if x in (0,w-1) or z in (0,l-1):
                     b.set(x,top,z,"minecraft:stone_brick_wall")
-    # Functional lighting and a clear, 2-block-high entrance corridor.
-    b.set(cx,2,2,"minecraft:lantern[hanging=false]")
+    # The default lantern is placed earlier; do not overwrite building-specific fixtures.
     return b
 
 SPECS=[

@@ -73,13 +73,22 @@ class SchematicTests(unittest.TestCase):
    for block in lib.make_build(spec).blocks.values():
     if block.endswith("_stairs[facing=east,half=bottom,shape=straight,waterlogged=false]") or block.endswith("_stairs[facing=west,half=bottom,shape=straight,waterlogged=false]"):
      self.assertIn(block.split("[")[0],allowed)
- def test_two_storey_buildings_have_an_internal_stair_connection(self):
+ def test_two_storey_buildings_have_an_unbroken_internal_stair_connection(self):
   for spec in lib.SPECS:
    if spec[1] in {"townhouse","townhall"}:
     blocks=lib.make_build(spec).blocks
-    stair_blocks=[block for block in blocks.values()
-                  if block.startswith("minecraft:oak_stairs[")]
-    self.assertGreaterEqual(len(stair_blocks),3,spec[0])
+    expected=lib.stair("oak","south")
+    for x,y,z in ((3,2,2),(3,3,3),(3,4,4)):
+     self.assertEqual(blocks.get((x,y,z)),expected,
+                      f"{spec[0]} staircase missing at {(x,y,z)}")
+     self.assertEqual(blocks.get((x,y+1,z),lib.AIR),lib.AIR,
+                      f"{spec[0]} staircase lacks lower headroom at {(x,y+1,z)}")
+     self.assertEqual(blocks.get((x,y+2,z),lib.AIR),lib.AIR,
+                      f"{spec[0]} staircase lacks upper headroom at {(x,y+2,z)}")
+    # The original fixture at the old stair start must remain intact.
+    expected_fixture=(lib.AIR if spec[1]=="townhouse"
+                      else "minecraft:bookshelf")
+    self.assertEqual(blocks.get((2,2,2),lib.AIR),expected_fixture,spec[0])
 
  def test_generated_manifest_sha256_matches_schematic_files(self):
   with tempfile.TemporaryDirectory() as directory:
@@ -102,6 +111,108 @@ class SchematicTests(unittest.TestCase):
    self.assertEqual(entry["footprint"],[build.width,build.length],build.name)
    expected_floors=3 if spec[1] in {"watchtower","mage_tower"} else (2 if spec[1] in {"keep","townhouse","townhall"} else 1)
    self.assertEqual(entry["floors"],expected_floors,build.name)
+
+ def test_vertical_ladders_are_continuous_and_wall_supported(self):
+  for spec in lib.SPECS:
+   if spec[1] in {"watchtower","mage_tower","keep"}:
+    build=lib.make_build(spec)
+    center_x=build.width//2
+    ladder_z=build.length-3
+    wall_top=2+(3 if spec[1] in {"watchtower","mage_tower"} else 2)*3
+    for y in range(2,wall_top-1):
+     self.assertEqual(build.blocks.get((center_x,y,ladder_z)),
+      "minecraft:ladder[facing=north,waterlogged=false]",spec[0])
+     self.assertEqual(build.blocks.get((center_x,y,ladder_z+1)),spec[4],spec[0])
+
+ def test_workshop_blocks_face_clear_interaction_space(self):
+  blacksmith=next(spec for spec in lib.SPECS if spec[1]=="blacksmith")
+  build=lib.make_build(blacksmith)
+  furnace=(2,2,build.length-3)
+  self.assertEqual(build.blocks.get(furnace),
+   "minecraft:blast_furnace[facing=north,lit=false]")
+  self.assertEqual(build.blocks.get((furnace[0],1,furnace[2])),
+   "minecraft:spruce_planks","blacksmith blast furnace is unsupported")
+  self.assertEqual(build.blocks.get((furnace[0],furnace[1],furnace[2]-1),lib.AIR),
+   lib.AIR,"blacksmith blast furnace front is obstructed")
+
+  for spec in lib.SPECS:
+   if spec[1]=="tavern":
+    build=lib.make_build(spec)
+    smoker=(build.width-3,2,2)
+    self.assertEqual(build.blocks.get(smoker),
+     "minecraft:smoker[facing=west,lit=false]",spec[0])
+    self.assertEqual(build.blocks.get((smoker[0],1,smoker[2])),
+     "minecraft:spruce_planks",f"{spec[0]} smoker is unsupported")
+    self.assertEqual(build.blocks.get((smoker[0]-1,smoker[1],smoker[2]),lib.AIR),
+     lib.AIR,f"{spec[0]} smoker front is obstructed")
+
+  mill=next(spec for spec in lib.SPECS if spec[1]=="mill")
+  build=lib.make_build(mill)
+  grindstone=(build.width-3,2,2)
+  self.assertEqual(build.blocks.get(grindstone),
+   "minecraft:grindstone[face=floor,facing=west]")
+  self.assertEqual(build.blocks.get((grindstone[0],1,grindstone[2])),
+   "minecraft:spruce_planks","mill grindstone is unsupported")
+  self.assertEqual(build.blocks.get((grindstone[0]-1,grindstone[1],grindstone[2]),lib.AIR),
+   lib.AIR,"mill grindstone front is obstructed")
+
+  for spec in lib.SPECS:
+   if spec[1] in {"watchtower","mage_tower","keep"}:
+    build=lib.make_build(spec)
+    chest=(2,2,2)
+    self.assertEqual(build.blocks.get(chest),
+     "minecraft:chest[facing=east,type=single]",spec[0])
+    self.assertEqual(build.blocks.get((chest[0],1,chest[2])),
+     "minecraft:spruce_planks",f"{spec[0]} chest is unsupported")
+    self.assertEqual(build.blocks.get((chest[0]+1,chest[1],chest[2]),lib.AIR),
+     lib.AIR,f"{spec[0]} chest front is obstructed")
+
+ def test_every_structure_retains_a_supported_storage_barrel(self):
+  for spec in lib.SPECS:
+   build=lib.make_build(spec)
+   position=(2,2,3)
+   self.assertEqual(build.blocks.get(position),
+    "minecraft:barrel[facing=up,open=false]",spec[0])
+   self.assertEqual(build.blocks.get((position[0],1,position[2])),
+    "minecraft:spruce_planks",spec[0])
+
+ def test_every_structure_retains_a_supported_interior_lantern(self):
+  for spec in lib.SPECS:
+   build=lib.make_build(spec)
+   position=(build.width-3,2,3)
+   self.assertEqual(build.blocks.get(position),
+    "minecraft:lantern[hanging=false]",spec[0])
+   self.assertEqual(build.blocks.get((position[0],1,position[2])),
+    "minecraft:spruce_planks",spec[0])
+
+ def test_chapel_candle_is_not_overwritten_by_default_lighting(self):
+  spec=next(spec for spec in lib.SPECS if spec[1]=="chapel")
+  build=lib.make_build(spec)
+  position=(build.width//2-2,2,3)
+  self.assertEqual(build.blocks[position],
+   "minecraft:candle[candles=3,lit=true,waterlogged=false]")
+
+ def test_all_structures_keep_the_full_entrance_corridor_clear(self):
+  for spec in lib.SPECS:
+   build=lib.make_build(spec)
+   center_x=build.width//2
+   self.assertEqual(build.blocks.get((center_x,2,1)),
+    "minecraft:spruce_door[facing=north,half=lower,hinge=left,open=false,powered=false]",spec[0])
+   self.assertEqual(build.blocks.get((center_x,3,1)),
+    "minecraft:spruce_door[facing=north,half=upper,hinge=left,open=false,powered=false]",spec[0])
+   for z in (0,2):
+    for y in (2,3):
+     self.assertEqual(build.blocks.get((center_x,y,z),lib.AIR),lib.AIR,
+      f"{spec[0]} blocks the entrance corridor at {(center_x,y,z)}")
+
+ def test_chapel_bell_is_supported_by_the_interior_floor(self):
+  spec=next(spec for spec in lib.SPECS if spec[1]=="chapel")
+  build=lib.make_build(spec)
+  position=(build.width//2,2,build.length//2)
+  self.assertEqual(build.blocks[position],
+   "minecraft:bell[attachment=floor,facing=north,powered=false]")
+  self.assertEqual(build.blocks[(position[0],position[1]-1,position[2])],
+   "minecraft:spruce_planks")
 
  def test_towers_and_keep_have_continuous_ladder_shafts(self):
   expected={"watchtower":8,"mage_tower":8,"keep":5}
