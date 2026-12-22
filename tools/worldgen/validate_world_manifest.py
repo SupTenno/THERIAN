@@ -7,7 +7,8 @@ import argparse
 import json
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, SchemaError
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
 
 from build_world_manifest import ARTIFACTS, sha256_file, validate_manifest
 
