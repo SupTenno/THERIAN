@@ -15,6 +15,13 @@ beach и freshwater river. `BIOME_COUNT=9` соответствует Java-ма�
 завершает job до первого шага, а локального Gradle/Java runtime в доступной
 среде для сборки нет.
 
+В `region_map` добавлена защита от полигона, который не пересекает ни одной
+сушевой клетки текущего raster. Такой регион раньше мог попасть в
+`distance_transform_edt` как пустая маска и дать искусственные расстояния.
+Добавлен отрицательный integration test для полигона за пределами карты.
+В focused harness проверены успешная прямоугольная карта и три отказа:
+пустое покрытие, отсутствующий регион, некорректный sigma — все прошли.
+
 ## Проверка соответствия биомов суше и океану
 
 На стыке exporter и Paper обнаружен ещё один пробел в проверке bundle:
@@ -31,7 +38,7 @@ beach и freshwater river. `BIOME_COUNT=9` соответствует Java-ма�
 Добавлены два Python regression tests и два Java tests для обеих сторон
 несоответствия. Обновлён тестовый fixture экспортёра: океанские клетки
 теперь явно имеют код 0, как и production natural-layer output. Сейчас:
-`test_natural_layers.py` — 20 уникальных тестов;
+`test_natural_layers.py` — 21 уникальный тест;
 `test_terrain_bundle.py` — 32 уникальных теста;
 `WorldGenDataTest.java` — 14 JUnit-тестов.
 
