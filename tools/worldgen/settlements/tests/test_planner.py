@@ -1,6 +1,6 @@
 import unittest
 
-from tools.worldgen.settlements.planner import plan_settlement, validate_site_bounds
+from tools.worldgen.settlements.planner import (\n    plan_settlement, select_site_center, validate_site_bounds,\n)
 from tools.worldgen.settlements.site_evaluator import (
     TerrainCell, assess_footprint,
 )
@@ -78,6 +78,34 @@ class SettlementPlannerTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "unsupported settlement type: unknown_type"):
             validate_site_bounds(site, (-40, -40, 41, 41))
+
+
+    def test_auto_center_is_deterministic_and_inside_full_site_halo(self):
+        terrain = flat_window(size=201)
+        site = {
+            "id": "auto_village", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 32,
+            "min_water_clearance": 4, "max_mill_water_distance": 24,
+        }
+        bounds = (-100, -100, 101, 101)
+        first = select_site_center(site, bounds, terrain, selection_radius=12,
+                                   candidate_step=8, min_spacing=32)
+        second = select_site_center(site, bounds, terrain, selection_radius=12,
+                                    candidate_step=8, min_spacing=32)
+        self.assertEqual(first, second)
+        self.assertGreaterEqual(first["x"] - site["radius"] - first["required_water_halo"], bounds[0])
+        self.assertGreaterEqual(first["z"] - site["radius"] - first["required_water_halo"], bounds[1])
+        self.assertLess(first["x"] + site["radius"] + first["required_water_halo"] + 1, bounds[2] + 1)
+        self.assertLess(first["z"] + site["radius"] + first["required_water_halo"] + 1, bounds[3] + 1)
+
+    def test_auto_center_rejects_when_no_complete_candidate_window(self):
+        terrain = flat_window(size=41)
+        site = {
+            "id": "too_large_village", "type": "village",
+            "center": {"x": 0, "z": 0}, "radius": 32,
+        }
+        with self.assertRaisesRegex(ValueError, "no suitable automatic settlement center"):
+            select_site_center(site, (-20, -20, 21, 21), terrain, selection_radius=8)
 
     def test_is_deterministic(self):
         terrain = flat_window()
