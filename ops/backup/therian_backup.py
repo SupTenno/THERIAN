@@ -555,7 +555,7 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
                 f"Резервная копия создана и проверена: {output}. "
                 f"Не удалось удалить временный файл {temp_path.name}: {exc}"
             ) from exc
-    except Exception as original_error:
+    except BaseException as original_error:
         if not published:
             try:
                 temp_path.unlink(missing_ok=True)
