@@ -54,8 +54,8 @@ final class SettlementPlacementService {
             player.sendMessage(ChatColor.RED + "Для размещения поселения требуется WorldEdit Bukkit 7.3.19.");
             return;
         }
-        if (!activePlayers.add(player.getUniqueId())) {
-            player.sendMessage(ChatColor.RED + "Для вас уже выполняется размещение поселения.");
+        if (!activePlayers.isEmpty() || !activePlayers.add(player.getUniqueId())) {
+            player.sendMessage(ChatColor.RED + "На сервере уже выполняется размещение поселения.");
             return;
         }
         if (!SAFE_ID.matcher(planId).matches()) {
