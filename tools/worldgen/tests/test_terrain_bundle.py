@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from export_terrain_bundle import (
     CELL, FLAG_LAND, FLAG_LAKE, FLAG_RIVER, FLAG_TREE, FLAG_WATER,
     HEADER, build_cells, choose_spawn, export_bundle,
-    validate_lake_surface_levels,
+    validate_lake_surface_levels, validate_river_mask_support,
 )
 
 
@@ -127,6 +127,24 @@ class TerrainBundleTests(unittest.TestCase):
         qa = masks["river_lake_transition_qa"]
         self.assertEqual(qa["river_lake_boundary_pairs"], 0)
         self.assertTrue(qa["river_lake_water_columns_connected"])
+
+    def test_river_mask_cells_must_be_near_centerline(self):
+        layers = sample_layers()
+        layers["river_mask"][5, 5] = True
+
+        with self.assertRaisesRegex(ValueError, "more than two blocks"):
+            sync_depression_depth(layers)
+            build_cells(layers)
+
+    def test_river_mask_support_reports_channel_width(self):
+        layers = sample_layers()
+        sync_depression_depth(layers)
+        _, masks = build_cells(layers)
+
+        qa = masks["river_mask_support_qa"]
+        self.assertTrue(qa["river_mask_supported_by_centerline"])
+        self.assertEqual(qa["river_mask_unsupported_cells"], 0)
+        self.assertLessEqual(qa["river_mask_max_centerline_distance"], 2.0)
 
     def test_connected_lake_component_requires_one_water_surface_level(self):
         layers = sample_layers()
