@@ -2,7 +2,7 @@ import sys
 import unittest
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from region_contract import REGION_IDS, region_features_by_id
+from region_contract import REGION_IDS, REGION_SPECS, region_features_by_id
 
 def feature(identifier, geometry_type="Polygon", ring=None):
     ring = ring or [[0,0],[10,0],[10,10],[0,0]]
@@ -15,6 +15,9 @@ def atlas(features):
 class RegionContractTests(unittest.TestCase):
     def valid(self):
         return [feature(identifier) for identifier in REGION_IDS]
+
+    def test_region_ids_are_derived_from_single_ordered_spec(self):
+        self.assertEqual(REGION_IDS, tuple(spec[0] for spec in REGION_SPECS))
 
     def test_reordered_features_keep_stable_ids(self):
         result = region_features_by_id(atlas(list(reversed(self.valid()))))
