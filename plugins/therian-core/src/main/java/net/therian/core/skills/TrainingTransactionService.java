@@ -61,8 +61,8 @@ public final class TrainingTransactionService implements AutoCloseable {
         });
     }
 
-    public CompletableFuture<Optional<TrainingTransactionRecord>> load(UUID transactionId) {
-        return submit(() -> journal.load(transactionId));
+    public CompletableFuture<Optional<TrainingTransactionRecord>> load(UUID playerId, UUID transactionId) {
+        return submit(() -> journal.load(playerId, transactionId));
     }
 
     public CompletableFuture<List<TrainingTransactionRecord>> findUnresolved(UUID playerId) {
