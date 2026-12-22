@@ -24,6 +24,12 @@ class WorldManifestTests(unittest.TestCase):
         ):
             schema = json.loads((SCHEMA_PATH.parent / schema_name).read_text(encoding="utf-8"))
             Draft202012Validator.check_schema(schema)
+            if schema_name == "world-geography-1.0.0.schema.json":
+                required = set(schema["required"])
+                self.assertTrue({
+                    "continents", "regions", "water_features",
+                    "sites", "routes", "object_placements",
+                }.issubset(required))
 
     def create_artifacts(self, root: Path) -> None:
         for relative in ARTIFACTS.values():
