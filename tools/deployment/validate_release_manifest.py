@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+"""Validate a THERIAN release manifest and optionally verify its artifacts.
+
+This tool is read-only. It never copies, extracts, modifies, or deletes release files.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+from datetime import date, datetime, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+
+class ManifestError(ValueError):
+    """Raised when a manifest or its referenced artifacts are invalid."""
+
+
+TOP_LEVEL_KEYS = {
+    "schema_version", "release_id", "created_utc", "source", "runtime",
+    "artifacts", "plugins", "resource_pack", "config_changes",
+    "data_migrations", "rollback",
+}
+ARTIFACT_KEYS = {"name", "version", "sha256"}
+PLACEHOLDER_PREFIXES = ("REPLACE_", "TODO_", "CHANGEME")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+COMMIT_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
+RELEASE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{3}$")
+
+
+def _object(value: Any, where: str, keys: set[str]) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise ManifestError(f"{where} must be an object")
+    missing = keys - value.keys()
+    extra = value.keys() - keys
+    if missing:
+        raise ManifestError(f"{where} is missing keys: {', '.join(sorted(missing))}")
+    if extra:
+        raise ManifestError(f"{where} has unexpected keys: {', '.join(sorted(extra))}")
+    return value
+
+
+def _string(value: Any, where: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ManifestError(f"{where} must be a non-empty string")
+    if value != value.strip():
+        raise ManifestError(f"{where} must not contain surrounding whitespace")
+    upper = value.upper()
+    if any(upper.startswith(prefix) for prefix in PLACEHOLDER_PREFIXES):
+        raise ManifestError(f"{where} still contains a placeholder")
+    return value
+
+
+def _boolean(value: Any, where: str) -> None:
+    if not isinstance(value, bool):
+        raise ManifestError(f"{where} must be a boolean")
+
+
+def _safe_relative_artifact_name(name: str, where: str) -> PurePosixPath:
+    if "\\" in name or name.startswith("/") or re.match(r"^[A-Za-z]:", name):
+        raise ManifestError(f"{where} must be a relative POSIX path")
+    path = PurePosixPath(name)
+    if not path.parts or any(part in ("", ".", "..") for part in path.parts):
+        raise ManifestError(f"{where} contains an unsafe path component")
+    if any(":" in part for part in path.parts):
+        raise ManifestError(f"{where} contains a Windows drive/stream separator")
+    return path
+
+
+def _artifact(value: Any, where: str) -> dict[str, str]:
+    item = _object(value, where, ARTIFACT_KEYS)
+    name = _string(item["name"], f"{where}.name")
+    _safe_relative_artifact_name(name, f"{where}.name")
+    _string(item["version"], f"{where}.version")
+    digest = item["sha256"]
+    if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
+        raise ManifestError(f"{where}.sha256 must be 64 lowercase hexadecimal characters")
+    if digest == "0" * 64:
+        raise ManifestError(f"{where}.sha256 is still the zero placeholder")
+    return item
+
+
+def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]:
+    """Validate schema-level invariants and, when given, artifact file hashes."""
+    manifest = _object(data, "manifest", TOP_LEVEL_KEYS)
+    if type(manifest["schema_version"]) is not int or manifest["schema_version"] != 1:
+        raise ManifestError("schema_version must be integer 1")
+
+    release_id = _string(manifest["release_id"], "release_id")
+    if not RELEASE_RE.fullmatch(release_id):
+        raise ManifestError("release_id must match YYYY-MM-DD_NNN")
+    try:
+        date.fromisoformat(release_id[:10])
+    except ValueError as exc:
+        raise ManifestError("release_id contains an invalid calendar date") from exc
+
+    created = _string(manifest["created_utc"], "created_utc")
+    try:
+        created_dt = datetime.fromisoformat(created.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ManifestError("created_utc must be an ISO-8601 timestamp") from exc
+    if created_dt.tzinfo is None or created_dt.utcoffset() != timezone.utc.utcoffset(created_dt):
+        raise ManifestError("created_utc must include the UTC timezone")
+
+    source = _object(manifest["source"], "source", {"repository", "commit"})
+    repository = _string(source["repository"], "source.repository")
+    if repository.count("/") != 1 or any(not part for part in repository.split("/")):
+        raise ManifestError("source.repository must use owner/repository format")
+    commit = source["commit"]
+    if not isinstance(commit, str) or not COMMIT_RE.fullmatch(commit) or set(commit) == {"0"}:
+        raise ManifestError("source.commit must be a non-zero 40- or 64-character hexadecimal SHA")
+
+    runtime = _object(manifest["runtime"], "runtime", {"minecraft", "paper_build", "java"})
+    if runtime["minecraft"] != "1.21.11":
+        raise ManifestError("runtime.minecraft must be 1.21.11")
+    if runtime["java"] != "21":
+        raise ManifestError("runtime.java must be the string 21")
+    _string(runtime["paper_build"], "runtime.paper_build")
+
+    if not isinstance(manifest["artifacts"], list) or not manifest["artifacts"]:
+        raise ManifestError("artifacts must be a non-empty array")
+    if not isinstance(manifest["plugins"], list):
+        raise ManifestError("plugins must be an array")
+    if not isinstance(manifest["config_changes"], list):
+        raise ManifestError("config_changes must be an array")
+    if not isinstance(manifest["data_migrations"], list):
+        raise ManifestError("data_migrations must be an array")
+
+    artifact_items = [
+        _artifact(item, f"artifacts[{index}]")
+        for index, item in enumerate(manifest["artifacts"])
+    ]
+    artifact_items.extend(
+        _artifact(item, f"plugins[{index}]")
+        for index, item in enumerate(manifest["plugins"])
+    )
+    if manifest["resource_pack"] is not None:
+        artifact_items.append(_artifact(manifest["resource_pack"], "resource_pack"))
+
+    seen: set[str] = set()
+    for item in artifact_items:
+        key = item["name"].casefold()
+        if key in seen:
+            raise ManifestError(f"duplicate artifact path: {item['name']}")
+        seen.add(key)
+
+    for index, item in enumerate(manifest["config_changes"]):
+        entry = _object(item, f"config_changes[{index}]", {"path", "change", "backward_compatible"})
+        _string(entry["path"], f"config_changes[{index}].path")
+        _string(entry["change"], f"config_changes[{index}].change")
+        _boolean(entry["backward_compatible"], f"config_changes[{index}].backward_compatible")
+
+    for index, item in enumerate(manifest["data_migrations"]):
+        entry = _object(
+            item, f"data_migrations[{index}]",
+            {"id", "description", "reversible", "requires_data_restore_on_rollback"},
+        )
+        _string(entry["id"], f"data_migrations[{index}].id")
+        _string(entry["description"], f"data_migrations[{index}].description")
+        _boolean(entry["reversible"], f"data_migrations[{index}].reversible")
+        _boolean(entry["requires_data_restore_on_rollback"], f"data_migrations[{index}].requires_data_restore_on_rollback")
+
+    rollback = _object(manifest["rollback"], "rollback", {"previous_release_id", "requires_data_restore", "notes"})
+    previous_id = _string(rollback["previous_release_id"], "rollback.previous_release_id")
+    if previous_id.upper() == "PREVIOUS_RELEASE_ID":
+        raise ManifestError("rollback.previous_release_id still contains a placeholder")
+    _boolean(rollback["requires_data_restore"], "rollback.requires_data_restore")
+    if not isinstance(rollback["notes"], str):
+        raise ManifestError("rollback.notes must be a string")
+
+    if artifact_root is None:
+        return []
+
+    root = Path(artifact_root)
+    if root.is_symlink() or not root.is_dir():
+        raise ManifestError("artifact root must be an existing, non-symlink directory")
+    root_real = root.resolve(strict=True)
+    verified: list[str] = []
+    for item in artifact_items:
+        relative = _safe_relative_artifact_name(item["name"], "artifact.name")
+        candidate = root
+        for part in relative.parts:
+            candidate = candidate / part
+            if candidate.is_symlink():
+                raise ManifestError(f"artifact path contains a symbolic link: {item['name']}")
+        try:
+            resolved = candidate.resolve(strict=True)
+            resolved.relative_to(root_real)
+        except (OSError, ValueError) as exc:
+            raise ManifestError(f"artifact is missing or escapes artifact root: {item['name']}") from exc
+        if not resolved.is_file():
+            raise ManifestError(f"artifact is not a regular file: {item['name']}")
+        digest = hashlib.sha256()
+        with resolved.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        actual = digest.hexdigest()
+        if actual != item["sha256"]:
+            raise ManifestError(f"SHA-256 mismatch for {item['name']}")
+        verified.append(item["name"])
+    return verified
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ManifestError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def load_manifest(path: Path) -> Any:
+    try:
+        with path.open("r", encoding="utf-8") as stream:
+            return json.load(
+                stream,
+                object_pairs_hook=_reject_duplicate_keys,
+                parse_constant=lambda value: (_ for _ in ()).throw(ManifestError(f"invalid JSON numeric constant: {value}")),
+            )
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise ManifestError(f"cannot read manifest: {exc}") from exc
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manifest", type=Path, help="release-manifest.json")
+    parser.add_argument("--artifact-root", type=Path, help="directory containing the release files named in the manifest")
+    parser.add_argument("--structure-only", action="store_true", help="validate manifest fields without checking artifact files")
+    args = parser.parse_args(argv)
+    if args.structure_only and args.artifact_root is not None:
+        parser.error("--structure-only and --artifact-root cannot be used together")
+    if not args.structure_only and args.artifact_root is None:
+        parser.error("provide --artifact-root, or explicitly choose --structure-only")
+
+    try:
+        manifest = load_manifest(args.manifest)
+        verified = validate_manifest(manifest, None if args.structure_only else args.artifact_root)
+    except ManifestError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 1
+
+    if args.structure_only:
+        print("Manifest structure is valid; artifact hashes were not checked.")
+    else:
+        print(f"Manifest is valid; verified {len(verified)} artifact(s).")
+        for name in verified:
+            print(f"  OK  {name}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
