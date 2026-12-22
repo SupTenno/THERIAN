@@ -2314,6 +2314,39 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux descriptor-relative restore is required")
+    def test_restore_cleanup_uses_open_parent_after_parent_path_is_replaced(self):
+        import therian_backup
+
+        self.make_backup()
+        parent = self.root / "restore-cleanup-parent"
+        parent.mkdir()
+        target = parent / "restored"
+        displaced_parent = self.root / "displaced-cleanup-parent"
+
+        def replace_parent_then_fail(staging, destination, *, parent_fd=None):
+            self.assertIsNotNone(parent_fd)
+            parent.rename(displaced_parent)
+            parent.mkdir()
+            raise OSError("simulated failure before directory publication")
+
+        with patch(
+            "therian_backup._publish_directory_noreplace",
+            side_effect=replace_parent_then_fail,
+        ):
+            with self.assertRaisesRegex(OSError, "simulated failure before directory publication"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertEqual(
+            list(displaced_parent.glob(f".{target.name}.restore-*")),
+            [],
+        )
+        self.assertEqual(list(displaced_parent.iterdir()), [])
+        self.assertEqual(list(parent.iterdir()), [])
+        shutil.rmtree(displaced_parent)
+        shutil.rmtree(parent)
+
     @unittest.skipUnless(sys.platform.startswith("linux"), "Linux descriptor-relative renameat2 is required")
     def test_restore_publication_stays_in_open_parent_when_path_is_replaced(self):
         import therian_backup
