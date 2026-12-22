@@ -186,7 +186,8 @@ public final class TherianCommand implements CommandExecutor, TabCompleter {
         if (args.length == 2 && args[0].equalsIgnoreCase("mentor") && sender.hasPermission("therian.admin")) {
             return List.of("create").stream().filter(value -> value.startsWith(args[1].toLowerCase(Locale.ROOT))).toList();
         }
-        if (args.length == 3 && args[0].equalsIgnoreCase("mentor") && args[1].equalsIgnoreCase("create")) {
+        if (args.length == 3 && args[0].equalsIgnoreCase("mentor") && args[1].equalsIgnoreCase("create")
+                && sender.hasPermission("therian.admin")) {
             return java.util.Arrays.stream(TrainingDiscipline.values()).map(value -> value.name().toLowerCase(Locale.ROOT))
                     .filter(value -> value.startsWith(args[2].toLowerCase(Locale.ROOT))).toList();
         }
