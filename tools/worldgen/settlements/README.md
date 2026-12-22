@@ -68,8 +68,10 @@ the full raster in a NumPy array before slicing, so this reduces Python-object
 overhead but does not yet avoid full-raster array processing or memory.
 
 Important limits of bundle v1:
-- The bundle does not contain a flood-risk field; adapter cells are marked
-  `flood_risk=False` as "not flagged", not as proof of flood safety.
+- Bundle v1 contains no flood-risk evidence. Adapter cells use
+  `FloodStatus.UNKNOWN`; unknown is not treated as safe and blocks placement
+  by default. An explicit site-level override permits only provisional
+  placement and leaves the plan marked as requiring flood review.
 - Biome codes are exposed as `code:N` because the shared numeric-to-name mapping
   is not yet published as a Python contract.
 - Buildability here means land and not water only. Slope and footprint checks
@@ -97,7 +99,9 @@ It reuses the structure catalog's `ARCHETYPES` and `FOOTPRINTS`; it does not
 duplicate building IDs or dimensions. The planner checks every block cell of
 each footprint, reserves accepted footprints, and connects each building's
 north-facing entrance to the public-square perimeter using terrain-aware routes. Building footprints are constrained to the configured site radius.
-It returns a JSON placement plan, including terrain QA and bridge-cell markers.
+It returns a schema-version-2 JSON placement plan, including terrain QA,
+bridge-cell markers and a tri-state flood assessment. Unknown flood status
+blocks placement by default.
 It does not instantiate schematics or modify a Minecraft world.
 
 Example input format:
