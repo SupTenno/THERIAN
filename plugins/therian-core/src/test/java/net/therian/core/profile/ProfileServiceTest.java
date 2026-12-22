@@ -535,6 +535,83 @@ class ProfileServiceTest {
     }
 
     @Test
+    void ambiguousExperienceWriteIsReconciledBeforeNextAward() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated experience write failure after commit");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            PlayerProfile reconciled = service.addExperience(playerId, "Adventurer", 10).join();
+            assertEquals(10, reconciled.experience());
+
+            PlayerProfile next = service.addExperience(playerId, "Adventurer", 15).join();
+            assertEquals(25, next.experience());
+            assertEquals(next, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
+    void ambiguousSkillWriteIsReconciledBeforeAnotherProfileMutation() {
+        UUID playerId = UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean failAfterWrite =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        ProfileRepository repository = new ProfileRepository() {
+            @Override
+            public PlayerProfile load(UUID id, String name) {
+                PlayerProfile current = persisted.get();
+                return current == null ? PlayerProfile.create(id, name) : current.withName(name);
+            }
+
+            @Override
+            public void save(PlayerProfile profile) throws IOException {
+                persisted.set(profile);
+                if (failAfterWrite.getAndSet(false)) {
+                    throw new IOException("Simulated skill write failure after commit");
+                }
+            }
+        };
+        ProfileService service = new ProfileService(repository);
+        try {
+            service.load(playerId, "Adventurer").join();
+            failAfterWrite.set(true);
+
+            PlayerProfile learned = service.learnSkill(
+                    playerId, "Adventurer", "therian:shadow_bolt").join();
+            assertTrue(learned.learnedSkills().contains("therian:shadow_bolt"));
+
+            PlayerProfile next = service.addExperience(playerId, "Adventurer", 10).join();
+            assertTrue(next.learnedSkills().contains("therian:shadow_bolt"));
+            assertEquals(next, persisted.get());
+        } finally {
+            service.close();
+        }
+    }
+
+    @Test
     void ambiguousWeaponMasteryWriteIsReconciledBeforeNextAward() {
         UUID playerId = UUID.randomUUID();
         java.util.concurrent.atomic.AtomicReference<PlayerProfile> persisted =
