@@ -117,6 +117,31 @@ class WorldGenDataTest {
     }
 
     @Test
+    void queriesOutsideEveryRasterEdgeContinueTheOceanWithoutChangingTheBorderFloor() throws IOException {
+        WorldGenData data = WorldGenData.load(writeBundle(true, true));
+
+        int[][] outside = {
+                {-1, 5}, {16, 5}, {5, -1}, {5, 16},
+                {-1, -1}, {16, 16}, {-1, 16}, {16, -1}
+        };
+        int[][] border = {
+                {0, 5}, {15, 5}, {5, 0}, {5, 15},
+                {0, 0}, {15, 15}, {0, 15}, {15, 0}
+        };
+
+        for (int i = 0; i < outside.length; i++) {
+            int x = outside[i][0];
+            int z = outside[i][1];
+            assertFalse(data.inside(x, z));
+            assertEquals(data.groundAt(border[i][0], border[i][1]), data.groundAt(x, z));
+            assertEquals(WorldGenData.FLAG_WATER, data.flagsAt(x, z));
+            assertEquals(0, data.waterAt(x, z));
+            assertEquals(0, data.biomeAt(x, z));
+            assertEquals(0, data.treeSpeciesAt(x, z));
+        }
+    }
+
+    @Test
     void baseHeightHonorsHeightMapAndReturnsHighestBlockY() throws IOException {
         WorldGenData data = WorldGenData.load(writeBundle(true, true));
 
