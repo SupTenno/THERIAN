@@ -214,9 +214,15 @@ public final class TrainingTransactionJournal {
     }
 
     private void ensureDirectory(Path targetDirectory) throws IOException {
+        boolean rootExisted = Files.exists(directory, LinkOption.NOFOLLOW_LINKS);
         Files.createDirectories(directory);
         if (Files.isSymbolicLink(directory) || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Training journal directory must be a non-symlink directory: " + directory);
+        }
+        if (!rootExisted && directory.getParent() != null) {
+            // The journal root is created lazily. Sync its parent so the root
+            // directory entry itself survives a crash, not just files inside it.
+            forceDirectory(directory.getParent());
         }
         if (!targetDirectory.equals(directory)) {
             Files.createDirectories(targetDirectory);
