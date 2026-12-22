@@ -706,7 +706,7 @@ def write_report(report: dict[str, Any], output: Path) -> Path:
     publication_durable = os.name != "posix"
     try:
         temp_info = os.fstat(fd)
-        temp_identity = (temp_info.st_dev, temp_info.st_ino)
+        temp_identity = _require_path_identity(temp_info, "временный диагностический отчёт")
         stream = os.fdopen(fd, "w", encoding="utf-8")
         fd = -1
         with stream:
