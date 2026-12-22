@@ -178,8 +178,10 @@ final class WorldGenData {
     int groundAt(int x, int z) {
         int i = index(x, z);
         if (i >= 0) return ground[i];
-        int localX = Math.max(0, Math.min(width - 1, x - originX));
-        int localZ = Math.max(0, Math.min(height - 1, z - originZ));
+        long relativeX = (long) x - originX;
+        long relativeZ = (long) z - originZ;
+        int localX = (int) Math.max(0L, Math.min(width - 1L, relativeX));
+        int localZ = (int) Math.max(0L, Math.min(height - 1L, relativeZ));
         return ground[localZ * width + localX];
     }
     int waterAt(int x, int z) { int i = index(x, z); return i < 0 ? 0 : water[i]; }
