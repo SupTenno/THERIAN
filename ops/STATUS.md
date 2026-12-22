@@ -53,9 +53,9 @@
 
 ## Статическая проверка набора тестов
 
-На текущей ветке обнаружено **173 тестовых метода**:
+На текущей ветке обнаружено **176 тестовых методов**:
 - backup/restore: 122;
-- diagnostics: 50;
+- diagnostics: 53;
 - acceptance fixture: 1.
 
 Проверены объявления методов и отсутствие повторяющихся имён. Это статическая проверка исходников, а не подтверждение выполнения тестов.
@@ -85,6 +85,13 @@
 - В обоих fsync helpers владение дескриптором теперь снимается до вызова `os.close()`. Это предотвращает повторный `close()` при ошибке, когда системный вызов уже мог закрыть fd; повторное закрытие числового дескриптора могло затронуть другой ресурс после его переиспользования.
 - Добавлены два POSIX-регрессионных теста: `test_backup_parent_fsync_does_not_retry_close_after_close_error` и `test_report_parent_fsync_does_not_retry_close_after_close_error`.
 - Исходники и тесты перечитаны после записи; фактическое выполнение не подтверждено из-за отсутствия runner.
+
+### Проверка доступности file identity в Windows fallback
+
+- Python os.stat_result.st_ino — platform-dependent; документация Python указывает, что он уникально идентифицирует объект в пределах st_dev, только если значение ненулевое. На Windows file index может быть недоступен. Path-based fallback раньше сравнивал (st_dev, st_ino) без проверки доступности file index, поэтому нулевые значения могли создать ложное впечатление проверки идентичности.
+- Добавлен _require_path_identity(). Windows fallback теперь отказывает до инвентаризации, если file index отсутствует у каталога сервера, каталога plugins или JAR. POSIX descriptor-relative путь не менялся.
+- Добавлены тесты test_path_identity_rejects_unavailable_file_index и test_path_identity_returns_device_and_file_index.
+- Код 186075864b21bf6d555c9fb7f30899a3a6016dc1, тест bbb7a48aad5783fe3510ad8b1d83b9491f9a23fa. Исходники и тесты перечитаны; фактический запуск не подтверждён. Это fail-closed проверка наличия идентификатора, но не устранение всех TOCTOU-ограничений Windows path-based fallback.
 
 ### Проверка Windows inventory consistency
 
