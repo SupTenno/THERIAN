@@ -148,26 +148,28 @@ public final class SkillCombatService implements Listener {
             activeSummons.remove(player.getUniqueId());
 
             UUID playerId = player.getUniqueId();
-            Wolf wolf = null;
+            Wolf wolf;
             try {
-                wolf = player.getWorld().spawn(player.getLocation(), Wolf.class);
-                wolf.setOwner(player);
-                // Temporary skill summons must not be written into world chunk data.
-                wolf.setPersistent(false);
-                wolf.customName(Component.text("Призванный волк"));
-                wolf.setCustomNameVisible(true);
-
-                Wolf summonedWolf = wolf;
-                scheduler.runTaskLater(
-                        plugin, () -> expireSummon(playerId, summonedWolf), SUMMON_DURATION_TICKS);
+                wolf = TemporaryEntityLifecycle.spawnAndSchedule(
+                        () -> player.getWorld().spawn(player.getLocation(), Wolf.class),
+                        summonedWolf -> {
+                            summonedWolf.setOwner(player);
+                            // Temporary skill summons must not be written into world chunk data.
+                            summonedWolf.setPersistent(false);
+                            summonedWolf.customName(Component.text("Призванный волк"));
+                            summonedWolf.setCustomNameVisible(true);
+                            scheduler.runTaskLater(
+                                    plugin,
+                                    () -> expireSummon(playerId, summonedWolf),
+                                    SUMMON_DURATION_TICKS);
+                        },
+                        summonedWolf -> {
+                            if (summonedWolf.isValid()) {
+                                summonedWolf.remove();
+                            }
+                        });
             } catch (RuntimeException exception) {
-                if (wolf != null) {
-                    activeSummons.remove(playerId, wolf);
-                    if (wolf.isValid()) {
-                        wolf.remove();
-                    }
-                }
-                logger.log(Level.WARNING, "Could not schedule temporary wolf summon cleanup", exception);
+                logger.log(Level.WARNING, "Could not create or schedule temporary wolf summon cleanup", exception);
                 player.sendMessage(Component.text("Не удалось призвать спутника. Попробуйте позже."));
                 return;
             }
