@@ -6,6 +6,7 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.LinkOption;
 import java.nio.file.OpenOption;
 import java.nio.file.Path;
@@ -56,7 +57,10 @@ final class SettlementCheckpointFile {
             try {
                 Files.move(temporary, normalizedTarget,
                         StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException exception) {
+            } catch (AtomicMoveNotSupportedException | FileAlreadyExistsException exception) {
+                if (Files.isSymbolicLink(normalizedTarget)) {
+                    throw new IOException("Refusing to replace a symbolic-link checkpoint.", exception);
+                }
                 Files.move(temporary, normalizedTarget, StandardCopyOption.REPLACE_EXISTING);
             }
         } finally {
