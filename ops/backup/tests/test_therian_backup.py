@@ -493,6 +493,34 @@ class TherianBackupTests(unittest.TestCase):
         with self.assertRaisesRegex(BackupError, "SHA-256"):
             verify_archive(tampered)
 
+    def test_verify_and_restore_accept_uppercase_sha256_digest(self):
+        payload = b"case-insensitive-digest"
+        manifest = {
+            "schema_version": 2,
+            "created_utc": "2026-12-22T00:00:00+00:00",
+            "source_directory_name": "server",
+            "root_metadata": {"mode": 0o755, "mtime_ns": 1},
+            "file_count": 1,
+            "directory_count": 0,
+            "directories": [],
+            "files": [{
+                "path": "level.dat",
+                "size": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest().upper(),
+                "mode": 0o644,
+                "mtime_ns": 1,
+            }],
+        }
+        archive = self.root / "uppercase-digest.zip"
+        with zipfile.ZipFile(archive, "w") as zf:
+            zf.writestr("level.dat", payload)
+            zf.writestr(MANIFEST_NAME, json.dumps(manifest))
+
+        self.assertEqual(verify_archive(archive)["file_count"], 1)
+        restored = self.root / "uppercase-digest-restored"
+        restore_backup(archive, restored)
+        self.assertEqual((restored / "level.dat").read_bytes(), payload)
+
     def test_rejects_path_traversal(self):
         self.make_backup()
         bad_manifest = {
