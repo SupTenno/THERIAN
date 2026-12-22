@@ -106,6 +106,8 @@ jobs:
           assert report["all_land_cells_have_drainage"] is True
           assert report["uphill_flow_violations"] == 0
           assert report["river_mouths_reach_coast"] is True
+          assert report["river_segments_well_formed"] is True
+          assert report["river_segments"] == report["river_outlet_segments"] + report["river_confluence_segments"]
           assert report["river_cells"] > 0 and report["lake_cells"] > 0
           assert bundle["river_cells"] > 0 and bundle["lake_cells"] > 0
           assert bundle["tree_candidates"] > 0
