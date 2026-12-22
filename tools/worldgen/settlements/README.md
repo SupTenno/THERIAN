@@ -19,7 +19,7 @@ must be coordinated with its owner.
 `site_evaluator.py` evaluates every terrain cell under a rectangular building
 footprint. It rejects missing cells, excessive height variation, excessive
 adjacent-cell height steps, water/river intersections, flood-risk cells,
-non-buildable cells, and disallowed biomes. It reports reasons instead of
+non-buildable cells (including tree candidate cells), and disallowed biomes. It reports reasons instead of
 silently moving a building or inventing terrain values.
 
 Water-clearance checks require the supplied terrain window to include the
