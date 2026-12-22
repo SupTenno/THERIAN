@@ -94,11 +94,13 @@ Settlement adapter импортирует `build_cells()` из exporter, поэ�
 
 **Владельцы:** `tools/worldgen/settlements/` для выбора площадки/маршрута; `tools/worldgen/structures/plan_settlement.py` для раскладки схем внутри выбранной площадки.
 
-Текущий planner output включает `schema_version=1`, `site_id`, `type`, `center`, `public_square`, `placements`, `rejected_candidates`, `roads`, `qa`.
+Текущий planner output использует `schema_version=2` и включает `site_id`, `type`, `center`, `public_square`, `placements`, `rejected_candidates`, `roads`, `flood_risk_assessment` и `qa`. Версия 2 фиксирует tri-state оценку затопления: `unknown`, `screened`, `at_risk`.
 
 Это не один и тот же этап:
 - site planner отвечает за terrain suitability, footprint, water/road routing;
 - structure planner отвечает за размещение конкретных building archetypes и дорожных соединений внутри участка.
+
+Bundle v1 не содержит flood-risk field. Поэтому settlement adapter выставляет `unknown`, а не `false`. По умолчанию неизвестная оценка блокирует размещение; явный override разрешает только provisional candidate и сохраняет `requires_flood_review=true`. Это не заменяет гидрологическую оценку.
 
 Перед runtime placement план должен дополнительно нести:
 - coordinate contract version/system;
