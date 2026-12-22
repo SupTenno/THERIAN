@@ -252,6 +252,10 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         return new GridResult(points, visitedChunks.size(), System.nanoTime() - started, chunkTimings[0], chunkTimings[1]);
     }
 
+    static boolean isAboveBedrockFoundation(int blockY, int minY) {
+        return (long) blockY >= (long) minY + 5L;
+    }
+
     static int nearestChunkBoundary(int coordinate) {
         int chunkBase = Math.floorDiv(coordinate, 16) * 16;
         return Math.floorMod(coordinate, 16) <= 8 ? chunkBase : chunkBase + 16;
@@ -281,14 +285,14 @@ public final class TherianWorldGenPlugin extends JavaPlugin {
         }
 
         Material expectedFiller = wet ? (biomeCode == 7 ? Material.SAND : Material.GRAVEL) : Material.DIRT;
-        for (int depth = 1; depth <= 3 && groundY - depth > world.getMinHeight() + 3; depth++) {
+        for (int depth = 1; depth <= 3 && isAboveBedrockFoundation(groundY - depth, world.getMinHeight()); depth++) {
             Material actualFiller = world.getBlockAt(x, groundY - depth, z).getType();
             if (actualFiller != expectedFiller) {
                 throw new IllegalStateException("subsurface mismatch at " + x + "," + (groundY - depth) + "," + z
                         + ": expected " + expectedFiller + ", got " + actualFiller);
             }
         }
-        if (groundY - 4 > world.getMinHeight() + 3) {
+        if (isAboveBedrockFoundation(groundY - 4, world.getMinHeight())) {
             Material actualStone = world.getBlockAt(x, groundY - 4, z).getType();
             if (actualStone != Material.STONE) {
                 throw new IllegalStateException("stone foundation mismatch at " + x + "," + (groundY - 4) + "," + z
