@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
 from datetime import date, datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -29,6 +30,14 @@ PLACEHOLDER_PREFIXES = ("REPLACE_", "TODO_", "CHANGEME")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 COMMIT_RE = re.compile(r"^[0-9a-fA-F]{40}(?:[0-9a-fA-F]{24})?$")
 RELEASE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{3}$")
+WINDOWS_INVALID_FILENAME_CHARACTERS = frozenset('<>:"|?*')
+WINDOWS_RESERVED_DEVICE_NAMES = {
+    "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+} | {
+    f"{prefix}{number}"
+    for prefix in ("COM", "LPT")
+    for number in (*range(1, 10), "¹", "²", "³")
+}
 
 
 def _object(value: Any, where: str, keys: set[str]) -> dict[str, Any]:
@@ -67,13 +76,27 @@ def _safe_relative_artifact_name(name: str, where: str) -> PurePosixPath:
     raw_parts = name.split("/")
     if any(part in ("", ".", "..") for part in raw_parts):
         raise ManifestError(f"{where} contains an unsafe path component")
+
+    for part in raw_parts:
+        device_name = part.split(".", 1)[0].rstrip(" .").upper()
+        has_control_character = any(ord(character) < 32 for character in part)
+        has_invalid_character = any(
+            character in WINDOWS_INVALID_FILENAME_CHARACTERS for character in part
+        )
+        if (
+            has_control_character
+            or has_invalid_character
+            or part.endswith((".", " "))
+            or device_name in WINDOWS_RESERVED_DEVICE_NAMES
+        ):
+            raise ManifestError(
+                f"{where} contains a path component that is not Windows-compatible"
+            )
+
     path = PurePosixPath(name)
     if not path.parts:
         raise ManifestError(f"{where} contains an unsafe path component")
-    if any(":" in part for part in path.parts):
-        raise ManifestError(f"{where} contains a Windows drive/stream separator")
     return path
-
 def _artifact(value: Any, where: str) -> dict[str, str]:
     item = _object(value, where, ARTIFACT_KEYS)
     name = _string(item["name"], f"{where}.name")
@@ -147,11 +170,24 @@ def validate_manifest(data: Any, artifact_root: Path | None = None) -> list[str]
         artifact_items.append(_artifact(manifest["resource_pack"], "resource_pack"))
 
     seen: set[str] = set()
+    seen_components: dict[str, str] = {}
     for item in artifact_items:
-        key = item["name"].casefold()
+        name = item["name"]
+        key = unicodedata.normalize("NFC", name).casefold()
         if key in seen:
-            raise ManifestError(f"duplicate artifact path: {item['name']}")
+            raise ManifestError(f"duplicate artifact path: {name}")
         seen.add(key)
+
+        parts = name.split("/")
+        for end in range(1, len(parts)):
+            prefix = "/".join(parts[:end])
+            portable_prefix = unicodedata.normalize("NFC", prefix).casefold()
+            previous = seen_components.get(portable_prefix)
+            if previous is not None and previous != prefix:
+                raise ManifestError(
+                    f"artifact path component collides by case or Unicode normalization: {name}"
+                )
+            seen_components[portable_prefix] = prefix
 
     for index, item in enumerate(manifest["config_changes"]):
         entry = _object(item, f"config_changes[{index}]", {"path", "change", "backward_compatible"})
