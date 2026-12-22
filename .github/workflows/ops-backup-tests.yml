@@ -43,8 +43,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile backup utility
-        run: python -m py_compile ops/backup/therian_backup.py ops/diagnostics/therian_diagnostics.py
+        run: python -m py_compile ops/backup/therian_backup.py ops/diagnostics/therian_diagnostics.py ops/monitor/therian_monitor.py
       - name: Run backup and restore tests
         run: |
           python -m unittest discover -s ops/backup/tests -v
           python -m unittest discover -s ops/diagnostics/tests -v
+          python -m unittest discover -s ops/monitor/tests -v
