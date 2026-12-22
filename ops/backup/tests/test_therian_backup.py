@@ -25,6 +25,7 @@ from therian_backup import (
     _validate_metadata,
     _open_source_file,
     _cleanup_staging,
+    _open_zip_archive,
 )
 
 
@@ -226,6 +227,14 @@ class TherianBackupTests(unittest.TestCase):
         restore_backup(self.archive, target)
         self.assertEqual((target / "world" / "region-large.bin").stat().st_size, len(payload))
         self.assertEqual((target / "world" / "region-large.bin").read_bytes(), payload)
+
+    def test_open_zip_archive_closes_owned_stream(self):
+        self.make_backup()
+        with _open_zip_archive(self.archive) as archive:
+            stream = archive.fp
+            self.assertIsNotNone(stream)
+            self.assertFalse(stream.closed)
+        self.assertTrue(stream.closed)
 
     def test_verify_detects_valid_archive(self):
         self.make_backup()
