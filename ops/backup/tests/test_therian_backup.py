@@ -1010,6 +1010,57 @@ class TherianBackupTests(unittest.TestCase):
         original_unlink(leftovers[0])
 
     @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
+    def test_source_directory_preserves_fstat_error_when_child_close_fails(self):
+        import therian_backup
+
+        source = self.root / "source-child-fstat-close-error"
+        (source / "child").mkdir(parents=True)
+        source_info = source.stat()
+        original_open = os.open
+        original_fstat = os.fstat
+        original_close = os.close
+        descriptors = {}
+
+        def capture_open(name, flags, *args, **kwargs):
+            descriptor = original_open(name, flags, *args, **kwargs)
+            if Path(name) == source and kwargs.get("dir_fd") is None:
+                descriptors["root"] = descriptor
+            elif name == "child":
+                descriptors["child"] = descriptor
+            return descriptor
+
+        def fail_child_fstat(descriptor):
+            if descriptor == descriptors.get("child"):
+                raise OSError("primary child fstat failure")
+            return original_fstat(descriptor)
+
+        def close_child_then_fail(descriptor):
+            original_close(descriptor)
+            if descriptor == descriptors.get("child"):
+                raise OSError("secondary child close failure")
+
+        with patch("therian_backup.os.open", side_effect=capture_open):
+            with patch("therian_backup.os.fstat", side_effect=fail_child_fstat):
+                with patch("therian_backup.os.close", side_effect=close_child_then_fail):
+                    with self.assertRaisesRegex(
+                        BackupError, "primary child fstat failure"
+                    ):
+                        therian_backup._source_directory_info_from_root(
+                            source,
+                            (source_info.st_dev, source_info.st_ino),
+                            "child",
+                            {"child": (
+                                (source / "child").stat().st_dev,
+                                (source / "child").stat().st_ino,
+                            )},
+                        )
+
+        self.assertEqual(set(descriptors), {"root", "child"})
+        for descriptor in descriptors.values():
+            with self.assertRaises(OSError):
+                original_fstat(descriptor)
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory descriptors are required")
     def test_source_directory_cleanup_attempts_root_close_after_child_close_error(self):
         import therian_backup
 
