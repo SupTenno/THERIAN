@@ -51,9 +51,16 @@ def load_source_layers(path: Path):
         raise ValueError(
             f"region_id raster must have shape {expected_shape}, got {region_id.shape}"
         )
+    if land.dtype != np.bool_ and not np.issubdtype(land.dtype, np.integer):
+        raise ValueError("land raster must contain boolean or binary integer values")
+    if np.any((land != 0) & (land != 1)):
+        raise ValueError("land raster must contain only binary values 0 and 1")
     if not np.issubdtype(region_id.dtype, np.integer):
         raise ValueError("region_id raster must contain integer region indexes")
-    return land.astype(bool), region_id
+    land_mask = land.astype(bool)
+    if np.any((region_id[land_mask] < 0) | (region_id[land_mask] >= len(REGION_IDS))):
+        raise ValueError("land region indexes must be in the configured range 0..4")
+    return land_mask, region_id
 
 
 def validate_annotation_document(document) -> str | None:
