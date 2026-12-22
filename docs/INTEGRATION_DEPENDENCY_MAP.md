@@ -136,6 +136,7 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `fix/settlement-plaza-route-fallback`
 - `fix/settlement-progress-validation`
 - `fix/settlement-progress-validation-v2`
+- `fix/skill-bukkit-thread-guards`
 - `fix/skill-menu-slot-layout`
 - `fix/ui-close-invalidates-menu-load`
 - `fix/worldgen-pin-atomic-publish`
@@ -151,7 +152,6 @@ PR #2 и #3 — параллельные ветви от географичес�
 - `research/ranobe-to-worldgen`
 - `tmp/schematic-decompression-rebase`
 - `world/lore-and-geography-tz2`
-- `world/minecraft-buildable-terrain`
 
 ## Очередь интеграции
 
