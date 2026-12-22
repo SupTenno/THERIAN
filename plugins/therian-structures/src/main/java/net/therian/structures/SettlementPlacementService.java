@@ -26,6 +26,11 @@ import org.bukkit.scheduler.BukkitRunnable;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,10 +48,13 @@ final class SettlementPlacementService {
     private static final long MAX_SINGLE_VOLUME = 20_000L;
 
     private final TherianStructuresPlugin plugin;
+    private final SettlementPlacementLedger ledger;
     private final Set<UUID> activePlayers = new HashSet<>();
 
-    SettlementPlacementService(TherianStructuresPlugin plugin) {
+    SettlementPlacementService(TherianStructuresPlugin plugin) throws IOException {
         this.plugin = plugin;
+        this.ledger = new SettlementPlacementLedger(
+                plugin.getDataFolder().toPath().resolve("placement-ledger"));
     }
 
     void start(Player player, String planId) {
@@ -84,21 +92,35 @@ final class SettlementPlacementService {
             return;
         }
 
-        final List<Placement> placements;
+        final PreparedPlan preparedPlan;
         try {
-            placements = readPlan(planFile, player.getWorld());
+            preparedPlan = readPlan(planFile, player.getWorld());
         } catch (IOException | RuntimeException exception) {
             activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "План отклонён: " + exception.getMessage());
             return;
         }
+        List<Placement> placements = preparedPlan.placements();
         if (placements.isEmpty()) {
             activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.YELLOW + "В плане нет построек для размещения.");
             return;
         }
         try {
-            new PlacementJob(player, player.getWorld(), placements).runTaskTimer(plugin, 1L, 1L);
+            SettlementPlacementLedger.Entry previous = ledger.find(
+                    player.getWorld().getUID(), preparedPlan.siteId());
+            if (previous != null) {
+                throw new SettlementPlacementLedger.AlreadyClaimedException(previous);
+            }
+        } catch (IOException | RuntimeException exception) {
+            activePlayers.remove(player.getUniqueId());
+            player.sendMessage(ChatColor.RED + "Повторный запуск запрещён: " + exception.getMessage());
+            plugin.getLogger().warning("Settlement placement ledger rejected "
+                    + preparedPlan.siteId() + ": " + exception.getMessage());
+            return;
+        }
+        try {
+            new PlacementJob(player, player.getWorld(), preparedPlan).runTaskTimer(plugin, 1L, 1L);
         } catch (RuntimeException exception) {
             activePlayers.remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "Не удалось запустить задачу размещения.");
@@ -106,14 +128,17 @@ final class SettlementPlacementService {
             return;
         }
         player.sendMessage(ChatColor.YELLOW + "Проверка схем и подготовка поселения: "
-                + placements.size() + " построек. Не запускайте параллельное размещение.");
+                + placements.size() + " построек. Первый запуск будет зафиксирован в журнале перед вставкой.");
     }
 
-    private List<Placement> readPlan(File file, World world) throws IOException {
+    private PreparedPlan readPlan(File file, World world) throws IOException {
+        byte[] planBytes = Files.readAllBytes(file.toPath());
+        if (planBytes.length <= 0 || planBytes.length > MAX_PLAN_FILE_BYTES) {
+            throw new IllegalArgumentException("Размер JSON-плана должен быть от 1 байта до 1 MiB.");
+        }
         JsonObject root;
-        try (FileInputStream input = new FileInputStream(file);
-             java.io.InputStreamReader reader = new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8)) {
-            JsonElement parsed = JsonParser.parseReader(reader);
+        try {
+            JsonElement parsed = JsonParser.parseString(new String(planBytes, StandardCharsets.UTF_8));
             if (!parsed.isJsonObject()) {
                 throw new IllegalArgumentException("корень JSON должен быть объектом");
             }
@@ -203,7 +228,15 @@ final class SettlementPlacementService {
             }
             result.add(new Placement(placementId, id, schematic, x, y, z, width, length, rotation));
         }
-        return result;
+        return new PreparedPlan(siteId, sha256(planBytes), result);
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 недоступен в этой Java runtime.", exception);
+        }
     }
 
     private File resolveSchematic(String id) throws IOException {
@@ -273,17 +306,20 @@ final class SettlementPlacementService {
     private final class PlacementJob extends BukkitRunnable {
         private final Player player;
         private final World world;
+        private final PreparedPlan preparedPlan;
         private final List<Placement> placements;
         private final List<Clipboard> clipboards = new ArrayList<>();
         private int preflightIndex;
         private int placementIndex;
         private long preflightVolume;
         private long placedBlocks;
+        private boolean ledgerClaimed;
 
-        private PlacementJob(Player player, World world, List<Placement> placements) {
+        private PlacementJob(Player player, World world, PreparedPlan preparedPlan) {
             this.player = player;
             this.world = world;
-            this.placements = placements;
+            this.preparedPlan = preparedPlan;
+            this.placements = preparedPlan.placements();
         }
 
         @Override
@@ -390,18 +426,36 @@ final class SettlementPlacementService {
                         .to(BlockVector3.at(placement.x(), placement.y(), placement.z()))
                         .ignoreAirBlocks(false)
                         .build();
+                if (!ledgerClaimed) {
+                    ledger.begin(world.getUID(), preparedPlan.siteId(), preparedPlan.sha256());
+                    ledgerClaimed = true;
+                }
                 Operations.complete(operation);
                 placedBlocks += clipboard.getRegion().getVolume();
                 placementIndex++;
                 player.sendMessage(ChatColor.GRAY + "Размещено "
                         + placementIndex + "/" + placements.size() + ": " + placement.buildingId());
-            } catch (WorldEditException | RuntimeException exception) {
+            } catch (WorldEditException | IOException | RuntimeException exception) {
                 activePlayers.remove(player.getUniqueId());
                 cancel();
                 player.sendMessage(ChatColor.RED + "Размещение остановлено на "
-                        + placement.buildingId() + ": " + exception.getMessage());
+                        + placement.buildingId() + ": " + exception.getMessage()
+                        + (ledgerClaimed ? ". Повторный запуск заблокирован журналом до ручной проверки мира." : ""));
                 plugin.getLogger().warning("Settlement placement failed for "
                         + placement.buildingId() + ": " + exception.getMessage());
+                return;
+            }
+            if (placementIndex == placements.size()) {
+                try {
+                    ledger.complete(world.getUID(), preparedPlan.siteId(), preparedPlan.sha256());
+                } catch (IOException | RuntimeException exception) {
+                    activePlayers.remove(player.getUniqueId());
+                    cancel();
+                    player.sendMessage(ChatColor.RED + "Все постройки вставлены, но журнал завершения не сохранён. "
+                            + "Не запускайте план повторно; проверьте журнал сервера.");
+                    plugin.getLogger().severe("Settlement paste completed but ledger finalization failed for "
+                            + preparedPlan.siteId() + ": " + exception.getMessage());
+                }
             }
         }
     }
@@ -416,6 +470,8 @@ final class SettlementPlacementService {
             return reader.read();
         }
     }
+
+    private record PreparedPlan(String siteId, String sha256, List<Placement> placements) { }
 
     private record Placement(String placementId, String buildingId, File schematic,
                              int x, int y, int z, int width, int length, int rotation) { }
