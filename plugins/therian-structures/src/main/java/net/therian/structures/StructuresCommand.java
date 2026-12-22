@@ -264,7 +264,7 @@ final class StructuresCommand implements CommandExecutor {
                             .to(BlockVector3.at(x, y, z)).ignoreAirBlocks(false).copyEntities(false).build();
                     Operations.complete(operation);
                 }
-                    player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
+                player.sendMessage(ChatColor.GREEN + "Схема " + file.getName() + " размещена в " + x + " " + y + " " + z + ".");
             }
         } catch (IOException | WorldEditException | RuntimeException ex) {
             plugin.getLogger().severe("Could not paste schematic " + file.getName() + ": " + ex.getMessage());
