@@ -60,7 +60,7 @@ class TrainingTransactionServiceTest {
 
             TrainingTransactionRecord valid = record(UUID.randomUUID(), UUID.randomUUID());
             service.create(valid).join();
-            assertEquals(Optional.of(valid), service.load(valid.transactionId()).join());
+            assertEquals(Optional.of(valid), service.load(valid.playerId(), valid.transactionId()).join());
         } finally {
             service.close();
         }
