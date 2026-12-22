@@ -11,10 +11,7 @@ public final class BukkitThreadGuard {
         if (operation == null || operation.isBlank()) {
             throw new IllegalArgumentException("Operation name cannot be blank");
         }
-        if (!Bukkit.isPrimaryThread()) {
-            throw new IllegalStateException(
-                    operation + " must be called on the Paper server thread");
-        }
+        requirePrimaryThread(Bukkit.isPrimaryThread(), operation);
     }
 
     static void requirePrimaryThread(boolean primaryThread, String operation) {
