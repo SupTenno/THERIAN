@@ -1,10 +1,10 @@
 # Training transaction recovery
 
-**Status:** partial foundation. The mentor/scroll flow is not yet crash-safe. The state enum below is implemented and unit-tested in source, but there is no durable journal or transaction manager yet.
+**Status:** partial implementation. The state model and standalone file-backed journal now exist and have local Java 21 verification. The mentor/scroll listeners are not yet connected to the journal, so training is still not crash-safe in the live plugin.
 
 ## 1. Current behavior and failure windows
 
-The current flow is:
+The current listener flow is still:
 
 1. Read a profile snapshot.
 2. Remove five emeralds or one PDC-tagged scroll from the player's inventory.
@@ -14,15 +14,33 @@ The current flow is:
 This handles ordinary in-process save failures when the callback can return to the server thread. It does not cover:
 - process termination after the resource was removed but before the profile write;
 - process termination after the profile write but before the callback;
-- scheduler rejection while the server/plugin is stopping (the listeners now log that any reserved resource requires manual reconciliation);
-- an ambiguous storage error where the profile may already have been replaced (runtime callbacks now verify the persisted file before refunding);
+- scheduler rejection while the server/plugin is stopping;
+- an ambiguous storage error where the profile may already have been replaced;
 - a refund that cannot be delivered because the player is offline and the original world is unavailable.
 
 The profile file and the player's inventory are separate persistence systems. They cannot be committed atomically by the current implementation. A callback-only refund is therefore insufficient.
 
-## 2. Required transaction record
+## 2. Implemented transaction model
 
-Each training attempt needs a durable record with at least:
+The following Bukkit-free components now exist:
+
+- `TrainingTransactionState`: validates the only allowed forward transitions. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal.
+- `TrainingTransactionRecord`: immutable transaction identity, player, skill, source, resource, amount, creation timestamp, schema, state, opaque before/after inventory snapshots, and last transition reason.
+- `TrainingTransactionJournal`: per-transaction versioned Properties files. It writes to a temporary file, forces file contents, and requires an atomic move for create/update. If the filesystem does not support atomic move, the operation fails instead of silently falling back to a non-atomic replacement.
+
+The journal enforces:
+- new records start only in `PREPARED`;
+- updates perform exactly one legal state transition;
+- transaction identity, resource details and inventory snapshots cannot be changed after creation;
+- recovery scans include `RECOVERY_REQUIRED` and return records in deterministic creation order;
+- malformed schemas, mismatched file/record IDs, and non-regular journal paths fail closed;
+- terminal records are retained as evidence; there is no delete operation.
+
+`create`, `update`, `load`, and `findUnresolved` perform blocking file I/O. They must run off the Paper server thread, with one journal instance owned by a serialized storage executor. The journal does not store Bukkit objects. Snapshot encoding is intentionally opaque at this layer and still needs a separately versioned inventory-snapshot implementation.
+
+## 3. Required transaction record
+
+Each training attempt must persist:
 - transaction UUID;
 - player UUID and skill ID;
 - source: mentor or scroll;
@@ -31,11 +49,9 @@ Each training attempt needs a durable record with at least:
 - affected inventory slots and immutable before/after resource snapshots;
 - transaction state and last transition reason.
 
-Do not store Bukkit objects in the journal. Convert inventory information to immutable primitive data on the main thread before scheduling disk work.
+The record type stores snapshot strings but does not yet capture Bukkit inventory data. Convert item data to immutable primitive/encoded data on the main thread before scheduling disk work. Keep the snapshot format versioned and capable of distinguishing empty slots from occupied slots, item amount, material and relevant metadata/PDC.
 
-## 3. State machine
-
-The state names and legal transitions are implemented in `TrainingTransactionState`. The enum is deliberately only a transition contract; it does not persist records, mutate inventories, or claim crash safety.
+## 4. State machine
 
 | State | Meaning |
 |---|---|
@@ -46,7 +62,7 @@ The state names and legal transitions are implemented in `TrainingTransactionSta
 | `RECOVERY_REQUIRED` | Inventory/profile evidence is ambiguous; automatic mutation is prohibited. |
 | `ABORTED` | The resource was not reserved and no skill was learned. |
 
-Allowed forward transitions:
+Allowed transitions:
 
 - `PREPARED -> RESERVED`
 - `PREPARED -> ABORTED`
@@ -55,44 +71,39 @@ Allowed forward transitions:
 - `RESERVED -> RECOVERY_REQUIRED`
 - `PROFILE_COMMITTED -> SETTLED`
 
-`canTransitionTo` checks the transition without changing state; `transitionTo` returns the next enum value or throws `IllegalStateException`. `SETTLED`, `RECOVERY_REQUIRED`, and `ABORTED` are terminal. JUnit coverage checks all permitted transitions, skipped/reversed transitions, null input, and terminal-state reopening.
-
 A save error alone is not enough to authorize a refund. First determine whether the profile actually contains the skill. If the result is uncertain, preserve the journal and move to `RECOVERY_REQUIRED`.
 
-## 4. Crash reconciliation
+## 5. Crash reconciliation still required
 
-The most dangerous window is after inventory mutation but before the journal reaches `RESERVED`. The record must therefore contain both the expected pre-reservation and post-reservation snapshots for the affected slots.
+The most dangerous window is after inventory mutation but before the journal reaches `RESERVED`. The record must contain both expected pre-reservation and post-reservation snapshots for the affected slots.
 
 When the player next joins, before allowing another training attempt:
 
 1. Read the journal off the main thread.
 2. Read the player's current relevant inventory state on the main thread.
-3. If it exactly matches the pre-reservation snapshot, the resource was not consumed; mark the transaction `ABORTED`.
+3. If it exactly matches the pre-reservation snapshot, mark the transaction `ABORTED`.
 4. If it exactly matches the post-reservation snapshot, treat the resource as reserved and inspect the persisted profile.
 5. If it matches neither snapshot, do not guess. Mark `RECOVERY_REQUIRED` and retain the evidence for administrator reconciliation.
 6. If the profile already contains the skill, advance to `PROFILE_COMMITTED` and then `SETTLED`; never refund.
 7. If the profile does not contain the skill and the reservation is confirmed, keep the transaction recoverable until a refund is durably acknowledged. Do not delete the journal merely because a refund callback was scheduled.
 
-The comparison is intentionally limited to the affected inventory slots so unrelated inventory changes do not invalidate the whole inventory. If another plugin changes those slots before reconciliation, the result is ambiguous and must fail closed.
+The comparison is intentionally limited to affected inventory slots so unrelated inventory changes do not invalidate the whole inventory. If another plugin changes those slots before reconciliation, the result is ambiguous and must fail closed.
 
-## 5. Execution and threading contract
+## 6. Execution, threading and idempotency contract
 
 - Bukkit inventory reads/mutations, entity lookups and item drops stay on the server thread.
 - Journal I/O and profile I/O stay off the server thread.
 - The journal write of `PREPARED` must complete before removing any resource.
 - After returning to the server thread, re-check player session identity and the expected inventory snapshot before mutation.
 - A durable state transition must complete before the next transaction stage is considered committed.
-- A player with an unresolved transaction cannot start another mentor/scroll transaction for the same skill.
+- A player with an unresolved transaction cannot start another mentor/scroll transaction.
 - Shutdown must stop new reservations and wait for accepted journal/profile operations within a bounded timeout.
 - No async callback may access Bukkit objects directly.
+- Profile learning needs an idempotent operation for recovery (for example, one that reports `ADDED` or `ALREADY_LEARNED` without adding the skill twice).
 
-## 6. Idempotency and exactly-once limits
+The inventory and profile are not a shared transactional database. A refund that is only an in-memory callback cannot be exactly-once across a process crash. Until durable, idempotent refund delivery is implemented, ambiguous cases must remain `RECOVERY_REQUIRED`; do not silently mint a second resource or discard evidence.
 
-Profile learning needs an idempotent operation for recovery (for example, an operation that reports `ADDED` or `ALREADY_LEARNED` without adding the skill twice).
-
-The inventory and profile are not a shared transactional database. A refund that is only an in-memory callback cannot be exactly-once across a process crash. Until a durable, idempotent refund-delivery mechanism is implemented, ambiguous cases must remain `RECOVERY_REQUIRED`; do not silently mint a second resource or discard the evidence.
-
-## 7. Acceptance tests before implementation is considered complete
+## 7. Acceptance tests before live integration is considered complete
 
 - Crash after `PREPARED` but before inventory mutation.
 - Crash after inventory mutation but before `RESERVED`.
@@ -106,20 +117,27 @@ The inventory and profile are not a shared transactional database. A refund that
 - Inventory mismatch at recovery; transaction remains unresolved and no automatic refund occurs.
 - Duplicate recovery invocation does not learn the skill twice or deliver a second refund.
 - Mentor and scroll flows use the same transaction engine and do not implement separate state machines.
+- Journal file truncation/corruption, unsupported schema, duplicate transaction creation, invalid transitions, and changed reservation snapshots are rejected.
 
 ## 8. Current implementation status
 
-The existing listeners verify persisted profile state before refunding after a reported save error, which avoids refunding when the skill was actually written. A verified read refreshes the in-memory cache so shutdown cannot overwrite the persisted skill with a stale profile. Scheduler rejection after a reservation is logged as requiring manual reconciliation.
+Implemented:
+- explicit transaction state enum and transition validation;
+- immutable Bukkit-free transaction record with source/resource consistency checks;
+- atomic per-transaction file journal with schema validation, immutable reservation evidence and unresolved-record scanning;
+- JUnit tests for transition rules, persistence round-trip, state updates, immutable evidence, duplicate creation, recovery filtering/order, invalid schema, filename mismatch and source/resource mismatch.
 
-Implemented in this change:
-- pure Java transaction-state enum with explicit transition validation;
-- unit tests for valid/invalid transitions and terminal-state behavior.
+Locally verified with Java 21:
+- source compilation for the state, record and journal classes;
+- standalone journal harness covering create/load, state updates, immutable reservation data, duplicate creation and unresolved recovery records.
 
-Still not implemented:
-- durable journal and versioned journal storage;
-- immutable inventory snapshots and reservation reconciliation;
-- join-time recovery gate;
-- idempotent profile-learning/refund delivery;
-- shared transaction engine used by both mentor and scroll listeners.
+Not yet implemented or verified:
+- JUnit/Gradle execution in the repository (Gradle is unavailable in the local environment; GitHub Actions currently fails before executing steps);
+- Paper inventory snapshot encoding/capture;
+- journal integration into both listeners;
+- asynchronous journal service and serialized shutdown handling;
+- startup/join recovery gate and inventory reconciliation;
+- idempotent profile learning and refund delivery;
+- full Paper 1.21.11 integration and crash-window tests.
 
-The listeners still rely on callbacks and cannot recover a process crash or scheduler rejection automatically. Keep the feature marked as a prototype until the remaining acceptance checks pass on Paper 1.21.11.
+Do not mark training transactions as production-ready until the remaining integration and acceptance checks pass.
