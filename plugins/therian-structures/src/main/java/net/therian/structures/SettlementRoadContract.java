@@ -48,6 +48,14 @@ final class SettlementRoadContract {
                     throw new IllegalArgumentException("Road route must use contiguous four-neighbour cells.");
                 }
             }
+            if (index < points.size() - 1) {
+                long plazaDx = Math.abs((long) point.x() - centerX);
+                long plazaDz = Math.abs((long) point.z() - centerZ);
+                if (plazaDx <= PLAZA_RADIUS && plazaDz <= PLAZA_RADIUS) {
+                    throw new IllegalArgumentException(
+                            "Road route must approach the public-square perimeter from outside.");
+                }
+            }
         }
 
         Point last = points.get(points.size() - 1);
