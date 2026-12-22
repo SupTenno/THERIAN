@@ -24,3 +24,22 @@
 
 ## Запрещённые предположения
 Не использовать API другой версии без проверки; не считать NMS стабильным публичным API; не предполагать, что resource pack добавляет исполняемую логику; не считать Bukkit-совместимость гарантией Paper 1.21.11; не включать зависимость без подтверждённой лицензии и источника.
+
+
+## Оценка открытых библиотек и API
+
+Проверка источников выполнена для целевой платформы Paper 1.21.11. Сам факт наличия библиотеки в открытом доступе не означает, что её нужно включать в THERIAN Core.
+
+| Решение | Назначение | Источник и лицензия | Решение для THERIAN |
+|---|---|---|---|
+| Paper API | Основной серверный API | [Paper API docs](https://docs.papermc.io/paper/) · [1.21.11 API](https://jd.papermc.io/paper/1.21.11/) | Использовать напрямую; не заменять сторонним Bukkit-адаптером |
+| Adventure | Компоненты сообщений, форматирование текста | [Paper native support](https://docs.papermc.io/adventure/platform/native/) · [Paper component API](https://docs.papermc.io/paper/dev/component-api/introduction/) | Использовать через Paper API; отдельную платформенную прослойку не добавлять |
+| MiniMessage | Разметка и форматирование игровых сообщений | [Paper component API / MiniMessage](https://docs.papermc.io/paper/dev/component-api/introduction/) | Подключать только при появлении реальных шаблонов сообщений; не добавлять лишнюю зависимость сейчас |
+| LuckPerms API 5.5 | Интеграция с внешними группами и разрешениями | [Developer API](https://luckperms.net/wiki/Developer-API) · [Maven Central](https://central.sonatype.com/artifact/net.luckperms/api/5.5) · [MIT license](https://github.com/LuckPerms/LuckPerms/blob/master/LICENSE.txt) | Рассматривать как необязательную интеграцию сервера. Не делать обязательной зависимостью THERIAN Core и не переносить туда управление правами |
+
+### Практические выводы
+
+- Команды и сообщения THERIAN должны опираться на Paper API и Adventure, без legacy chat API и дополнительных Bukkit-адаптеров.
+- Проверка прав остаётся через permission nodes Paper. Внешний менеджер прав может управлять этими узлами, но не должен становиться обязательным для запуска THERIAN.
+- LuckPerms API не добавляется в compile/runtime classpath до появления конкретной функции, которая требует его интеграции.
+- Перед фактическим подключением любой необязательной интеграции нужно проверить точную версию, soft-depend/plugin.yml contract, отсутствие ошибки при незагруженном плагине и runtime на Paper 1.21.11.
