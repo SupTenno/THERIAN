@@ -14,6 +14,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class WorldGenDataTest {
     @TempDir Path directory;
 
+    private void writeValidCells(DataOutputStream out) throws IOException {
+        for (int i = 0; i < 256; i++) {
+            int x = i % 16;
+            int z = i / 16;
+            boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
+            out.writeShort(ocean ? -10 : 20);
+            out.writeShort(ocean ? 0 : Short.MIN_VALUE);
+            out.writeByte(ocean ? 0 : 1);
+            out.writeByte(ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND);
+            out.writeByte(0); out.writeByte(0);
+        }
+    }
+
     private Path writeBundle(boolean validMagic, boolean complete) throws IOException {
         Path file = directory.resolve("terrain.bundle");
         try (DataOutputStream out = new DataOutputStream(Files.newOutputStream(file))) {
@@ -21,18 +34,7 @@ class WorldGenDataTest {
             out.writeInt(16); out.writeInt(16);
             out.writeInt(63); out.writeInt(-64); out.writeInt(320);
             out.writeInt(0); out.writeInt(0); out.writeInt(5); out.writeInt(5);
-            if (complete) {
-                for (int i = 0; i < 256; i++) {
-                    int x = i % 16;
-                    int z = i / 16;
-                    boolean ocean = x == 0 || x == 15 || z == 0 || z == 15;
-                    out.writeShort(ocean ? -10 : 20);
-                    out.writeShort(ocean ? 0 : Short.MIN_VALUE);
-                    out.writeByte(ocean ? 0 : 1);
-                    out.writeByte(ocean ? WorldGenData.FLAG_WATER : WorldGenData.FLAG_LAND);
-                    out.writeByte(0); out.writeByte(0);
-                }
-            }
+            if (complete) writeValidCells(out);
         }
         return file;
     }
@@ -56,6 +58,7 @@ class WorldGenDataTest {
             out.writeInt(63); out.writeInt(-64); out.writeInt(320);
             out.writeInt(Integer.MAX_VALUE - 5); out.writeInt(0);
             out.writeInt(5); out.writeInt(5);
+            writeValidCells(out);
         }
         assertThrows(IOException.class, () -> WorldGenData.load(file));
     }
@@ -68,6 +71,7 @@ class WorldGenDataTest {
             out.writeInt(16); out.writeInt(16);
             out.writeInt(0); out.writeInt(Integer.MIN_VALUE); out.writeInt(Integer.MAX_VALUE);
             out.writeInt(0); out.writeInt(0); out.writeInt(5); out.writeInt(5);
+            writeValidCells(out);
         }
         assertThrows(IOException.class, () -> WorldGenData.load(file));
     }
