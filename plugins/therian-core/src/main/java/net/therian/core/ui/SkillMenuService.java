@@ -22,6 +22,8 @@ import java.util.UUID;
 
 public final class SkillMenuService {
     private static final int MENU_SIZE = 54;
+    private static final int SKILLS_PER_ROW = 7;
+    private static final int SKILL_ROWS = 4;
     private final Plugin plugin;
     private final ProfileService profiles;
     private final SkillRegistry skills;
@@ -74,9 +76,11 @@ public final class SkillMenuService {
                 List.of("Каталог берётся из реестра игровых умений.",
                         "Требования проверяются по данным персонажа.")));
 
-        int slot = 10;
-        for (SkillDefinition skill : skills.all()) {
-            if (slot > 43 || slot % 9 == 8) break;
+        List<SkillDefinition> registeredSkills = skills.all();
+        for (int index = 0; index < registeredSkills.size(); index++) {
+            int slot = skillSlotForIndex(index);
+            if (slot < 0) break;
+            SkillDefinition skill = registeredSkills.get(index);
             boolean learned = profile.learnedSkills().contains(skill.id());
             boolean available = SkillLearningRules.meetsRequirements(
                     profile, skill, profile.learnedSkills());
@@ -104,13 +108,19 @@ public final class SkillMenuService {
             }
             inventory.setItem(slot, item(icon, skillName(skill.id()), lore));
             holder.add(slot, skill.id());
-            slot++;
-            if (slot % 9 == 8) slot += 2;
         }
 
         inventory.setItem(45, item(Material.ARROW, "Назад", List.of("Вернуться в главное меню.")));
         inventory.setItem(49, item(Material.BARRIER, "Закрыть", List.of("Закрыть интерфейс.")));
         return inventory;
+    }
+
+    /** Returns the inventory slot for a zero-based skill index, or -1 when the menu is full. */
+    static int skillSlotForIndex(int index) {
+        if (index < 0 || index >= SKILLS_PER_ROW * SKILL_ROWS) return -1;
+        int row = index / SKILLS_PER_ROW;
+        int column = index % SKILLS_PER_ROW;
+        return (row + 1) * 9 + column + 1;
     }
 
     static String skillName(String id) {
