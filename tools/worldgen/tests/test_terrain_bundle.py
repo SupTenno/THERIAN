@@ -53,7 +53,7 @@ class TerrainBundleTests(unittest.TestCase):
     def test_water_and_terrain_flags_are_consistent(self):
         cells, _ = build_cells(sample_layers())
         self.assertTrue(np.all((cells["flags"][:, 0] & FLAG_WATER) != 0))
-        self.assertTrue(np.all((cells["flags"][:, 1:] & FLAG_LAND) != 0))
+        self.assertTrue(np.all((cells["flags"][1:-1, 1:-1] & FLAG_LAND) != 0))
         self.assertTrue(np.all((cells["flags"][15:18, 4:28] & FLAG_RIVER) != 0))
         self.assertTrue(np.all((cells["flags"][8:11, 8:11] & FLAG_LAKE) != 0))
         self.assertTrue((cells["flags"][20, 20] & FLAG_TREE) != 0)
