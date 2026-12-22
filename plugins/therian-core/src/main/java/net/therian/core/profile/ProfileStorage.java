@@ -72,8 +72,6 @@ public final class ProfileStorage implements ProfileRepository {
                 return recovered;
             }
             return PlayerProfile.create(playerId, playerName);
-        
-            
         }
     }
 
@@ -209,8 +207,6 @@ public final class ProfileStorage implements ProfileRepository {
                 cleanupTemporary(temporary);
                 cleanupTemporary(backupTemporary);
             }
-        
-            
         }
     }
 
