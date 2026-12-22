@@ -206,23 +206,27 @@ def analyze(data: Any = None, source_id: str | None = None,
             for segment in ordered_segments
         )
         if segment_junctions_complete:
-            if node_junctions[0] is None or node_junctions[1] is None:
-                result["warnings"].append(
-                    f"edge {edge_id}: endpoint-to-node junction match not evaluated; node junction_id is missing"
-                )
-            elif not isinstance(node_junctions[0], str) or not isinstance(node_junctions[1], str):
-                result["errors"].append(f"edge {edge_id}: node junction_id values must be non-empty strings")
-                valid = False
-            elif ordered_segments[0]["from_junction_id"] != node_junctions[0]:
-                result["errors"].append(
-                    f"edge {edge_id}: route start junction does not match source node {start}"
-                )
-                valid = False
-            elif ordered_segments[-1]["to_junction_id"] != node_junctions[1]:
-                result["errors"].append(
-                    f"edge {edge_id}: route end junction does not match destination node {end}"
-                )
-                valid = False
+            for endpoint_name, node_id, node_junction, route_junction in (
+                ("start", start, node_junctions[0], ordered_segments[0]["from_junction_id"]),
+                ("end", end, node_junctions[1], ordered_segments[-1]["to_junction_id"]),
+            ):
+                if node_junction is None:
+                    result["warnings"].append(
+                        f"edge {edge_id}: {endpoint_name} endpoint-to-node junction match not evaluated; node junction_id is missing"
+                    )
+                elif not isinstance(node_junction, str) or not node_junction:
+                    result["errors"].append(f"edge {edge_id}: node {node_id} junction_id must be a non-empty string")
+                    valid = False
+                elif route_junction != node_junction:
+                    if endpoint_name == "start":
+                        result["errors"].append(
+                            f"edge {edge_id}: route start junction does not match source node {node_id}"
+                        )
+                    else:
+                        result["errors"].append(
+                            f"edge {edge_id}: route end junction does not match destination node {node_id}"
+                        )
+                    valid = False
         else:
             result["warnings"].append(
                 f"edge {edge_id}: endpoint-to-node junction match not evaluated; route segment junction refs are incomplete"
