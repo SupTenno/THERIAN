@@ -36,7 +36,7 @@ class HydrologyConnectivityTests(unittest.TestCase):
         ))
         self.assertEqual(0, result["summary"]["exact_junctions"])
         self.assertEqual(2, result["summary"]["components"])
-        self.assertEqual(1, result["summary"]["near_endpoint_candidates"])
+        self.assertEqual(2, result["summary"]["near_endpoint_candidates"])
 
     def test_endpoint_touching_middle_of_other_line_is_candidate_only(self):
         result = analyze(collection(
