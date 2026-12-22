@@ -162,7 +162,7 @@ PR #96 перенаправлен непосредственно в `integration
 - PR #96: `51117587067`, `51117587070`.
 - PR #101: `51117796992`.
 - PR #102: `51131516671`, `51131516761`.
-- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Current head `8d4e5010` has no workflow run yet.
+- PR #103: `51141267077` (previous head; job `157937322222` завершился до первого шага). Current head `3fe59ad2` adds ladder-continuity/support checks for watchtower, mage_tower and keep; no workflow run yet.
 - PR #106: `51138825392` (current docs head; job `157928769337` завершился до первого шага; предыдущий head — `51138353721`).
 - PR #115: `51137764067`, `51137764084` (schema v3 radius and full router-contract validation; both jobs stopped before the first step).
 - PR #116: `51134653096`, `51134653135` (closed as superseded; do not integrate).
