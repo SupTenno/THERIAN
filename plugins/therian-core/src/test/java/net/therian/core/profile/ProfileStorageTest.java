@@ -42,6 +42,25 @@ class ProfileStorageTest {
         assertEquals(PlayerProfile.create(playerId, "NewPlayer"), profile);
     }
 
+
+    @Test
+    void restoresLastGoodBackupWhenPrimaryProfileIsCorrupted() throws IOException {
+        UUID playerId = UUID.randomUUID();
+        ProfileStorage storage = new ProfileStorage(directory);
+        PlayerProfile original = PlayerProfile.create(playerId, "Adventurer");
+        storage.save(original);
+        storage.save(original.addExperience(25));
+
+        Files.writeString(directory.resolve(playerId + ".properties"), "broken profile data");
+
+        PlayerProfile recovered = storage.load(playerId, "Adventurer");
+
+        assertEquals(0, recovered.experience());
+        assertEquals(original.level(), recovered.level());
+        assertEquals(original.experience(), recovered.experience());
+        assertEquals(recovered, storage.load(playerId, "Adventurer"));
+    }
+
     @Test
     void rejectsUnsupportedSchema() throws IOException {
         UUID playerId = UUID.randomUUID();
