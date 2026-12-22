@@ -43,7 +43,7 @@ Copy that JSON file into `plugins/THERIANStructures/plans/`, then run from the s
 therianstructures build therian riverside-village-plan.json
 ```
 
-The runtime validates the plan QA flags, rejects overlapping footprints, reads every referenced schematic, checks its dimensions and clipboard-origin offset, and checks the complete paste bounds against world height and WorldBorder before changing blocks. It pastes one building per tick. After each paste it compares the actual non-air block count with the source clipboard. Roads are placed in batches of 128 blocks per tick; bridge cells use oak planks and dry paths use coarse dirt.
+The runtime validates the plan QA flags, rejects overlapping footprints, reads every referenced schematic, checks its dimensions and clipboard-origin offset, and checks the complete paste bounds against world height and WorldBorder before changing blocks. It pastes one building per tick. After each paste it compares the block ID at every clipboard coordinate with the actual world block, including air, and checks the non-air count. Roads are placed in batches of 128 blocks per tick at planner-exported terrain elevations; bridge cells use oak planks and dry paths use coarse dirt.
 
 Progress is saved to `settlement-progress.yml` after each building and road batch. Re-running the same plan in the same world resumes from the last saved checkpoint. A different plan cannot replace an incomplete build until the existing world has been inspected and the progress file deliberately cleared. Repeated road batches are safe to replay.
 
