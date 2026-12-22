@@ -83,7 +83,9 @@ class SettlementPlannerTests(unittest.TestCase):
     def test_road_planner_rejects_router_path_through_reserved_plaza_cells(self):
         def invalid_route(start, goal, _terrain, *, blocked_cells, rules):
             # Deliberately ignore blocked_cells and walk through the plaza centre.
-            return direct_route(start, goal)
+            first = direct_route(start, (0, 0)).points
+            second = direct_route((0, 0), goal).points
+            return RoadRoute(first + second[1:], (), float(len(first) + len(second) - 1))
 
         with patch("tools.worldgen.settlements.planner.find_road_route", side_effect=invalid_route):
             route, failure = _route_to_public_square(
