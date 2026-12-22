@@ -298,6 +298,7 @@ class ProfileServiceTest {
         closer.start();
         assertTrue(closeStarted.await(1, TimeUnit.SECONDS));
 
+        List<CompletableFuture<PlayerProfile>> accepted = new ArrayList<>();
         CompletableFuture<PlayerProfile> rejected = null;
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
         while (System.nanoTime() < deadline) {
@@ -307,16 +308,20 @@ class ProfileServiceTest {
                 rejected = attempt;
                 break;
             }
+            accepted.add(attempt);
             Thread.sleep(5);
         }
 
         allowLoad.countDown();
         assertNotNull(rejected, "A new operation must be rejected once shutdown begins");
-        assertEquals(playerId, loading.join().playerId());
+        PlayerProfile expectedFinalProfile = loading.join();
+        for (CompletableFuture<PlayerProfile> update : accepted) {
+            expectedFinalProfile = update.join();
+        }
         assertTrue(closeFinished.await(3, TimeUnit.SECONDS));
         assertNull(closeError.get());
-        assertNotNull(lastSaved.get());
-        assertEquals(playerId, lastSaved.get().playerId());
+        assertEquals(expectedFinalProfile, lastSaved.get(),
+                "The final save must include every operation accepted before shutdown");
         closer.join();
     }
 
