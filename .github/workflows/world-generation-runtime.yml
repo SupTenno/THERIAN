@@ -125,9 +125,12 @@ jobs:
           import json
           from pathlib import Path
           plan = json.loads(Path("build/settlements/riverside-village-plan.json").read_text())
+          site = json.loads(Path("world-generation/settlements/examples/riverside-village-site.json").read_text())
           qa = plan["qa"]
           assert plan["schema_id"] == "therian:settlement-plan"
           assert plan["schema_version"] == 2
+          assert plan["site_radius"] == site["radius"]
+          assert plan["site_radius"] <= 512
           bundle_sha = hashlib.sha256(Path("build/worldgen/terrain.bundle").read_bytes()).hexdigest()
           layers_sha = hashlib.sha256(Path("build/natural-layers/therian-natural-layers.npz").read_bytes()).hexdigest()
           assert plan["terrain_source"]["bundle_sha256"] == bundle_sha
