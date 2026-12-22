@@ -115,6 +115,51 @@ def drainage_accumulation(parent: np.ndarray, order: np.ndarray, land: np.ndarra
     return acc
 
 
+def validate_drainage_accumulation(accumulation: np.ndarray,
+                                    parent: np.ndarray,
+                                    land: np.ndarray) -> dict:
+    """Report conservation and downstream monotonicity of the flow accumulation."""
+    if (accumulation.ndim != 2 or parent.ndim != 2 or land.ndim != 2
+            or accumulation.shape != parent.shape or accumulation.shape != land.shape
+            or not land.size):
+        raise ValueError("Accumulation, parent map and land mask must be matching non-empty 2D arrays")
+    if land.dtype.kind != "b":
+        raise ValueError("Land mask must use a boolean dtype")
+    if accumulation.dtype.kind not in "iu" or parent.dtype.kind not in "iu":
+        raise ValueError("Accumulation and parent map must use integer dtypes")
+
+    flat_land = land.ravel()
+    flat_accumulation = accumulation.ravel()
+    flat_parent = parent.ravel()
+    children = np.flatnonzero(flat_land & (flat_parent >= 0))
+    parent_indices = flat_parent[children].astype(np.int64, copy=False)
+    parent_links_valid = bool(
+        np.all((parent_indices >= 0) & (parent_indices < flat_land.size))
+        and np.all(flat_land[parent_indices])
+        and np.all(flat_parent[~flat_land] == -1)
+        and np.all(flat_parent[flat_land] >= -1)
+    )
+    if parent_links_valid:
+        parent_accumulation_violations = int(
+            np.count_nonzero(flat_accumulation[parent_indices] < flat_accumulation[children])
+        )
+    else:
+        parent_accumulation_violations = -1
+
+    outlets = land & (parent == -1)
+    outlet_accumulation_cells = int(accumulation[outlets].sum(dtype=np.uint64))
+    land_accumulation_valid = bool(
+        np.all(accumulation[land] >= 1) and np.all(accumulation[~land] == 0)
+    )
+    return {
+        "flow_parent_links_valid": parent_links_valid,
+        "flow_parent_accumulation_violations": parent_accumulation_violations,
+        "flow_outlet_accumulation_cells": outlet_accumulation_cells,
+        "flow_accumulation_conserved": outlet_accumulation_cells == int(land.sum()),
+        "flow_accumulation_cells_valid": land_accumulation_valid,
+    }
+
+
 def normalize_region_weights(weights: np.ndarray, nearest_ids: np.ndarray,
                            land: np.ndarray) -> np.ndarray:
     """Normalize regional weights and fill distant land with its nearest region."""
@@ -367,6 +412,7 @@ def main():
     if not np.any(land): raise ValueError("Empty continent mask")
     filled,parent,order=priority_flood(height,land)
     accumulation=drainage_accumulation(parent,order,land)
+    accumulation_qa=validate_drainage_accumulation(accumulation,parent,land)
     stream,river_features=trace_rivers(accumulation,parent,land,args.river_threshold,args.major_threshold)
     if not np.any(stream):
         raise ValueError(
@@ -488,6 +534,7 @@ def main():
     )
     report={"land_cells":int(land.sum()),"drained_cells":int((parent>=0).sum()+outlet_cells),
         "coastal_outlet_cells":outlet_cells,"uphill_flow_violations":uphill_violations,
+        **accumulation_qa,
         "river_cells":int(river_mask.sum()),"river_centerline_cells":int(stream.sum()),
         "diagonal_river_connectors":int(river_connectors.sum()),
         "river_segments":len(river_features),
