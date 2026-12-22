@@ -169,6 +169,12 @@ def plan(site):
        "roads_avoid_other_buildings":all(not any(point_in_footprint(point,other)
        for other in placements if other["id"]!=building["id"]
        for point in building["road_connection"]) for building in placements),
+       "roads_avoid_own_buildings":all(not any(point_in_footprint(point,building)
+       for point in building["road_connection"]) for building in placements),
+       "roads_avoid_unbuildable_terrain":all(
+       nearest_sample(samples,point[0],point[1]).get("slope",999)<=site.get("max_road_slope",0.18)
+       and nearest_sample(samples,point[0],point[1]).get("water_distance",999)>=site.get("min_road_water_clearance",2)
+       for building in placements for point in building["road_connection"]),
        "terrain_samples_used":len(samples),"needs_world_runtime_validation":True}}
 
 def main():
