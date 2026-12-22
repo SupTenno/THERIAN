@@ -36,7 +36,8 @@ def load_canonical_terrain_cells(
         raise ValueError("terrain bounds must have positive width and depth")
 
     with np.load(layers_path, allow_pickle=False) as layers:
-        encoded, _ = build_cells(layers, sea_level=sea_level)
+        encoded, masks = build_cells(layers, sea_level=sea_level)
+        trees = masks["trees"]
         height, width = encoded.shape
 
         # Bundle v1 has no explicit floodplain layer. Derive a conservative
