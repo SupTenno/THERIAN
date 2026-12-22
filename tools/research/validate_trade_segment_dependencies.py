@@ -202,15 +202,26 @@ def analyze(data: Any = None, source_id: str | None = None,
                         junction_position = local_point(junctions[junction_id].get("local_position"))
                         if junction_position is None:
                             continue
-                        left_endpoint = (
-                            distance(left_points[i], junction_position) <= coordinate_tolerance or
-                            distance(left_points[i + 1], junction_position) <= coordinate_tolerance
+                        left_ends = (left_points[i], left_points[i + 1])
+                        right_ends = (right_points[j], right_points[j + 1])
+                        touches_at_same_endpoint = any(
+                            distance(left_end, junction_position) <= coordinate_tolerance and
+                            distance(right_end, junction_position) <= coordinate_tolerance and
+                            distance(left_end, right_end) <= 1e-9
+                            for left_end in left_ends for right_end in right_ends
                         )
-                        right_endpoint = (
-                            distance(right_points[j], junction_position) <= coordinate_tolerance or
-                            distance(right_points[j + 1], junction_position) <= coordinate_tolerance
+                        collinear = (
+                            abs(orientation(left_ends[0], left_ends[1], right_ends[0])) <= 1e-9 and
+                            abs(orientation(left_ends[0], left_ends[1], right_ends[1])) <= 1e-9
                         )
-                        if left_endpoint and right_endpoint:
+                        overlap_length = 0.0
+                        if collinear:
+                            axis = 0 if abs(left_ends[0][0] - left_ends[1][0]) >= abs(left_ends[0][1] - left_ends[1][1]) else 1
+                            overlap_length = min(max(left_ends[0][axis], left_ends[1][axis]),
+                                                 max(right_ends[0][axis], right_ends[1][axis])) - max(
+                                                     min(left_ends[0][axis], left_ends[1][axis]),
+                                                     min(right_ends[0][axis], right_ends[1][axis]))
+                        if touches_at_same_endpoint and overlap_length <= 1e-9:
                             shared_endpoint = True
                             break
                     if not shared_endpoint:
