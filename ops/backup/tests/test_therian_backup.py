@@ -1258,6 +1258,43 @@ class TherianBackupTests(unittest.TestCase):
         staging_links[0].unlink()
         shutil.rmtree(displaced)
 
+    @unittest.skipUnless(os.name == "posix", "POSIX symlink replacement behavior is required")
+    def test_restore_refuses_replaced_nested_staging_directory(self):
+        import therian_backup
+
+        self.make_backup()
+        target = self.root / "nested-staging-replacement"
+        outside = self.root / "outside-nested-staging"
+        outside.mkdir()
+        displaced = self.root / "displaced-world-directory"
+        original_verify = therian_backup._verify_staging_path
+        replaced = False
+
+        def replace_nested_directory_then_verify(staging, expected_identity, relative, *, leaf_type=None):
+            nonlocal replaced
+            if relative == "world/level.dat" and not replaced:
+                replaced = True
+                nested = staging / "world"
+                nested.rename(displaced)
+                nested.symlink_to(outside, target_is_directory=True)
+            return original_verify(
+                staging, expected_identity, relative, leaf_type=leaf_type
+            )
+
+        with patch(
+            "therian_backup._verify_staging_path",
+            side_effect=replace_nested_directory_then_verify,
+        ):
+            with self.assertRaisesRegex(BackupError, "ссылкой или reparse point"):
+                restore_backup(self.archive, target)
+
+        self.assertTrue(replaced)
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertTrue(displaced.is_dir())
+        self.assertFalse(target.exists())
+        self.assertFalse(any(self.root.glob(f".{target.name}.restore-*")))
+        shutil.rmtree(displaced)
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
