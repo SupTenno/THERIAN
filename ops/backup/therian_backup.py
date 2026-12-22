@@ -227,6 +227,15 @@ def create_backup(source: Path, output: Path, exclude: list[str], server_stopped
     return manifest
 
 
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise BackupError(f"Manifest содержит повторяющийся ключ: {key}")
+        result[key] = value
+    return result
+
+
 def _read_manifest(
     archive: zipfile.ZipFile,
 ) -> tuple[dict[str, Any], dict[str, zipfile.ZipInfo], dict[str, zipfile.ZipInfo | None]]:
@@ -241,7 +250,10 @@ def _read_manifest(
     if stat.S_ISLNK((manifest_info.external_attr >> 16) & 0xFFFF):
         raise BackupError("Manifest не может быть символической ссылкой.")
     try:
-        manifest = json.loads(archive.read(manifest_info).decode("utf-8"))
+        manifest = json.loads(
+            archive.read(manifest_info).decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_json_keys,
+        )
     except (UnicodeDecodeError, json.JSONDecodeError, OSError) as exc:
         raise BackupError(f"Manifest повреждён: {exc}") from exc
     if not isinstance(manifest, dict):
