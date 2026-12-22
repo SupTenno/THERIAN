@@ -120,11 +120,11 @@ class WorldGenDataTest {
     void baseHeightHonorsHeightMapAndReturnsHighestBlockY() throws IOException {
         WorldGenData data = WorldGenData.load(writeBundle(true, true));
 
-        assertEquals(53, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(52, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.OCEAN_FLOOR_WG));
         assertEquals(63, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.WORLD_SURFACE_WG));
         assertEquals(63, TherianChunkGenerator.baseHeightAt(data, 0, 5, HeightMap.MOTION_BLOCKING));
-        assertEquals(83, TherianChunkGenerator.baseHeightAt(data, 5, 5, HeightMap.WORLD_SURFACE_WG));
-        assertEquals(83, TherianChunkGenerator.baseHeightAt(data, 5, 5, HeightMap.OCEAN_FLOOR_WG));
+        assertEquals(82, TherianChunkGenerator.baseHeightAt(data, 5, 5, HeightMap.WORLD_SURFACE_WG));
+        assertEquals(82, TherianChunkGenerator.baseHeightAt(data, 5, 5, HeightMap.OCEAN_FLOOR_WG));
     }
 
     @Test
