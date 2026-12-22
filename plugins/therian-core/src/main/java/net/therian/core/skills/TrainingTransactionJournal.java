@@ -56,6 +56,13 @@ public final class TrainingTransactionJournal {
      */
     public synchronized void update(TrainingTransactionRecord updated) throws IOException {
         if (updated == null) throw new IllegalArgumentException("updated record cannot be null");
+        if (!validateRootDirectory()) {
+            throw new IOException("Training journal directory does not exist: " + directory);
+        }
+        Path playerDirectory = playerDirectory(updated.playerId());
+        if (!Files.isDirectory(playerDirectory, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Player training journal directory is missing or unsafe: " + playerDirectory);
+        }
         Path target = path(updated.playerId(), updated.transactionId());
         if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Training transaction does not exist: " + updated.transactionId());
