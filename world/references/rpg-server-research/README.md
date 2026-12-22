@@ -129,3 +129,5 @@
 - `28-settlement-route-network-integration-contract.md` — контракт стабильных Node IDs, связи settlement candidates с route candidates и разделения физической дороги, TradeEdge и SupplyContract.
 
 - `29-political-boundaries-and-settlement-membership-audit.md` — проверка пересечений королевств, выхода границ за контур суши, непокрытых территорий и принадлежности пяти поселений.
+
+- `30-trade-route-political-jurisdiction-audit.md` — трассировка трёх проектных маршрутов по политическим полигонам и подсчёт переходов между территориями.
