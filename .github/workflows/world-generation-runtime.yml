@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - world/generation-pipeline-hardening
+      - integration/platform-architecture-baseline
+      - integration/core-worldgen-staging
     paths:
       - "tools/worldgen/**"
       - "world-generation/structures/**"
