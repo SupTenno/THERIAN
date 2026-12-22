@@ -2165,6 +2165,78 @@ class TherianBackupTests(unittest.TestCase):
             for path in self.root.iterdir()
         ))
 
+    @unittest.skipUnless(os.name == "posix", "POSIX restore durability is required")
+    def test_restore_does_not_publish_when_file_fsync_fails(self):
+        self.make_backup()
+        target = self.root / "restore-file-fsync-failure"
+
+        with patch(
+            "therian_backup.os.fsync",
+            side_effect=OSError("simulated restored file fsync failure"),
+        ):
+            with self.assertRaisesRegex(OSError, "simulated restored file fsync failure"):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX directory fsync is required")
+    def test_restore_does_not_publish_when_staging_directory_fsync_fails(self):
+        self.make_backup()
+        target = self.root / "restore-directory-fsync-failure"
+        original_fsync = os.fsync
+
+        def fail_directory_fsync(descriptor):
+            if stat.S_ISDIR(os.fstat(descriptor).st_mode):
+                raise OSError("simulated restored staging directory fsync failure")
+            return original_fsync(descriptor)
+
+        with patch("therian_backup.os.fsync", side_effect=fail_directory_fsync):
+            with self.assertRaisesRegex(
+                OSError, "simulated restored staging directory fsync failure"
+            ):
+                restore_backup(self.archive, target)
+
+        self.assertFalse(target.exists())
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
+    @unittest.skipUnless(os.name == "posix", "POSIX parent directory fsync is required")
+    def test_restore_reports_published_destination_when_parent_fsync_fails(self):
+        self.make_backup()
+        target = self.root / "restore-parent-fsync-failure"
+        parent_info = self.root.lstat()
+        parent_identity = (parent_info.st_dev, parent_info.st_ino)
+        original_fsync = os.fsync
+
+        def fail_destination_parent_fsync(descriptor):
+            info = os.fstat(descriptor)
+            if (
+                stat.S_ISDIR(info.st_mode)
+                and (info.st_dev, info.st_ino) == parent_identity
+            ):
+                raise OSError("simulated destination parent directory fsync failure")
+            return original_fsync(descriptor)
+
+        with patch("therian_backup.os.fsync", side_effect=fail_destination_parent_fsync):
+            with self.assertRaisesRegex(
+                BackupError, "сохранение записи каталога назначения не подтверждено"
+            ) as raised:
+                restore_backup(self.archive, target)
+
+        self.assertIn("simulated destination parent directory fsync failure", str(raised.exception))
+        self.assertTrue(target.is_dir())
+        self.assertEqual((target / "world" / "level.dat").read_bytes(), b"world-state")
+        self.assertFalse(any(
+            path.name.startswith(f".{target.name}.restore-")
+            for path in self.root.iterdir()
+        ))
+
     def test_restore_recreates_files(self):
         self.make_backup()
         target = self.root / "restored"
